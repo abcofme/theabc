@@ -37,6 +37,8 @@ services:
       - .env
       - path: /etc/theabc/referral-payouts.env
         required: false
+      - path: /etc/theabc/codex.env
+        required: false
     command: ["python", "run.py", "api"]
     depends_on:
       migrate:

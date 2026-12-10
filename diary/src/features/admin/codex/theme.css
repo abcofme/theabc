@@ -1,0 +1,67 @@
+/* Codex uses the application's theme. These variables stay inside its surfaces. */
+.abc-codex-root, .abc-codex-modal {
+  --ink: var(--ui-text);
+  --ink-70: var(--ui-secondary);
+  --ink-40: var(--ui-muted);
+  --ink-15: var(--ui-border);
+  --ink-06: var(--ui-hover);
+  --paper: var(--color-rose-900);
+  --sheet: var(--color-rose-950);
+  --red: var(--ui-sage);
+  --f-head: ui-sans-serif, system-ui, sans-serif;
+  --f-cond: ui-sans-serif, system-ui, sans-serif;
+  --f-mono: ui-monospace, SFMono-Regular, Consolas, monospace;
+  color: var(--ui-text);
+}
+.abc-codex-root { flex: 1; min-height: 0; min-width: 0; }
+body.abc-codex-view .app-overlay:has(.abc-codex-root) > .flex-1 { display: flex; overflow: hidden; }
+body.abc-codex-view .app-overlay:has(.abc-codex-root) > .flex-1 > div {
+  max-width: none; display: flex; flex-direction: column; min-height: 0; padding: 0 12px 12px;
+}
+.admin-content:has(.abc-codex-root) { flex: 1; min-height: 0; }
+.admin-content:has(.abc-codex-root) .admin-tabs { display: flex!important; flex: none; overflow-x: auto; margin-bottom: 12px; }
+.admin-content:has(.abc-codex-root) .admin-tabs > button { flex: 1 0 auto; }
+.abc-codex-root .cx-shell { border: 1px solid var(--ui-border); border-radius: 20px; font-family: var(--f-head); }
+.abc-codex-root .cx-shell, .abc-codex-modal { --cx-accent: var(--ui-action); }
+.cx-sidebar { border-right: 1px solid var(--ui-border); }
+.cx-brand { background: transparent; color: var(--ui-text); padding-left: 0; }
+.cx-brand strong { font-weight: 700; text-transform: none; letter-spacing: 0; }
+.cx-button, .cx-modal-wrap .cx-button { border-radius: 10px; text-transform: none; letter-spacing: 0; font-weight: 600; }
+.cx-new-chat, .cx-primary, .cx-send { background: var(--ui-action); color: var(--ui-on-action); border: 1px solid var(--ui-border); box-shadow: var(--clay-raised-sm); }
+.cx-new-chat:hover:not(:disabled), .cx-primary:hover:not(:disabled), .cx-send:hover:not(:disabled) { background: var(--ui-action-hover); box-shadow: var(--clay-raised-sm); }
+.cx-project, .cx-thread { font-family: var(--f-head); font-size: 13px; }
+.cx-thread { border-radius: 9px; }
+.cx-thread.is-active { background: var(--ui-action); color: var(--ui-on-action); }
+.cx-header, .cx-sidebar-bottom { border-width: 1px; border-color: var(--ui-border); }
+.cx-heading h1 { font-weight: 700; text-transform: none; letter-spacing: 0; }
+.cx-empty h2 { font-weight: 700; text-transform: none; letter-spacing: -.03em; }
+.cx-empty-description { color: var(--ui-secondary); }
+.cx-eyebrow, .cx-project.is-selected .cx-icon { color: var(--ui-sage); }
+.cx-empty-logo { width: 72px; height: 72px; }
+.cx-suggestion { border: 1px solid var(--ui-border); background: var(--paper); box-shadow: var(--clay-raised-sm); }
+.cx-message-label, .cx-section-heading { text-transform: none; letter-spacing: .03em; font-weight: 700; }
+.cx-message-user { border-color: var(--ui-border); border-radius: 16px; }
+.cx-message-assistant { border-color: var(--ui-sage); }
+.cx-message-assistant .cx-message-label { color: var(--ui-sage); }
+.cx-activity, .cx-diff, .cx-code-block, .cx-plan, .cx-approval { border-color: var(--ui-border); border-radius: 12px; overflow: hidden; }
+.cx-code-heading { background: var(--ui-inset); color: var(--ui-text); }
+.cx-composer { border: 1px solid var(--ui-border); border-radius: 18px; box-shadow: var(--clay-raised-sm); }
+.cx-select, .cx-modal-wrap .cx-field { border: 1px solid var(--ui-border); border-radius: 8px; background: var(--paper); color: var(--ui-text); }
+.admin-content .abc-codex-root .cx-select { font-family: var(--f-head); color: var(--ui-text); background: var(--paper); }
+.admin-content:has(.abc-codex-root) .admin-tabs > button { color: var(--ui-secondary); }
+.admin-content:has(.abc-codex-root) .admin-tabs > button[aria-selected='true'] { color: var(--ui-text); background: var(--paper); }
+.cx-input { font-family: var(--f-head); border: 0!important; box-shadow: none!important; background: transparent!important; }
+.cx-form-error, .cx-banner-error, .cx-event.is-error .cx-event-mark { color: var(--color-red-300); }
+.cx-status-dot.is-connected { background: var(--ui-sage); }
+.abc-codex-modal { z-index: 140; background: var(--ui-scrim); padding-top: calc(20px + var(--app-top-inset)); padding-bottom: calc(20px + var(--app-bottom-inset)); }
+.abc-codex-modal .cx-modal { background: var(--paper); border: 1px solid var(--ui-border); border-radius: 20px; box-shadow: var(--clay-raised); }
+.abc-codex-modal .cx-modal-title h2 { font-weight: 700; text-transform: none; letter-spacing: -.02em; }
+.abc-codex-toast { position: fixed; bottom: calc(20px + var(--app-bottom-inset)); left: 50%; transform: translateX(-50%); max-width: calc(100vw - 32px); padding: 12px 20px; border-radius: 12px; border: 1px solid var(--ui-border); background: var(--ui-inset); color: var(--ui-text); z-index: 160; }
+@media (max-width: 760px) {
+  body.abc-codex-view .app-overlay:has(.abc-codex-root) > .flex-1 > div { padding: 0 4px 4px; }
+  .abc-codex-root .cx-shell { border-radius: 12px; }
+  .cx-header { gap: 8px; }
+  .cx-composer { border-radius: 14px; box-shadow: var(--clay-raised-sm); }
+  .cx-empty h2 { font-size: 25px; }
+  .cx-sidebar { border-radius: 12px 0 0 12px; }
+}

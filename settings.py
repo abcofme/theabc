@@ -36,6 +36,12 @@ class Settings(BaseSettings):
     BROWSER_LOGIN_NAME: str = ""
     BROWSER_PASSWORD_HASH: str = ""
 
+    # Серверный мост к общему Codex. Учётные записи закреплены по Telegram ID.
+    CODEX_ACCOUNTS: dict[str, PositiveInt] = Field(default_factory=dict)
+    CODEX_RUNNER_URL: str = ""
+    CODEX_DEPLOY_URL: str = ""
+    CODEX_BRIDGE_TOKEN: SecretStr | None = None
+
     POSTGRES_DB: str
     POSTGRES_HOST: str
     POSTGRES_PORT: str

@@ -14,6 +14,7 @@ from backend.app_activity import record_app_opening
 from backend.billing import is_premium
 from backend.dictation import trial_used as dictation_trial_used
 from backend.bonuses import award, bonus_list, mark_seen
+from backend.codex_access import codex_username
 from backend.database.models import (
     User, Category, Progress, Result, PersonalityPortrait,
     DiaryEntry, BehavioralReport, CompatibilityReport, Friendship, PartnerAccount, Payment,
@@ -256,6 +257,7 @@ async def get_profile(
         },
         "diary_reminders": db_user.diary_reminders if db_user else True,
         "is_admin": is_admin(db_user),
+        "codex_enabled": bool(codex_username(db_user)),
         "is_partner": bool(partner_account and partner_account.enabled and not db_user.banned),
         "bonuses": await bonus_list(session, user_id) if db_user else [],
         # Без Premium одна диктовка — пробная (backend/dictation.py)
