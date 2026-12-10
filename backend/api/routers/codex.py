@@ -15,6 +15,7 @@ from settings import settings
 
 router = APIRouter(prefix="/api/admin/codex")
 CRM_PROJECT = "98b4fed8-531e-47e1-93c3-b87b4ea9c914"
+ABC_PROJECT = "2a6b2121-0a5e-461b-b2cd-ede69102c2e3"
 MAX_RESPONSE = 8 * 1024 * 1024
 ID = r"[a-zA-Z0-9_-]{1,128}"
 
@@ -68,7 +69,7 @@ def operation(method, path, body, query, username):
         payload = {"decision": body["decision"]}
     elif re.fullmatch(f"projects/{ID}/deployment", path) and method == "GET": deployment = True
     elif re.fullmatch(f"projects/{ID}/deploy", path) and method == "POST": deployment = True
-    elif re.fullmatch(f"projects/{CRM_PROJECT}/review/(open|approve|reject)", path) and method == "POST":
+    elif re.fullmatch(f"projects/({CRM_PROJECT}|{ABC_PROJECT})/review/(open|approve|reject)", path) and method == "POST":
         deployment = True; fields = {"reviewId"}
         payload = {"reviewId": identifier(body.get("reviewId")), "reviewer": username}
     elif path == "auth/login" and method == "POST": pass

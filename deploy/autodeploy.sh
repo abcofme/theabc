@@ -21,7 +21,8 @@ reload_web_config() {
     docker compose exec -T web caddy reload --config /etc/caddy/Caddyfile --adapter caddyfile
 }
 
-if docker compose up --build --remove-orphans --wait --wait-timeout 600 && reload_web_config; then
+build_option=$(python3 deploy/approved_release.py "$target")
+if docker compose up "$build_option" --remove-orphans --wait --wait-timeout 600 && reload_web_config; then
     echo "$target" > .deployed-commit
     rm -f .failed-commit
     docker image prune -f >/dev/null

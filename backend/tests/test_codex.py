@@ -74,7 +74,12 @@ class AccessTests(unittest.TestCase):
             self.assertEqual(response.status_code, 200, response.text)
             self.assertEqual(self.forward.call_args.args[:3], ('POST', '/' + path, payload))
 
-    def test_review_actor_is_server_derived_and_only_crm_has_review(self):
+    def test_azbuka_review_is_supported_with_server_derived_actor(self):
+        path = f'/api/admin/codex/projects/{codex.ABC_PROJECT}/review/open'
+        self.assertEqual(self.client.post(path, json={'reviewId': 'version'}).status_code, 200)
+        self.assertEqual(self.forward.call_args.args[2], {'reviewId': 'version', 'reviewer': 'key_crp'})
+
+    def test_review_actor_is_server_derived_and_other_projects_have_no_review(self):
         path = f'/api/admin/codex/projects/{codex.CRM_PROJECT}/review/approve'
         for user_id, username in [(1, 'key_crp'), (2, 'ingenfrid')]:
             self.user.id = user_id

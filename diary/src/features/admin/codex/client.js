@@ -79,7 +79,7 @@ export async function renderCodex(el) {
   function deployment() { return s.deployments.get(s.projectId); }
   function deploying() { return [...s.deployments.values()].some(item => item?.status === 'deploying'); }
   function managed(item = project()) { return item?.publication?.mode === 'existing'; }
-  function reviewRequired(id = s.projectId) { return id === '98b4fed8-531e-47e1-93c3-b87b4ea9c914'; }
+  function reviewRequired(id = s.projectId) { return ['98b4fed8-531e-47e1-93c3-b87b4ea9c914','2a6b2121-0a5e-461b-b2cd-ede69102c2e3'].includes(id); }
   function project() { return s.projects.find(p => p.id === s.projectId); }
   function draftKey() { return `draft:${s.threadId || s.projectId || 'new'}`; }
   function saveDraft() { save(draftKey(), s.input.value); }
@@ -327,7 +327,8 @@ export async function renderCodex(el) {
     try {
       const result = await post(`${API}/projects/${encodeURIComponent(projectId)}/review/open`, { reviewId });
       const url = new URL(result.url);
-      if (url.origin !== 'https://crm-review.5-129-200-77.sslip.io' || url.pathname !== '/_review/enter') throw new Error('Неверный адрес предпросмотра');
+      const expectedOrigin = projectId === '2a6b2121-0a5e-461b-b2cd-ede69102c2e3' ? 'https://abc-review.5-129-200-77.sslip.io' : 'https://crm-review.5-129-200-77.sslip.io';
+      if (url.origin !== expectedOrigin || url.pathname !== '/_review/enter') throw new Error('Неверный адрес предпросмотра');
       if (opened) opened.location.replace(url.href); else location.assign(url.href);
     } catch (err) { opened?.close(); showError(err); }
   }
@@ -343,9 +344,11 @@ export async function renderCodex(el) {
   }
   function showReview(modal, record) {
     const pending = record?.status === 'deploying', review = record?.review;
+    const reviewedProject = s.projects.find(item => item.id === modal.projectId);
+    const projectName = reviewedProject?.name || 'Проект';
     const ready = review?.status === 'awaiting_review';
-    const phases = { preparing: 'Подготовка', downloading: 'Получение изменений', building: 'Сборка CRM', testing: 'Проверка тестов', preview: 'Запуск предпросмотра', deploying: 'Публикация утверждённой версии', verifying: 'Проверка рабочей CRM', reviewing: 'Возврат на доработку' };
-    const label = pending ? (phases[record.phase] || 'Подготовка изменений') + '…' : record?.status === 'failed' ? record.error || 'Не удалось подготовить изменения' : ready ? 'Предпросмотр готов. Рабочая CRM пока не изменена.' : record?.status === 'published' ? 'Изменения опубликованы для всех пользователей CRM.' : record?.status === 'rejected' ? 'Изменения возвращены на доработку. Рабочая CRM не изменена.' : 'Подготовьте закрытый предпросмотр текущих изменений.';
+    const phases = { preparing: 'Подготовка', downloading: 'Получение изменений', building: 'Сборка проекта', copying_data: 'Подготовка тестовых данных', testing: 'Проверка тестов', preview: 'Запуск предпросмотра', deploying: 'Публикация утверждённой версии', verifying: 'Проверка рабочей версии', reviewing: 'Возврат на доработку' };
+    const label = pending ? (phases[record.phase] || 'Подготовка изменений') + '…' : record?.status === 'failed' ? record.error || 'Не удалось подготовить изменения' : ready ? 'Предпросмотр готов. Рабочая версия пока не изменена.' : record?.status === 'published' ? 'Изменения опубликованы для всех пользователей.' : record?.status === 'rejected' ? 'Изменения возвращены на доработку. Рабочая версия не изменена.' : 'Подготовьте закрытый предпросмотр текущих изменений.';
     const files = Array.isArray(review?.files) ? review.files : [];
     const changes = { added: '+', modified: '~', deleted: '−' };
     const fileList = ready && h('details', { class: 'cx-review-files' }, h('summary', { text: `Изменённые файлы · ${files.length}` }), files.length ? h('ul', {}, ...files.slice(0, 100).map(file => h('li', { text: `${changes[file.change] || '~'} ${file.path}` }))) : h('p', { text: 'Исходники совпадают с рабочей версией. Можно проверить сам предпросмотр.' }));
@@ -361,7 +364,7 @@ export async function renderCodex(el) {
         button('Вернуть на доработку', () => void decideReview(modal, review.id, 'reject'), 'cx-button')),
       !pending && record?.approvedBy && h('p', { class: 'cx-dialog-hint', text: `Утвердил @${record.approvedBy}` }),
       record?.status === 'failed' && typeof record.log === 'string' && h('details', { class: 'cx-deploy-log' }, h('summary', { text: 'Журнал проверки' }), h('pre', { text: record.log.slice(-16000) })),
-      h('a', { class: 'cx-deploy-link', attrs: { href: 'https://crm.karkaskurs.ru/', target: '_blank', rel: 'noopener noreferrer' }, text: 'Открыть рабочую CRM' })].filter(Boolean));
+      h('a', { class: 'cx-deploy-link', attrs: { href: safeUrl(reviewedProject?.publication?.url) || 'https://abcofme.ru/', target: '_blank', rel: 'noopener noreferrer' }, text: `Открыть ${projectName}` })].filter(Boolean));
     modal.result.querySelectorAll('button').forEach(button => { button.disabled = pending || modal.busy; });
     modal.button.disabled = pending || modal.busy;
     modal.button.querySelector('span:last-child').textContent = pending ? 'Подготовка…' : ready ? 'Обновить предпросмотр' : 'Подготовить предпросмотр';
@@ -380,7 +383,7 @@ export async function renderCodex(el) {
     }, 'cx-button');
     const modal = { projectId, result, button: publishButton, busy: false }; s.publishDialog = modal;
     dialog(review ? 'Предпросмотр изменений' : 'Публикация проекта', h('div', { class: 'cx-publish-dialog' },
-      h('p', { text: review ? 'Изменения CRM сначала видят только @key_crp и @ingenfrid. Один из них утверждает проверенную версию для всех пользователей.' : `«${name}»: готовые изменения автоматически проверяются и публикуются после каждой задачи.` }),
+      h('p', { text: review ? `Изменения «${name}» сначала видят только @key_crp и @ingenfrid. Один из них утверждает проверенную версию для всех пользователей.` : `«${name}»: готовые изменения автоматически проверяются и публикуются после каждой задачи.` }),
       h('p', { class: 'cx-dialog-hint', text: review ? 'После каждой задачи предпросмотр готовится автоматически. Утверждение относится к конкретной версии; последующие изменения нужно проверить заново.' : 'Здесь показан результат выкладки. При ошибке можно повторить попытку.' }),
       result, h('div', { class: 'cx-modal-actions' }, publishButton)));
     showDeployment(modal, s.deployments.get(projectId));
