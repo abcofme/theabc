@@ -32,7 +32,7 @@ def _open_renewals():
 
 @scheduler.scheduled_job(IntervalTrigger(hours=1))
 async def process_recurring_subscriptions():
-    if not settings.YOOKASSA_AUTORENEW:
+    if not settings.yookassa_configured or not settings.YOOKASSA_AUTORENEW:
         return
     now = datetime.utcnow()
     async with async_session() as session:

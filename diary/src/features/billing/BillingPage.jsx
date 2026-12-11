@@ -107,7 +107,7 @@ export default function BillingPage({ onBack }) {
   }, [pending, checkPending]);
 
   if (!profile) return <Page title={title} onBack={onBack}><Spinner /></Page>;
-  const { prices, balance } = profile;
+  const { prices, balance, payments_enabled: paymentsEnabled } = profile;
   const premiumDays = profile.premium_period_days ?? 30;
   const purchaseTerms = profile.premium_autorenew && autorenewAccepted ? {
     autorenew: {
@@ -119,7 +119,7 @@ export default function BillingPage({ onBack }) {
   const sum = Number(amount);
   const isAmountValid = Number.isInteger(sum) && sum >= prices.min_topup && sum <= prices.max_topup;
   const pay = async (kind, path, body, method) => {
-    if (activePayment.current || !offerAccepted || requestLock.current) return;
+    if (!paymentsEnabled || activePayment.current || !offerAccepted || requestLock.current) return;
     requestLock.current = true;
     setBusy(kind);
     try {
@@ -193,11 +193,12 @@ export default function BillingPage({ onBack }) {
             {busy === 'cancel' ? 'Отмена…' : 'Отменить подписку'}
           </button>
         </section>}
-        {pending && <PendingNote
+        {paymentsEnabled && pending && <PendingNote
           url={pending.url}
           onClose={closeCheckout}
           canChangeAmount={!isPremium && pending.kind === 'topup'}
         />}
+        {!paymentsEnabled && !isPremium && <p className="ui-card ui-secondary" role="status">Пополнение баланса и покупка Premium сейчас недоступны.</p>}
         {!isPremium && <div className="ui-segmented" role="tablist" aria-label="Способ оплаты">
           {['balance', 'premium'].map(value => <button key={value} id={`${id}-${value}`} type="button" role="tab" aria-controls={`${id}-panel-${value}`} aria-selected={mode === value} onClick={() => setMode(value)} disabled={!!busy}>{value === 'balance' ? <><BalanceLeaf size={16} aria-hidden="true" /> С баланса</> : <><Sparkles size={16} aria-hidden="true" /> Premium</>}</button>)}
         </div>}
@@ -205,20 +206,22 @@ export default function BillingPage({ onBack }) {
           {mode === 'balance' ? <>
             <h3 className="text-lg font-semibold mb-3">Оплата с баланса</h3>
             <div className="mb-6">{FEATURE_PRICES.map(([key, label]) => <div key={key} className="mb-3"><Row label={label} value={formatLeaves(prices[key])} /><p className="ui-secondary text-sm">{SERVICE_DESCRIPTIONS[key]}</p></div>)}</div>
-            <h4 className="font-semibold">Пополнить баланс</h4>
-            <p className="ui-secondary mb-3">1 ₽ = {formatLeaves(prices.tokens_per_ruble)}</p>
-            <div className="grid grid-cols-2 min-[360px]:grid-cols-4 gap-2 mb-4">{QUICK_AMOUNTS.map(value => <button key={value} type="button" aria-pressed={sum === value} onClick={() => setAmount(String(value))} className={`clay-raised-sm min-h-11 rounded-xl text-sm font-semibold ${sum === value ? 'bg-[var(--ui-text)] text-rose-950' : 'bg-rose-950 text-[var(--ui-text)]'}`}>{value} ₽</button>)}</div>
-            <label className="ui-secondary block" htmlFor={`${id}-amount`}>Своя сумма, от {prices.min_topup} до {prices.max_topup} ₽</label>
-            <input id={`${id}-amount`} type="number" inputMode="numeric" min={prices.min_topup} max={prices.max_topup} value={amount} onChange={event => setAmount(event.target.value.replace(/\D/g, ''))} className="ui-input mt-2" />
-            {consent}
-            <p className="ui-secondary mb-3">
-              {isAmountValid ? `${formatLeaves(sum * prices.tokens_per_ruble)} за ${sum.toLocaleString('ru-RU')} ₽` : `Сумма от ${prices.min_topup} до ${prices.max_topup} ₽`}
-            </p>
-            <CheckoutActions
-              onPay={method => pay('topup', '/api/balance/topup', { amount: sum }, method)}
-              disabled={!isAmountValid || !offerAccepted || !!busy || !!pending}
-              creating={busy === 'topup'}
-            />
+            {paymentsEnabled && <>
+              <h4 className="font-semibold">Пополнить баланс</h4>
+              <p className="ui-secondary mb-3">1 ₽ = {formatLeaves(prices.tokens_per_ruble)}</p>
+              <div className="grid grid-cols-2 min-[360px]:grid-cols-4 gap-2 mb-4">{QUICK_AMOUNTS.map(value => <button key={value} type="button" aria-pressed={sum === value} onClick={() => setAmount(String(value))} className={`clay-raised-sm min-h-11 rounded-xl text-sm font-semibold ${sum === value ? 'bg-[var(--ui-text)] text-rose-950' : 'bg-rose-950 text-[var(--ui-text)]'}`}>{value} ₽</button>)}</div>
+              <label className="ui-secondary block" htmlFor={`${id}-amount`}>Своя сумма, от {prices.min_topup} до {prices.max_topup} ₽</label>
+              <input id={`${id}-amount`} type="number" inputMode="numeric" min={prices.min_topup} max={prices.max_topup} value={amount} onChange={event => setAmount(event.target.value.replace(/\D/g, ''))} className="ui-input mt-2" />
+              {consent}
+              <p className="ui-secondary mb-3">
+                {isAmountValid ? `${formatLeaves(sum * prices.tokens_per_ruble)} за ${sum.toLocaleString('ru-RU')} ₽` : `Сумма от ${prices.min_topup} до ${prices.max_topup} ₽`}
+              </p>
+              <CheckoutActions
+                onPay={method => pay('topup', '/api/balance/topup', { amount: sum }, method)}
+                disabled={!isAmountValid || !offerAccepted || !!busy || !!pending}
+                creating={busy === 'topup'}
+              />
+            </>}
           </> : <>
             <div className="flex items-center gap-3 mb-4">
               <span className="billing-premium__icon" aria-hidden="true"><Sparkles size={22} /></span>
@@ -229,7 +232,8 @@ export default function BillingPage({ onBack }) {
             </div>
             <p className="ui-secondary mb-4">Все функции с ИИ без ограничений:</p>
             <ul className="flex flex-col gap-3">{PREMIUM_BENEFITS.map(item => <li key={item} className="flex gap-3 text-base leading-6"><Check size={20} className="text-[var(--ui-gold)] shrink-0 mt-0.5" /><span>{item}</span></li>)}</ul>
-            {isPremium ? <p className="ui-secondary mt-5">Все возможности Premium уже доступны.</p> : profile.premium_autorenew && profile.autorenew_amount != null ? (
+            {isPremium && <p className="ui-secondary mt-5">Все возможности Premium уже доступны.</p>}
+            {!isPremium && paymentsEnabled && (profile.premium_autorenew && profile.autorenew_amount != null ? (
               <p className="ui-secondary mt-5">Чтобы оплатить новый период вручную, сначала отключи текущее автопродление.</p>
             ) : <>
               <p className="ui-secondary text-sm mt-4">
@@ -246,12 +250,12 @@ export default function BillingPage({ onBack }) {
                 creating={busy === 'premium'}
                 cardOnly={!!purchaseTerms}
               />
-            </>}
+            </>)}
           </>}
         </section>
         <section className="ui-card">
           <h3 className="text-lg font-semibold mb-3">Как получить услугу</h3>
-          <DeliveryInformation premiumOnly={isPremium} />
+          <DeliveryInformation premiumOnly={isPremium} paymentsEnabled={paymentsEnabled} />
           <details className="mt-5"><summary className="font-semibold py-2">Контакты и реквизиты</summary><div className="mt-3"><ContactInformation /></div></details>
         </section>
       </div>

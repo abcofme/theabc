@@ -21,6 +21,11 @@ from settings import settings
 router = APIRouter()
 
 
+def require_checkout():
+    if not settings.yookassa_configured:
+        raise HTTPException(status_code=503, detail="Приём платежей сейчас недоступен.")
+
+
 async def _start_payment(auth_header: str | None, **kwargs):
     in_telegram = auth_header is not None and auth_header.startswith("Bearer ")
     return_url = f"{settings.BOT_LINK.rstrip('/')}?startapp=billing" if in_telegram else None
@@ -46,6 +51,8 @@ async def _checkout_response(url: str, payment_id: str, checkout_id: UUID4 | Non
 @router.get("/api/payment/checkout/{checkout_id}")
 async def checkout_link(checkout_id: UUID4, response: Response):
     response.headers["Cache-Control"] = "no-store"
+    if not settings.yookassa_configured:
+        return {"url": None}
     return {"url": await async_redis.get(f"yoo-checkout:{checkout_id}")}
 
 
@@ -59,7 +66,7 @@ class SubscriptionPurchase(BaseModel):
     autorenew: AutoRenewConsent | None = None
 
 
-@router.post("/api/subscription/buy")
+@router.post("/api/subscription/buy", dependencies=[Depends(require_checkout)])
 async def buy_subscription(
     req: SubscriptionPurchase | None = None,
     user_data: dict = Depends(validate_twa_data),
@@ -115,7 +122,7 @@ class TopUpRequest(BaseModel):
     amount: int
 
 
-@router.post("/api/balance/topup")
+@router.post("/api/balance/topup", dependencies=[Depends(require_checkout)])
 async def buy_balance_topup(
     req: TopUpRequest,
     user_data: dict = Depends(validate_twa_data),
@@ -156,6 +163,7 @@ async def check_subscription_status(
 
     if payment.success:
         return {"status": "success"}
+    require_checkout()
 
     try:
         info = await _check_payment(payment_uuid)
@@ -174,6 +182,9 @@ async def check_subscription_status(
 async def yookassa_webhook(request: Request, session: AsyncSession = Depends(get_session)):
     """HTTP-уведомления ЮKassa (кабинет → Интеграция → HTTP-уведомления, события payment.succeeded и payment.canceled).
     Отвечаем 200 всегда, кроме сбоя API ЮKassa: тогда 500, и ЮKassa повторит уведомление"""
+    if not settings.yookassa_configured:
+        return {"status": "ok"}
+
     try:
         body = await request.json()
     except Exception:

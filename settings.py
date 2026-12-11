@@ -20,8 +20,8 @@ class Settings(BaseSettings):
     WEB_APP_URL: str
     # Конечный адрес без смены origin: редиректы ломают мост Telegram iOS.
     TELEGRAM_WEB_APP_URL: str = ""
-    ACCOUNT_ID: str
-    SECRET_KEY: str
+    ACCOUNT_ID: str = ""
+    SECRET_KEY: str = ""
     BOT_LINK: str
     # По умолчанию ЮKassa возвращает в раздел оплаты на сайте.
     PAYMENT_RETURN_URL: str | None = None
@@ -63,6 +63,10 @@ class Settings(BaseSettings):
     # Ретранслятор Bot API: из российского ДЦ api.telegram.org недоступен
     TELEGRAM_API_URL: str | None = None
     TELEGRAM_API_CA_FILE: str | None = None
+
+    @property
+    def yookassa_configured(self) -> bool:
+        return bool(self.ACCOUNT_ID and self.SECRET_KEY)
 
     @property
     def telegram_web_app_url(self) -> str:
