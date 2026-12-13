@@ -48,10 +48,10 @@ class Settings(BaseSettings):
     POSTGRES_USER: str
     POSTGRES_PASSWORD: str
 
-    REDIS_DB: int = None
-    REDIS_HOST: str = None
-    REDIS_PORT: int = None
-    REDIS_PASSWORD: str = None
+    REDIS_DB: int = Field(default=0, ge=0)
+    REDIS_HOST: str = "redis"
+    REDIS_PORT: int = 6379
+    REDIS_PASSWORD: str | None = None
 
     # Агент Timeweb Cloud AI для всех функций с ИИ (см. ai_endpoint в backend/api/main.py)
     TIMEWEB_AI_URL: str | None = None
@@ -74,12 +74,12 @@ class Settings(BaseSettings):
 
     @property
     def url(self) -> str:
-        return (
-            f"postgresql+asyncpg://"
-            f"{self.POSTGRES_USER}:{self.POSTGRES_PASSWORD}@"
-            f"{self.POSTGRES_HOST}:{self.POSTGRES_PORT}/"
-            f"{self.POSTGRES_DB}"
-        )
+        from sqlalchemy import URL
+
+        return URL.create(
+            "postgresql+asyncpg", username=self.POSTGRES_USER, password=self.POSTGRES_PASSWORD,
+            host=self.POSTGRES_HOST, port=int(self.POSTGRES_PORT), database=self.POSTGRES_DB,
+        ).render_as_string(hide_password=False)
 
 
 settings = Settings()

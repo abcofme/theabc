@@ -10,19 +10,9 @@ configure_logger()
 
 
 async def run_migrations():
-    from backend.database import engine
-    from backend.database.base import Base
-    from backend.database.connect import create_all_tables
     from migrate import run_async_upgrade
 
-    await create_all_tables(engine, Base.metadata)
     await run_async_upgrade()
-
-    try:
-        from backend.migrate import migrate
-        await migrate()
-    except Exception as e:
-        logger.error(f"Failed to run backend migrations: {e}")
 
 
 async def run_bot():

@@ -58,7 +58,7 @@ function Report({ report }) {
       <AdminSection title="Сервер">
         <AdminRow label="Процессор сейчас" value={pct(server.cpu)} hint={`ядер: ${server.cpus}, нагрузка ${num(server.load, 2)}`} />
         <AdminRow label="Процессор в среднем / пик" value={`${pct(server.cpu_avg)} / ${pct(server.cpu_peak)}`} />
-        <AdminRow label="Память" value={`${gb(memoryUsed)} из ${gb(server.memory_total)}`} hint={`пик за период ${pct(server.memory_peak)}`} />
+        <AdminRow label="Память" value={server.memory_total ? `${gb(memoryUsed)} из ${gb(server.memory_total)}` : 'Нет данных'} hint={`пик за период ${pct(server.memory_peak)}`} />
         <AdminRow label="Диск" value={`${gb(server.disk_used)} из ${gb(server.disk_total)}`} />
         <AdminRow label="База данных" value={gb(server.db_size)} />
       </AdminSection>

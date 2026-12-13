@@ -1,4 +1,5 @@
 from datetime import datetime, timedelta
+from functools import cache
 
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
@@ -28,11 +29,24 @@ from settings import settings
 router = APIRouter()
 
 
+@cache
+def schema_head():
+    from alembic.config import Config
+    from alembic.script import ScriptDirectory
+    from paths import ALEMBIC_FILE
+
+    return ScriptDirectory.from_config(Config(str(ALEMBIC_FILE))).get_current_head()
+
+
 # Для мониторинга и healthcheck контейнера
 @router.get("/api/health")
 async def health(session: AsyncSession = Depends(get_session)):
     from sqlalchemy import text
-    await session.execute(text("SELECT 1"))
+    from backend.redis_db import async_redis
+
+    version = (await session.execute(text("SELECT version_num FROM alembic_version"))).scalar_one_or_none()
+    if version != schema_head() or not await async_redis.ping():
+        raise HTTPException(503, "Service not ready")
     return {"status": "ok"}
 
 

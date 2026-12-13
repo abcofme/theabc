@@ -1,6 +1,8 @@
 name: Check Telegram WebApp SDK
 
 on:
+  push:
+    branches: [main]
   pull_request:
     paths:
       - '.github/workflows/check-telegram-sdk.yml'
@@ -27,5 +29,6 @@ jobs:
       - run: sha256sum --check telegram-web-app.sha256
       - run: node --check public/telegram-web-app.js
       - run: npm ci
+      - run: npm run lint
       - run: npm test
       - run: npm run build

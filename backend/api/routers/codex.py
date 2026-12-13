@@ -128,7 +128,8 @@ async def forward(method, path, payload, query, deployment):
         raise HTTPException(502, "Не удалось связаться с сервисом Codex") from None
 
 
-@router.api_route("/{path:path}", methods=["GET", "POST"])
+@router.get("/{path:path}")
+@router.post("/{path:path}")
 async def bridge(path: str, request: Request,
                  user_data: dict = Depends(validate_twa_data), session: AsyncSession = Depends(get_session)):
     user = await require_admin(user_data, session)

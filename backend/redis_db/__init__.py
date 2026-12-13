@@ -5,18 +5,10 @@ from redis.asyncio import Redis
 
 from settings import settings
 
-# FOR LOCAL
-# redis_args = dict(
-#     host=settings.REDIS_HOST or 'redis',
-#     port=settings.REDIS_PORT,
-#     db=0
-# )
-
-# FOR DOCKER
 redis_args = dict(
-    host='redis',
+    host=settings.REDIS_HOST or "redis",
     port=settings.REDIS_PORT,
-    db=0,
+    db=settings.REDIS_DB,
     password=settings.REDIS_PASSWORD
 )
 async_redis = aioredis.Redis(**redis_args)

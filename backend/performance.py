@@ -112,20 +112,26 @@ async def api_report(hours: int) -> dict:
 def _server() -> dict:
     """Сервер целиком: /proc внутри контейнера показывает память и процессор хоста"""
     memory = {}
-    with open("/proc/meminfo") as f:
-        for line in f:
-            name, value = line.split(":", 1)
-            memory[name] = int(value.split()[0]) * 1024
-    with open("/proc/stat") as f:
-        cpu = [int(v) for v in f.readline().split()[1:]]
+    cpu = []
+    try:
+        with open("/proc/meminfo") as f:
+            for line in f:
+                name, value = line.split(":", 1)
+                memory[name] = int(value.split()[0]) * 1024
+        with open("/proc/stat") as f:
+            cpu = [int(v) for v in f.readline().split()[1:]]
+    except (OSError, ValueError, IndexError):
+        # /proc is Linux-specific. Keep the remaining metrics available.
+        pass
+    has_memory = bool(memory.get("MemTotal")) and "MemAvailable" in memory
     disk = shutil.disk_usage("/")
     return {
         "cpus": os.cpu_count(),
         "load": os.getloadavg()[0],
-        "cpu_busy": sum(cpu) - cpu[3] - cpu[4],  # все, кроме idle и iowait
-        "cpu_total": sum(cpu),
-        "memory_total": memory["MemTotal"],
-        "memory_free": memory["MemAvailable"],
+        "cpu_busy": sum(cpu) - cpu[3] - cpu[4] if len(cpu) >= 5 else None,  # все, кроме idle и iowait
+        "cpu_total": sum(cpu) if len(cpu) >= 5 else None,
+        "memory_total": memory["MemTotal"] if has_memory else None,
+        "memory_free": memory["MemAvailable"] if has_memory else None,
         "disk_total": disk.total,
         "disk_used": disk.used,
     }
@@ -152,10 +158,10 @@ async def sample():
     point = {
         "t": round(now),
         "load": round(server["load"], 2),
-        "mem": round(1 - server["memory_free"] / server["memory_total"], 3),
+        "mem": round(1 - server["memory_free"] / server["memory_total"], 3) if server["memory_total"] else None,
         "disk": round(server["disk_used"] / server["disk_total"], 3),
     }
-    if previous:
+    if previous and server["cpu_total"] and previous["server"]["cpu_total"]:
         busy = server["cpu_busy"] - previous["server"]["cpu_busy"]
         total = server["cpu_total"] - previous["server"]["cpu_total"]
         point["cpu"] = round(busy / total, 3) if total > 0 else None
@@ -197,7 +203,7 @@ async def _check(server: dict, stt: dict | None, point: dict):
                 "stt_cpu", "Распознавание речи заняло процессор",
                 f"Уже {STT_CPU_MINUTES} мин сервис распознавания занимает больше {STT_CPU_SHARE:.0%} всех ядер сервера.",
             )
-    if server["memory_free"] < SERVER_MEMORY_FREE * server["memory_total"]:
+    if server["memory_total"] and server["memory_free"] < SERVER_MEMORY_FREE * server["memory_total"]:
         await raise_alert(
             "server_memory", "На сервере заканчивается память",
             f"Свободно {server['memory_free'] / 2**20:.0f} из {server['memory_total'] / 2**20:.0f} МБ.",

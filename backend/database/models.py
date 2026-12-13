@@ -15,7 +15,7 @@ from backend.database.base import Base
 class BaseModel(Base):
     __abstract__ = True
 
-    id: Mapped[int] = mapped_column(BigInteger, primary_key=True, unique=True, autoincrement=True)
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
     created_at: Mapped[datetime] = mapped_column(DateTime, nullable=False, default=func.now())
     updated_at: Mapped[datetime] = mapped_column(DateTime, nullable=False, default=func.now(), onupdate=func.now())
 

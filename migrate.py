@@ -1,6 +1,4 @@
-import subprocess
-import sys
-import os
+import asyncio
 from alembic import command
 from alembic.config import Config
 
@@ -24,11 +22,4 @@ if __name__ == "__main__":
 
 
 async def run_async_upgrade():
-    venv_path = os.path.join(sys.prefix, 'bin', 'alembic')
-
-    # FOR DOCKER
-    subprocess.run([venv_path, 'upgrade', 'head'])
-    subprocess.run(['alembic', 'upgrade', 'head'])
-
-    # FOR LOCAL
-    # subprocess.run(f'alembic upgrade head')
+    await asyncio.to_thread(command.upgrade, Config(str(ALEMBIC_FILE)), "head")

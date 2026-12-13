@@ -1,89 +1,61 @@
-import sys
+import asyncio
 from logging.config import fileConfig
+from pathlib import Path
 
 from alembic import context
-from sqlalchemy import engine_from_config
-from sqlalchemy import pool
+from sqlalchemy import inspect, pool, select
+from sqlalchemy.ext.asyncio import create_async_engine
 
 from backend.database.base import Base
 from settings import settings
 
-sys.path = ['', '..'] + sys.path[1:]
-
-# this is the Alembic Config object, which provides
-# access to the values within the .ini file in use.
 config = context.config
-
-# Interpret the config file for Python logging.
-# This line sets up loggers basically.
-fileConfig(config.config_file_name)
-
-# add your model's MetaData object here
-# for 'autogenerate' support
-# from myapp import mymodel
+fileConfig(config.config_file_name, disable_existing_loggers=False)
 target_metadata = Base.metadata
-
-config.set_main_option(
-    'sqlalchemy.url',
-    settings.url + "?async_fallback=True"
-)
-# target_metadata = None
-
-# other values from the config, defined by the needs of env.py,
-# can be acquired:
-# my_important_option = config.get_main_option("my_important_option")
-# ... etc.
+BASELINE = "b9c0d1e2f3a4"
 
 
 def run_migrations_offline():
-    """Run migrations in 'offline' mode.
-
-    This configures the context with just a URL
-    and not an Engine, though an Engine is acceptable
-    here as well.  By skipping the Engine creation
-    we don't even need a DBAPI to be available.
-
-    Calls to context.execute() here emit the given string to the
-    script output.
-
-    """
-    url = config.get_main_option("sqlalchemy.url")
-    context.configure(
-        url=url,
-        target_metadata=target_metadata,
-        literal_binds=True,
-        dialect_opts={"paramstyle": "named"},
-    )
-
+    context.configure(url=settings.url, target_metadata=target_metadata, literal_binds=True)
     with context.begin_transaction():
         context.run_migrations()
 
 
-def run_migrations_online():
-    """Run migrations in 'online' mode.
+def migrate(connection):
+    context.configure(connection=connection, target_metadata=target_metadata)
+    with context.begin_transaction():
+        migration = context.get_context()
+        to_head = migration.opts.get("destination_rev") == "head"
+        if to_head and not migration.get_current_heads():
+            # Historical revisions depend on tables once created outside Alembic.
+            # Only initialize an empty database. Never replay balance conversions
+            # or silently adopt an existing installation without a version.
+            tables = set(inspect(connection).get_table_names()) - {"alembic_version"}
+            if tables:
+                raise RuntimeError("Unversioned database is not empty. Verify schema and data before migration.")
+            schema = Path(__file__).with_name(f"{BASELINE}.sql").read_text(encoding="utf-8")
+            for statement in schema.split(";"):
+                if statement.strip():
+                    connection.exec_driver_sql(statement)
+            migration.stamp(context.script, BASELINE)
 
-    In this scenario we need to create an Engine
-    and associate a connection with the context.
+        context.run_migrations()
+        if to_head:
+            # Missing tables or columns must roll back the upgrade, including its version.
+            for table in target_metadata.sorted_tables:
+                connection.execute(select(table).limit(0))
 
-    """
-    configuration = config.get_section(config.config_ini_section)
-    configuration['sqlalchemy.url'] = config.get_main_option("sqlalchemy.url")
-    connectable = engine_from_config(
-        configuration,
-        prefix="sqlalchemy.",
-        poolclass=pool.NullPool,
-    )
 
-    with connectable.connect() as connection:
-        context.configure(
-            connection=connection, target_metadata=target_metadata
-        )
-
-        with context.begin_transaction():
-            context.run_migrations()
+async def run_migrations_online():
+    engine = create_async_engine(settings.url, poolclass=pool.NullPool)
+    try:
+        async with engine.connect() as connection:
+            await connection.run_sync(migrate)
+    finally:
+        await engine.dispose()
 
 
 if context.is_offline_mode():
     run_migrations_offline()
 else:
-    run_migrations_online()
+    asyncio.run(run_migrations_online())
