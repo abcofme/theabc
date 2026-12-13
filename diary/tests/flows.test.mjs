@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { entryExamples, readExampleIndex, rememberNextExample } from '../src/features/diary/entryExamples.js';
 import { readDraft, saveDraft, clearDraft, readTextDraft, saveTextDraft } from '../src/features/diary/drafts.js';
 import { clearTestProgress, discardLegacyTestProgress, readTestProgress, resumeTestProgress, swipeOptions, saveTestProgress } from '../src/features/tests/testProgress.js';
 import { parseScales, scaleValue } from '../src/features/profile/portraitScales.js';
@@ -17,6 +18,35 @@ class MemoryStorage {
 const storage = new MemoryStorage();
 globalThis.localStorage = storage;
 globalThis.window = { dispatchEvent() {} };
+
+test('Подсказки для двух полей идут парами без повторов до конца списка', () => {
+  globalThis.sessionStorage = new MemoryStorage();
+  const first = readExampleIndex();
+  const events = new Set();
+  const reactions = new Set();
+  for (let i = 0; i < entryExamples.length; i++) {
+    const index = i === 0 ? first : readExampleIndex();
+    const [event, reaction] = entryExamples[index];
+    assert.ok(event.trim() && reaction.trim());
+    events.add(event);
+    reactions.add(reaction);
+    rememberNextExample(index);
+  }
+  assert.equal(events.size, entryExamples.length);
+  assert.equal(reactions.size, entryExamples.length);
+  assert.equal(readExampleIndex(), first);
+});
+
+test('Пример доступен и в браузере с заблокированным хранилищем', () => {
+  globalThis.sessionStorage = {
+    getItem() { throw new Error('blocked'); },
+    setItem() { throw new Error('blocked'); },
+  };
+  const index = readExampleIndex();
+  assert.ok(entryExamples[index]);
+  assert.doesNotThrow(() => rememberNextExample(index));
+  globalThis.sessionStorage = new MemoryStorage();
+});
 
 test('Оба поля записи восстанавливаются, черновики разных дат и пользователей изолированы', () => {
   const draft = { event: 'Важное событие.', reaction: 'Моя реакция.' };

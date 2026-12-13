@@ -1,7 +1,8 @@
-import { useState, useLayoutEffect, useRef, useId } from 'react';
+import { useState, useEffect, useLayoutEffect, useRef, useId } from 'react';
 import ClayText from '../../components/ClayText';
 import { readDraft, saveDraft, clearDraft } from './drafts';
 import DictationField from './DictationField';
+import { entryExamples, readExampleIndex, rememberNextExample } from './entryExamples';
 import { appendDictated, useDictation } from './useDictation';
 import { currentUser } from '../../utils/platform';
 
@@ -18,7 +19,7 @@ function EntryField({ name, question, example, value, onChange, dictation, disab
     if (field.scrollHeight) field.style.height = `${Math.min(field.scrollHeight + 2, 360)}px`;
     if (value !== previous.current && document.activeElement !== field) field.scrollTop = field.scrollHeight;
     previous.current = value;
-  }, [value]);
+  }, [value, example]);
 
   return (
     <div className="flex flex-col gap-3">
@@ -51,6 +52,12 @@ export default function EntryForm({ title = 'Что произошло?', initia
   const owner = currentUser()?.id || 'current';
   const [draft, setDraft] = useState(() => readDraft(owner, draftKey, initial));
   const { event, reaction } = draft;
+  const [exampleIndex] = useState(readExampleIndex);
+  const [eventExample, reactionExample] = entryExamples[exampleIndex];
+  useEffect(() => {
+    if (!initial) rememberNextExample(exampleIndex);
+  }, [initial, exampleIndex]);
+
   const [draftSaved, setDraftSaved] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const submittingRef = useRef(false);
@@ -87,7 +94,7 @@ export default function EntryForm({ title = 'Что произошло?', initia
       <EntryField
         name="event"
         question={title}
-        example="На встрече коллега перебил меня."
+        example={eventExample}
         value={event}
         onChange={text => change('event', text)}
         dictation={eventDictation}
@@ -96,7 +103,7 @@ export default function EntryForm({ title = 'Что произошло?', initia
       <EntryField
         name="reaction"
         question="Какой была твоя реакция?"
-        example="Мне стало обидно. Захотелось замолчать."
+        example={reactionExample}
         value={reaction}
         onChange={text => change('reaction', text)}
         dictation={reactionDictation}
