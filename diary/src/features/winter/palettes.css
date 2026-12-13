@@ -6,6 +6,7 @@
 /* Сцена и фигурка загружаются только для текущего дня. */
 :root[data-winter="cocoa"] {
   --scene: url('../../assets/winter/cocoa.webp');
+  --profile-art: url('../../assets/winter/profile/cocoa.webp');
   --sticker: left center / 300% 100% url('../../assets/winter/stickers.webp');
   --winter-top: #fbac95;
   --page: linear-gradient(#fbac95 0 23%, #ffd1b6 48%, #ffbda7);
@@ -29,6 +30,7 @@
 
 :root[data-winter="moon"] {
   --scene: url('../../assets/winter/moon.webp');
+  --profile-art: url('../../assets/winter/profile/moon.webp');
   --sticker: 17% top / 300% 200% url('../../assets/winter/friends.webp');
   --winter-top: #152541;
   --page: linear-gradient(#152541 0 20%, #243f63 50%, #112c4b);
@@ -53,6 +55,7 @@
 
 :root[data-winter="rink"] {
   --scene: url('../../assets/winter/rink.webp');
+  --profile-art: url('../../assets/winter/profile/rink.webp');
   --sticker: right center / 300% 100% url('../../assets/winter/stickers.webp');
   --winter-top: #e1cafa;
   --page: linear-gradient(#e1cafa 0 16%, #c1d6e8 23%, #d1e6ff 35%, #e0d1fc 88%);
@@ -77,6 +80,7 @@
 
 :root[data-winter="clock"] {
   --scene: url('../../assets/winter/clock.webp');
+  --profile-art: url('../../assets/winter/profile/clock.webp');
   --sticker: 83% top / 300% 200% url('../../assets/winter/friends.webp');
   --winter-top: #650711;
   --page: linear-gradient(#650711 0 21%, #942536 55%, #5b0d1b);
@@ -101,6 +105,7 @@
 
 :root[data-winter="pine"] {
   --scene: url('../../assets/winter/pine.webp');
+  --profile-art: url('../../assets/winter/profile/pine.webp');
   --sticker: center / 300% 100% url('../../assets/winter/stickers.webp');
   --winter-top: #07290e;
   --page: radial-gradient(ellipse 75% 47% at 48% 76%, #194a35, transparent),
@@ -126,6 +131,7 @@
 
 :root[data-winter="post"] {
   --scene: url('../../assets/winter/post.webp');
+  --profile-art: url('../../assets/winter/profile/post.webp');
   --sticker: 17% bottom / 300% 200% url('../../assets/winter/friends.webp');
   --winter-top: #a6d0e9;
   --page: linear-gradient(#a6d0e9 0 20%, #d4edff 47%, #aed8f0);
@@ -149,6 +155,7 @@
 
 :root[data-winter="citrus"] {
   --scene: url('../../assets/winter/citrus.webp');
+  --profile-art: url('../../assets/winter/profile/citrus.webp');
   --sticker: 83% bottom / 300% 200% url('../../assets/winter/friends.webp');
   --winter-top: #ffdf86;
   --page: linear-gradient(#ffdf86 0 21%, #ffedb9 48%, #ffcf78);

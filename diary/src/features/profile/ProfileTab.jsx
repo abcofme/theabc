@@ -40,7 +40,7 @@ const PORTRAIT_CAPTIONS = {
   done: () => 'Читать разбор',
 };
 
-function ProfileTile({ title, caption, art, cover, onClick, wide = false }) {
+function ProfileTile({ title, caption, art, cover, onClick, wide = false, completed, total }) {
   const { winter } = useTheme();
   return (
     <button type="button" className={`ui-card profile-tile${wide ? ' profile-tile--wide' : ''}`} onClick={onClick}>
@@ -51,6 +51,11 @@ function ProfileTile({ title, caption, art, cover, onClick, wide = false }) {
         <ClayText className="profile-tile__title" text={title} />
         {caption && <span className="profile-tile__caption">{caption}</span>}
       </span>
+      {winter && total > 0 && completed != null && (
+        <span className="profile-tile__progress" aria-hidden="true">
+          <span style={{ width: `${Math.min(completed, total) / total * 100}%` }} />
+        </span>
+      )}
       <ChevronRight className="profile-tile__arrow" size={16} />
     </button>
   );
@@ -166,7 +171,7 @@ export default function ProfileTab({ request }) {
           </div>
           <button type="button" onClick={openBilling} className="flex items-center gap-1 min-h-11 mt-2 active:scale-95" aria-label={isPremium ? 'Подписка' : 'Подписка и баланс'}>
             <span className={`font-bold px-3 py-1.5 rounded-xl text-sm sm:text-base flex items-center gap-1.5 clay-raised-sm ${
-              isPremium ? 'profile-header__premium' : 'bg-rose-900 border border-[var(--ui-border)] text-[var(--ui-text)]'
+              isPremium ? 'profile-header__premium' : 'profile-header__balance bg-rose-900 border border-[var(--ui-border)] text-[var(--ui-text)]'
             }`}>
               {!profile ? '…' : isPremium ? <><Sparkles size={16} /> Premium</> : <><BalanceLeaf size={16} /> {formatLeaves(profile.balance)}</>}
             </span>
@@ -179,6 +184,8 @@ export default function ProfileTab({ request }) {
         <ProfileTile
           title="Бонусы"
           caption={!bonuses.length ? 'Пока нет заданий' : completed === bonuses.length ? 'Всё выполнено' : `${completed} из ${bonuses.length} заданий`}
+          completed={completed}
+          total={bonuses.length}
           art={bonusArt}
           cover="bonuses"
           onClick={() => { setPageOrigin(null); setPage('bonuses'); }}
@@ -186,6 +193,8 @@ export default function ProfileTab({ request }) {
         <ProfileTile
           title="Портрет"
           caption={isGeneratingPortrait ? 'Формируется…' : state && PORTRAIT_CAPTIONS[state](profile)}
+          completed={profile?.passed_tests}
+          total={profile?.total_tests}
           art={portraitArt}
           cover="portrait-woman"
           onClick={() => { setPageOrigin(null); setPage('portrait'); }}
