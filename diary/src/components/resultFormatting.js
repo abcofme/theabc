@@ -239,44 +239,41 @@ function markReplyLabels(node) {
   }
 }
 
-// Вступление и «Зеркало» читаются целиком. Сохраняем исходные абзацы,
-// списки и цитаты внутри разделов, даже если у заголовков разная глубина.
+// Один блок на раздел. Вступление и «Зеркало» всегда открыты, а подзаголовки,
+// списки и цитаты остаются внутри того же блока без дополнительных карточек.
 export function remarkDiaryReply() {
   return tree => {
     const result = [];
-    let current = result;
+    let current;
     let section = '';
-    let lead = true;
+    let lead;
     for (const node of tree.children.flatMap(replyParagraphs)) {
-      if (node.type !== 'heading') {
-        markReplyLabels(node);
-        if (node.type === 'paragraph' && lead) {
-          addClass(node, 'reply-lead');
-          lead = false;
-        }
-        if (node.type === 'paragraph' && section === 'Что проверить после' && headingText(node).trim().endsWith('?')) {
-          addClass(node, 'reply-question');
-        }
-        current.push(node);
-        continue;
-      }
-      const title = headingText(node).trim().replace(/^\d+[.)]\s*/, '').replace(/:$/, '');
-      if (node.depth > 2 && !diaryHeadings.includes(title)) {
-        current.push(node);
-        continue;
-      }
-      section = title;
-      lead = /^зеркало$/iu.test(title);
-      if (!result.length || lead) {
-        current = result;
-        current.push(node);
-      } else {
-        current = [{ ...node, data: { hName: 'summary' } }];
+      const title = node.type === 'heading' ? headingText(node).trim().replace(/^\d+[.)]\s*/, '').replace(/:$/, '') : '';
+      if (!current || (title && (node.depth <= 2 || diaryHeadings.includes(title)))) {
+        section = title;
+        const mirror = /^зеркало$/iu.test(title);
+        const folded = result.length > 0 && !mirror;
+        lead = !title || mirror;
+        current = [];
+        const className = folded ? ['reply-block', 'reply-category', 'ui-disclosure'] : ['reply-block', 'reply-intro'];
         result.push({
-          type: 'blockquote', data: { hName: 'details', hProperties: { className: ['ui-disclosure', 'reply-category'] } },
+          type: 'blockquote', data: { hName: folded ? 'details' : 'section', hProperties: { className } },
           children: current,
         });
+        if (folded) {
+          current.push({ ...node, data: { hName: 'summary' } });
+          continue;
+        }
       }
+      markReplyLabels(node);
+      if (node.type === 'paragraph' && lead) {
+        addClass(node, 'reply-lead');
+        lead = false;
+      }
+      if (node.type === 'paragraph' && section === 'Что проверить после' && headingText(node).trim().endsWith('?')) {
+        addClass(node, 'reply-question');
+      }
+      current.push(node);
     }
     tree.children = result;
   };

@@ -165,6 +165,9 @@ const renderReply = content => renderToStaticMarkup(createElement(ReactMarkdown,
 
 test('Ответ дневника оставляет все абзацы зеркала и сворачивает категории без вложенных карточек', () => {
   const html = renderReply('## Зеркало\n\nПервая мысль.\n\nВторая мысль.\n\n## Мои предположения\n\n- **Вероятная:** нужна пауза.\n- **Вторая:** усталость.\n\n## Что можно дополнить\n\nПодробнее.\n\n## Могу предложить попробовать\n\n1. Шаг.\n\n## Что проверить после\n\nВопрос?');
+  assert.equal((html.match(/\breply-block\b/g) || []).length, 5);
+  assert.match(html, /^<section class="reply-block reply-intro">\s*<h2>Зеркало<\/h2>/);
+  assert.equal((html.match(/<\/(?:section|details)>\s*<details class="reply-block reply-category ui-disclosure">/g) || []).length, 4);
   assert.match(html, /Первая мысль[\s\S]*Вторая мысль[\s\S]*<details/);
   assert.equal((html.match(/<details /g) || []).length, 4);
   assert.match(html, /<summary>Мои предположения<\/summary>\s*<ul>\s*<li><strong class="reply-label">Вероятная:<\/strong> нужна пауза\./);
@@ -191,7 +194,7 @@ test('Длинный старый ответ читается по абзаца�
   const text = 'В начале встречи тебе хотелось спокойно поделиться своей идеей с коллегами. Когда разговор перешёл на другую тему, стало обидно и захотелось замолчать. При этом мысль о разговоре осталась с тобой до самого вечера. Тебе всё ещё хочется поделиться тем, что не получилось сказать.';
   const html = renderReply('Зеркало\n\n' + text);
   assert.ok((html.match(/<p[ >]/g) || []).length > 1);
-  assert.equal(html.replace(/<[^>]+>/g, '').replace(/\s+/g, ' '), 'Зеркало ' + text);
+  assert.equal(html.replace(/<[^>]+>/g, '').replace(/\s+/g, ' ').trim(), 'Зеркало ' + text);
   assert.match(renderReply('Зеркало\n\n~~~\nВероятная: ' + text + '\n~~~'), /<pre><code>Вероятная: /);
   assert.doesNotMatch(renderReply('Зеркало\n\n«' + text + '»'), /<\/p>\s*<p/);
 });
