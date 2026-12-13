@@ -90,8 +90,7 @@
 }
 [data-winter] .clay-navigation__item[aria-current="page"] .clay-navigation__icon,
 [data-winter] .winter-date .clay-icon:first-child,
-[data-winter] .dictation-button .clay-icon:first-child,
-[data-winter] .profile-stat__top .clay-icon {
+[data-winter] .dictation-button .clay-icon:first-child {
   filter: var(--clay-accent-filter);
 }
 
@@ -117,7 +116,7 @@
   border-color: var(--rim);
 }
 [data-winter] .clay-group > .clay-banner { background: transparent; }
-[data-winter] .ui-card:not(.portrait-list, .profile-stat), [data-winter] .calendar-grid {
+[data-winter] .ui-card:not(.portrait-list, .profile-tile), [data-winter] .calendar-grid {
   border: 1px solid var(--rim);
   border-radius: 25px;
   padding: clamp(14px, 5vw, 20px);
@@ -448,6 +447,7 @@
 [data-cover="energy"] { --figure: left bottom; }
 [data-cover="competence"] { --figure: 33.333% bottom; }
 [data-cover="friends"] { --figure: 66.667% bottom; }
+[data-cover="bonuses"] { --figure: right bottom; }
 [data-winter] :is(.bonus-section__emblem, .bonus-toast__icon) {
   background: url('../../assets/winter/covers.webp') right bottom / 400% 300% no-repeat;
   filter: drop-shadow(0 3px 2px var(--shadow));
@@ -484,7 +484,6 @@
   box-shadow: var(--clay-pressed);
 }
 [data-winter] .profile-header__premium { background: var(--button); color: var(--ui-on-action); }
-[data-winter] .profile-stat__top img { width: 24px; height: 24px; }
 
 @media (max-width: 374px) {
   [data-winter] .profile-header { padding: 14px; }

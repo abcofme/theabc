@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import ClayText from '../../components/ClayText';
 import { Check, ChevronDown, ChevronRight, ChevronUp, Leaf, Sparkles } from '../../components/ClayIcon';
 import { formatLeaves } from '../diary/utils';
@@ -75,8 +76,9 @@ function groupSteps(bonuses, categories) {
   return testGroups;
 }
 
-export default function BonusesSection({ bonuses, categories = [], expanded, onToggle, onGo }) {
-  if (!bonuses?.length) return null;
+export default function BonusesSection({ bonuses, categories = [], onGo }) {
+  const [expanded, setExpanded] = useState(true);
+  if (!bonuses?.length) return <p className="ui-card text-center">Пока нет заданий.</p>;
 
   const pending = bonuses.filter(bonus => !bonus.done);
   const done = bonuses.length - pending.length;
@@ -107,7 +109,7 @@ export default function BonusesSection({ bonuses, categories = [], expanded, onT
         {(expanded || pending.length > 0) && (
           <span className="ui-section-label"><ClayText text={expanded ? 'Задания' : 'Следующий шаг'} /></span>
         )}
-        <button type="button" className="bonus-section__toggle" aria-expanded={expanded} aria-controls="profile-bonus-steps" onClick={onToggle}>
+        <button type="button" className="bonus-section__toggle" aria-expanded={expanded} aria-controls="profile-bonus-steps" onClick={() => setExpanded(value => !value)}>
           {expanded ? 'Свернуть' : 'Все шаги'}
           {expanded ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
         </button>

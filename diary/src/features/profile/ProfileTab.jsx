@@ -3,16 +3,16 @@ import ClayText from '../../components/ClayText';
 import { useRef, useState } from 'react';
 import { User, Sparkles, BalanceLeaf, Bell, FileText, Shield, ChevronRight, Users, Leaf, Download, ArrowRight } from '../../components/ClayIcon';
 import Avatar from '../../components/Avatar';
-import ClayBanner from '../../components/ClayBanner';
 import Switch from '../../components/Switch';
 import Page from '../../components/Page';
 import { lazyScreen } from '../../components/lazyScreen';
 import InstallPage from '../install/InstallPage';
 import BonusesSection from '../bonuses/BonusesSection';
-import ProfileStats from './ProfileStats';
 import { ContactInformation } from '../legal/ServiceInformation';
 import headerVine from '../../assets/profile/header-vine-thick.webp';
-import portraitBanner from '../../assets/profile/portrait-woman-handmade.webp';
+import bonusArt from '../../assets/bonuses/report_competence.webp';
+import portraitArt from '../../assets/bonuses/portrait.webp';
+import friendsArt from '../../assets/bonuses/compatibility.webp';
 import logo from '../../assets/logo.webp';
 import { useProfile, portraitState } from '../../context/profile';
 import { useAppNav, useErrorHandler } from '../../navigation/appNav';
@@ -31,14 +31,30 @@ const PortraitPage = lazyScreen(() => import('./PortraitPage'));
 const SITE_URL = window.location.origin;
 const SITE_HOST = window.location.host;
 
-const PAGES = ['portrait', 'offer', 'contacts', 'admin', 'install', 'referral'];
+const PAGES = ['bonuses', 'portrait', 'offer', 'contacts', 'admin', 'install', 'referral'];
 
 const PORTRAIT_CAPTIONS = {
-  tests: (p) => `Пройдено ${p.passed_tests} из ${p.total_tests} тестов`,
-  ready: () => 'Все тесты пройдены — можно сформировать портрет',
-  outdated: () => 'Портрет можно обновить',
-  done: () => 'Интерпретация результатов тестов',
+  tests: (p) => `${p.passed_tests} из ${p.total_tests} тестов`,
+  ready: () => 'Можно создать',
+  outdated: () => 'Можно обновить',
+  done: () => 'Читать разбор',
 };
+
+function ProfileTile({ title, caption, art, cover, onClick, wide = false }) {
+  const { winter } = useTheme();
+  return (
+    <button type="button" className={`ui-card profile-tile${wide ? ' profile-tile--wide' : ''}`} onClick={onClick}>
+      {winter
+        ? <span className="profile-tile__art winter-figure" data-cover={cover} aria-hidden="true" />
+        : <img className="profile-tile__art" src={art} alt="" draggable="false" />}
+      <span className="min-w-0">
+        <ClayText className="profile-tile__title" text={title} />
+        {caption && <span className="profile-tile__caption">{caption}</span>}
+      </span>
+      <ChevronRight className="profile-tile__arrow" size={16} />
+    </button>
+  );
+}
 
 function MenuRow({ icon: Icon, label, hint, onClick, children }) {
   const Tag = onClick ? 'button' : 'div';
@@ -54,13 +70,12 @@ function MenuRow({ icon: Icon, label, hint, onClick, children }) {
   );
 }
 
-export default function ProfileTab({ request, active }) {
+export default function ProfileTab({ request }) {
   const { preference, toggleTheme, winter } = useTheme();
   const { profile, isPremium, refreshProfile, isGeneratingPortrait } = useProfile();
   const { navigate, openBilling } = useAppNav();
   const handleError = useErrorHandler();
   const [page, setPage] = useState(null);
-  const [showAllBonuses, setShowAllBonuses] = useState(false);
   const [isSavingReminder, setIsSavingReminder] = useState(false);
   const reminderRequest = useRef(false);
   const [pageOrigin, setPageOrigin] = useState(null);
@@ -71,19 +86,18 @@ export default function ProfileTab({ request, active }) {
     setHandledRequest(request.id);
     setPage(PAGES.includes(request.page) ? request.page : null);
     setPageOrigin(request.returnTo || null);
-    if (request.page === 'bonuses') setShowAllBonuses(true);
   }
 
   const tgUser = currentUser() || { first_name: 'Пользователь', username: '' };
   const state = portraitState(profile);
-  const lightThemeBonus = profile?.bonuses?.find(b => b.kind === 'light_theme' && !b.done);
+  const bonuses = profile?.bonuses ?? [];
+  const completed = bonuses.filter(b => b.done).length;
+  const lightThemeBonus = bonuses.find(b => b.kind === 'light_theme' && !b.done);
 
   const themeHint = [
     winter && 'Выбранная тема вернётся 15 января',
     lightThemeBonus && `За первое включение · +${formatLeaves(lightThemeBonus.amount)}`,
   ].filter(Boolean).join('. ');
-
-  const openPortrait = () => { setPageOrigin(null); setPage('portrait'); };
 
   const toggleReminders = async () => {
     if (reminderRequest.current) return;
@@ -161,31 +175,32 @@ export default function ProfileTab({ request, active }) {
         </div>
       </div>
 
-      <BonusesSection
-        bonuses={profile?.bonuses}
-        categories={profile?.categories}
-        expanded={showAllBonuses}
-        onToggle={() => setShowAllBonuses(value => !value)}
-        onGo={goFromBonuses}
-      />
-
-      <ProfileStats active={active} />
+      <section className="profile-tiles" aria-label="Разделы профиля">
+        <ProfileTile
+          title="Бонусы"
+          caption={!bonuses.length ? 'Пока нет заданий' : completed === bonuses.length ? 'Всё выполнено' : `${completed} из ${bonuses.length} заданий`}
+          art={bonusArt}
+          cover="bonuses"
+          onClick={() => { setPageOrigin(null); setPage('bonuses'); }}
+        />
+        <ProfileTile
+          title="Портрет"
+          caption={isGeneratingPortrait ? 'Формируется…' : state && PORTRAIT_CAPTIONS[state](profile)}
+          art={portraitArt}
+          cover="portrait-woman"
+          onClick={() => { setPageOrigin(null); setPage('portrait'); }}
+        />
+        <ProfileTile
+          wide
+          title="Друзья и совместимость"
+          art={friendsArt}
+          cover="friends"
+          onClick={() => navigate({ tab: 'reports', section: 'compatibility' })}
+        />
+      </section>
 
       <div className="flex flex-col gap-6">
-        <div>
-          <ClayBanner
-            id="profile-portrait"
-            kind="profile"
-            title="Мой портрет личности"
-            description={isGeneratingPortrait ? 'Портрет формируется…' : state ? PORTRAIT_CAPTIONS[state](profile) : ''}
-            image={portraitBanner}
-            onClick={openPortrait}
-          />
-
-        </div>
-
         <div className="ui-card py-1! divide-y divide-[var(--ui-text)]/10">
-          <MenuRow icon={Users} label="Друзья и совместимость" onClick={() => navigate({ tab: 'reports', section: 'compatibility' })} />
           <MenuRow
             icon={isPremium ? Sparkles : BalanceLeaf}
             label={isPremium ? 'Подписка' : 'Подписка и баланс'}
@@ -227,6 +242,11 @@ export default function ProfileTab({ request, active }) {
         </p>
       </div>
 
+      {page === 'bonuses' && (
+        <Page title="Бонусы" onBack={closePage}>
+          <BonusesSection bonuses={bonuses} categories={profile.categories} onGo={goFromBonuses} />
+        </Page>
+      )}
       {page === 'portrait' && <PortraitPage onBack={closePage} />}
       {page === 'offer' && <OfferPage onBack={closePage} />}
       {page === 'contacts' && <Page title="Контакты и реквизиты" onBack={closePage}><div className="ui-card"><ContactInformation /></div></Page>}
