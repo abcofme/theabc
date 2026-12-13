@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 
 // Разбор Markdown (react-markdown с плагинами) — самая тяжелая часть сборки, поэтому он в отдельном файле.
 // Грузим его сразу при запуске, параллельно с запросами к API: к приходу записей он обычно уже готов.
-// Пока его нет, показываем текст как есть
+// Пока он загружается, не разворачиваем весь ответ дневника даже на один кадр.
 let Markdown = null;
 let loading = null;
 
@@ -19,11 +19,13 @@ export default function ResultContent(props) {
   const [Loaded, setLoaded] = useState(() => Markdown);
 
   useEffect(() => {
-    if (Loaded) return;
+    if (Loaded !== null) return;
     let isActive = true;
-    loadMarkdown().then(() => { if (isActive && Markdown) setLoaded(() => Markdown); });
+    loadMarkdown().then(() => { if (isActive) setLoaded(() => Markdown ?? false); });
     return () => { isActive = false; };
   }, [Loaded]);
 
-  return Loaded ? <Loaded {...props} /> : <div className="whitespace-pre-line">{props.content}</div>;
+  if (Loaded) return <Loaded {...props} />;
+  if (props.foldReply && Loaded === null) return <p role="status" className="ui-muted">Загружаем ответ…</p>;
+  return <div className="whitespace-pre-line">{props.content}</div>;
 }

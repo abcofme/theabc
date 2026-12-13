@@ -163,16 +163,28 @@ const renderReply = content => renderToStaticMarkup(createElement(ReactMarkdown,
   remarkPlugins: [remarkGfm, remarkDiaryReply],
 }, formatResultText(content, [], { reply: true })));
 
-test('Ответ дневника оставляет все абзацы зеркала и сворачивает категории без вложенных карточек', () => {
+test('Виден только первый абзац «Зеркала», продолжение и четыре категории свёрнуты отдельно', () => {
   const html = renderReply('## Зеркало\n\nПервая мысль.\n\nВторая мысль.\n\n## Мои предположения\n\n- **Вероятная:** нужна пауза.\n- **Вторая:** усталость.\n\n## Что можно дополнить\n\nПодробнее.\n\n## Могу предложить попробовать\n\n1. Шаг.\n\n## Что проверить после\n\nВопрос?');
-  assert.equal((html.match(/\breply-block\b/g) || []).length, 5);
-  assert.match(html, /^<section class="reply-block reply-intro">\s*<h2>Зеркало<\/h2>/);
-  assert.equal((html.match(/<\/(?:section|details)>\s*<details class="reply-block reply-category ui-disclosure">/g) || []).length, 4);
-  assert.match(html, /Первая мысль[\s\S]*Вторая мысль[\s\S]*<details/);
-  assert.equal((html.match(/<details /g) || []).length, 4);
+  assert.match(html, /^<section class="reply-block reply-intro">\s*<p class="reply-lead">Первая мысль\.<\/p>\s*<\/section>/);
+  assert.match(html, /<summary>Зеркало<\/summary>\s*<p>Вторая мысль\.<\/p>\s*<\/details>/);
+  assert.equal((html.match(/Первая мысль/g) || []).length, 1);
+  assert.equal((html.match(/<\/(?:section|details)>\s*<details class="reply-block reply-category ui-disclosure">/g) || []).length, 5);
+  assert.equal((html.match(/<details /g) || []).length, 5);
   assert.match(html, /<summary>Мои предположения<\/summary>\s*<ul>\s*<li><strong class="reply-label">Вероятная:<\/strong> нужна пауза\./);
   assert.match(html, /<summary>Что проверить после<\/summary>\s*<p class="reply-question">Вопрос\?<\/p>/);
   assert.doesNotMatch(html, /result-(detail|points|section|steps)|<aside|<details[^>]*open/);
+});
+
+test('Выделенный абзац виден целиком, без пустой свёртки, если уточнений нет', () => {
+  const html = renderReply('## Зеркало\n\n**Нагрузка растёт. Сил остаётся меньше.**\n\n## Мои предположения\n\nНужна пауза.');
+  assert.match(html, /<p class="reply-lead"><strong>Нагрузка растёт\. Сил остаётся меньше\.<\/strong><\/p>\s*<\/section>/);
+  assert.deepEqual(html.match(/<summary>.*?<\/summary>/g), ['<summary>Мои предположения</summary>']);
+  assert.doesNotMatch(renderReply('Зеркало: Одна мысль.'), /details/);
+});
+
+test('Все уточнения, подзаголовки и списки остаются в одном свёрнутом «Зеркале»', () => {
+  const html = renderReply('**Зеркало**\n\n**Суть.**\n\nУточнение.\n\n### Пример\n\n- Пункт.\n\nЕщё одна мысль.');
+  assert.match(html, /<\/section>\s*<details [^>]+>\s*<summary>Зеркало<\/summary>\s*<p>Уточнение\.<\/p>\s*<h3>Пример<\/h3>\s*<ul>\s*<li>Пункт\.<\/li>\s*<\/ul>\s*<p>Ещё одна мысль\.<\/p>\s*<\/details>$/);
 });
 
 test('В ответе выделяются главная мысль, подписи и вопрос, сохраняется разметка цитат и действий', () => {
@@ -183,7 +195,7 @@ test('В ответе выделяются главная мысль, подпи
     '## Что проверить после', '*Как прошёл разговор?*', 'Можно дополнить запись.',
   ].join('\n\n'));
   assert.match(html, /<p class="reply-lead">Тебе важно <strong>договорить<\/strong>\.<\/p>/);
-  assert.match(html, /<blockquote>\s*<p>Наблюдение: <em>стало тише<\/em>\.<\/p>/);
+  assert.match(html, /<summary>Зеркало<\/summary>\s*<blockquote>\s*<p>Наблюдение: <em>стало тише<\/em>\.<\/p>/);
   assert.match(html, /<strong class="reply-label">Вероятная:<\/strong> нужна <strong>пауза<\/strong>/);
   assert.match(html, /<strong class="reply-label">Средняя<\/strong>: важен <a href="https:\/\/example.com">ответ<\/a>/);
   assert.match(html, /<ol>\s*<li><strong>Остановиться<\/strong>\.<\/li>\s*<li>Спросить\.<\/li>/);
@@ -194,14 +206,17 @@ test('Длинный старый ответ читается по абзаца�
   const text = 'В начале встречи тебе хотелось спокойно поделиться своей идеей с коллегами. Когда разговор перешёл на другую тему, стало обидно и захотелось замолчать. При этом мысль о разговоре осталась с тобой до самого вечера. Тебе всё ещё хочется поделиться тем, что не получилось сказать.';
   const html = renderReply('Зеркало\n\n' + text);
   assert.ok((html.match(/<p[ >]/g) || []).length > 1);
-  assert.equal(html.replace(/<[^>]+>/g, '').replace(/\s+/g, ' ').trim(), 'Зеркало ' + text);
+  assert.match(html, /<summary>Зеркало<\/summary>/);
+  assert.equal(html.replace('<summary>Зеркало</summary>', '').replace(/<[^>]+>/g, '').replace(/\s+/g, ' ').trim(), text);
   assert.match(renderReply('Зеркало\n\n~~~\nВероятная: ' + text + '\n~~~'), /<pre><code>Вероятная: /);
   assert.doesNotMatch(renderReply('Зеркало\n\n«' + text + '»'), /<\/p>\s*<p/);
 });
 
 test('Старые ответы распознаются, подзаголовки остаются внутри категорий, простой текст открыт', () => {
   const html = renderReply('Вступление.\n\nЗеркало\n\nМысль.\n\n**Мои предположения**\n\n### Вариант\n\n**Вероятная:**\n\nОтвет.');
-  assert.equal((html.match(/<details /g) || []).length, 1);
+  assert.equal((html.match(/<details /g) || []).length, 2);
+  assert.match(html, /<p class="reply-lead">Мысль\.<\/p>\s*<\/section>/);
+  assert.match(html, /<summary>Зеркало<\/summary>\s*<p>Вступление\.<\/p>/);
   assert.match(html, /<summary>Мои предположения<\/summary>\s*<h3>Вариант<\/h3>/);
   assert.match(renderReply('### Зеркало\n\nМысль.\n\n### Мои предположения\n\nОтвет.'), /<summary>Мои предположения<\/summary>/);
   assert.doesNotMatch(renderReply('Вопрос?\n\nЕщё один абзац.'), /details/);

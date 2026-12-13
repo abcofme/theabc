@@ -239,42 +239,55 @@ function markReplyLabels(node) {
   }
 }
 
-// Один блок на раздел. Вступление и «Зеркало» всегда открыты, а подзаголовки,
-// списки и цитаты остаются внутри того же блока без дополнительных карточек.
+function replyBlock(body, heading) {
+  const className = heading ? ['reply-block', 'reply-category', 'ui-disclosure'] : ['reply-block', 'reply-intro'];
+  return {
+    type: 'blockquote',
+    data: { hName: heading ? 'details' : 'section', hProperties: { className } },
+    children: heading ? [{ ...heading, data: { hName: 'summary' } }, ...body] : body,
+  };
+}
+
+// Показываем первый абзац «Зеркала» один раз. Остальной текст, включая цитаты
+// и подзаголовки, раскрывается в том же ряду категорий, что и предположения.
 export function remarkDiaryReply() {
   return tree => {
-    const result = [];
-    let current;
-    let section = '';
-    let lead;
+    let intro = [];
+    const categories = [];
+    let section = { body: intro };
     for (const node of tree.children.flatMap(replyParagraphs)) {
-      const title = node.type === 'heading' ? headingText(node).trim().replace(/^\d+[.)]\s*/, '').replace(/:$/, '') : '';
-      if (!current || (title && (node.depth <= 2 || diaryHeadings.includes(title)))) {
-        section = title;
+      if (node.type === 'heading') {
+        const title = headingText(node).trim().replace(/^\d+[.)]\s*/, '').replace(/:$/, '');
         const mirror = /^зеркало$/iu.test(title);
-        const folded = result.length > 0 && !mirror;
-        lead = !title || mirror;
-        current = [];
-        const className = folded ? ['reply-block', 'reply-category', 'ui-disclosure'] : ['reply-block', 'reply-intro'];
-        result.push({
-          type: 'blockquote', data: { hName: folded ? 'details' : 'section', hProperties: { className } },
-          children: current,
-        });
-        if (folded) {
-          current.push({ ...node, data: { hName: 'summary' } });
+        if (title && (node.depth <= 2 || mirror || diaryHeadings.includes(title))) {
+          section = { title, mirror, heading: node, body: [] };
+          categories.push(section);
           continue;
         }
       }
       markReplyLabels(node);
-      if (node.type === 'paragraph' && lead) {
-        addClass(node, 'reply-lead');
-        lead = false;
-      }
-      if (node.type === 'paragraph' && section === 'Что проверить после' && headingText(node).trim().endsWith('?')) {
+      if (node.type === 'paragraph' && section.title === 'Что проверить после' && headingText(node).trim().endsWith('?')) {
         addClass(node, 'reply-question');
       }
-      current.push(node);
+      section.body.push(node);
     }
-    tree.children = result;
+
+    const mirror = categories.find(item => item.mirror);
+    const leadIndex = mirror ? mirror.body.findIndex(node => node.type === 'paragraph') : -1;
+    if (leadIndex >= 0) {
+      const [lead] = mirror.body.splice(leadIndex, 1);
+      // В старых ответах перед «Зеркалом» иногда есть вводный текст.
+      mirror.body.unshift(...intro);
+      intro = [lead];
+    }
+
+    const lead = intro.find(node => node.type === 'paragraph');
+    if (lead) addClass(lead, 'reply-lead');
+    const blocks = intro.length ? [replyBlock(intro)] : [];
+    for (const { heading, body } of categories) {
+      if (!body.length) continue;
+      blocks.push(blocks.length ? replyBlock(body, heading) : replyBlock([heading, ...body]));
+    }
+    tree.children = blocks;
   };
 }
