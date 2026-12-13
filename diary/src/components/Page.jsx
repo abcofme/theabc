@@ -3,8 +3,9 @@ import { useBackHandler } from '../navigation/backStack';
 import ClayText from './ClayText';
 
 // Возврат со страницы — через BackButton Telegram, обработчик находится в общем стеке.
-export default function Page({ title, onBack, children }) {
+export default function Page({ title, onBack, children, inline = false }) {
   useBackHandler(true, onBack);
+  if (inline) return children;
 
   return createPortal(
     <div className="app-overlay fixed inset-0 z-[60] bg-rose-950 flex flex-col" role="dialog" aria-modal="true" aria-label={title}>

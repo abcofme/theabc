@@ -4,6 +4,8 @@ import ClayText from './ClayText';
 import { ArrowLeft } from './ClayIcon';
 import logo from '../assets/logo.webp';
 import { useBackStack } from '../navigation/backStack';
+import { useTheme } from '../context/theme';
+import { syncTelegramTheme } from '../utils/theme';
 import { isTelegram } from '../utils/platform';
 
 const WebApp = window.Telegram.WebApp;
@@ -11,9 +13,24 @@ const events = ['safeAreaChanged', 'contentSafeAreaChanged', 'fullscreenChanged'
 
 // Шапка находится между нативными кнопками Telegram, а экраны начинаются под ней.
 // В браузере кнопок Telegram нет: шапка своя, с кнопкой «Назад», пока открыт экран поверх вкладок
-export default function TelegramChrome() {
-  if (!isTelegram) return <BrowserChrome />;
-  return <TelegramHeader />;
+export default function TelegramChrome({ winterId }) {
+  const { theme } = useTheme();
+  useLayoutEffect(() => {
+    if (!winterId) return;
+    const shell = document.querySelector('.app-shell');
+    const colors = getComputedStyle(shell);
+    const background = colors.getPropertyValue('--winter-top').trim();
+    const bar = colors.getPropertyValue('--winter-nav').trim();
+    const root = document.getElementById('root');
+    root.style.background = background;
+    syncTelegramTheme(WebApp, theme, { background, bar });
+    return () => {
+      root.style.removeProperty('background');
+      syncTelegramTheme(WebApp, theme);
+    };
+  }, [winterId, theme]);
+  if (!isTelegram) return winterId ? null : <BrowserChrome />;
+  return <TelegramHeader hideBrand={!!winterId} />;
 }
 
 function Brand() {
@@ -46,7 +63,7 @@ function BrowserChrome() {
   );
 }
 
-function TelegramHeader() {
+function TelegramHeader({ hideBrand }) {
   useLayoutEffect(() => {
     const root = document.documentElement;
     const sync = () => {
@@ -70,5 +87,5 @@ function TelegramHeader() {
     };
   }, []);
 
-  return createPortal(<Brand />, document.body);
+  return hideBrand ? null : createPortal(<Brand />, document.body);
 }

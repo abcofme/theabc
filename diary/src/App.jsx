@@ -10,13 +10,15 @@ import { lazyScreen } from './components/lazyScreen';
 import TelegramChrome from './components/TelegramChrome';
 import DepthMotion from './components/DepthMotion';
 import { useProfile } from './context/profile';
-import { useTheme } from './context/theme';
+import { ThemeContext, useTheme } from './context/theme';
 import LoginScreen from './features/auth/LoginScreen';
 import InstallOffer from './features/install/InstallOffer';
 import BonusToast from './features/bonuses/BonusToast';
 import { markInstallOffered, shouldOfferInstall } from './features/install/offerTiming';
 import { overviewPath } from './features/diary/useDiary';
 import { dayKey } from './features/diary/utils';
+import useLocalDay from './features/diary/useLocalDay';
+import { winterForDay } from './features/diary/winter';
 import { api, prefetch } from './utils/api';
 import { clearLegacySession, clearSession, getSession, isMobile, isStandalone, isTelegram, legacySessionToken, onSessionChange, onSessionChangeInAnotherTab, saveSession } from './utils/platform';
 import diaryIcon from './assets/navigation/diary-clay.webp';
@@ -88,7 +90,6 @@ export default function App() {
   return (
     <ProfileProvider key={browserAuth.session?.user.id ?? 'telegram'}>
       <BackStackProvider>
-        <TelegramChrome />
         <DepthMotion />
         <Shell />
       </BackStackProvider>
@@ -257,7 +258,11 @@ function useKeyboardOpen() {
 
 function Shell() {
   const { profile, profileError, refreshProfile } = useProfile();
-  const { theme } = useTheme();
+  const appearance = useTheme();
+  const { theme } = appearance;
+  const today = useLocalDay();
+  const winter = winterForDay(today);
+  const [isMonthOpen, setIsMonthOpen] = useState(false);
   const [request, setRequest] = useState(readDeepLink);
   const [activeTab, setActiveTab] = useState(request.tab);
   // Вкладка загружается при открытии и остаётся смонтированной, чтобы сохранить её состояние.
@@ -268,7 +273,13 @@ function Shell() {
   useEffect(() => { if (shouldOfferInstall()) markInstallOffered(); }, []);
   const depth = useBackDepth();
   const isKeyboardOpen = useKeyboardOpen();
-  const isNavHidden = depth > 0 || isKeyboardOpen;
+  // В праздники календарь остаётся частью вкладки дневника, со своим шагом «Назад».
+  const winterMonth = !!winter && isMonthOpen;
+  const hasOverlay = depth > (winterMonth ? 1 : 0);
+  const isNavHidden = hasOverlay || isKeyboardOpen;
+  const seasonal = activeTab === 'diary' && profile ? winter : null;
+  const visibleWinter = hasOverlay ? null : seasonal;
+  const diaryAppearance = visibleWinter ? { ...appearance, theme: visibleWinter.theme } : appearance;
 
   // Дневник — первый экран: его записи запрашиваем вместе с профилем, а не когда профиль загрузится
   const [startsWithDiary] = useState(request.tab === 'diary');
@@ -303,19 +314,21 @@ function Shell() {
   const scrollTops = useRef({});
 
   const selectTab = useCallback((tab) => {
+    setIsMonthOpen(false);
     const main = mainRef.current;
     if (tab === activeTab) {
       main?.scrollTo({ top: 0, behavior: 'smooth' });
       return;
     }
-    if (main) scrollTops.current[activeTab] = main.scrollTop;
+    if (main) scrollTops.current[activeTab] = isMonthOpen ? 0 : main.scrollTop;
     setActiveTab(tab);
     setMountedTabs(tabs => (tabs.includes(tab) ? tabs : [...tabs, tab]));
-  }, [activeTab]);
+  }, [activeTab, isMonthOpen]);
 
   useLayoutEffect(() => {
+    if (winterMonth) scrollTops.current.diary = 0;
     if (mainRef.current) mainRef.current.scrollTop = scrollTops.current[activeTab] || 0;
-  }, [activeTab]);
+  }, [activeTab, winterMonth]);
 
   const navigate = useCallback((target) => {
     selectTab(target.tab);
@@ -328,13 +341,18 @@ function Shell() {
 
   return (
     <AppNavContext.Provider value={nav}>
-      <div className="app-shell flex flex-col h-full font-sans bg-rose-950 relative">
+      <TelegramChrome winterId={visibleWinter?.id} />
+      <div data-winter={seasonal?.id} className="app-shell flex flex-col h-full font-sans bg-rose-950 relative">
         <main ref={mainRef} className={`app-main ${isNavHidden ? '' : 'app-main--with-nav'}`}>
           {!profile ? <ScreenState loading={!profileError} error={!!profileError} title={profileError ? 'Не удалось загрузить приложение' : 'Загружаем твои данные…'} onRetry={profileError ? refreshProfile : undefined} /> : <>
           {TABS.filter(tab => mountedTabs.includes(tab.id)).map(({ id, Screen }) => (
             <div key={id} className="flex-1 flex-col" style={{ display: activeTab === id ? 'flex' : 'none' }}>
               <Suspense fallback={<ScreenState loading />}>
-                <Screen request={requestFor(id)} active={activeTab === id} />
+                {id === 'diary' ? (
+                  <ThemeContext.Provider value={diaryAppearance}>
+                    <Screen today={today} winter={winter} isMonthOpen={isMonthOpen} setIsMonthOpen={setIsMonthOpen} />
+                  </ThemeContext.Provider>
+                ) : <Screen request={requestFor(id)} active={activeTab === id} />}
               </Suspense>
             </div>
           ))}
@@ -343,25 +361,27 @@ function Shell() {
 
         {!isNavHidden && (
           <nav aria-label="Главное меню" className="clay-navigation fixed bottom-0 left-0 w-full bg-rose-900 border-t border-[var(--ui-text)]/10 p-2 pb-safe z-50">
-            <div className="flex max-w-2xl mx-auto gap-1">
-            {TABS.map(tab => {
-              const isActive = activeTab === tab.id;
-              return (
-                <button
-                  key={tab.id}
-                  type="button"
-                  aria-current={isActive ? 'page' : undefined}
-                  onClick={() => selectTab(tab.id)}
-                  className={`clay-navigation__item flex-1 flex flex-col items-center justify-center py-2 transition-all duration-300 ${
-                    isActive ? 'text-[var(--ui-text)]' : 'text-[var(--ui-muted)] hover:text-[var(--ui-secondary)]'
-                  }`}
-                >
-                  <img src={tab.icon} className="clay-navigation__icon" width="32" height="32" alt="" draggable="false" />
-                  <ClayText className={`text-xs mt-1 ${isActive ? '' : 'opacity-75'}`} text={tab.label} />
-                </button>
-              );
-            })}
-            </div>
+            <ThemeContext.Provider value={diaryAppearance}>
+              <div className="flex max-w-2xl mx-auto gap-1">
+                {TABS.map(tab => {
+                  const isActive = activeTab === tab.id;
+                  return (
+                    <button
+                      key={tab.id}
+                      type="button"
+                      aria-current={isActive ? 'page' : undefined}
+                      onClick={() => selectTab(tab.id)}
+                      className={`clay-navigation__item flex-1 flex flex-col items-center justify-center py-2 transition-all duration-300 ${
+                        isActive ? 'text-[var(--ui-text)]' : 'text-[var(--ui-muted)] hover:text-[var(--ui-secondary)]'
+                      }`}
+                    >
+                      <img src={tab.icon} className="clay-navigation__icon" width="32" height="32" alt="" draggable="false" />
+                      <ClayText className={`text-xs mt-1 ${isActive ? '' : 'opacity-75'}`} text={tab.label} />
+                    </button>
+                  );
+                })}
+              </div>
+            </ThemeContext.Provider>
           </nav>
         )}
 

@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useRef } from 'react';
+import { createContext, useContext, useEffect, useLayoutEffect, useRef } from 'react';
 
 export const BackStackContext = createContext({ push: () => () => {}, depth: 0, back: () => {} });
 
@@ -13,7 +13,8 @@ export function useBackHandler(active, onBack) {
   useEffect(() => {
     onBackRef.current = onBack;
   });
-  useEffect(() => {
+  // Шапка и нижнее меню зависят от глубины стека. Переключаем их до отрисовки страницы.
+  useLayoutEffect(() => {
     if (!active) return;
     return push({ onBack: onBackRef });
   }, [active, push]);

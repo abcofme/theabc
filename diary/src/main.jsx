@@ -5,6 +5,7 @@ import App from './App.jsx'
 import ErrorBoundary from './ErrorBoundary.jsx'
 import ThemeProvider from './context/ThemeProvider.jsx'
 import './theme.css'
+import './features/diary/winter.css'
 import { isTelegram } from './utils/platform'
 import { discardLegacyTestProgress } from './features/tests/testProgress'
 

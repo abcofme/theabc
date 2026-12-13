@@ -8,7 +8,7 @@ import { currentUser } from '../../utils/platform';
 
 const WebApp = window.Telegram.WebApp;
 
-export default function EntryForm({ initial, draftKey, submitLabel = 'Сохранить', onSubmit, onCancel }) {
+export default function EntryForm({ initial, draftKey, rows = 6, submitLabel = 'Сохранить', onSubmit, onCancel }) {
   const owner = currentUser()?.id || 'current';
   const [text, setText] = useState(() => readDraft(owner, draftKey, initial));
   const [exampleIndex] = useState(readExampleIndex);
@@ -41,7 +41,7 @@ export default function EntryForm({ initial, draftKey, submitLabel = 'Сохра
     const field = fieldRef.current;
     field.style.height = 'auto';
     if (text && field.scrollHeight) field.style.height = `${Math.min(field.scrollHeight + 2, 360)}px`;
-  }, [text]);
+  }, [text, rows]);
 
   const handleSubmit = async () => {
     if (submittingRef.current || !canSubmit) return;
@@ -69,7 +69,7 @@ export default function EntryForm({ initial, draftKey, submitLabel = 'Сохра
             id={fieldId}
             name="text"
             ref={fieldRef}
-            rows={6}
+            rows={rows}
             value={text}
             required
             disabled={isSubmitting}
