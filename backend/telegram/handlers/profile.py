@@ -1,13 +1,17 @@
 from aiogram.fsm.context import FSMContext
 from aiogram.types import CallbackQuery
+from aiogram.utils.i18n import gettext
 
+from backend.database.models import User
+from backend.database.patterns.dao import DataAccessObject
 from backend.telegram.bot import dp
 from backend.telegram.callback_data.profile import Profile
-from backend.telegram.keyboards.tests import *
+from backend.telegram.keyboards.tests import category_tests_kb
 from backend.telegram.utils.message import (
-    edit_scheduled_message, schedule_previous_message, delete_pending_messages
+    delete_pending_messages,
+    edit_scheduled_message,
+    schedule_previous_message,
 )
-
 
 # @dp.callback_query(Profile.filter())
 # async def Profile_callback(

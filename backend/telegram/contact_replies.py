@@ -8,7 +8,6 @@ from aiogram.types import (
     CallbackQuery,
     ForceReply,
     InlineKeyboardButton,
-    InlineKeyboardMarkup,
     Message,
     ReplyParameters,
     Update,

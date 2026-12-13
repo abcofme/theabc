@@ -1,4 +1,3 @@
-import json
 import os
 import unittest
 from types import SimpleNamespace
@@ -137,7 +136,7 @@ class UpstreamTests(unittest.IsolatedAsyncioTestCase):
                                  (httpx.Response(200, json={'data': 'x' * (codex.MAX_RESPONSE + 1)}), 502),
                                  (httpx.Response(403, json={'secret': self.token}), 503)]:
             with self.assertRaises(HTTPException) as error:
-                await self.call(lambda _: response)
+                await self.call(lambda _, response=response: response)
             self.assertEqual(error.exception.status_code, status)
             self.assertNotIn(self.token, error.exception.detail)
         with self.assertRaises(HTTPException) as error:

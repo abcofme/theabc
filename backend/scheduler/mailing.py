@@ -2,72 +2,84 @@ import asyncio
 from datetime import datetime
 
 from apscheduler.triggers.interval import IntervalTrigger
-from sqlalchemy.ext.asyncio import AsyncSession
+from loguru import logger
+from sqlalchemy import select
 
-from backend.database import engine
+from backend.database import async_session
 from backend.database.models import Mailing, User
-from backend.database.patterns.dao import DataAccessObject
-from backend.database.patterns.mailings import MailingDAO
 from backend.scheduler import scheduler
 from backend.telegram.bot import bot
 
 BATCH_SIZE = 50
 
 
-@scheduler.scheduled_job(IntervalTrigger(minutes=1))
+@scheduler.scheduled_job(IntervalTrigger(minutes=1), max_instances=1, coalesce=True)
 async def mailings():
-    async with AsyncSession(engine, expire_on_commit=False) as session:
-        dao = DataAccessObject(session)
-
-        mailings: list[Mailing] = await MailingDAO(dao).get_mailings(was_notified=False)  # NOQA
-        if mailings:
-            users = await dao.get_all(User)
-
-            for mailing in mailings:
-                await dao.update_object(Mailing, mailing.id, dict(was_notified=True))
-
-                for index in range(0, len(users), BATCH_SIZE):
-                    batch_users_to_mail = users[index:index + BATCH_SIZE]
-                    results = await asyncio.gather(
-                        *[
-                            send(mailing, user) for user in batch_users_to_mail
-                        ],
-                        # return_exceptions=True
-                    )
-                    # _mailing = await dao.get_object(Mailing, mailing.id)
-                    # if _mailing.was_stopped:
-                    #     return
-
-                await dao.update_object(Mailing, mailing.id, dict(completed_at=datetime.now(), sent=results))
-                await bot.send_message(
-                    chat_id=mailing.user_id,
-                    text="<b>Рассылка завершена</b>"
-                )
+    async with async_session() as session:
+        due = (await session.scalars(
+            select(Mailing.id).where(
+                Mailing.was_notified.is_(False), Mailing.was_stopped.is_not(True),
+                Mailing.was_deleted.is_not(True), Mailing.scheduled_at <= datetime.now(),
+            ).order_by(Mailing.scheduled_at, Mailing.id)
+        )).all()
+        for mailing_id in due:
+            await deliver_mailing(session, mailing_id)
 
 
-async def send(mailing: Mailing, user: User):
-    results = await asyncio.gather(
-        *[
-            bot.copy_message(
-                chat_id=user.id,
-                from_chat_id=mailing.chat_id,
-                message_id=message_id
+async def deliver_mailing(session, mailing_id):
+    users = (await session.scalars(
+        select(User.id).where(User.id > 0, User.banned.is_not(True)).order_by(User.id)
+    )).all()
+    for start in range(0, len(users), BATCH_SIZE):
+        mailing = await session.get(Mailing, mailing_id, populate_existing=True, with_for_update=True)
+        if not mailing or mailing.was_notified or mailing.was_stopped or mailing.was_deleted:
+            await session.commit()
+            return
+
+        # Preserve the old [message IDs, user ID] format. Reserve before contacting Telegram:
+        # null means delivery is uncertain after interruption, [] means a failed recipient.
+        receipts = {user_id: messages for messages, user_id in mailing.sent or []}
+        batch = [uid for uid in users[start:start + BATCH_SIZE] if uid not in receipts]
+        if not batch:
+            continue
+        receipts.update(dict.fromkeys(batch))
+        mailing.sent = [[messages, uid] for uid, messages in receipts.items()]
+        await session.commit()
+
+        results = await asyncio.gather(*(send(mailing, uid) for uid in batch), return_exceptions=True)
+        for uid, result in zip(batch, results, strict=True):
+            receipts[uid] = [] if isinstance(result, BaseException) else result
+        mailing.sent = [[messages, uid] for uid, messages in receipts.items()]
+        await session.commit()
+
+    mailing = await session.get(Mailing, mailing_id, populate_existing=True, with_for_update=True)
+    if not mailing or mailing.was_notified or mailing.was_stopped or mailing.was_deleted:
+        await session.commit()
+        return
+    mailing.completed_at = datetime.now()
+    mailing.was_notified = True
+    await session.commit()
+    if mailing.user_id:
+        sent = sum(bool(messages) for messages, _ in mailing.sent or [])
+        try:
+            await bot.send_message(
+                chat_id=mailing.user_id,
+                text=f"<b>Рассылка завершена</b>\nПодтверждено доставок {sent} из {len(mailing.sent or [])}.",
             )
-            for message_id in mailing.message_ids
-        ],
-        return_exceptions=True
-    )
-    messages, exceptions = [], []
-    for result in results:
-        (messages, exceptions)[isinstance(result, Exception)].append(result)
-    if not exceptions:
-        return [message.message_id for message in messages], user.id
-    await asyncio.gather(
-        *[
-            bot.delete_message(
-                chat_id=user.id,
-                message_id=message.message_id,
-            ) for message in messages
-        ]
-    )
-    raise ExceptionGroup(f'Error during sending Mailing {mailing.id}', exceptions)
+        except Exception as error:
+            logger.warning("Mailing status notification failed: {}", type(error).__name__)
+
+
+async def send(mailing: Mailing, user_id: int):
+    results = await asyncio.gather(*(
+        bot.copy_message(chat_id=user_id, from_chat_id=mailing.chat_id, message_id=message_id)
+        for message_id in mailing.message_ids
+    ), return_exceptions=True)
+    messages = [message.message_id for message in results if not isinstance(message, BaseException)]
+    if len(messages) == len(results):
+        return messages
+    # Roll back a partial multi-message delivery, without interrupting other recipients.
+    await asyncio.gather(*(
+        bot.delete_message(chat_id=user_id, message_id=message_id) for message_id in messages
+    ), return_exceptions=True)
+    return []

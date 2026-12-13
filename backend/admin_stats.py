@@ -123,7 +123,7 @@ async def collect_stats(session, start, end, unique):
         "reports_generated": reports,
         "reports_by_type": [
             {"type": kind, "name": name, "count": value}
-            for (kind, name), value in zip(REPORT_TYPES.items(), report_counts)
+            for (kind, name), value in zip(REPORT_TYPES.items(), report_counts, strict=True)
             if kind != "other" or value
         ],
         "portraits_generated": portraits,

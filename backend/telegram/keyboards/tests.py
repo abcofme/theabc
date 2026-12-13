@@ -4,7 +4,9 @@ from aiogram.utils.keyboard import InlineKeyboardBuilder
 
 from backend.database.models import Category, User, Payment, Question, Answer
 from backend.database.patterns.dao import DataAccessObject
-from backend.telegram.callback_data.tests import *
+from backend.telegram.callback_data.tests import (
+    AnswerChoose, BackQuestion, CategoryChoose, FreeTests, FullTests, TestAcceptChoose, Tests,
+)
 from backend.telegram.keyboards.base import back_btn
 from backend.utils.text import upcase_first_letter
 
@@ -84,7 +86,7 @@ async def question_kb(
 ) -> InlineKeyboardMarkup:
     buttons = list()
     answers = await dao.filter(Answer, dict(question_id=question.id))
-    for i, answer in enumerate(answers):
+    for answer in answers:
         buttons.append(
             [
                 InlineKeyboardButton(

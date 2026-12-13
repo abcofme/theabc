@@ -292,7 +292,7 @@ async def get_profile_stats(
     try:
         today_date = datetime.strptime(today, "%Y-%m-%d").date()
     except ValueError:
-        raise HTTPException(status_code=400, detail="today должен быть в формате YYYY-MM-DD")
+        raise HTTPException(status_code=400, detail="today должен быть в формате YYYY-MM-DD") from None
 
     db_user = await session.get(User, user_id)
     if not db_user:

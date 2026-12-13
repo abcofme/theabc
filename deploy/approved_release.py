@@ -1,6 +1,5 @@
 """Select images from a root-owned approval marker; ordinary pushes keep normal builds."""
 import json
-import os
 from pathlib import Path
 import re
 import subprocess
@@ -36,7 +35,7 @@ def select_images(target, marker=MARKER, command=subprocess.check_output):
         value = json.loads(command(['docker', 'image', 'inspect', image]))
         if value[0]['Id'] != image:
             raise ValueError('Approved image is missing')
-    for image, name in zip(images, ('theabc-backend', 'theabc-web')):
+    for image, name in zip(images, ('theabc-backend', 'theabc-web'), strict=True):
         command(['docker', 'tag', image, name])
     return '--no-build'
 

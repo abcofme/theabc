@@ -7,5 +7,7 @@ from . import (
     mailing,
     diary_reminders,
     monitoring,
+    subscriptions,
 )
-from .subscriptions import *
+
+__all__ = ["app_mailings", "mailing", "diary_reminders", "monitoring", "subscriptions", "scheduler"]

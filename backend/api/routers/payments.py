@@ -213,7 +213,7 @@ async def yookassa_webhook(request: Request, session: AsyncSession = Depends(get
         info = await _check_payment(payment_uuid)
     except Exception as e:
         logger.warning(f"YooKassa check {payment_uuid} failed: {type(e).__name__}")
-        raise HTTPException(status_code=500, detail="Payment check failed")
+        raise HTTPException(status_code=500, detail="Payment check failed") from None
 
     if payment.renewal_key:
         if info.renewal_key != payment.renewal_key:

@@ -33,7 +33,7 @@ async def slider_kb(
     if models:
         current_models = models[page]
 
-        for i, current_model in enumerate(current_models, start=1):
+        for current_model in current_models:
             buttons.append(
                 [
                     InlineKeyboardButton(

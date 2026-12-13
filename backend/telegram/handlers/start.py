@@ -24,7 +24,6 @@ from backend.telegram.callback_data.profile import (
     TestCategoryDesc,
 )
 from backend.referrals import capture_referral
-from backend.telegram.keyboards.base import back_kb
 from backend.telegram.keyboards.start import (
     about_diary_kb, categories_kb, contact_back_kb, contact_topics, contact_topics_kb, menu_kb, start_kb,
 )
@@ -33,8 +32,7 @@ from backend.telegram.utils.media import send_cached_media
 from backend.telegram.utils.message import (
     schedule_message_edition,
     delete_pending_messages,
-    delete_editing_message,
-    schedule_previous_message
+    delete_editing_message
 )
 from paths import IMAGES
 from settings import settings

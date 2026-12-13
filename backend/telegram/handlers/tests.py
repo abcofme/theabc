@@ -4,28 +4,57 @@ from html import escape
 from aiogram.filters import StateFilter
 from aiogram.fsm.context import FSMContext
 from aiogram.types import CallbackQuery, FSInputFile
+from aiogram.utils.i18n import gettext
+from aiogram.utils.keyboard import InlineKeyboardBuilder
 from sqlalchemy import delete, select
 from sqlalchemy.orm import joinedload
 
 from backend.bonuses import available_test_bonus, award_test_bonus
-from backend.database.models import Progress, ProgressLog, Test
+from backend.database.models import (
+    Answer,
+    Category,
+    Progress,
+    ProgressLog,
+    Question,
+    Test,
+    User,
+)
+from backend.database.patterns.dao import DataAccessObject
 from backend.database.patterns.result import ResultDAO
 from backend.pricing import tokens
-from backend.telegram.bot import dp, bot
+from backend.progress import lock_user_progress, save_test_progress
+from backend.telegram.bot import bot, dp
 from backend.telegram.callback_data.base import SliderPage
-from backend.telegram.keyboards.base import back_kb
+from backend.telegram.callback_data.tests import (
+    AnswerChoose,
+    BackQuestion,
+    CategoryChoose,
+    FreeTests,
+    FullTests,
+    TestAcceptChoose,
+    TestChoose,
+    Tests,
+)
+from backend.telegram.keyboards.base import back_btn, back_kb
 from backend.telegram.keyboards.slider import slider_kb
-from backend.telegram.keyboards.start import psychologist_btn, main_menu_btn
-from backend.telegram.keyboards.tests import *
+from backend.telegram.keyboards.start import main_menu_btn, psychologist_btn
+from backend.telegram.keyboards.tests import (
+    category_tests_kb,
+    question_kb,
+    test_accept_choose_kb,
+)
 from backend.telegram.states.tests import TestsStates
 from backend.telegram.utils.message import (
-    edit_scheduled_message, schedule_previous_message, delete_pending_messages, schedule_message_edition,
-    delete_editing_message, schedule_message_deletion
+    delete_editing_message,
+    delete_pending_messages,
+    edit_scheduled_message,
+    schedule_message_deletion,
+    schedule_message_edition,
+    schedule_previous_message,
 )
 from backend.telegram.utils.text import split_string
 from backend.telegram.views.hardcoded_tests import get_hardcoded_test_result
-from backend.progress import lock_user_progress, save_test_progress
-from backend.utils.text import question_mark
+from backend.utils.text import question_mark, upcase_first_letter
 from paths import IMAGES
 
 
@@ -180,7 +209,6 @@ async def TestAcceptChoose_callback(
     await schedule_previous_message(user, callback.message, state)
 
     test = await dao.get_object(Test, callback_data.id, options=[joinedload(Test.questions)])
-    test.questions: list[Question]
     question = test.questions[0]
 
     answers = await dao.filter(Answer, dict(question_id=question.id))
@@ -207,7 +235,6 @@ async def BackQuestion_callback(
     data = await state.get_data()
 
     test = await dao.get_object(Test, data.get("test_id"), options=[joinedload(Test.questions)])
-    test.questions: list[Question]
     new_index = data.get("index_question") - 1
     question = test.questions[new_index]
     answer_ids: list[int] = data.get("answer_ids")
@@ -235,7 +262,6 @@ async def AnswerChoose_callback(
     answer_ids.append(callback_data.answer_id)
 
     test = await dao.get_object(Test, data.get("test_id"), options=[joinedload(Test.questions)])
-    test.questions: list[Question]
 
     if len(test.questions) - 1 == data.get("index_question"):
         answers = await dao.get_objects_by_ids(Answer, answer_ids)

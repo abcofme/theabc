@@ -118,7 +118,7 @@ async def get_diary_overview(
     try:
         today_date = datetime.strptime(today, "%Y-%m-%d").date()
     except ValueError:
-        raise HTTPException(status_code=400, detail="today должен быть в формате YYYY-MM-DD")
+        raise HTTPException(status_code=400, detail="today должен быть в формате YYYY-MM-DD") from None
 
     week_start = today_date - timedelta(days=min(6, today_date.toordinal() - 1))
     entries = (await session.execute(
@@ -251,7 +251,7 @@ async def _transcribe_dictation(request: Request, user_id: int):
             logger.warning("STT unavailable: {}", type(error).__name__)
             await dictation.record(user_id, "error", trial, total=time.monotonic() - started)
             run_in_background(raise_alert("stt_down", "Диктовка не работает", f"Сервис распознавания не ответил: {type(error).__name__}"))
-            raise HTTPException(status_code=503, detail=unavailable)
+            raise HTTPException(status_code=503, detail=unavailable) from None
         if res.status_code == 413:
             raise HTTPException(status_code=413, detail="Запись слишком длинная")
         if res.status_code == 422:

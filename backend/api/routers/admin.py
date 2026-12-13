@@ -438,10 +438,10 @@ async def create_admin_test(
 def same_questions(existing, proposed):
     if len(existing) != len(proposed):
         return False
-    for old, new in zip(existing, proposed):
+    for old, new in zip(existing, proposed, strict=True):
         if new.id not in (None, old.id) or old.name.strip() != new.name or len(old.answers) != len(new.answers):
             return False
-        for a, b in zip(old.answers, new.answers):
+        for a, b in zip(old.answers, new.answers, strict=True):
             if b.id not in (None, a.id) or (a.name.strip(), a.value) != (b.name, b.value):
                 return False
     return True

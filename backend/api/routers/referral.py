@@ -8,7 +8,6 @@ from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, R
 from loguru import logger
 from pydantic import BaseModel, Field, SecretStr, StringConstraints, field_validator, model_validator
 from sqlalchemy import func, select, update
-from sqlalchemy.orm import aliased
 
 from backend.admin_stats import stats_period
 from backend.api.common import get_session, require_admin

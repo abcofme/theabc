@@ -128,10 +128,10 @@ async def submit_test(
         return {"result": result_text, "bonus_amount": bonus_amount}
     except HTTPException:
         raise
-    except Exception:
-        import traceback
-        traceback.print_exc()
-        raise HTTPException(status_code=500, detail="Internal Error")
+    except Exception as error:
+        from loguru import logger
+        logger.error("Test submission failed: {}", type(error).__name__)
+        raise HTTPException(status_code=500, detail="Internal Error") from None
 
 @router.delete("/api/tests/{test_id}/progress")
 async def delete_test_progress(
