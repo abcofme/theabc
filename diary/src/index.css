@@ -245,12 +245,49 @@ input[type='date']::-webkit-calendar-picker-indicator { background: url('./asset
 .result-reader--document .result-toc button::before { counter-increment: result-contents; content: counter(result-contents, decimal-leading-zero); color: var(--ui-gold); font-size: 12px; line-height: 22px; font-variant-numeric: tabular-nums; }
 .result-reader--document .result-section > h3.result-heading { font-size: 21px; line-height: 30px; }
 .result-reader--document .result-section > h4.result-heading { font-size: 19px; line-height: 28px; }
-.result-reader--reply .result-content { line-height: 1.6; }
-.result-reader--reply .result-heading { margin: 18px 0 8px; font-size: 17px; line-height: 24px; }
-.result-reader--reply .result-content p { margin-bottom: 12px; }
-.result-reader--reply .result-content :is(ul, ol) { margin: 0 0 14px; padding-left: 1.1em; }
-.result-reader--reply .result-content li { padding: 0; margin-bottom: 10px; }
-.result-reader--reply .result-content blockquote { margin: 14px 0; padding-left: 10px; border-left: 2px solid var(--ui-sage); }
+.result-reader--reply {
+  --reply-ink: #BDD8B2;
+  --reply-highlight: #EDBB643D;
+}
+:root[data-theme='light'] .result-reader--reply {
+  --reply-ink: #3B5E42;
+  --reply-highlight: #E5AD4C70;
+}
+.result-reader--reply .result-content { line-height: 1.62; }
+.result-reader--reply .result-heading { margin: 18px 0 10px; font-size: 17px; line-height: 24px; }
+.result-reader--reply .result-content p { margin-bottom: 14px; text-wrap: pretty; }
+.result-reader--reply .reply-lead { font-size: 17px; font-weight: 500; }
+.result-reader--reply .result-content strong {
+  color: var(--ui-text);
+  background: linear-gradient(transparent 65%, var(--reply-highlight) 65% 94%, transparent 94%);
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+}
+.result-reader--reply .result-content strong.reply-label { color: var(--reply-ink); background: none; }
+.result-reader--reply .result-content :is(ul, ol) { margin: 0 0 14px; padding-inline-start: 1.2em; }
+.result-reader--reply .result-content li { padding: 0; margin-bottom: 12px; }
+.result-reader--reply .result-content li::marker { color: var(--reply-ink); font-weight: 700; }
+.result-reader--reply .result-content ul > li { position: relative; }
+.result-reader--reply .result-content ul > li::marker { color: transparent; }
+.result-reader--reply .task-list-item > input { top: .3em; left: -1.2em; }
+.result-reader--reply ul > li:not(.task-list-item)::before {
+  content: '';
+  position: absolute;
+  inset-inline-start: -1.2em;
+  top: .3em;
+  width: .9em;
+  height: 1em;
+  background: url('./assets/leaves/olive.webp') center / contain no-repeat;
+}
+.result-reader--reply .result-content blockquote {
+  margin: 16px 0;
+  padding: 4px 0 4px 12px;
+  border-left: 3px solid var(--ui-sage);
+  color: var(--reply-ink);
+  font-style: italic;
+}
+.result-reader--reply .result-content blockquote > :last-child { margin-bottom: 0; }
+.result-reader--reply .reply-question { color: var(--reply-ink); font-size: 17px; font-weight: 600; font-style: italic; }
 .result-reader--reply .result-content > :last-child { margin-bottom: 0; }
 .reply-category { border-top: 1px solid var(--ui-line); }
 .reply-category > summary { min-height: 52px; padding-block: 12px; font-size: 17px; line-height: 24px; font-weight: 700; }

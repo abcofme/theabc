@@ -89,6 +89,26 @@ export function formatResultText(content, titles = [], { testResult = false, rep
 const sentenceSegmenter = typeof Intl.Segmenter === 'function' ? new Intl.Segmenter('ru', { granularity: 'sentence' }) : null;
 const newTopic = /^(?:Однако|При этом|Вместе с тем|В то же время|Вам |Тебе |Для вас |Для тебя |Ваш[а-яё]* (?:главн|основн|ключев)|Тво[а-яё]* (?:главн|основн|ключев)|Рекоменд|Совет)/i;
 
+function proseParagraphs(value) {
+  const sentences = sentenceSegmenter
+    ? Array.from(sentenceSegmenter.segment(value), item => item.segment.trim())
+    : value.replace(/([.!?][»”"')\]]*)\s+(?=[А-ЯЁA-Z«“„"])/g, '$1\n').split('\n').map(item => item.trim());
+  const paragraphs = [];
+  let current = '';
+  let count = 0;
+  for (const sentence of sentences) {
+    if (value.length >= 260 && current && (newTopic.test(sentence) || count >= 2 || current.length + sentence.length > 240)) {
+      paragraphs.push(current);
+      current = '';
+      count = 0;
+    }
+    current += (current ? ' ' : '') + sentence;
+    count += 1;
+  }
+  if (current) paragraphs.push(current);
+  return paragraphs;
+}
+
 // Обычные сохранённые результаты тоже получают абзацы и акценты.
 // Работаем с текстовыми узлами Markdown: ссылки, списки, код и таблицы не меняем.
 export function remarkTestProse() {
@@ -96,22 +116,7 @@ export function remarkTestProse() {
     tree.children = tree.children.flatMap(node => {
       if (node.type !== 'paragraph' || node.children.length !== 1 || node.children[0].type !== 'text') return node;
       const value = node.children[0].value;
-      const sentences = sentenceSegmenter
-        ? Array.from(sentenceSegmenter.segment(value), item => item.segment.trim())
-        : value.replace(/([.!?][»”"')\]]*)\s+(?=[А-ЯЁA-Z«“„"])/g, '$1\n').split('\n').map(item => item.trim());
-      const paragraphs = [];
-      let current = '';
-      let count = 0;
-      for (const sentence of sentences) {
-        if (value.length >= 260 && current && (newTopic.test(sentence) || count >= 2 || current.length + sentence.length > 240)) {
-          paragraphs.push(current);
-          current = '';
-          count = 0;
-        }
-        current += (current ? ' ' : '') + sentence;
-        count += 1;
-      }
-      if (current) paragraphs.push(current);
+      const paragraphs = proseParagraphs(value);
       return paragraphs.map(text => {
         const summary = /^((?:(?:Ваш[а-яё]*|Тво[а-яё]*)\s+)?(?:главн[а-яё]*|основн[а-яё]*|ключев[а-яё]*)\s+[^.!?—–:\n]{1,70})\s*([—–:])\s+(.+)$/iu.exec(text);
         const recommendation = /^((?:Вам|Тебе)\s+(?:подходят|подойдут|полезны|помогут|нужен|нужна|нужно|нужны)[^,.:!?]{0,55})(?=[,:])/i.exec(text);
@@ -210,21 +215,59 @@ function headingText(node) {
   return node.value ?? node.children?.map(headingText).join('') ?? '';
 }
 
+// Длинные абзацы старых ответов делим только в простом тексте, вне цитат и списков.
+function replyParagraphs(node) {
+  if (node.type !== 'paragraph' || node.children.length !== 1 || node.children[0].type !== 'text') return node;
+  const text = node.children[0].value;
+  if (text.length < 260 || /[\n«»“”"]/.test(text)) return node;
+  return proseParagraphs(text).map(value => ({ type: 'paragraph', children: [{ type: 'text', value }] }));
+}
+
+function markReplyLabels(node) {
+  if (node.type === 'list' || node.type === 'listItem') node.children.forEach(markReplyLabels);
+  if (node.type !== 'paragraph') return;
+  const [first, next] = node.children;
+  if (first?.type === 'strong' && (headingText(first).endsWith(':') || next?.value?.startsWith(':'))) {
+    addClass(first, 'reply-label');
+  } else if (first?.type === 'text') {
+    const label = /^(?:Вероятная|Средняя|Предположительная|Возможная|Наблюдение|Предположение|Шаг \d+):(?=\s|$)/iu.exec(first.value);
+    if (!label) return;
+    const strong = { type: 'strong', children: [{ type: 'text', value: label[0] }] };
+    addClass(strong, 'reply-label');
+    first.value = first.value.slice(label[0].length);
+    node.children.unshift(strong);
+  }
+}
+
 // Вступление и «Зеркало» читаются целиком. Сохраняем исходные абзацы,
 // списки и цитаты внутри разделов, даже если у заголовков разная глубина.
 export function remarkDiaryReply() {
   return tree => {
     const result = [];
     let current = result;
-    for (const node of tree.children) {
+    let section = '';
+    let lead = true;
+    for (const node of tree.children.flatMap(replyParagraphs)) {
       if (node.type !== 'heading') {
+        markReplyLabels(node);
+        if (node.type === 'paragraph' && lead) {
+          addClass(node, 'reply-lead');
+          lead = false;
+        }
+        if (node.type === 'paragraph' && section === 'Что проверить после' && headingText(node).trim().endsWith('?')) {
+          addClass(node, 'reply-question');
+        }
         current.push(node);
         continue;
       }
       const title = headingText(node).trim().replace(/^\d+[.)]\s*/, '').replace(/:$/, '');
       if (node.depth > 2 && !diaryHeadings.includes(title)) {
         current.push(node);
-      } else if (!result.length || /^зеркало$/iu.test(title)) {
+        continue;
+      }
+      section = title;
+      lead = /^зеркало$/iu.test(title);
+      if (!result.length || lead) {
         current = result;
         current.push(node);
       } else {

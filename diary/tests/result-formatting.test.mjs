@@ -167,9 +167,33 @@ test('Ответ дневника оставляет все абзацы зер�
   const html = renderReply('## Зеркало\n\nПервая мысль.\n\nВторая мысль.\n\n## Мои предположения\n\n- **Вероятная:** нужна пауза.\n- **Вторая:** усталость.\n\n## Что можно дополнить\n\nПодробнее.\n\n## Могу предложить попробовать\n\n1. Шаг.\n\n## Что проверить после\n\nВопрос?');
   assert.match(html, /Первая мысль[\s\S]*Вторая мысль[\s\S]*<details/);
   assert.equal((html.match(/<details /g) || []).length, 4);
-  assert.match(html, /<summary>Мои предположения<\/summary>\s*<ul>\s*<li><strong>Вероятная:<\/strong> нужна пауза\./);
-  assert.match(html, /<summary>Что проверить после<\/summary>\s*<p>Вопрос\?<\/p>/);
+  assert.match(html, /<summary>Мои предположения<\/summary>\s*<ul>\s*<li><strong class="reply-label">Вероятная:<\/strong> нужна пауза\./);
+  assert.match(html, /<summary>Что проверить после<\/summary>\s*<p class="reply-question">Вопрос\?<\/p>/);
   assert.doesNotMatch(html, /result-(detail|points|section|steps)|<aside|<details[^>]*open/);
+});
+
+test('В ответе выделяются главная мысль, подписи и вопрос, сохраняется разметка цитат и действий', () => {
+  const html = renderReply([
+    '## Зеркало', 'Тебе важно **договорить**.', '> Наблюдение: *стало тише*.',
+    '## Мои предположения', '- Вероятная: нужна **пауза**.\n- **Средняя**: важен [ответ](https://example.com).',
+    '## Могу предложить попробовать', '1. **Остановиться**.\n2. Спросить.',
+    '## Что проверить после', '*Как прошёл разговор?*', 'Можно дополнить запись.',
+  ].join('\n\n'));
+  assert.match(html, /<p class="reply-lead">Тебе важно <strong>договорить<\/strong>\.<\/p>/);
+  assert.match(html, /<blockquote>\s*<p>Наблюдение: <em>стало тише<\/em>\.<\/p>/);
+  assert.match(html, /<strong class="reply-label">Вероятная:<\/strong> нужна <strong>пауза<\/strong>/);
+  assert.match(html, /<strong class="reply-label">Средняя<\/strong>: важен <a href="https:\/\/example.com">ответ<\/a>/);
+  assert.match(html, /<ol>\s*<li><strong>Остановиться<\/strong>\.<\/li>\s*<li>Спросить\.<\/li>/);
+  assert.match(html, /<p class="reply-question"><em>Как прошёл разговор\?<\/em><\/p>\s*<p>Можно дополнить запись\.<\/p>/);
+});
+
+test('Длинный старый ответ читается по абзацам без потери текста и изменений внутри кода', () => {
+  const text = 'В начале встречи тебе хотелось спокойно поделиться своей идеей с коллегами. Когда разговор перешёл на другую тему, стало обидно и захотелось замолчать. При этом мысль о разговоре осталась с тобой до самого вечера. Тебе всё ещё хочется поделиться тем, что не получилось сказать.';
+  const html = renderReply('Зеркало\n\n' + text);
+  assert.ok((html.match(/<p[ >]/g) || []).length > 1);
+  assert.equal(html.replace(/<[^>]+>/g, '').replace(/\s+/g, ' '), 'Зеркало ' + text);
+  assert.match(renderReply('Зеркало\n\n~~~\nВероятная: ' + text + '\n~~~'), /<pre><code>Вероятная: /);
+  assert.doesNotMatch(renderReply('Зеркало\n\n«' + text + '»'), /<\/p>\s*<p/);
 });
 
 test('Старые ответы распознаются, подзаголовки остаются внутри категорий, простой текст открыт', () => {
