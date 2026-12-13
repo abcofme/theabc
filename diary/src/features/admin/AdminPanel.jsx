@@ -115,84 +115,34 @@ export default function AdminPanel({ section }) {
     }
   }, [view, fetchTestCatalog, fetchTrackingLinks]);
 
-  const handleGrantAccess = async () => {
-    if (!grantTargetUsername) {
-      WebApp.showAlert("Введите @username пользователя");
-      return;
-    }
-    
-    setIsGranting(true);
+  const changeAccess = async (revoke) => {
+    const identifier = (revoke ? revokeTargetUsername : grantTargetUsername).trim();
+    if (!identifier) return WebApp.showAlert('Введите @username или Telegram ID');
+    const setBusy = revoke ? setIsRevoking : setIsGranting;
+    const demo = !revoke && grantType === 'demo_7_days';
+    const action = revoke ? 'Отозвать Premium' : demo ? 'Выдать Premium на 7 дней' : 'Выдать вечный Premium';
+    const describe = target => [
+      target.name, target.username && '@' + target.username, 'ID ' + target.id,
+    ].filter(Boolean).join(' · ');
+    setBusy(true);
     try {
-      let endpoint = `${API_URL}/api/admin/grant`;
-      let bodyData = {
-        target_username: grantTargetUsername,
-        grant_type: grantType
-      };
-
-      if (grantType === 'demo_7_days') {
-        endpoint = `${API_URL}/api/admin/grant_demo`;
-        bodyData = {
-          username_or_id: grantTargetUsername,
-          days: 7
-        };
-      }
-
-      const response = await fetch(endpoint, {
-        method: 'POST',
-        headers: {
-          ...apiHeaders(),
-          "Content-Type": "application/json"
-        },
-        body: JSON.stringify(bodyData)
-      });
-      
-      const data = await response.json();
-      if (!response.ok) {
-        throw new Error(data.detail || "Ошибка при выдаче прав");
-      }
-      
-      WebApp.showAlert(`Успешно выдано!`);
-      setGrantTargetUsername('');
+      const target = await api('/api/admin/access-target', { method: 'POST', body: { username_or_id: identifier } });
+      const confirmed = await new Promise(resolve => WebApp.showConfirm(`${action}?\n${describe(target)}`, resolve));
+      if (!confirmed) return;
+      const endpoint = revoke ? 'revoke' : demo ? 'grant_demo' : 'grant';
+      const body = demo ? { username_or_id: identifier, days: 7 }
+        : { target_username: identifier, [revoke ? 'revoke_type' : 'grant_type']: revoke ? revokeType : grantType };
+      const result = await api(`/api/admin/${endpoint}`, { method: 'POST', body: { ...body, expected_id: target.id } });
+      const status = revoke ? 'Premium отозван' : demo
+        ? 'Premium действует до ' + new Date(result.target.premium_until).toLocaleDateString('ru-RU')
+        : 'Вечный Premium выдан';
+      WebApp.showAlert(`${status}\n${describe(result.target)}`);
+      if (revoke) setRevokeTargetUsername('');
+      else setGrantTargetUsername('');
     } catch (err) {
-      console.error(err);
-      WebApp.showAlert(err.message);
+      WebApp.showAlert(err.message || 'Не удалось изменить доступ');
     } finally {
-      setIsGranting(false);
-    }
-  };
-
-  const handleRevokeAccess = async () => {
-    if (!revokeTargetUsername) {
-      WebApp.showAlert("Введите @username пользователя");
-      return;
-    }
-    
-    setIsRevoking(true);
-    try {
-      const response = await fetch(`${API_URL}/api/admin/revoke`, {
-        method: 'POST',
-        headers: {
-          ...apiHeaders(),
-          "Content-Type": "application/json"
-        },
-        body: JSON.stringify({
-          target_username: revokeTargetUsername,
-          revoke_type: revokeType
-        })
-      });
-      
-      const data = await response.json();
-      if (!response.ok) {
-        throw new Error(data.detail || "Ошибка при заборе прав");
-      }
-      
-      WebApp.showAlert(`Права успешно забраны!`);
-      setRevokeTargetUsername('');
-    } catch (err) {
-      console.error(err);
-      WebApp.showAlert(err.message);
-    } finally {
-      setIsRevoking(false);
+      setBusy(false);
     }
   };
 
@@ -387,7 +337,7 @@ export default function AdminPanel({ section }) {
           <h3 className="text-xl font-bold text-[var(--ui-text)] mt-8 mb-4">Управление доступом</h3>
           <div className="ui-card flex flex-col gap-4">
             <div>
-              <label className="text-[var(--ui-text)] text-sm font-medium mb-1 block">Telegram @username пользователя:</label>
+              <label className="text-[var(--ui-text)] text-sm font-medium mb-1 block">@username или Telegram ID</label>
               <input 
                 type="text" 
                 value={grantTargetUsername} 
@@ -408,7 +358,7 @@ export default function AdminPanel({ section }) {
               </Select>
             </div>
             <button 
-              onClick={handleGrantAccess}
+              onClick={() => changeAccess(false)}
               disabled={isGranting}
               className="w-full ui-action-surface disabled:opacity-50  font-bold py-3.5 rounded-xl transition-colors clay-raised-sm"
             >
@@ -418,7 +368,7 @@ export default function AdminPanel({ section }) {
 
           <div className="ui-card flex flex-col gap-4 mt-4">
             <div>
-              <label className="text-[var(--ui-text)] text-sm font-medium mb-1 block">Забрать права у @username:</label>
+              <label className="text-[var(--ui-text)] text-sm font-medium mb-1 block">@username или Telegram ID</label>
               <input 
                 type="text" 
                 value={revokeTargetUsername} 
@@ -438,7 +388,7 @@ export default function AdminPanel({ section }) {
               </Select>
             </div>
             <button 
-              onClick={handleRevokeAccess}
+              onClick={() => changeAccess(true)}
               disabled={isRevoking}
               className="w-full bg-rose-800 hover:bg-rose-700 disabled:opacity-50 text-[var(--ui-text)] font-bold py-3.5 rounded-xl transition-colors clay-raised-sm"
             >

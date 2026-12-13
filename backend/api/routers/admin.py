@@ -4,7 +4,7 @@ from datetime import datetime, timedelta
 from typing import List, Literal, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Request
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from sqlalchemy import select, func
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
@@ -22,69 +22,89 @@ router = APIRouter()
 _export_tokens: dict = {}
 
 
+class AccessTarget(BaseModel):
+    username_or_id: str
+
+
+async def resolve_target(session, identifier: str, expected_id: int | None = None, *, lock=False):
+    value = identifier.strip()
+    if value.isascii() and value.isdigit():
+        if len(value) > 19 or not 0 < int(value) < 2**63:
+            raise HTTPException(422, "Проверьте Telegram ID")
+        condition = User.id == int(value)
+    else:
+        username = value.removeprefix("@")
+        if not username or not username.isascii() or not username.replace("_", "a").isalnum():
+            raise HTTPException(422, "Укажите @username или Telegram ID")
+        condition = func.lower(User.username) == username.lower()
+
+    query = select(User).where(condition).order_by(User.id).limit(2)
+    if lock:
+        query = query.with_for_update().execution_options(populate_existing=True)
+    matches = (await session.execute(query)).scalars().all()
+    if not matches:
+        raise HTTPException(404, "Пользователь не найден")
+    if len(matches) > 1:
+        raise HTTPException(409, "Найдено несколько аккаунтов. Укажите Telegram ID")
+    user = matches[0]
+    if expected_id is not None and user.id != expected_id:
+        raise HTTPException(409, "Получатель изменился. Проверьте аккаунт ещё раз")
+    return user
+
+
+def target_info(user):
+    return {
+        "id": str(user.id),
+        "name": " ".join(filter(None, (user.tg_first_name, user.tg_last_name))),
+        "username": user.username,
+        "premium_until": user.premium_until.isoformat() + "Z" if user.premium_until else None,
+    }
+
+
+@router.post("/api/admin/access-target")
+async def access_target(req: AccessTarget, user_data: dict = Depends(validate_twa_data),
+                        session: AsyncSession = Depends(get_session)):
+    await require_admin(user_data, session)
+    return target_info(await resolve_target(session, req.username_or_id))
+
+
 class AdminGrantRequest(BaseModel):
     target_username: str
-    grant_type: str  # "premium" or "career"
+    grant_type: Literal["premium", "career"]
+    expected_id: int | None = None
+
 
 @router.post("/api/admin/grant")
-async def admin_grant_access(
-    req: AdminGrantRequest,
-    user_data: dict = Depends(validate_twa_data),
-    session: AsyncSession = Depends(get_session)
-):
+async def admin_grant_access(req: AdminGrantRequest, user_data: dict = Depends(validate_twa_data),
+                             session: AsyncSession = Depends(get_session)):
     await require_admin(user_data, session)
-        
-    # Find target user
-    clean_username = req.target_username.strip("@")
-    target_query = select(User).where(User.username.ilike(clean_username))
-    target_user = (await session.execute(target_query)).scalars().first()
-    
-    if not target_user:
-        from fastapi import HTTPException
-        raise HTTPException(status_code=404, detail="User not found")
-        
+    user = await resolve_target(session, req.target_username, req.expected_id, lock=True)
     if req.grant_type == "premium":
-        target_user.premium_until = datetime(2099, 1, 1)
-    elif req.grant_type == "career":
-        target_user.has_career_access = True
+        user.premium_until = max(user.premium_until or datetime.min, datetime(2099, 1, 1))
     else:
-        from fastapi import HTTPException
-        raise HTTPException(status_code=400, detail="Invalid grant type")
-        
+        user.has_career_access = True
     await session.commit()
-    return {"status": "success", "message": f"Granted {req.grant_type} to user @{target_user.username}"}
+    return {"status": "success", "target": target_info(user)}
+
 
 class AdminRevokeRequest(BaseModel):
     target_username: str
-    revoke_type: str  # "premium" or "career"
+    revoke_type: Literal["premium", "career"]
+    expected_id: int | None = None
+
 
 @router.post("/api/admin/revoke")
-async def admin_revoke_access(
-    req: AdminRevokeRequest,
-    user_data: dict = Depends(validate_twa_data),
-    session: AsyncSession = Depends(get_session)
-):
+async def admin_revoke_access(req: AdminRevokeRequest, user_data: dict = Depends(validate_twa_data),
+                              session: AsyncSession = Depends(get_session)):
     await require_admin(user_data, session)
-        
-    # Find target user
-    clean_username = req.target_username.strip("@")
-    target_query = select(User).where(User.username.ilike(clean_username))
-    target_user = (await session.execute(target_query)).scalars().first()
-    
-    if not target_user:
-        from fastapi import HTTPException
-        raise HTTPException(status_code=404, detail="User not found")
-        
+    user = await resolve_target(session, req.target_username, req.expected_id, lock=True)
     if req.revoke_type == "premium":
-        target_user.premium_until = None
-    elif req.revoke_type == "career":
-        target_user.has_career_access = False
+        user.premium_until = None
     else:
-        from fastapi import HTTPException
-        raise HTTPException(status_code=400, detail="Invalid revoke type")
-        
+        user.has_career_access = False
     await session.commit()
-    return {"status": "success", "message": f"Revoked {req.revoke_type} from user @{target_user.username}"}
+    return {"status": "success", "target": target_info(user)}
+
 
 @router.get("/api/admin/stats")
 async def get_admin_stats(
@@ -136,35 +156,21 @@ class TestCreate(BaseModel):
     questions: List[QuestionCreate]
     results: List[ResultCreate]
 
-class GrantDemoRequest(BaseModel):
-    username_or_id: str
-    days: int = 7
+class GrantDemoRequest(AccessTarget):
+    days: int = Field(default=7, ge=1, le=3650)
+    expected_id: int | None = None
+
 
 @router.post("/api/admin/grant_demo")
-async def admin_grant_demo(
-    request: GrantDemoRequest,
-    user_data: dict = Depends(validate_twa_data),
-    session: AsyncSession = Depends(get_session)
-):
+async def admin_grant_demo(request: GrantDemoRequest, user_data: dict = Depends(validate_twa_data),
+                           session: AsyncSession = Depends(get_session)):
     await require_admin(user_data, session)
-        
-    identifier = request.username_or_id.strip()
-    
-    target_user = None
-    if identifier.isdigit():
-        target_user = await session.get(User, int(identifier))
-    
-    if not target_user:
-        q = select(User).where(User.username.ilike(identifier.lstrip('@')))
-        target_user = (await session.execute(q)).scalars().first()
-        
-    if not target_user:
-        raise HTTPException(status_code=404, detail="Пользователь не найден")
-        
-    target_user.premium_until = datetime.utcnow() + timedelta(days=request.days)
-    
+    user = await resolve_target(session, request.username_or_id, request.expected_id, lock=True)
+    until = datetime.utcnow() + timedelta(days=request.days)
+    user.premium_until = max(user.premium_until or datetime.min, until)
     await session.commit()
-    return {"status": "ok", "message": f"Демо-доступ (Premium) на {request.days} дней выдан пользователю {target_user.username or target_user.id}"}
+    return {"status": "ok", "target": target_info(user)}
+
 
 class AITestImportRequest(BaseModel):
     raw_text: str
