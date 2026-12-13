@@ -158,7 +158,7 @@ test('Новая запись остается первой после сохр�
 });
 
 test('Дневник отвечает после первого результата в любой категории и показывает сохранённые ответы', () => {
-  const profile = { balance: 47, prices: { diary_answer: 47 }, passed_tests: 0, portrait: null };
+  const profile = { balance: 470, prices: { diary_answer: 470 }, passed_tests: 0, portrait: null };
   const withoutResults = {
     ...profile,
     categories: [
@@ -178,6 +178,7 @@ test('Дневник отвечает после первого результа
       : category),
   };
   assert.equal(analysisLock(ready), null);
+  assert.equal(analysisLock({ ...ready, balance: 469 }).action, 'billing');
   assert.equal(analysisLock({ ...ready, balance: 0 }).action, 'billing');
   assert.equal(analysisLock({ ...ready, balance: 0, payments_enabled: false }).action, 'bonuses');
   assert.equal(analysisLock({ ...ready, balance: 0, access_level: 'Premium' }), null);

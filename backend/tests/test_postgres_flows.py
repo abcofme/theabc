@@ -8,13 +8,13 @@ from types import SimpleNamespace
 from unittest.mock import AsyncMock, patch
 from uuid import uuid4
 
-from fastapi import FastAPI
+from fastapi import FastAPI, HTTPException
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 from sqlalchemy.schema import CreateSchema, DropSchema
 
-from backend import bonuses
+from backend import billing, bonuses
 from backend.api.routers import diary, payments, referral, tests
 from backend.database.base import Base
 from backend.database.models import (
@@ -133,6 +133,36 @@ class PostgresFlows(unittest.IsolatedAsyncioTestCase):
         async with self.sessions() as db:
             self.assertIsNone(await db.scalar(select(PartnerEarning.id)))
             self.assertIsNone(await db.scalar(select(PartnerWithdrawal.id)))
+
+    async def test_ai_charges_and_refunds_across_price_changes(self):
+        async with self.sessions() as db:
+            user = await db.get(User, 1)
+            for feature, price in billing.AI_PRICES.items():
+                with self.subTest(feature=feature):
+                    user.balance = price - 1
+                    await db.commit()
+                    with self.assertRaises(HTTPException) as error:
+                        await billing.charge(db, user.id, feature)
+                    self.assertEqual(error.exception.status_code, 402)
+                    self.assertEqual(user.balance, price - 1)
+
+                    user.balance = price
+                    await db.commit()
+                    charge_id = await billing.charge(db, user.id, feature)
+                    self.assertEqual(user.balance, 0)
+                    self.assertEqual((await db.get(TokenMovement, charge_id)).amount, price)
+                    with patch.dict(billing.AI_PRICES, {feature: price * 10}):
+                        await billing.refund_charge(db, user.id, charge_id)
+                        await billing.refund_charge(db, user.id, charge_id)
+                    await db.commit()
+                    self.assertEqual(user.balance, price)
+
+            user.premium_until = datetime.utcnow() + timedelta(days=1)
+            user.balance = 0
+            await db.commit()
+            for feature in billing.AI_PRICES:
+                self.assertIsNone(await billing.charge(db, user.id, feature))
+            self.assertEqual(user.balance, 0)
 
     async def test_topup_validation_status_and_concurrent_webhooks(self):
         async with self.sessions.begin() as db:

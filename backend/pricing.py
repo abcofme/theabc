@@ -10,10 +10,10 @@ TOKENS_PER_RUBLE = 10
 
 # Без Premium функции с ИИ оплачиваются с баланса: столько токенов стоит одно использование
 AI_PRICES = {
-    "diary_answer": 47,
-    "report": 183,
-    "portrait": 287,
-    "compatibility": 263,
+    "diary_answer": 470,
+    "report": 1830,
+    "portrait": 2870,
+    "compatibility": 2630,
 }
 
 # Пополнение, в рублях
