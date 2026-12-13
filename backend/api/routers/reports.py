@@ -13,6 +13,7 @@ from backend.analysis_results import format_test_results, load_analysis_test_res
 from backend.api.ai_jobs import MAX_AI_PROMPT_CHARS, check_prompt_size, start_ai_job
 from backend.api.common import AI_MODEL, GENDER_NEUTRAL_RULE, ai_endpoint, get_session, run_in_background
 from backend.api.security import validate_twa_data
+from backend.app_activity import APP_TIMEZONE
 from backend.billing import refund
 from backend.bonuses import award
 from backend.database.models import BehavioralReport, ContentLog, DiaryEntry
@@ -29,6 +30,7 @@ REPORT_TITLES_SHORT = {
 
 class ReportGenerateRequest(BaseModel):
     period: str
+    today: Optional[DateType] = None
     start_date: Optional[DateType] = None
     end_date: Optional[DateType] = None
     report_type: str
@@ -52,14 +54,20 @@ async def get_reports(
         "is_read": r.is_read
     } for r in reports]
 
-def _period_bounds(period: str, start_date, end_date):
-    """Начало и конец периода отчёта; начало None — за всё время"""
-    today = datetime.now().date()
+def _period_bounds(period: str, start_date, end_date, today=None):
+    """Both dates are inclusive, in the same calendar as the diary."""
+    today = today or datetime.now(APP_TIMEZONE).date()
     days = {"week": 7, "month": 30, "3months": 90, "year": 365}
     if period in days:
-        return today - timedelta(days=days[period]), today
+        if today.toordinal() < days[period]:
+            raise HTTPException(422, "Проверьте текущую дату")
+        return today - timedelta(days=days[period] - 1), today
     if period == "custom":
+        if not start_date or start_date > (end_date or today):
+            raise HTTPException(422, "Проверьте даты начала и окончания отчёта")
         return start_date, end_date or today
+    if period != "all":
+        raise HTTPException(422, "Неизвестный период отчёта")
     return None, today
 
 
@@ -79,9 +87,10 @@ async def count_report_entries(
     start_date: Optional[DateType] = None,
     end_date: Optional[DateType] = None,
     user_data: dict = Depends(validate_twa_data),
-    session: AsyncSession = Depends(get_session)
+    session: AsyncSession = Depends(get_session),
+    today: Optional[DateType] = None,
 ):
-    start_d, end_d = _period_bounds(period, start_date, end_date)
+    start_d, end_d = _period_bounds(period, start_date, end_date, today)
     query = _period_entries(select(func.count(DiaryEntry.id)), user_data.get("id"), start_d, end_d)
     return {"count": (await session.execute(query)).scalar() or 0}
 
@@ -233,7 +242,7 @@ async def generate_report(
     if not test_results:
         raise HTTPException(status_code=400, detail="Чтобы сформировать отчёт, пройдите хотя бы по одному тесту в каждой категории.")
 
-    start_d, end_d = _period_bounds(req.period, req.start_date, req.end_date)
+    start_d, end_d = _period_bounds(req.period, req.start_date, req.end_date, req.today)
 
     # Проверяем объём до чтения текста, включая записи, созданные до введения лимитов.
     text_size = (

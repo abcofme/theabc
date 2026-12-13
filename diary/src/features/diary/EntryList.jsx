@@ -14,6 +14,7 @@ export function AnalysisHint({ lock, onNavigate }) {
   const go = () => {
     onNavigate?.();
     if (lock.action === 'billing') openBilling();
+    else if (lock.action === 'bonuses') navigate({ tab: 'profile', page: 'bonuses' });
     else navigate({ tab: lock.action });
   };
   return (
@@ -39,12 +40,12 @@ export default function EntryList({ entries, diary, lock, savedEntryId }) {
   const confirmDelete = (entry) => {
     WebApp.showConfirm('Удалить запись? Её нельзя будет восстановить.', (confirmed) => {
       if (!confirmed) return;
-      diary.deleteEntry(entry.id).catch(() => WebApp.showAlert('Не удалось удалить запись.'));
+      diary.deleteEntry(entry.id, entry.date).catch(() => WebApp.showAlert('Не удалось удалить запись.'));
     });
   };
 
   const retry = (entry) => {
-    diary.retryAnalysis(entry.id).catch(err => handleError(err, 'Дневник сейчас не смог ответить. Попробуйте чуть позже.'));
+    diary.retryAnalysis(entry.id, entry.date).catch(err => handleError(err, 'Дневник сейчас не смог ответить. Попробуйте чуть позже.'));
   };
 
   return (

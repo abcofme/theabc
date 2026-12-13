@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readDraft, saveDraft, clearDraft, readTextDraft, saveTextDraft } from '../src/features/diary/drafts.js';
 import { clearTestProgress, discardLegacyTestProgress, readTestProgress, resumeTestProgress, swipeOptions, saveTestProgress } from '../src/features/tests/testProgress.js';
 import { parseScales, scaleValue } from '../src/features/profile/portraitScales.js';
-import { analysisLock, analysisState, newestEntryFirst } from '../src/features/diary/utils.js';
+import { analysisLock, analysisState, newestEntryFirst, replaceDiaryDays } from '../src/features/diary/utils.js';
 import { formatResultText, remarkResultLabels } from '../src/components/resultFormatting.js';
 
 class MemoryStorage {
@@ -129,6 +129,7 @@ test('Дневник отвечает после первого результа
   };
   assert.equal(analysisLock(ready), null);
   assert.equal(analysisLock({ ...ready, balance: 0 }).action, 'billing');
+  assert.equal(analysisLock({ ...ready, balance: 0, payments_enabled: false }).action, 'bonuses');
   assert.equal(analysisLock({ ...ready, balance: 0, access_level: 'Premium' }), null);
 });
 
@@ -169,4 +170,13 @@ test('same length questionnaire with different IDs discards old answers', () => 
   const saved = { answers: [8, 3], index: 1, total: 2 };
   const q = [{ answers: [{ id: 8 }] }, { answers: [{ id: 4 }] }];
   assert.deepEqual(resumeTestProgress(saved, 2, q), { answers: [], index: 0, pending: false });
+});
+
+test('empty refresh removes deleted entries within the loaded period only', () => {
+  const older = { id: 1, date: '2026-10-31' };
+  const existing = { 1: older, 2: { id: 2, date: '2026-11-02' } };
+  const days = new Set(['2026-11-01', '2026-11-02']);
+  assert.deepEqual(replaceDiaryDays(existing, [], days), { 1: older });
+  assert.deepEqual(replaceDiaryDays(existing, [{ id: 3, date: '2026-11-01T10:20:00' }], days),
+    { 1: older, 3: { id: 3, date: '2026-11-01' } });
 });

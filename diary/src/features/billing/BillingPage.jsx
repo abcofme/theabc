@@ -181,7 +181,7 @@ export default function BillingPage({ onBack }) {
             {!profile.has_active_subscription && <Row label="Автопродление" value="выключено" />}
           </> : <>
             <h3 className="text-lg font-semibold flex items-center gap-2 mb-2"><BalanceLeaf size={20} /> Баланс: {formatLeaves(balance)}</h3>
-            <p className="ui-secondary">Оплачивай функции листиками по мере использования или подключи Premium. Если функция не сработала, листики возвращаются.</p>
+            <p className="ui-secondary">Оплачивай функции листиками по мере использования{paymentsEnabled ? ' или подключи Premium' : ''}. Если функция не сработала, листики возвращаются.</p>
           </>}
         </section>
         {profile.has_active_subscription && <section className="ui-card">

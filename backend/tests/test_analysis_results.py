@@ -202,6 +202,21 @@ class AnalysisResultsTest(unittest.IsolatedAsyncioTestCase):
             self.assertIn(text, prompt)
         self.assertNotIn("Результат другого пользователя", prompt)
 
+    async def test_inclusive_report_days_and_long_diary_streak(self):
+        today = date(2024, 3, 1)
+        self.db.add_all([DiaryEntry(id=100 + i, user_id=1, date=today - timedelta(days=i),
+                                    event="Событие", reaction="Ответ") for i in range(400)])
+        self.db.commit()
+        overview = await diary.get_diary_overview(today.isoformat(), {"id": 1}, self.session)
+        self.assertEqual(overview["streak"], 400)
+        self.assertEqual(len(overview["entries"]), 7)
+        for period, days in [("week", 7), ("month", 30), ("3months", 90), ("year", 365)]:
+            counted = await reports.count_report_entries(period, None, None, {"id": 1}, self.session, today)
+            self.assertEqual(counted["count"], days)
+        self.assertEqual(reports._period_bounds("custom", today, None, today), (today, today))
+        with self.assertRaises(HTTPException):
+            reports._period_bounds("custom", today, today - timedelta(days=1), today)
+
     async def test_invalid_diary_answers_are_refunded_and_never_saved(self):
         @asynccontextmanager
         async def database_session():

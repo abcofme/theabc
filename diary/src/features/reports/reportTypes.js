@@ -75,7 +75,7 @@ export const PERIODS = [
 
 export { FEW_ENTRIES } from './reportHelpers';
 
-export const formatDay = (iso) => new Date(iso).toLocaleDateString('ru-RU', { day: 'numeric', month: 'short' });
+export const formatDay = (iso) => new Date(iso?.length === 10 ? `${iso}T00:00:00` : iso).toLocaleDateString('ru-RU', { day: 'numeric', month: 'short' });
 
 // «12 сент. — 12 окт.» или «за все время»
 export const periodLabel = (report) => (report.period_start

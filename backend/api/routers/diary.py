@@ -58,10 +58,12 @@ def _longest_streak(dates) -> int:
 def _count_streak(dates, today):
     """Сколько дней подряд есть записи. Если сегодня ещё не писали, серия считается до вчера — она ещё не прервана."""
     days = set(dates)
-    day = today if today in days else today - timedelta(days=1)
+    day = today if today in days or today == today.min else today - timedelta(days=1)
     streak = 0
     while day in days:
         streak += 1
+        if day == day.min:
+            break
         day -= timedelta(days=1)
     return streak
 
@@ -118,18 +120,16 @@ async def get_diary_overview(
     except ValueError:
         raise HTTPException(status_code=400, detail="today должен быть в формате YYYY-MM-DD")
 
-    week_start = today_date - timedelta(days=6)
+    week_start = today_date - timedelta(days=min(6, today_date.toordinal() - 1))
     entries = (await session.execute(
         select(DiaryEntry)
         .where(DiaryEntry.user_id == user_id, DiaryEntry.date >= week_start, DiaryEntry.date <= today_date)
         .order_by(DiaryEntry.date, DiaryEntry.id)
     )).scalars().all()
 
-    # Серия длиннее года не важна — дальше не смотрим
     dates = (await session.execute(
         select(DiaryEntry.date).distinct()
-        .where(DiaryEntry.user_id == user_id, DiaryEntry.date <= today_date,
-               DiaryEntry.date > today_date - timedelta(days=366))
+        .where(DiaryEntry.user_id == user_id, DiaryEntry.date <= today_date)
     )).scalars().all()
 
     return {

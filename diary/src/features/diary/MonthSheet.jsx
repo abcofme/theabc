@@ -8,7 +8,7 @@ import { dayKey } from './utils';
 
 const weekDays = ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс'];
 
-export default function MonthSheet({ today, daysWithEntries, onLoadMonth, onSelectDay, onClose }) {
+export default function MonthSheet({ today, daysWithEntries, onLoadMonth, reloadTick, onSelectDay, onClose }) {
   const [month, setMonth] = useState(() => startOfMonth(parseISO(today)));
   const [selectedDay, setSelectedDay] = useState(today);
   const [status, setStatus] = useState('loading');
@@ -21,7 +21,7 @@ export default function MonthSheet({ today, daysWithEntries, onLoadMonth, onSele
       .then(() => { if (!cancelled) setStatus('ready'); })
       .catch(() => { if (!cancelled) setStatus('error'); });
     return () => { cancelled = true; };
-  }, [month, onLoadMonth, retry]);
+  }, [month, onLoadMonth, retry, reloadTick]);
 
   const changeMonth = (next) => { setStatus('loading'); setMonth(next); };
   const selectDay = async (date) => {

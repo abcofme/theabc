@@ -172,6 +172,7 @@ export default function DiaryTab() {
           today={today}
           daysWithEntries={daysWithEntries}
           onLoadMonth={loadMonth}
+          reloadTick={reloadTick}
           onSelectDay={selectDay}
           onClose={() => setIsMonthOpen(false)}
         />

@@ -6,17 +6,19 @@ import ClayText from '../../components/ClayText';
 import GenerationProgress from '../../components/GenerationProgress';
 import { PERIODS, formatDay, periodLabel } from './reportTypes';
 import { FEW_ENTRIES, entriesLevel, reportLock, reportExcerpt } from './reportHelpers';
-import { plural } from '../diary/utils';
+import { dayKey, plural } from '../diary/utils';
 import { useProfile } from '../../context/profile';
 import { useAppNav, useErrorHandler } from '../../navigation/appNav';
 import { api, apiStream } from '../../utils/api';
 
 const WebApp = window.Telegram.WebApp;
 
-function NewReportForm({ type, onCreated, isGenerating, onGeneratingChange }) {
+function NewReportForm({ type, onBack, onCreated, isGenerating, onGeneratingChange }) {
   const handleError = useErrorHandler();
   const { profile, isPremium, refreshProfile } = useProfile();
-  const { openBilling } = useAppNav();
+  const { openBilling, navigate } = useAppNav();
+  const today = dayKey(new Date());
+  const bonusesOnly = profile.payments_enabled === false;
   const [period, setPeriod] = useState('all');
   const [customStart, setCustomStart] = useState('');
   const [customEnd, setCustomEnd] = useState('');
@@ -26,15 +28,15 @@ function NewReportForm({ type, onCreated, isGenerating, onGeneratingChange }) {
   const submitting = useRef(false);
   const periodId = useId();
   const incomplete = period === 'custom' && !customStart;
-  const invalidRange = period === 'custom' && customStart && customEnd && customStart > customEnd;
-  const countKey = `${period}|${customStart}|${customEnd}`;
+  const invalidRange = period === 'custom' && customStart && customStart > (customEnd || today);
+  const countKey = `${today}|${period}|${customStart}|${customEnd}`;
   const count = counted.key === countKey ? counted.count : null;
   const canAfford = isPremium || profile.balance >= profile.prices.report;
   const level = entriesLevel(count);
 
   useEffect(() => {
     if (incomplete || invalidRange) return;
-    const params = new URLSearchParams({ period });
+    const params = new URLSearchParams({ period, today });
     if (period === 'custom') {
       params.set('start_date', customStart);
       if (customEnd) params.set('end_date', customEnd);
@@ -44,16 +46,22 @@ function NewReportForm({ type, onCreated, isGenerating, onGeneratingChange }) {
       .then(data => { if (!cancelled) { setCounted({ key: countKey, count: data.count }); setCountError(null); } })
       .catch(() => { if (!cancelled) setCountError(countKey); });
     return () => { cancelled = true; };
-  }, [period, customStart, customEnd, countKey, incomplete, invalidRange, retry]);
+  }, [period, today, customStart, customEnd, countKey, incomplete, invalidRange, retry]);
 
   const generate = async () => {
     if (submitting.current || isGenerating || count === null || count === 0 || incomplete || invalidRange) return;
-    if (!canAfford) { openBilling(); return; }
+    if (!canAfford) {
+      if (bonusesOnly) {
+        onBack();
+        navigate({ tab: 'profile', page: 'bonuses' });
+      } else openBilling();
+      return;
+    }
     submitting.current = true;
     onGeneratingChange(true);
     try {
       const report = await apiStream('/api/reports/generate', {
-        report_type: type.id, period,
+        report_type: type.id, period, today,
         start_date: period === 'custom' ? customStart : null,
         end_date: period === 'custom' && customEnd ? customEnd : null,
       });
@@ -97,9 +105,9 @@ function NewReportForm({ type, onCreated, isGenerating, onGeneratingChange }) {
       )}
       {count !== null && count > 0 && count < FEW_ENTRIES && <p className="ui-secondary flex gap-2"><AlertTriangle size={16} className="shrink-0 mt-0.5 text-orange-400" />Записей мало — отчет может получиться неточным.</p>}
       <button type="button" onClick={generate} disabled={!!incomplete || !!invalidRange || count === null || count === 0 || countError === countKey} className="ui-button ui-button--primary">
-        {canAfford ? 'Сформировать отчет' : 'Пополнить баланс'}
+        {canAfford ? 'Сформировать отчет' : bonusesOnly ? 'Посмотреть бонусы' : 'Пополнить баланс'}
       </button>
-      {!canAfford ? <p className="ui-secondary text-center">Баланса не хватает на отчет. Пополни его или подключи Premium.</p>
+      {!canAfford ? <p className="ui-secondary text-center">На отчет не хватает листиков. {bonusesOnly ? 'Их можно получить за тесты и бонусы.' : 'Пополни баланс или подключи Premium.'}</p>
         : !isPremium && <p className="ui-muted text-center">Оплачивается с баланса</p>}
     </section>
   );
@@ -146,7 +154,7 @@ export default function ReportTypePage({ type, reports, onOpenReport, onCreated,
             </div>
           </section>
         ) : (
-          <NewReportForm type={type} onCreated={onCreated} isGenerating={isGenerating} onGeneratingChange={onGeneratingChange} />
+          <NewReportForm type={type} onBack={onBack} onCreated={onCreated} isGenerating={isGenerating} onGeneratingChange={onGeneratingChange} />
         )}
 
         {earlier.length > 0 && <section>

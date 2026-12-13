@@ -22,7 +22,7 @@ export function plural(n, [one, few, many]) {
 // Баланс и цены функций — в листиках: formatLeaves(50) → '50 листиков'
 export const formatLeaves = n => `${n.toLocaleString('ru-RU')} ${plural(Math.abs(n), ['листик', 'листика', 'листиков'])}`;
 
-// Почему дневник не может ответить и куда вести пользователя (action: tests | billing). null — ответ доступен
+// Почему дневник не может ответить и куда вести пользователя (action: tests | billing | bonuses). null — ответ доступен
 export function analysisLock(profile) {
   if (!profile) return { text: null };
   if (analysisTestProgress(profile).covered === 0) {
@@ -32,6 +32,9 @@ export function analysisLock(profile) {
     };
   }
   if (profile.access_level !== 'Premium' && profile.balance < profile.prices.diary_answer) {
+    if (profile.payments_enabled === false) {
+      return { text: 'Для ответа не хватает листиков. Посмотреть доступные бонусы', action: 'bonuses' };
+    }
     return { text: 'Баланс закончился — пополни его или оформи Premium, и дневник снова будет отвечать', action: 'billing' };
   }
   return null;
@@ -51,4 +54,14 @@ export function scoreColor(score) {
   if (score <= 50) return 'bg-[#B88A4E]';
   if (score <= 75) return 'bg-[#D6AE68]';
   return 'bg-[#7BA887]';
+}
+
+// Сервер возвращает все записи запрошенных дней, в том числе пустой список после удаления.
+export function replaceDiaryDays(previous, entries, days) {
+  const next = Object.fromEntries(Object.entries(previous).filter(([, entry]) => !days.has(entry.date)));
+  for (const entry of entries) {
+    const date = entry.date.slice(0, 10);
+    if (days.has(date)) next[entry.id] = { ...entry, date };
+  }
+  return next;
 }

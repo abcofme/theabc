@@ -1,4 +1,6 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
+import { eachDayOfInterval, endOfMonth, parseISO, subDays } from 'date-fns';
+import { dayKey, replaceDiaryDays } from './utils';
 import { api } from '../../utils/api';
 
 const POLL_INTERVAL = 3000;
@@ -21,7 +23,19 @@ export default function useDiary(today) {
   const [overviewStatus, setOverviewStatus] = useState('loading'); // loading | ready | error
   const [pending, setPending] = useState({}); // id записи → когда начали ждать разбор
 
+  // Неделя и месяц пересекаются. Запоздалый ответ не должен отменять более свежие изменения.
+  const revision = useRef(0);
+  const updatedDays = useRef(new Map());
+  const latestOverview = useRef(0);
+  const replaceDays = useCallback((entries, start, end, version) => {
+    const days = new Set(eachDayOfInterval({ start, end }).map(dayKey)
+      .filter(day => (updatedDays.current.get(day) || 0) < version));
+    days.forEach(day => updatedDays.current.set(day, version));
+    setEntriesById(prev => replaceDiaryDays(prev, entries, days));
+  }, []);
+
   const upsert = useCallback((list) => {
+    list.forEach(e => updatedDays.current.set(e.date.slice(0, 10), ++revision.current));
     setEntriesById(prev => {
       const next = { ...prev };
       list.forEach(e => { next[e.id] = { ...e, date: e.date.slice(0, 10) }; });
@@ -37,20 +51,28 @@ export default function useDiary(today) {
   }, [stopWaiting]);
 
   const loadOverview = useCallback(async () => {
+    const version = ++revision.current;
+    latestOverview.current = version;
     try {
       const data = await api(overviewPath(today));
-      upsert(data.entries);
+      if (latestOverview.current !== version) return;
+      const end = parseISO(today);
+      replaceDays(data.entries, subDays(end, 6), end, version);
       setStreak(data.streak);
       setOverviewStatus('ready');
     } catch (err) {
+      if (latestOverview.current !== version) return;
       console.error('Ошибка загрузки дневника:', err);
       setOverviewStatus(status => status === 'ready' ? status : 'error');
     }
-  }, [today, upsert]);
+  }, [today, replaceDays]);
 
   const loadMonth = useCallback(async (year, month) => {
-    upsert(await api(`/api/diary?year=${year}&month=${month}`));
-  }, [upsert]);
+    const version = ++revision.current;
+    const start = new Date(year, month - 1, 1);
+    const entries = await api(`/api/diary?year=${year}&month=${month}`);
+    replaceDays(entries, start, endOfMonth(start), version);
+  }, [replaceDays]);
 
   const addEntry = useCallback(async (date, event, reaction) => {
     const res = await api('/api/diary', { method: 'POST', body: { date, event, reaction } });
@@ -78,8 +100,9 @@ export default function useDiary(today) {
     if (res.analysis_started) startWaiting(entry.id);
   }, [upsert, startWaiting]);
 
-  const deleteEntry = useCallback(async (id) => {
+  const deleteEntry = useCallback(async (id, day) => {
     await api(`/api/diary/${id}`, { method: 'DELETE' });
+    updatedDays.current.set(day, ++revision.current);
     setEntriesById(prev => withoutKey(prev, id));
     window.dispatchEvent(new Event('diary:changed'));
     stopWaiting(id);
@@ -87,10 +110,11 @@ export default function useDiary(today) {
   }, [stopWaiting, loadOverview]);
 
   // Ручной разбор записи, если у неё ещё нет ответа.
-  const retryAnalysis = useCallback(async (id) => {
+  const retryAnalysis = useCallback(async (id, day) => {
     startWaiting(id);
     try {
       const res = await api(`/api/analyze-reaction/${id}`, { method: 'POST' });
+      updatedDays.current.set(day, ++revision.current);
       setEntriesById(prev => prev[id]
         ? { ...prev, [id]: { ...prev[id], portrait_match_score: res.score, portrait_match_explanation: res.explanation } }
         : prev);
@@ -114,6 +138,7 @@ export default function useDiary(today) {
       await Promise.all(Object.entries(pendingRef.current).map(async ([id, since]) => {
         try {
           const entry = await api(`/api/diary/${id}`);
+          if (pendingRef.current[id] !== since) return;
           if (entry.portrait_match_score !== null) {
             upsert([entry]);
             finishAnalysis(id);
