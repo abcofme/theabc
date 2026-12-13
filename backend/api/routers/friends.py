@@ -1,15 +1,19 @@
 import asyncio
+import json
 from datetime import datetime
 from pathlib import Path
 
 from fastapi import APIRouter, Depends, HTTPException
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
+from loguru import logger
+from fastapi.responses import StreamingResponse
 from sqlalchemy import select, or_, and_
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from backend.api.common import AI_MODEL, ai_endpoint, avatar_url, get_session, run_in_background
+from backend.api.ai_jobs import check_prompt_size, start_ai_job
+from backend.api.common import AI_MODEL, ai_endpoint, avatar_url, get_session
 from backend.api.security import validate_twa_data
-from backend.billing import charge, refund
+from backend.billing import refund
 from backend.bonuses import award
 from backend.database import async_session
 from backend.database.models import User, Friendship, PersonalityPortrait, CompatibilityReport, ContentLog
@@ -20,7 +24,7 @@ from settings import settings
 router = APIRouter()
 
 
-# Друзья добавляются по личной ссылке-приглашению (см. backend/friends.py); заявки — от прежнего поиска по нику
+# Друзья добавляются по личной ссылке-приглашению (см. backend/friends.py); старые ссылки требуют подтверждения
 @router.get("/api/friends")
 async def get_friends(
     user_data: dict = Depends(validate_twa_data),
@@ -28,6 +32,9 @@ async def get_friends(
 ):
     user_id = user_data.get("id")
     me = await session.get(User, user_id)
+
+    if not me or me.banned:
+        raise HTTPException(403, "Доступ ограничен")
 
     # Check if current user has portrait
     current_user_portrait = (await session.execute(select(PersonalityPortrait).where(PersonalityPortrait.user_id == user_id))).scalars().first()
@@ -47,7 +54,7 @@ async def get_friends(
         if f.status == "accepted":
             other_id = f.friend_id if f.user_id == user_id else f.user_id
             other_user = await session.get(User, other_id)
-            if other_user:
+            if other_user and not other_user.banned:
                 # Check if other user has portrait
                 other_portrait = (await session.execute(select(PersonalityPortrait).where(PersonalityPortrait.user_id == other_id))).scalars().first()
                 has_portrait = bool(other_portrait)
@@ -81,7 +88,7 @@ async def get_friends(
             if f.friend_id == user_id:
                 # incoming request
                 other_user = await session.get(User, f.user_id)
-                if other_user:
+                if other_user and not other_user.banned:
                     incoming_requests.append({
                         "id": other_user.id,
                         "request_id": f.id,
@@ -92,7 +99,7 @@ async def get_friends(
             else:
                 # outgoing request
                 other_user = await session.get(User, f.friend_id)
-                if other_user:
+                if other_user and not other_user.banned:
                     outgoing_requests.append({
                         "id": other_user.id,
                         "request_id": f.id,
@@ -120,9 +127,12 @@ async def accept_friend_request(
     user_id = user_data.get("id")
     f = await session.get(Friendship, request_id, with_for_update=True)
     if not f or f.friend_id != user_id or f.status != "pending":
-        from fastapi import HTTPException
         raise HTTPException(status_code=400, detail="Invalid request")
         
+    for account_id in (f.user_id, f.friend_id):
+        account = await session.get(User, account_id)
+        if not account or account.banned:
+            raise HTTPException(403, "Доступ ограничен")
     f.status = "accepted"
     session.add(ContentLog(user_id=f.user_id, kind="friendship"))
     await session.commit()
@@ -136,13 +146,11 @@ async def reject_friend_request(
     session: AsyncSession = Depends(get_session)
 ):
     user_id = user_data.get("id")
-    f = await session.get(Friendship, request_id)
-    if not f:
-        from fastapi import HTTPException
+    f = await session.get(Friendship, request_id, with_for_update=True)
+    if not f or f.status != "pending":
         raise HTTPException(status_code=404, detail="Not found")
         
     if f.friend_id != user_id and f.user_id != user_id:
-        from fastapi import HTTPException
         raise HTTPException(status_code=403, detail="Forbidden")
         
     await session.delete(f)
@@ -168,7 +176,6 @@ async def delete_friend(
     )
     f = (await session.execute(query)).scalars().first()
     if not f:
-        from fastapi import HTTPException
         raise HTTPException(status_code=404, detail="Friendship not found")
         
     await session.delete(f)
@@ -180,8 +187,8 @@ class CompatibilityRequest(BaseModel):
     friend_id: int
     type: str
     # Пол нужен только партнёрской совместимости
-    my_gender: str = ""
-    friend_gender: str = ""
+    my_gender: str = Field("", max_length=20)
+    friend_gender: str = Field("", max_length=20)
 
 
 # Промпты совместимости — в отдельных файлах, чтобы их можно было менять, не трогая код
@@ -221,8 +228,32 @@ COMPATIBILITY_OUTPUT_FORMAT = """ФОРМАТ ОТВЕТА (обязателен
 COMPATIBILITY_MAX_TOKENS = 16000
 
 
-async def _generate_compatibility_bg(user_id: int, friend_id: int, compat_type: str, my_gender: str, friend_gender: str, messages: list, ai_url: str, ai_token: str, charged: int | None):
-    result = await _generate_compatibility(user_id, friend_id, compat_type, my_gender, friend_gender, messages, ai_url, ai_token, charged)
+async def require_friendship(db, user_id, friend_id, *, expected_id=None):
+    """Lock both accounts and the same accepted relationship through this transaction."""
+    denied = HTTPException(403, "Анализ доступен только действующим друзьям")
+    if user_id == friend_id or not -(2**63) <= friend_id < 2**63:
+        raise denied
+    accounts = (await db.execute(
+        select(User.id).where(User.id.in_((user_id, friend_id)), User.banned.is_not(True))
+        .order_by(User.id).with_for_update()
+    )).scalars().all()
+    if len(accounts) != 2:
+        raise denied
+    query = select(Friendship.id).where(
+        Friendship.status == "accepted",
+        or_(
+            and_(Friendship.user_id == user_id, Friendship.friend_id == friend_id),
+            and_(Friendship.user_id == friend_id, Friendship.friend_id == user_id),
+        ),
+    ).order_by(Friendship.id).limit(1).with_for_update()
+    relationship = await db.scalar(query)
+    if relationship is None or (expected_id is not None and relationship != expected_id):
+        raise denied
+    return relationship
+
+
+async def _generate_compatibility_bg(user_id: int, friend_id: int, compat_type: str, my_gender: str, friend_gender: str, messages: list, ai_url: str, ai_token: str, charged: int | None, friendship_id: int):
+    result = await _generate_compatibility(user_id, friend_id, compat_type, my_gender, friend_gender, messages, ai_url, ai_token, charged, friendship_id)
     if result["status"] != "success":
         await refund(user_id, charged)
     else:
@@ -230,10 +261,10 @@ async def _generate_compatibility_bg(user_id: int, friend_id: int, compat_type: 
     return result
 
 
-async def _generate_compatibility(user_id: int, friend_id: int, compat_type: str, my_gender: str, friend_gender: str, messages: list, ai_url: str, ai_token: str, charged: int | None = None) -> dict:
+async def _generate_compatibility(user_id: int, friend_id: int, compat_type: str, my_gender: str, friend_gender: str, messages: list, ai_url: str, ai_token: str, charged: int | None, friendship_id: int) -> dict:
     import httpx
     try:
-        async with httpx.AsyncClient(timeout=180.0) as client:
+        async with asyncio.timeout(180), httpx.AsyncClient(timeout=180.0) as client:
             ai_response = await client.post(
                 ai_url,
                 headers={"Authorization": f"Bearer {ai_token}", "Content-Type": "application/json"},
@@ -260,15 +291,14 @@ async def _generate_compatibility(user_id: int, friend_id: int, compat_type: str
             ai_data = ai_response.json()
             choice = (ai_data.get("choices") or [{}])[0]
             content = ((choice.get("message") or {}).get("content") or "").strip()
-            print(f"AI compatibility {user_id}->{friend_id}: len={len(content)}, finish_reason={choice.get('finish_reason')}")
             # Отчёт совместимости — несколько тысяч знаков. Пустой или короткий ответ — сбой агента,
             # а не отчёт: не сохраняем его поверх прежнего, иначе на странице друга снова окажется форма
-            if len(content) < 200:
-                print(f"AI compatibility bad response: {ai_response.text[:500]}")
+            if len(content) < 200 or choice.get("finish_reason") not in (None, "stop", "end_turn"):
                 return {"status": "error", "message": "ИИ не смог составить анализ совместимости. Попробуйте еще раз."}
         
         # Check if exists
         async with async_session() as db_session:
+            await require_friendship(db_session, user_id, friend_id, expected_id=friendship_id)
             existing = (await db_session.execute(select(CompatibilityReport).where(
                 or_(
                     and_(CompatibilityReport.user_id == user_id, CompatibilityReport.friend_id == friend_id),
@@ -278,6 +308,8 @@ async def _generate_compatibility(user_id: int, friend_id: int, compat_type: str
             
             created_at = datetime.utcnow()
             if existing:
+                existing.user_id, existing.friend_id = user_id, friend_id
+                existing.created_at = created_at
                 existing.content = content
                 existing.compat_type = compat_type
                 existing.my_gender = my_gender
@@ -298,10 +330,12 @@ async def _generate_compatibility(user_id: int, friend_id: int, compat_type: str
             await db_session.commit()
                 
         return {"status": "success", "content": content}
-    except Exception as e:
-        import traceback
-        traceback.print_exc()
-        return {"status": "error", "message": f"Ошибка генерации совместимости: {repr(e)}"}
+    except HTTPException as error:
+        return {"status": "error", "message": error.detail}
+    except Exception as error:
+        logger.warning("Compatibility analysis failed: {}", type(error).__name__)
+        return {"status": "error", "message": "Не удалось создать анализ совместимости."}
+
 
 @router.post("/api/friends/compatibility")
 async def generate_compatibility(
@@ -309,103 +343,91 @@ async def generate_compatibility(
     user_data: dict = Depends(validate_twa_data),
     db: AsyncSession = Depends(get_session)
 ):
-    try:
-        from fastapi.responses import StreamingResponse
-        user_id = user_data.get("id")
-        friend_id = req.friend_id
-        if req.type == "partner" and not (req.my_gender and req.friend_gender):
-            raise HTTPException(status_code=400, detail="Укажите пол обоих пользователей")
-        
-        # Get portraits
-        my_portrait = (await db.execute(select(PersonalityPortrait).where(PersonalityPortrait.user_id == user_id))).scalars().first()
-        friend_portrait = (await db.execute(select(PersonalityPortrait).where(PersonalityPortrait.user_id == friend_id))).scalars().first()
-        
-        if not my_portrait or not friend_portrait:
-            raise HTTPException(status_code=400, detail="Оба пользователя должны иметь портрет личности для анализа.")
-            
-        # Имена из Telegram-профилей — вместо обезличенных «А» и «Б». В тексте удобнее одно имя,
-        # полное — только если имена совпали
-        def _display_name(u, fallback, full=False):
-            if not u:
-                return fallback
-            parts = (u.tg_first_name, u.tg_last_name) if full else (u.tg_first_name,)
-            name = " ".join(x for x in parts if x).strip()
-            return name or (f"@{u.username}" if u.username else fallback)
+    user_id = user_data.get("id")
+    friend_id = req.friend_id
+    if req.type == "partner" and not (req.my_gender and req.friend_gender):
+        raise HTTPException(status_code=400, detail="Укажите пол обоих пользователей")
 
-        me = await db.get(User, user_id)
-        friend = await db.get(User, friend_id)
-        name_a = _display_name(me, user_data.get("first_name") or "Пользователь 1")
-        name_b = _display_name(friend, "Пользователь 2")
-        if name_a == name_b:
-            name_a = _display_name(me, name_a, full=True)
-            name_b = _display_name(friend, name_b, full=True)
-        if name_a == name_b:
-            name_a, name_b = f"{name_a} (1)", f"{name_b} (2)"
+    friendship_id = await require_friendship(db, user_id, friend_id)
+    my_portrait = (await db.execute(select(PersonalityPortrait).where(PersonalityPortrait.user_id == user_id))).scalars().first()
+    friend_portrait = (await db.execute(select(PersonalityPortrait).where(PersonalityPortrait.user_id == friend_id))).scalars().first()
 
-        # Свой пол спрашиваем один раз — дальше приложение подставляет его само
-        if req.my_gender and me and me.gender != req.my_gender:
-            me.gender = req.my_gender
-            await db.commit()
+    if not my_portrait or not friend_portrait:
+        raise HTTPException(status_code=400, detail="Оба пользователя должны иметь портрет личности для анализа.")
 
-        if req.type not in COMPATIBILITY_PROMPTS:
-            raise HTTPException(status_code=400, detail="Неизвестный тип совместимости")
+    # Имена из Telegram-профилей — вместо обезличенных «А» и «Б». В тексте удобнее одно имя,
+    # полное — только если имена совпали
+    def _display_name(u, fallback, full=False):
+        if not u:
+            return fallback
+        parts = (u.tg_first_name, u.tg_last_name) if full else (u.tg_first_name,)
+        name = " ".join(x for x in parts if x).strip()
+        return name or (f"@{u.username}" if u.username else fallback)
 
-        # Дружеской пол не нужен, но если он известен, модель согласует по нему род, а не угадывает по имени
-        def _gender_line(gender):
-            return gender.lower() if gender else "не указан — строй фразы без рода"
+    me = await db.get(User, user_id)
+    friend = await db.get(User, friend_id)
+    name_a = _display_name(me, user_data.get("first_name") or "Пользователь 1")
+    name_b = _display_name(friend, "Пользователь 2")
+    if name_a == name_b:
+        name_a = _display_name(me, name_a, full=True)
+        name_b = _display_name(friend, name_b, full=True)
+    if name_a == name_b:
+        name_a, name_b = f"{name_a} (1)", f"{name_b} (2)"
 
-        def _portrait_text(portrait):
-            text = portrait.content or ""
-            return text[:20000] + "\n[портрет обрезан]" if len(text) > 20000 else text
+    # Свой пол спрашиваем один раз — дальше приложение подставляет его само
+    if req.my_gender and me and me.gender != req.my_gender:
+        me.gender = req.my_gender
 
-        my_gender = req.my_gender or (me.gender if me else "")
-        friend_gender = req.friend_gender or (friend.gender if friend else "")
-        user_message = (
-            f"Первый человек: {name_a}\n"
-            f"Пол: {_gender_line(my_gender)}\n\n"
-            f"Второй человек: {name_b}\n"
-            f"Пол: {_gender_line(friend_gender)}\n\n"
-            f"Портрет личности — {name_a}:\n\n{_portrait_text(my_portrait)}\n\n"
-            f"Портрет личности — {name_b}:\n\n{_portrait_text(friend_portrait)}"
-        )
-        messages = [
-            {"role": "system", "content": COMPATIBILITY_PROMPTS[req.type] + "\n\n" + COMPATIBILITY_OUTPUT_FORMAT},
-            {"role": "user", "content": user_message},
-        ]
+    if req.type not in COMPATIBILITY_PROMPTS:
+        raise HTTPException(status_code=400, detail="Неизвестный тип совместимости")
 
-        ai_url, ai_token = ai_endpoint()
-        if not ai_url or not ai_token:
-            raise HTTPException(status_code=500, detail="AI сервис не настроен")
+    # Дружеской пол не нужен, но если он известен, модель согласует по нему род, а не угадывает по имени
+    def _gender_line(gender):
+        return gender.lower() if gender else "не указан — строй фразы без рода"
 
-        charged = await charge(db, user_id, "compatibility")
-        task = run_in_background(_generate_compatibility_bg(user_id, friend_id, req.type, req.my_gender, req.friend_gender, messages, ai_url, ai_token, charged))
-        
-        async def stream_generator():
-            try:
-                while not task.done():
-                    yield b" "
-                    await asyncio.sleep(3)
-                    
-                result = task.result()
-                if result.get("status") == "success":
-                    import json
-                    yield json.dumps(result).encode("utf-8")
-                else:
-                    import json
-                    yield json.dumps({"detail": result.get("message", "Unknown error")}).encode("utf-8")
-            except Exception as e:
-                import traceback
-                traceback.print_exc()
-                import json
-                yield json.dumps({"detail": f"Ошибка генерации совместимости: {repr(e)}"}).encode("utf-8")
+    def _portrait_text(portrait):
+        text = portrait.content or ""
+        return text[:20000] + "\n[портрет обрезан]" if len(text) > 20000 else text
 
-        return StreamingResponse(stream_generator(), media_type="application/json", headers={"X-Accel-Buffering": "no"})
-    except HTTPException:
-        raise
-    except Exception as exc:
-        import traceback
-        traceback.print_exc()
-        raise HTTPException(status_code=500, detail=f"Внутренняя ошибка API: {repr(exc)}")
+    my_gender = req.my_gender or (me.gender if me else "")
+    friend_gender = req.friend_gender or (friend.gender if friend else "")
+    user_message = (
+        f"Первый человек: {name_a}\n"
+        f"Пол: {_gender_line(my_gender)}\n\n"
+        f"Второй человек: {name_b}\n"
+        f"Пол: {_gender_line(friend_gender)}\n\n"
+        f"Портрет личности — {name_a}:\n\n{_portrait_text(my_portrait)}\n\n"
+        f"Портрет личности — {name_b}:\n\n{_portrait_text(friend_portrait)}"
+    )
+    messages = [
+        {"role": "system", "content": COMPATIBILITY_PROMPTS[req.type] + "\n\n" + COMPATIBILITY_OUTPUT_FORMAT},
+        {"role": "user", "content": user_message},
+    ]
+
+    ai_url, ai_token = ai_endpoint()
+    if not ai_url or not ai_token:
+        raise HTTPException(status_code=500, detail="AI сервис не настроен")
+
+    check_prompt_size(*(message["content"] for message in messages))
+    task = await start_ai_job(db, user_id, "compatibility", lambda charged: _generate_compatibility_bg(
+        user_id, friend_id, req.type, req.my_gender, req.friend_gender, messages,
+        ai_url, ai_token, charged, friendship_id,
+    ))
+
+    async def stream_generator():
+        while not task.done():
+            yield b" "
+            await asyncio.wait({task}, timeout=3)
+        try:
+            result = task.result()
+            if result.get("status") != "success":
+                result = {"detail": result["message"]}
+        except Exception:
+            result = {"detail": "Не удалось создать анализ совместимости."}
+        yield json.dumps(result).encode("utf-8")
+
+    return StreamingResponse(stream_generator(), media_type="application/json", headers={"X-Accel-Buffering": "no"})
+
 
 @router.get("/api/friends/compatibility/{friend_id}")
 async def get_compatibility(
@@ -414,6 +436,7 @@ async def get_compatibility(
     db: AsyncSession = Depends(get_session)
 ):
     user_id = user_data.get("id")
+    await require_friendship(db, user_id, friend_id)
     report = (await db.execute(select(CompatibilityReport).where(
         or_(
             and_(CompatibilityReport.user_id == user_id, CompatibilityReport.friend_id == friend_id),

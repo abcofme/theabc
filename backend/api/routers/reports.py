@@ -166,7 +166,7 @@ async def _generate_report(user_id: int, report_type: str, report_title: str, re
         choice = (ai_response.json().get("choices") or [{}])[0]
         generated_text = ((choice.get("message") or {}).get("content") or "").strip()
         finish_reason = choice.get("finish_reason")
-        if not generated_text or finish_reason in {"length", "content_filter", "error"}:
+        if not generated_text or finish_reason not in (None, "stop", "end_turn"):
             logger.warning(
                 "AI report incomplete: type={}, entries={}, chars={}, finish_reason={}",
                 report_type, num_entries, len(generated_text), finish_reason,

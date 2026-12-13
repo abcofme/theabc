@@ -2,7 +2,7 @@ import asyncio
 import os
 import unittest
 from contextlib import asynccontextmanager
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from unittest.mock import AsyncMock, patch
 
 # Тесты используют SQLite и заглушку ИИ, внешние сервисы не нужны.
@@ -23,7 +23,10 @@ from sqlalchemy.orm import Session
 
 from backend.analysis_results import format_test_results, load_analysis_test_results
 from backend.api import ai_jobs
-from backend.api.routers import diary, portrait, reports
+from backend.api.routers import diary, friends, portrait, reports
+from backend.billing import reconcile_ai_charges
+from backend.friends import friend_invite_link, inviter_from_payload
+from backend.database.models import CompatibilityReport, Friendship
 from backend.database.models import Category, ContentLog, DiaryEntry, PersonalityPortrait, Progress, Result, Test, TokenMovement, User
 
 
@@ -50,7 +53,7 @@ class AnalysisResultsTest(unittest.IsolatedAsyncioTestCase):
     def setUp(self):
         engine = create_engine("sqlite://")
         self.addCleanup(engine.dispose)
-        for model in (User, Category, Test, Progress, Result, DiaryEntry, PersonalityPortrait, ContentLog, TokenMovement):
+        for model in (User, Category, Test, Progress, Result, DiaryEntry, PersonalityPortrait, ContentLog, TokenMovement, Friendship, CompatibilityReport):
             model.__table__.create(engine)
         self.db = Session(engine, expire_on_commit=False)
         self.addCleanup(self.db.close)
@@ -198,6 +201,75 @@ class AnalysisResultsTest(unittest.IsolatedAsyncioTestCase):
         for text in ("Новый результат", "Вторая шкала", "Сильная мотивация", "Шкала самооценки", "Реакция дневника"):
             self.assertIn(text, prompt)
         self.assertNotIn("Результат другого пользователя", prompt)
+
+    async def test_invalid_diary_answers_are_refunded_and_never_saved(self):
+        @asynccontextmanager
+        async def database_session():
+            yield self.session
+
+        with (
+            patch("backend.database.async_session", database_session),
+            patch("httpx.AsyncClient") as client,
+            patch.object(diary, "ai_endpoint", return_value=("https://ai.example", "test")),
+            patch.object(diary, "refund", new_callable=AsyncMock) as refund,
+        ):
+            for content, reason in [("72 === ", "stop"), ("72 === Обрезан", "length"), ("72", "stop"),
+                                    ("101 === Текст", "stop"), ("70 === ...", "stop")]:
+                client.return_value.__aenter__.return_value.post.return_value = httpx.Response(200, json={
+                    "choices": [{"message": {"content": content}, "finish_reason": reason}],
+                })
+                self.assertIsNone(await diary._analyze_reaction_bg(1, 1, [], 42))
+                refund.assert_awaited_once_with(1, 42)
+                refund.reset_mock()
+        self.assertIsNone(self.db.get(DiaryEntry, 1).portrait_match_score)
+
+    async def test_recover_only_interrupted_debits_once(self):
+        now = datetime.utcnow()
+        self.db.get(User, 1).balance = 4953
+        for i, overrides in enumerate([{}, {"completed_at": now}, {"refunded_at": now},
+                                       {"created_at": now}, {"kind": "bonus"}], 1):
+            values = dict(id=i, user_id=1, feature="diary_answer", kind="spend", amount=47,
+                          created_at=now - timedelta(hours=1))
+            self.db.add(TokenMovement(**(values | overrides)))
+        self.db.commit()
+        self.assertEqual(await reconcile_ai_charges(self.session, now), 1)
+        self.assertEqual(await reconcile_ai_charges(self.session, now), 0)
+        self.assertEqual(self.db.get(User, 1).balance, 5000)
+
+    async def test_compatibility_requires_same_active_friendship(self):
+        self.db.add(CompatibilityReport(id=1, user_id=2, friend_id=1, compat_type="friend", content="Текст"))
+        link = Friendship(id=1, user_id=1, friend_id=2, status="pending")
+        self.db.add(link)
+        self.db.commit()
+        request = friends.CompatibilityRequest(friend_id=2, type="friend")
+        with patch.object(friends, "start_ai_job") as start:
+            with self.assertRaises(HTTPException) as denied:
+                await friends.generate_compatibility(request, {"id": 1}, self.session)
+            self.assertEqual(denied.exception.status_code, 403)
+            start.assert_not_called()
+        link.status = "accepted"
+        self.assertEqual((await friends.get_compatibility(2, {"id": 1}, self.session))["content"], "Текст")
+        self.assertEqual(await friends.require_friendship(self.session, 2, 1), 1)
+        for account_id in (1, 2):
+            self.db.get(User, account_id).banned = True
+            with self.assertRaises(HTTPException):
+                await friends.get_compatibility(2, {"id": 1}, self.session)
+            self.db.get(User, account_id).banned = False
+        self.db.delete(link)
+        self.db.commit()
+        with self.assertRaises(HTTPException):
+            await friends.get_compatibility(2, {"id": 1}, self.session)
+        self.db.add(Friendship(id=2, user_id=1, friend_id=2, status="accepted"))
+        with self.assertRaises(HTTPException):
+            await friends.require_friendship(self.session, 1, 2, expected_id=1)
+
+    def test_signed_friend_links_fit_telegram_payload(self):
+        for uid in (-1, 1, 2**63 - 1):
+            payload = friend_invite_link("https://t.me/example", uid).split("=")[1]
+            self.assertLessEqual(len(payload), 64)
+            self.assertEqual(inviter_from_payload(payload), uid)
+            self.assertIsNone(inviter_from_payload(payload + "0"))
+        self.assertEqual(inviter_from_payload("friend_1"), 1)
 
     async def test_diary_commits_free_reply_with_its_refund(self):
         user = self.db.get(User, 1)

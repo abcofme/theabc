@@ -537,27 +537,19 @@ async def _run_reaction_analysis(
 
         choice = (ai_response.json().get("choices") or [{}])[0]
         generated_text = ((choice.get("message") or {}).get("content") or "").strip()
-        if not generated_text:
-            logger.warning("Diary AI returned an empty response")
+        score_text, separator, explanation = generated_text.partition("===")
+        score_text, explanation = score_text.strip().upper(), explanation.strip()
+        if (choice.get("finish_reason") not in (None, "stop", "end_turn")
+                or not separator or not any(c.isalpha() for c in explanation)):
+            logger.warning("Diary AI returned an incomplete response")
             return None
-
-        score = 50
-        if "===" in generated_text:
-            score_part, explanation = generated_text.split("===", 1)
-            explanation = explanation.strip()
-            numbers = re.findall(r"\d+", score_part)
-            if "НЕТ" in score_part.upper() and not numbers:
-                score = NO_ANALYSIS_SCORE
-            elif numbers:
-                score = int(numbers[-1])
+        if score_text in {"НЕТ", "-1"}:
+            score = NO_ANALYSIS_SCORE
+        elif re.fullmatch(r"[0-9]{1,3}", score_text) and int(score_text) <= 100:
+            score = int(score_text)
         else:
-            match = re.search(r"\b(\d{1,3})\b", generated_text)
-            if match:
-                score = int(match.group(1))
-            explanation = generated_text
-
-        if score != NO_ANALYSIS_SCORE:
-            score = max(0, min(100, score))
+            logger.warning("Diary AI returned an invalid score")
+            return None
         async with async_session() as db:
             entry = (await db.execute(query.with_for_update().execution_options(populate_existing=True))).scalars().first()
             if entry is None or (entry.event, entry.reaction, entry.addition) != entry_text:

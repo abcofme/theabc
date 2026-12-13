@@ -58,7 +58,10 @@ async def _interpret_category(client, ai_url, ai_token, evidence):
             continue
         response.raise_for_status()
         try:
-            return parse_portrait_block(response.json()["choices"][0]["message"]["content"])
+            choice = response.json()["choices"][0]
+            if choice.get("finish_reason") not in (None, "stop", "end_turn"):
+                raise ValueError("Incomplete portrait response")
+            return parse_portrait_block(choice["message"]["content"])
         except (ValueError, KeyError, IndexError, TypeError):
             if attempt == 1:
                 raise

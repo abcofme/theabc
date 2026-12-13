@@ -2,9 +2,10 @@ from datetime import datetime, timedelta
 
 from fastapi import HTTPException
 from loguru import logger
-from sqlalchemy import update
+from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from settings import settings
 from backend.database import async_session
 from backend.database.models import Payment, TokenMovement, User
 from backend.integrations.payment.yoo import PaymentInfo
@@ -41,7 +42,10 @@ async def charge(session: AsyncSession, user_id: int, feature: str) -> int | Non
     if not result.rowcount:
         raise HTTPException(
             status_code=402,
-            detail=f"Недостаточно листиков на балансе. Нужно {tokens(price)}. Пополните баланс или оформите Premium.",
+            detail=f"Недостаточно листиков на балансе. Нужно {tokens(price)}. " + (
+                "Пополните баланс или оформите Premium." if settings.yookassa_configured
+                else "Получить листики можно за тесты и бонусы."
+            ),
         )
     movement = TokenMovement(user_id=user_id, kind="spend", feature=feature, amount=price)
     session.add(movement)
@@ -67,6 +71,21 @@ async def refund(user_id: int, charge_id: int | None):
     async with async_session() as session:
         await refund_charge(session, user_id, charge_id)
         await session.commit()
+
+
+async def reconcile_ai_charges(session: AsyncSession, now: datetime) -> int:
+    # Provider calls are limited to three minutes. A killed worker cannot run its refund handler.
+    pending = (await session.execute(
+        select(TokenMovement.user_id, TokenMovement.id).where(
+            TokenMovement.kind == "spend", TokenMovement.feature.in_(AI_PRICES),
+            TokenMovement.completed_at.is_(None), TokenMovement.refunded_at.is_(None),
+            TokenMovement.created_at < now - timedelta(minutes=15),
+        ).order_by(TokenMovement.user_id, TokenMovement.id).limit(100).with_for_update(skip_locked=True)
+    )).all()
+    for user_id, charge_id in pending:
+        await refund_charge(session, user_id, charge_id)
+    await session.commit()
+    return len(pending)
 
 
 async def top_up(session: AsyncSession, user_id: int, rubles: int):

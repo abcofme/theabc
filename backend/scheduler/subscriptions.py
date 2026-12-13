@@ -8,7 +8,7 @@ from loguru import logger
 from sqlalchemy import or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from backend.billing import handle_canceled_payment, settle_payment
+from backend.billing import handle_canceled_payment, reconcile_ai_charges, settle_payment
 from backend.database import async_session
 from backend.database.models import Payment, User
 from backend.integrations.payment.yoo import _check_payment, _create_recurring_payment
@@ -188,3 +188,11 @@ async def _submit_renewal(session: AsyncSession, attempt_id: int):
     )
     await session.commit()
     await _reconcile(session, attempt)
+
+
+@scheduler.scheduled_job(IntervalTrigger(minutes=1), max_instances=1, coalesce=True)
+async def restore_interrupted_ai_jobs():
+    async with async_session() as session:
+        count = await reconcile_ai_charges(session, datetime.utcnow())
+        if count:
+            logger.info("Restored interrupted AI charges: {}", count)

@@ -143,7 +143,7 @@ async def get_profile(
         await session.commit()
 
         inviter_id = inviter_from_payload(start_param)
-        if inviter_id and await befriend(session, user_id, inviter_id):
+        if inviter_id and await befriend(session, user_id, inviter_id, start_param):
             run_in_background(_greet_new_friends(db_user, inviter_id))
 
     premium = is_premium(db_user)

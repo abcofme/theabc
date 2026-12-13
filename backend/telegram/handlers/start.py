@@ -109,9 +109,9 @@ async def start_handler(
             await dao.session.refresh(user, with_for_update={"key_share": True})
             await capture_referral(dao.session, user, payload, now=datetime.utcnow())
 
-    # Личная ссылка-приглашение друга: дружба сразу принята, пригласившему — сообщение
+    # Приветствие только после подтверждения дружбы
     inviter_id = inviter_from_payload(payload)
-    if inviter_id and await befriend(dao.session, user.id, inviter_id):
+    if inviter_id and await befriend(dao.session, user.id, inviter_id, payload):
         await greet_new_friend(user, inviter_id)
 
     await delete_pending_messages(user)
