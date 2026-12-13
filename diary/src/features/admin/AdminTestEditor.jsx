@@ -20,6 +20,7 @@ export default function AdminTestEditor({ testId, categories, onClose }) {
   
   const [results, setResults] = useState([]); 
   const [questions, setQuestions] = useState([]);
+  const [fixedQuestions, setFixedQuestions] = useState(false);
 
   useEffect(() => {
     if (testId) {
@@ -45,6 +46,7 @@ export default function AdminTestEditor({ testId, categories, onClose }) {
         });
         setResults(groupedResults);
         setQuestions(data.questions || []);
+        setFixedQuestions(Boolean(data.fixed_questions));
       })
       .catch(err => {
         WebApp.showAlert("Ошибка при загрузке теста");
@@ -57,11 +59,22 @@ export default function AdminTestEditor({ testId, categories, onClose }) {
   useLayoutEffect(() => { editorRef.current?.scrollIntoView({ block: 'start', behavior: 'auto' }); }, [loading]);
 
   const handleSave = async () => {
-    if (!name || !categoryId) {
+    if (!name.trim() || !categoryId) {
       WebApp.showAlert("Название и категория обязательны");
       return;
     }
     
+    if (!questions.length) return WebApp.showAlert('Добавьте хотя бы один вопрос');
+    for (const [index, question] of questions.entries()) {
+      const labels = question.answers.map(a => a.name.trim().toLowerCase());
+      if (!question.name.trim() || labels.length < 2 || labels.includes('') || new Set(labels).size !== labels.length) {
+        return WebApp.showAlert(`Проверьте вопрос №${index + 1}. Укажите текст и минимум два разных варианта ответа.`);
+      }
+    }
+    if (results.some(r => !r.name.trim() || !r.intervals.length || r.intervals.some(i =>
+      i.range_to != null && i.range_to !== '' && Number(i.range_from) > Number(i.range_to)))) {
+      return WebApp.showAlert('Проверьте названия и интервалы результатов');
+    }
     setSaving(true);
     
     let flatResults = [];
@@ -81,9 +94,11 @@ export default function AdminTestEditor({ testId, categories, onClose }) {
       category_id: parseInt(categoryId),
       results: flatResults,
       questions: questions.map(q => ({
+        id: q.id,
         name: q.name,
         answers: q.answers.map(a => ({ 
-          name: a.name, 
+          id: a.id,
+          name: a.name,
           value: parseInt(a.value || 0) 
         }))
       }))
@@ -103,7 +118,8 @@ export default function AdminTestEditor({ testId, categories, onClose }) {
       });
       
       if (!response.ok) {
-        throw new Error(await response.text());
+        const error = await response.json().catch(() => ({}));
+        throw new Error(typeof error.detail === 'string' ? error.detail : 'Проверьте название, вопросы и баллы');
       }
       
       WebApp.showAlert(testId ? "Тест успешно обновлен" : "Тест успешно создан");
@@ -139,7 +155,7 @@ export default function AdminTestEditor({ testId, categories, onClose }) {
     setResults(newR);
   };
 
-  const addQuestion = () => setQuestions([...questions, { name: '', answers: [] }]);
+  const addQuestion = () => setQuestions([...questions, { name: '', answers: [{ name: '', value: 0 }, { name: '', value: 0 }] }]);
   const updateQuestion = (idx, val) => {
     const newQ = [...questions];
     newQ[idx].name = val;
@@ -271,8 +287,8 @@ export default function AdminTestEditor({ testId, categories, onClose }) {
         </div>
       </div>
 
-      {/* Questions */}
-      <div className="mb-8">
+      {fixedQuestions && <p className="ui-secondary mb-3">У этого теста особый подсчёт баллов. Вопросы и ответы доступны только для просмотра.</p>}
+      <fieldset disabled={fixedQuestions} className="mb-8 min-w-0">
         <div className="flex items-center justify-between mb-3">
           <h3 className="text-xl font-bold text-[var(--ui-text)]">Вопросы</h3>
         </div>
@@ -324,7 +340,7 @@ export default function AdminTestEditor({ testId, categories, onClose }) {
             <Plus size={18} /> Вопрос
           </button>
         </div>
-      </div>
+      </fieldset>
 
       <div className="sticky bottom-0 bg-rose-950 pt-4 pb-2 mt-4">
         <button 

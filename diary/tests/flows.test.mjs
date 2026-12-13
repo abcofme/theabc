@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readDraft, saveDraft, clearDraft, readTextDraft, saveTextDraft } from '../src/features/diary/drafts.js';
-import { clearTestProgress, discardLegacyTestProgress, readTestProgress, resumeTestProgress, saveTestProgress } from '../src/features/tests/testProgress.js';
+import { clearTestProgress, discardLegacyTestProgress, readTestProgress, resumeTestProgress, swipeOptions, saveTestProgress } from '../src/features/tests/testProgress.js';
 import { parseScales, scaleValue } from '../src/features/profile/portraitScales.js';
 import { analysisLock, analysisState, newestEntryFirst } from '../src/features/diary/utils.js';
 import { formatResultText, remarkResultLabels } from '../src/components/resultFormatting.js';
@@ -155,4 +155,18 @@ test('Отдельная жирная подпись оформляется бл
   assert.equal(labeled.children[1].value, 'Ты ищешь время обдумать решение.');
   assert.equal(inline.data, undefined);
   assert.equal(inline.children[2].value, ' — опыт.');
+});
+
+test('swipes require an exact pair and preserve actual answer IDs', () => {
+  const no = { name: 'Нет', id: 8 }, yes = { name: 'Да', id: 3 };
+  assert.deepEqual(swipeOptions({ answers: [no, yes] }), { left: no, right: yes });
+  assert.equal(swipeOptions({ answers: [no, yes, { name: 'Иногда', id: 4 }] }), null);
+  assert.equal(swipeOptions({ answers: [no, { name: 'Иногда', id: 4 }] }), null);
+  assert.equal(swipeOptions({ answers: [] }), null);
+});
+
+test('same length questionnaire with different IDs discards old answers', () => {
+  const saved = { answers: [8, 3], index: 1, total: 2 };
+  const q = [{ answers: [{ id: 8 }] }, { answers: [{ id: 4 }] }];
+  assert.deepEqual(resumeTestProgress(saved, 2, q), { answers: [], index: 0, pending: false });
 });

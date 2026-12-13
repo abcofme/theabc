@@ -16,7 +16,9 @@ for key, value in {
     os.environ.setdefault(key, value)
 
 from backend.api.routers import admin
-from backend.database.models import User
+from backend.database.models import Answer, Category, Question, Result, Test, User
+from backend.database.patterns.result import result_for_points
+from backend.telegram.views.hardcoded_tests import test_belov as belov, test_shmisheck as shmisheck
 
 
 class AdminAccessTests(unittest.IsolatedAsyncioTestCase):
@@ -61,3 +63,44 @@ class AdminAccessTests(unittest.IsolatedAsyncioTestCase):
             await admin.resolve_target(self, "demo_name")
         self.assertEqual(duplicate.exception.status_code, 409)
         self.assertEqual((await admin.resolve_target(self, "4")).id, 4)
+
+    async def test_editing_belov_metadata_keeps_all_keys_and_ids(self):
+        for model in (Category, Test, Question, Answer, Result):
+            model.__table__.create(self.db.bind)
+        self.db.add(Category(id=1, name="Категория", description="", price=0))
+        self.db.add(Test(id=5, name="Белов", category_id=1, hardcode_test="БЕЛОВ", questions=[
+            Question(id=i, name=str(i), answers=[
+                Answer(id=i * 2 + j, name=label, hardcode_value=i, value=j)
+                for j, label in enumerate(["Нет", "Да"])
+            ]) for i in range(1, 81)
+        ]))
+        self.db.commit()
+        data = await admin.get_admin_test_details(5, {"id": 1}, self)
+        data["description"] = "Новое описание"
+        await admin.update_admin_test(5, admin.TestCreate(**data), {"id": 1}, self)
+        keys = self.db.query(Answer.id, Answer.hardcode_value).order_by(Answer.id).all()
+        self.assertEqual(keys, [(i, i // 2) for i in range(2, 162)])
+        data["questions"].pop()
+        with self.assertRaises(HTTPException) as error:
+            await admin.update_admin_test(5, admin.TestCreate(**data), {"id": 1}, self)
+        self.assertEqual(error.exception.status_code, 409)
+
+    def test_scoring_polarity_and_open_range(self):
+        yes = [Answer(name="Да", hardcode_value=i) for i in range(1, 89)]
+        no = [Answer(name="Нет", hardcode_value=i) for i in range(1, 89)]
+        self.assertNotEqual(shmisheck(yes), shmisheck(no))
+        self.assertIn("Недостаточно данных", belov(no[:80]))
+        self.assertEqual(belov(yes[:80]).count("25 %"), 4)
+        Result.__table__.create(self.db.bind)
+        self.db.add(Result(id=1, name="Результат", range_from=1, range_to=None, test_id=1))
+        self.assertEqual(self.db.scalar(result_for_points(1, 200)).id, 1)
+        self.assertIsNone(self.db.scalar(result_for_points(1, 0)))
+
+    def test_editor_and_import_validate_questions(self):
+        a = {"text": "Да", "value": 1}
+        for answers in ([], [a], [a, {"text": " да ", "value": 0}], [a, {"text": " ", "value": 2}]):
+            with self.assertRaises(ValueError):
+                admin.QuestionCreate(text="Вопрос", answers=answers)
+        q = admin.QuestionCreate(text="Вопрос", answers=[a, {"text": "Нет", "value": 0},
+                                                          {"text": "Иногда", "value": 2}])
+        self.assertEqual(q.answers[2].name, "Иногда")

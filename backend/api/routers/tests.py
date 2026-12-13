@@ -10,7 +10,8 @@ from backend.analysis_results import has_test_result
 from backend.api.common import get_session
 from backend.api.security import validate_twa_data
 from backend.bonuses import available_test_bonus, award_test_bonus
-from backend.database.models import Test, Question, Answer, Progress, ProgressLog, Result
+from backend.database.models import Test, Question, Answer, Progress, ProgressLog
+from backend.database.patterns.result import result_for_points
 from backend.telegram.views.hardcoded_tests import get_hardcoded_test_result
 from backend.progress import lock_user_progress, save_test_progress
 
@@ -82,7 +83,7 @@ async def submit_test(
         if await _has_current_result(session, user_id, test_id):
             return {"result": "Вы уже прошли этот тест.", "bonus_amount": 0}
         
-        query = select(Test).options(selectinload(Test.category)).where(Test.id == test_id)
+        query = select(Test).options(selectinload(Test.category)).where(Test.id == test_id).with_for_update(read=True)
         test = (await session.execute(query)).scalar_one_or_none()
         
         if not test:
@@ -100,6 +101,8 @@ async def submit_test(
             raise HTTPException(status_code=422, detail="Нужен один ответ на каждый вопрос теста")
         
         if test.hardcode_test:
+            if any(answer.hardcode_value is None for answer in answers):
+                raise HTTPException(409, "Для этого теста не настроены ключи подсчёта")
             result_text = get_hardcoded_test_result(answers, test)
             progress = Progress(
                 test_id=test_id,
@@ -109,13 +112,8 @@ async def submit_test(
             )
         else:
             points = sum((a.value or 0) for a in answers)
-            result_query = select(Result).where(
-                Result.test_id == test_id,
-                Result.range_from <= points,
-                (Result.range_to >= points) | (Result.range_to.is_(None))
-            )
-            result_obj = (await session.execute(result_query)).scalars().first()
-            
+            result_obj = await session.scalar(result_for_points(test_id, points))
+
             progress = Progress(
                 test_id=test_id,
                 user_id=user_id,

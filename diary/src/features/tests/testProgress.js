@@ -30,8 +30,23 @@ export function clearTestProgress(ownerId, testId) {
   window.dispatchEvent(new Event('test-progress:changed'));
 }
 
-export function resumeTestProgress(saved, total) {
+export function resumeTestProgress(saved, total, questions) {
+  if (questions && (saved.total !== total || saved.answers.some((id, i) =>
+    !questions[i]?.answers?.some(answer => answer.id === id)))) {
+    return { index: 0, answers: [], pending: false };
+  }
   const pending = total > 0 && saved.total === total && saved.answers.length === total && saved.index === total - 1;
   const index = Math.min(saved.index, Math.max(total - 1, 0), saved.answers.length);
   return { index, answers: saved.answers.slice(0, pending ? total : index), pending };
+}
+
+export function swipeOptions(question) {
+  if (question?.answers?.length !== 2) return null;
+  const labels = question.answers.map(a => a.name.trim().toLowerCase());
+  for (const [yes, no] of [['да', 'нет'], ['верно', 'неверно']]) {
+    if (labels.includes(yes) && labels.includes(no)) {
+      return { right: question.answers[labels.indexOf(yes)], left: question.answers[labels.indexOf(no)] };
+    }
+  }
+  return null;
 }

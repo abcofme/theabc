@@ -1,5 +1,3 @@
-from loguru import logger
-
 from backend.database.models import Answer, Test
 
 
@@ -38,7 +36,6 @@ def test_strelay(answers: list[Answer]) -> str:
     ]
 
     for answer in answers:
-        logger.info(f"{answer.hardcode_value} {braking} {answer.name}")
         if (
                 answer.hardcode_value in excitement_list_yes or answer.hardcode_value in excitement_list_no
         ) and answer.name == "Не знаю":
@@ -130,6 +127,8 @@ def test_belov(answers: list[Answer]) -> str:
     # Низкий: 6 – 10
 
     for answer in answers:
+        if answer.hardcode_value is None:
+            return "Для этого теста не настроены ключи подсчёта."
         if 20 >= answer.hardcode_value >= 1:
             if answer.name == "Да":
                 choleric += 1
@@ -144,17 +143,14 @@ def test_belov(answers: list[Answer]) -> str:
                 melancholy += 1
 
     total_score = choleric + sanguine + phlegmatic + melancholy
-    choleric_percent = round((choleric / total_score) * 100)
-    sanguine_percent = round((sanguine / total_score) * 100)
-    phlegmatic_percent = round((phlegmatic / total_score) * 100)
-    melancholy_percent = round((melancholy / total_score) * 100)
-    total_percent = choleric_percent + sanguine_percent + phlegmatic_percent + melancholy_percent
-    diff = 100 - total_percent
-    if diff > 0:
-        choleric_percent += round(diff * (choleric / total_score))
-        sanguine_percent += round(diff * (sanguine / total_score))
-        phlegmatic_percent += round(diff * (phlegmatic / total_score))
-        melancholy_percent += round(diff * (melancholy / total_score))
+    if not total_score:
+        return "Недостаточно данных для формулы темперамента. Ни одно утверждение не отмечено ответом «Да»."
+    # Largest remainders keep rounded percentages at exactly 100.
+    shares = [divmod(100 * n, total_score) for n in (choleric, sanguine, phlegmatic, melancholy)]
+    percentages = [whole for whole, _ in shares]
+    for index in sorted(range(4), key=lambda i: shares[i][1], reverse=True)[:100 - sum(percentages)]:
+        percentages[index] += 1
+    choleric_percent, sanguine_percent, phlegmatic_percent, melancholy_percent = percentages
 
     result = ''
     result += '\n• Холерик. Повышенная возбудимость, действия прерывисты. Свойственны резкость и стремительность движений, сила, импульсивность, яркая выраженность эмоциональных переживаний. Увлекшись делом, человек с таким темпераментом из-за неуравновешенности склонен действовать изо всех сил и в итоге переутомляться. При общественных интересах темперамент проявляется в инициативности, энергичности, принципиальности. При отсутствии духовной жизни холерический темперамент часто проявляется в раздражительности, вспыльчивости в эмоционально напряжённых ситуациях.'
@@ -238,7 +234,6 @@ def test_shmisheck(answers: list[Answer]) -> str:
     # 88 вопросов
     # 1 ответ, который совпадает с ключом- 1 балл, количество баллов умножаем на коэффициент по каждой шкале
 
-    hyperthymia = 0
     hyperthymia_k = 3
     hyperthymia_list_yes = [
         1, 11, 23, 33, 45, 55, 67, 77
@@ -247,7 +242,6 @@ def test_shmisheck(answers: list[Answer]) -> str:
 
     ]
 
-    dysthymia = 0
     dysthymia_k = 3
     dysthymia_list_yes = [
         9, 21, 43, 74, 87
@@ -256,7 +250,6 @@ def test_shmisheck(answers: list[Answer]) -> str:
         31, 53, 65
     ]
 
-    cyclothymicity = 0
     cyclothymicity_k = 3
     cyclothymicity_list_yes = [
         6, 18, 28, 40, 50, 62, 72, 84
@@ -265,7 +258,6 @@ def test_shmisheck(answers: list[Answer]) -> str:
 
     ]
 
-    excitability = 0
     excitability_k = 3
     excitability_list_yes = [
         20, 30, 42, 52, 64, 75, 86
@@ -274,7 +266,6 @@ def test_shmisheck(answers: list[Answer]) -> str:
 
     ]
 
-    stuck = 0
     stuck_k = 2
     stuck_list_yes = [
         2, 15, 24, 34, 37, 56, 68, 78, 81
@@ -283,7 +274,6 @@ def test_shmisheck(answers: list[Answer]) -> str:
         12, 46, 59
     ]
 
-    emotivity = 0
     emotivity_k = 3
     emotivity_list_yes = [
         3, 13, 35, 47, 57, 69, 79
@@ -292,7 +282,6 @@ def test_shmisheck(answers: list[Answer]) -> str:
         25
     ]
 
-    exaltation = 0
     exaltation_k = 6
     exaltation_list_yes = [
         10, 32, 54, 76
@@ -301,7 +290,6 @@ def test_shmisheck(answers: list[Answer]) -> str:
 
     ]
 
-    anxiety = 0
     anxiety_k = 3
     anxiety_list_yes = [
         6, 27, 38, 49, 60, 71, 82
@@ -310,7 +298,6 @@ def test_shmisheck(answers: list[Answer]) -> str:
         5
     ]
 
-    pedantry = 0
     pedantry_k = 2
     pedantry_list_yes = [
         4, 14, 17, 26, 36, 48, 58, 61, 70, 80, 83
@@ -319,7 +306,6 @@ def test_shmisheck(answers: list[Answer]) -> str:
         39
     ]
 
-    demonstrativeness = 0
     demonstrativeness_k = 2
     demonstrativeness_list_yes = [
         7, 19, 22, 29, 41, 44, 63, 66, 73, 85, 88
@@ -328,69 +314,23 @@ def test_shmisheck(answers: list[Answer]) -> str:
         51
     ]
 
-    for answer in answers:
-        logger.info(f"{answer.hardcode_value} {answer.name}")
-        if (
-                answer.hardcode_value in hyperthymia_list_yes or answer.hardcode_value in hyperthymia_list_no
-        ):
-            hyperthymia += 1
-            continue
-        elif (
-                answer.hardcode_value in dysthymia_list_yes or answer.hardcode_value in dysthymia_list_no
-        ):
-            dysthymia += 1
-            continue
-        elif (
-                answer.hardcode_value in cyclothymicity_list_yes or answer.hardcode_value in cyclothymicity_list_no
-        ):
-            cyclothymicity += 1
-            continue
-        elif (
-                answer.hardcode_value in excitability_list_yes or answer.hardcode_value in excitability_list_no
-        ):
-            excitability += 1
-            continue
-        elif (
-                answer.hardcode_value in stuck_list_yes or answer.hardcode_value in stuck_list_no
-        ):
-            stuck += 1
-            continue
-        elif (
-                answer.hardcode_value in emotivity_list_yes or answer.hardcode_value in emotivity_list_no
-        ):
-            emotivity += 1
-            continue
-        elif (
-                answer.hardcode_value in exaltation_list_yes or answer.hardcode_value in exaltation_list_no
-        ):
-            exaltation += 1
-            continue
-        elif (
-                answer.hardcode_value in anxiety_list_yes or answer.hardcode_value in anxiety_list_no
-        ):
-            anxiety += 1
-            continue
-        elif (
-                answer.hardcode_value in pedantry_list_yes or answer.hardcode_value in pedantry_list_no
-        ):
-            pedantry += 1
-            continue
-        elif (
-                answer.hardcode_value in demonstrativeness_list_yes or answer.hardcode_value in demonstrativeness_list_no
-        ):
-            demonstrativeness += 1
-            continue
+    def score(yes, no, factor):
+        return factor * sum(
+            (answer.name == "Да" and answer.hardcode_value in yes)
+            or (answer.name == "Нет" and answer.hardcode_value in no)
+            for answer in answers
+        )
 
-    hyperthymia *= hyperthymia_k
-    dysthymia *= dysthymia_k
-    cyclothymicity *= cyclothymicity_k
-    excitability *= excitability_k
-    stuck *= stuck_k
-    emotivity *= emotivity_k
-    exaltation *= exaltation_k
-    anxiety *= anxiety_k
-    pedantry *= pedantry_k
-    demonstrativeness *= demonstrativeness_k
+    hyperthymia = score(hyperthymia_list_yes, hyperthymia_list_no, hyperthymia_k)
+    dysthymia = score(dysthymia_list_yes, dysthymia_list_no, dysthymia_k)
+    cyclothymicity = score(cyclothymicity_list_yes, cyclothymicity_list_no, cyclothymicity_k)
+    excitability = score(excitability_list_yes, excitability_list_no, excitability_k)
+    stuck = score(stuck_list_yes, stuck_list_no, stuck_k)
+    emotivity = score(emotivity_list_yes, emotivity_list_no, emotivity_k)
+    exaltation = score(exaltation_list_yes, exaltation_list_no, exaltation_k)
+    anxiety = score(anxiety_list_yes, anxiety_list_no, anxiety_k)
+    pedantry = score(pedantry_list_yes, pedantry_list_no, pedantry_k)
+    demonstrativeness = score(demonstrativeness_list_yes, demonstrativeness_list_no, demonstrativeness_k)
     charts = [
         hyperthymia,
         dysthymia,

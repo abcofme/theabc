@@ -1,11 +1,11 @@
 import time
 import uuid
 from datetime import datetime, timedelta
-from typing import List, Literal, Optional
+from typing import Annotated, Literal
 
-from fastapi import APIRouter, Depends, HTTPException, Request
-from pydantic import BaseModel, Field
-from sqlalchemy import select, func
+from fastapi import APIRouter, Depends, HTTPException
+from pydantic import AliasChoices, BaseModel, Field, StringConstraints, ValidationError, model_validator
+from sqlalchemy import delete, select, func
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
@@ -13,7 +13,7 @@ from backend.admin_stats import collect_stats, stats_period, test_catalog
 from backend.api.common import AI_MODEL, ai_endpoint, get_session, require_admin
 from backend.api.security import validate_twa_data
 from backend.database.models import (
-    User, Test, Question, Answer, Result, TrackingLink, AdminAlert,
+    User, Test, Category, Question, Answer, Result, TrackingLink, AdminAlert,
 )
 
 router = APIRouter()
@@ -136,25 +136,47 @@ async def get_admin_test_catalog(
     return await test_catalog(session)
 
 
+NonBlank = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)]
+Points = Annotated[int, Field(ge=-(2**31), lt=2**31)]
+
+
 class AnswerCreate(BaseModel):
-    name: str
-    value: int
+    id: int | None = None
+    name: NonBlank = Field(validation_alias=AliasChoices("name", "text"))
+    value: Points
+
 
 class QuestionCreate(BaseModel):
-    name: str
-    answers: List[AnswerCreate]
+    id: int | None = None
+    name: NonBlank = Field(validation_alias=AliasChoices("name", "text"))
+    answers: list[AnswerCreate] = Field(min_length=2)
+
+    @model_validator(mode="after")
+    def distinct_answers(self):
+        if len({a.name.casefold() for a in self.answers}) != len(self.answers):
+            raise ValueError("Варианты ответа должны различаться")
+        return self
+
 
 class ResultCreate(BaseModel):
-    name: str
-    range_from: int
-    range_to: Optional[int] = None
+    name: NonBlank
+    range_from: Points
+    range_to: Points | None = None
+
+    @model_validator(mode="after")
+    def ordered_range(self):
+        if self.range_to is not None and self.range_from > self.range_to:
+            raise ValueError("Проверьте границы интервала")
+        return self
+
 
 class TestCreate(BaseModel):
-    name: str
-    description: Optional[str] = None
-    category_id: int
-    questions: List[QuestionCreate]
-    results: List[ResultCreate]
+    name: NonBlank = Field(max_length=100)
+    description: str | None = None
+    category_id: int = Field(gt=0, lt=2**63)
+    questions: list[QuestionCreate] = Field(min_length=1)
+    results: list[ResultCreate]
+
 
 class GrantDemoRequest(AccessTarget):
     days: int = Field(default=7, ge=1, le=3650)
@@ -173,12 +195,12 @@ async def admin_grant_demo(request: GrantDemoRequest, user_data: dict = Depends(
 
 
 class AITestImportRequest(BaseModel):
-    raw_text: str
-    category_id: int
+    raw_text: NonBlank
+    category_id: int = Field(gt=0, lt=2**63)
 
 @router.post("/api/admin/tests/ai-import")
 async def ai_import_test(
-    request: Request,
+    request: AITestImportRequest,
     user_data: dict = Depends(validate_twa_data),
     session: AsyncSession = Depends(get_session)
 ):
@@ -186,19 +208,7 @@ async def ai_import_test(
 
     await require_admin(user_data, session)
 
-    # Parse body manually to avoid Pydantic str pattern validation issues
-    try:
-        body = await request.json()
-        raw_text = str(body.get("raw_text", "")).strip()
-        category_id = int(body.get("category_id", 0))
-    except Exception as e:
-        raise HTTPException(status_code=400, detail=f"Ошибка чтения запроса: {str(e)}")
-
-    if not raw_text:
-        raise HTTPException(status_code=400, detail="raw_text не может быть пустым")
-    if not category_id:
-        raise HTTPException(status_code=400, detail="category_id обязателен")
-
+    raw_text = request.raw_text
     ai_url, ai_token = ai_endpoint()
     if not ai_url or not ai_token:
         raise HTTPException(status_code=500, detail="AI сервис не настроен")
@@ -245,63 +255,27 @@ async def ai_import_test(
                 headers={"Authorization": f"Bearer {ai_token}", "Content-Type": "application/json"},
                 json={"model": AI_MODEL, "messages": [{"role": "user", "content": prompt}]}
             )
-            if resp.status_code != 200:
-                raise HTTPException(status_code=502, detail=f"AI ошибка {resp.status_code}: {resp.text[:300]}")
-            ai_content = resp.json()["choices"][0]["message"]["content"].strip()
+            resp.raise_for_status()
+            choice = resp.json()["choices"][0]
+            if choice.get("finish_reason") not in (None, "stop", "end_turn"):
+                raise HTTPException(422, "ИИ вернул неполный тест")
+            ai_content = choice["message"]["content"].strip()
     except HTTPException:
         raise
-    except Exception as e:
-        raise HTTPException(status_code=502, detail=f"Ошибка соединения с AI: {str(e)}")
+    except (httpx.HTTPError, ValueError, KeyError, TypeError, IndexError, AttributeError) as error:
+        raise HTTPException(502, "Не удалось получить тест от ИИ") from error
 
-    # Parse AI response
     try:
-        clean = ai_content.replace("```json", "").replace("```", "").strip()
-        data = _json.loads(clean)
-    except Exception:
-        raise HTTPException(status_code=422, detail=f"AI вернул невалидный JSON: {ai_content[:300]}")
-
-    if "name" not in data or "questions" not in data:
-        raise HTTPException(status_code=422, detail="AI не смог извлечь структуру теста")
-
-    # Create test in DB
-    test = Test(
-        name=data["name"],
-        description=data.get("description", "") or "",
-        category_id=category_id,
-        free=False,
-    )
-    session.add(test)
-    await session.flush()
-
-    for q_data in data.get("questions", []):
-        question = Question(test_id=test.id, name=q_data["text"])
-        session.add(question)
-        await session.flush()
-        for a_data in q_data.get("answers", []):
-            answer = Answer(
-                question_id=question.id,
-                name=a_data["text"],
-                value=int(a_data.get("value", 0))
-            )
-            session.add(answer)
-
-    for r_data in data.get("results", []):
-        result = Result(
-            test_id=test.id,
-            range_from=int(r_data.get("range_from", 0)),
-            range_to=int(r_data.get("range_to", 0)),
-            name=r_data.get("name", "")
-        )
-        session.add(result)
-
-    await session.commit()
+        data = _json.loads(ai_content.replace("```json", "").replace("```", "").strip())
+        payload = TestCreate.model_validate({**data, "category_id": request.category_id})
+    except (ValidationError, TypeError, ValueError) as error:
+        raise HTTPException(422, "Проверьте вопросы, варианты ответов и интервалы результатов") from error
+    test = await save_new_test(session, payload, free=False)
     return {
-        "status": "ok",
-        "test_id": test.id,
-        "test_name": data["name"],
-        "questions_count": len(data.get("questions", [])),
-        "results_count": len(data.get("results", []))
+        "status": "ok", "test_id": test.id, "test_name": payload.name,
+        "questions_count": len(payload.questions), "results_count": len(payload.results),
     }
+
 
 @router.get("/api/admin/tests/export")
 async def export_tests(
@@ -401,6 +375,7 @@ async def get_admin_test_details(
         "name": test.name,
         "description": test.description,
         "category_id": test.category_id,
+        "fixed_questions": bool(test.hardcode_test),
         "results": [
             {
                 "id": r.id,
@@ -424,6 +399,31 @@ async def get_admin_test_details(
         ]
     }
 
+def add_questions(session, test_id, questions):
+    for question in questions:
+        session.add(Question(
+            test_id=test_id, name=question.name,
+            answers=[Answer(name=a.name, value=a.value) for a in question.answers],
+        ))
+
+
+def add_results(session, test_id, results):
+    for result in results:
+        session.add(Result(test_id=test_id, **result.model_dump()))
+
+
+async def save_new_test(session, payload, *, free):
+    if not await session.get(Category, payload.category_id):
+        raise HTTPException(422, "Выберите существующую категорию")
+    test = Test(name=payload.name, description=payload.description, category_id=payload.category_id, free=free)
+    session.add(test)
+    await session.flush()
+    add_questions(session, test.id, payload.questions)
+    add_results(session, test.id, payload.results)
+    await session.commit()
+    return test
+
+
 @router.post("/api/admin/tests")
 async def create_admin_test(
     payload: TestCreate,
@@ -431,28 +431,21 @@ async def create_admin_test(
     session: AsyncSession = Depends(get_session)
 ):
     await require_admin(user_data, session)
-        
-    new_test = Test(
-        name=payload.name,
-        description=payload.description,
-        category_id=payload.category_id,
-        free=True,
-    )
-    session.add(new_test)
-    await session.flush()
-    
-    for r in payload.results:
-        session.add(Result(test_id=new_test.id, name=r.name, range_from=r.range_from, range_to=r.range_to))
-        
-    for q in payload.questions:
-        new_q = Question(test_id=new_test.id, name=q.name)
-        session.add(new_q)
-        await session.flush()
-        for a in q.answers:
-            session.add(Answer(question_id=new_q.id, name=a.name, value=a.value))
-            
-    await session.commit()
-    return {"status": "ok", "test_id": new_test.id}
+    test = await save_new_test(session, payload, free=True)
+    return {"status": "ok", "test_id": test.id}
+
+
+def same_questions(existing, proposed):
+    if len(existing) != len(proposed):
+        return False
+    for old, new in zip(existing, proposed):
+        if new.id not in (None, old.id) or old.name.strip() != new.name or len(old.answers) != len(new.answers):
+            return False
+        for a, b in zip(old.answers, new.answers):
+            if b.id not in (None, a.id) or (a.name.strip(), a.value) != (b.name, b.value):
+                return False
+    return True
+
 
 @router.put("/api/admin/tests/{test_id}")
 async def update_admin_test(
@@ -462,32 +455,33 @@ async def update_admin_test(
     session: AsyncSession = Depends(get_session)
 ):
     await require_admin(user_data, session)
-        
-    query = select(Test).where(Test.id == test_id)
+    query = select(Test).where(Test.id == test_id).with_for_update().options(
+        selectinload(Test.questions).selectinload(Question.answers), selectinload(Test.results),
+    )
     test = (await session.execute(query)).scalar_one_or_none()
-    
     if not test:
-        raise HTTPException(status_code=404, detail="Тест не найден")
-        
+        raise HTTPException(404, "Тест не найден")
+    if not await session.get(Category, payload.category_id):
+        raise HTTPException(422, "Выберите существующую категорию")
+
+    if not same_questions(test.questions, payload.questions):
+        if test.hardcode_test:
+            raise HTTPException(409, "У этого теста особый подсчёт. Структуру вопросов менять нельзя.")
+        # New answer IDs invalidate partial attempts only when the actual questionnaire changes.
+        question_ids = select(Question.id).where(Question.test_id == test_id)
+        await session.execute(delete(Answer).where(Answer.question_id.in_(question_ids)))
+        await session.execute(delete(Question).where(Question.test_id == test_id))
+        add_questions(session, test_id, payload.questions)
+
+    def intervals(results):
+        return sorted((r.range_from, r.range_to if r.range_to is not None else 2**31, r.name or "") for r in results)
+
+    if intervals(test.results) != intervals(payload.results):
+        await session.execute(delete(Result).where(Result.test_id == test_id))
+        add_results(session, test_id, payload.results)
     test.name = payload.name
     test.description = payload.description
     test.category_id = payload.category_id
-    
-    from sqlalchemy import delete
-    await session.execute(delete(Question).where(Question.test_id == test_id))
-    await session.execute(delete(Result).where(Result.test_id == test_id))
-    await session.flush()
-    
-    for r in payload.results:
-        session.add(Result(test_id=test_id, name=r.name, range_from=r.range_from, range_to=r.range_to))
-        
-    for q in payload.questions:
-        new_q = Question(test_id=test_id, name=q.name)
-        session.add(new_q)
-        await session.flush()
-        for a in q.answers:
-            session.add(Answer(question_id=new_q.id, name=a.name, value=a.value))
-            
     await session.commit()
     return {"status": "ok"}
 

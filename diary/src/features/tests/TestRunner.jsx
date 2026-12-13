@@ -7,7 +7,7 @@ import ClayText from '../../components/ClayText';
 import ResultContent from '../../components/ResultContent';
 import ScreenState from '../../components/ScreenState';
 import symbolSprite from '../../assets/clay-font/symbols.webp';
-import { readTestProgress, saveTestProgress, clearTestProgress, resumeTestProgress } from './testProgress';
+import { readTestProgress, saveTestProgress, clearTestProgress, resumeTestProgress, swipeOptions } from './testProgress';
 import { questionIllustration, testIllustrationSources } from './questionIllustrations';
 import { questionImages } from '../../utils/imagePreloader';
 import { useBackHandler } from '../../navigation/backStack';
@@ -74,7 +74,8 @@ export default function TestRunner({ ownerId, test, categoryStyle, onClose }) {
       .then(data => {
         setDetails(data);
         // Вопросы могли измениться с прошлого раза: сохранённый прогресс не должен выйти за их число
-        const restored = resumeTestProgress(saved, data.questions?.length || 0);
+        const restored = resumeTestProgress(saved, data.questions?.length || 0, data.questions);
+        if (saved.answers.length && !restored.answers.length) clearTestProgress(ownerId, test.id);
         setIndex(restored.index);
         setAnswers(restored.answers);
         if (restored.pending) { setIsStarted(true); setSubmitError('Ответы сохранены. Повтори отправку результата.'); }
@@ -83,7 +84,7 @@ export default function TestRunner({ ownerId, test, categoryStyle, onClose }) {
         handleError(err, 'Не удалось загрузить тест');
         onCloseRef.current();
       });
-  }, [test.id, handleError, saved]);
+  }, [test.id, handleError, saved, ownerId]);
 
   // Прогресс сохраняется, чтобы продолжить с того же вопроса
   useEffect(() => {
@@ -114,6 +115,13 @@ export default function TestRunner({ ownerId, test, categoryStyle, onClose }) {
       WebApp.HapticFeedback?.notificationOccurred('success');
       refreshProfile();
     } catch (err) {
+      if (err.status === 422) {
+        clearTestProgress(ownerId, test.id);
+        setIsStarted(false);
+        WebApp.showAlert('Вопросы изменились. Открой тест заново.');
+        onCloseRef.current();
+        return;
+      }
       setSubmitError(err.message || 'Не удалось сохранить результат. Ответы сохранены на устройстве.');
     } finally {
       submissionLock.current = false;
@@ -154,14 +162,9 @@ export default function TestRunner({ ownerId, test, categoryStyle, onClose }) {
   };
 
   const executeSwipe = (direction) => {
-    if (swipingOut) return;
+    if (swipingOut || !swipe) return;
+    const ans = swipe[direction];
     setSwipingOut(direction);
-    const isYes = direction === 'right';
-    const currentQ = details.questions[index];
-    const ans = isYes
-      ? currentQ.answers.find(a => a.name.toLowerCase().includes('да') || a.name.toLowerCase() === 'верно') || currentQ.answers[0]
-      : currentQ.answers.find(a => a.name.toLowerCase().includes('нет') || a.name.toLowerCase() === 'неверно') || currentQ.answers[1] || currentQ.answers[0];
-
     setTimeout(() => {
       handleAnswerClick(ans.id);
       setDragOffset(0);
@@ -202,7 +205,9 @@ export default function TestRunner({ ownerId, test, categoryStyle, onClose }) {
     void questionImages.load(nextIllustration);
   }, [illustration, nextIllustration]);
   const minutes = Math.max(1, Math.round((questions.length * SECONDS_PER_QUESTION) / 60));
-  const isAnswering = isStarted && questions.length > 0 && !result && !isSubmitting && !submitError;
+  const swipe = swipeOptions(questions[index]);
+  const invalid = questions.some(q => !q.answers || q.answers.length < 2);
+  const isAnswering = isStarted && !invalid && questions.length > 0 && !result && !isSubmitting && !submitError;
   const bonus = details?.bonus;
   const answerBonusTotal = bonus ? bonus.amount - bonus.completion : 0;
   const answerBonusGain = swipingOut ? (bonus?.per_question ?? 0) : 0;
@@ -247,6 +252,8 @@ export default function TestRunner({ ownerId, test, categoryStyle, onClose }) {
           <Spinner className="flex-1" />
         ) : questions.length === 0 ? (
           <ScreenState title="В этом тесте пока нет вопросов" />
+        ) : invalid ? (
+          <ScreenState title="В этом тесте не хватает вариантов ответа" />
         ) : result ? (
           <div className="flex-1 flex flex-col max-w-2xl mx-auto w-full">
             {submission.bonus_amount > 0 && (
@@ -282,7 +289,7 @@ export default function TestRunner({ ownerId, test, categoryStyle, onClose }) {
             <div className="mt-6 px-1">
               {details.description && <p className="text-base leading-[26px] mb-3">{details.description}</p>}
               <p className="ui-secondary">Вопросов: {questions.length} · около {minutes} мин{index > 0 ? ` · отвечено ${index}` : ''}</p>
-              <p className="ui-muted mt-3">На каждый вопрос — «да» или «нет»: смахни карточку или нажми кнопку под ней.</p>
+              <p className="ui-muted mt-3">{questions.every(swipeOptions) ? 'Смахни карточку или нажми кнопку под ней.' : 'Выбери один вариант ответа под каждым вопросом.'}</p>
             </div>
             <div className="flex-1 min-h-6" />
             <button
@@ -295,9 +302,9 @@ export default function TestRunner({ ownerId, test, categoryStyle, onClose }) {
           </div>
         ) : (
           <div className="flex-1 flex flex-col max-w-md mx-auto w-full relative">
-            {showTutorial && index === 0 && (
+            {swipe && showTutorial && index === 0 && (
               <p className="flex items-center justify-center gap-2 text-sm text-[var(--ui-secondary)] mb-1">
-                <ArrowLeft size={16} /> Нет · смахни карточку · Да <ArrowRight size={16} />
+                <ArrowLeft size={16} /> {swipe.left.name} · смахни карточку · {swipe.right.name} <ArrowRight size={16} />
               </p>
             )}
             <div className="relative flex-1 flex flex-col w-full min-h-[340px]">
@@ -306,12 +313,12 @@ export default function TestRunner({ ownerId, test, categoryStyle, onClose }) {
 
               <div
                 key={index}
-                onTouchStart={handleTouchStart}
-                onTouchMove={handleTouchMove}
-                onTouchEnd={handleTouchEnd}
-                className={`test-question-card ${illustration ? 'test-question-card--illustrated' : ''} relative m-2 flex-1 rounded-3xl flex flex-col items-center justify-center text-center overflow-hidden cursor-grab active:cursor-grabbing select-none
+                onTouchStart={swipe ? handleTouchStart : undefined}
+                onTouchMove={swipe ? handleTouchMove : undefined}
+                onTouchEnd={swipe ? handleTouchEnd : undefined}
+                className={`test-question-card ${illustration ? 'test-question-card--illustrated' : ''} relative m-2 flex-1 rounded-3xl flex flex-col items-center justify-center text-center overflow-hidden ${swipe ? 'cursor-grab active:cursor-grabbing select-none' : ''}
                   ${isDragging ? 'transition-none' : 'transition-all duration-500 ease-out'}
-                  ${showTutorial && index === 0 && !isDragging && !swipingOut ? 'animate-swipe-hint' : ''}
+                  ${swipe && showTutorial && index === 0 && !isDragging && !swipingOut ? 'animate-swipe-hint' : ''}
                   ${swipingOut === 'right' ? 'translate-x-[150%] rotate-[10deg] opacity-0' : ''}
                   ${swipingOut === 'left' ? '-translate-x-[150%] -rotate-[10deg] opacity-0' : ''}
                 `}
@@ -345,10 +352,10 @@ export default function TestRunner({ ownerId, test, categoryStyle, onClose }) {
 
                 {/* Какой ответ выбирается свайпом — одинаковыми метками, без оценки цветом */}
                 <span className="absolute top-6 left-6 bg-[var(--ui-text)] text-rose-950 font-bold text-base px-4 py-1.5 rounded-full pointer-events-none transition-opacity duration-200" style={{ opacity: dragOffset > 30 ? Math.min(dragOffset / 100, 1) : 0 }}>
-                  Да
+                  {swipe?.right.name}
                 </span>
                 <span className="absolute top-6 right-6 bg-[var(--ui-text)] text-rose-950 font-bold text-base px-4 py-1.5 rounded-full pointer-events-none transition-opacity duration-200" style={{ opacity: dragOffset < -30 ? Math.min(-dragOffset / 100, 1) : 0 }}>
-                  Нет
+                  {swipe?.left.name}
                 </span>
               </div>
             </div>
@@ -364,14 +371,25 @@ export default function TestRunner({ ownerId, test, categoryStyle, onClose }) {
               <BalanceLeaf size={18} />
             </div>
           )}
-          <div className="grid grid-cols-2 gap-3">
-            <button type="button" onClick={() => triggerSwipe('left')} className="ui-button ui-button--outline min-h-14!">
-              <ArrowLeft size={20} /> Нет
-            </button>
-            <button type="button" onClick={() => triggerSwipe('right')} className="ui-button ui-button--outline min-h-14!">
-              Да <ArrowRight size={20} />
-            </button>
-          </div>
+          {swipe ? (
+            <div className="grid grid-cols-2 gap-3">
+              <button type="button" onClick={() => triggerSwipe('left')} className="ui-button ui-button--outline min-h-14!">
+                <ArrowLeft size={20} /> {swipe.left.name}
+              </button>
+              <button type="button" onClick={() => triggerSwipe('right')} className="ui-button ui-button--outline min-h-14!">
+                {swipe.right.name} <ArrowRight size={20} />
+              </button>
+            </div>
+          ) : (
+            <div key={index} className="grid gap-2 max-h-[40dvh] overflow-y-auto">
+              {questions[index].answers.map(answer => (
+                <button key={answer.id} type="button" onClick={() => handleAnswerClick(answer.id)}
+                  className="ui-button ui-button--outline h-auto! min-h-12 whitespace-normal! wrap-anywhere">
+                  {answer.name}
+                </button>
+              ))}
+            </div>
+          )}
           {bonus && (
             <div className="mt-2 text-center">
               <p className="ui-secondary" role="status">

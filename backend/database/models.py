@@ -113,7 +113,7 @@ class Test(BaseModel):
     )
 
     results: Mapped[List["Result"]] = relationship(
-        "Result", back_populates="test",
+        "Result", back_populates="test", order_by="Result.id",
         # lazy="selectin"
     )
 
@@ -131,7 +131,7 @@ class Question(BaseModel):
     name: Mapped[str] = mapped_column(Text(), nullable=False)
 
     answers: Mapped[List["Answer"]] = relationship(
-        "Answer", back_populates="question",
+        "Answer", back_populates="question", order_by="Answer.id",
         cascade='all, delete-orphan'
         # lazy="selectin"
     )
@@ -188,7 +188,7 @@ class Result(BaseModel):
     )
 
     range_from: Mapped[int] = mapped_column(Integer(), default=0)  # Inclusive
-    range_to: Mapped[int] = mapped_column(Integer(), nullable=True)  # Not Inclusive
+    range_to: Mapped[int] = mapped_column(Integer(), nullable=True)  # Inclusive, NULL means no upper bound
 
     name: Mapped[str] = mapped_column(Text(), nullable=True)
 
