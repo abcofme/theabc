@@ -37,7 +37,7 @@ from backend.telegram.callback_data.tests import (
 )
 from backend.telegram.keyboards.base import back_btn, back_kb
 from backend.telegram.keyboards.slider import slider_kb
-from backend.telegram.keyboards.start import main_menu_btn, psychologist_btn
+from backend.telegram.keyboards.start import menu_shortcut_btn, psychologist_btn
 from backend.telegram.keyboards.tests import (
     category_tests_kb,
     question_kb,
@@ -312,7 +312,7 @@ async def AnswerChoose_callback(
             if bonus_amount:
                 text += f"\n\n<b>Бонус за первое прохождение</b> · +{tokens(bonus_amount)} на баланс"
             kb = InlineKeyboardBuilder([
-                [back_btn()], [psychologist_btn], [main_menu_btn]
+                [back_btn()], [psychologist_btn], [menu_shortcut_btn]
             ]).as_markup()
         else:
             return await callback.answer(

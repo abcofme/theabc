@@ -41,6 +41,7 @@ DETAILS_VIDEO = WELCOME_VIDEO.with_name("details.mp4")
 
 
 START_TEXT = "<b>Что такое «Азбука Я»?</b>"
+WELCOME_VIDEO_OPTIONS = dict(width=1080, height=1920, duration=26, supports_streaming=True)
 
 
 SYSTEM_TEXT = """<b>Чем «Азбука Я» отличается от чата с ИИ?</b>
@@ -107,13 +108,10 @@ async def send_welcome(user: User) -> None:
         return await bot(SendVideo(
             chat_id=user.id,
             video=video,
-            width=1080,
-            height=1920,
-            duration=26,
             caption=START_TEXT,
             show_caption_above_media=True,
             reply_markup=keyboard,
-            supports_streaming=True,
+            **WELCOME_VIDEO_OPTIONS,
         ))
 
     if WELCOME_VIDEO.is_file():
@@ -154,13 +152,10 @@ async def start_handler(
 async def start_callback(
         callback: CallbackQuery, user: User, state: FSMContext
 ):
-    await callback.answer()
-    await callback.message.delete()
     await delete_pending_messages(user)
-    await delete_editing_message(user)
     await state.clear()
-
-    await send_welcome(user)
+    media = WELCOME_VIDEO if WELCOME_VIDEO.is_file() else IMAGES / "приветствие.jpg"
+    await show_intro_step(callback, user, media, START_TEXT, start_kb())
 
 
 async def edit_details_video(message: Message, video: str | FSInputFile) -> Message | bool:
@@ -198,7 +193,7 @@ async def about_project_callback(callback: CallbackQuery):
 
 
 async def show_intro_step(
-        callback: CallbackQuery, user: User, image: PurePath, caption: str, keyboard: InlineKeyboardMarkup,
+        callback: CallbackQuery, user: User, path: PurePath, caption: str, keyboard: InlineKeyboardMarkup,
 ) -> None:
     message = callback.message
     if not isinstance(message, Message) or message.chat.id != user.id:
@@ -206,21 +201,27 @@ async def show_intro_step(
         return
     await callback.answer()
 
-    async def edit(photo: str | FSInputFile) -> Message | bool:
+    async def edit(file: str | FSInputFile) -> Message | bool:
+        if path == WELCOME_VIDEO:
+            media = InputMediaVideo(media=file, caption=caption, show_caption_above_media=True, **WELCOME_VIDEO_OPTIONS)
+        else:
+            media = InputMediaPhoto(media=file, caption=caption, show_caption_above_media=True)
         return await bot.edit_message_media(
-            chat_id=user.id, message_id=message.message_id,
-            media=InputMediaPhoto(media=photo, caption=caption, show_caption_above_media=True),
-            reply_markup=keyboard,
+            chat_id=user.id, message_id=message.message_id, media=media, reply_markup=keyboard,
         )
 
     try:
-        # Меняем карточку на месте. Её ID уже сохранён для следующего /start.
-        await send_cached_media(bot.id, image, edit)
+        await send_cached_media(bot.id, path, edit)
     except TelegramBadRequest as exc:
         if "message is not modified" in exc.message.lower():
             return
         # Старые сообщения Telegram может уже не разрешить редактировать.
-        await send_section_card(user, image, caption, keyboard)
+        if path == WELCOME_VIDEO:
+            await send_welcome(user)
+        else:
+            await send_section_card(user, path, caption, keyboard)
+    else:
+        await schedule_message_edition(user, message)
 
 
 @dp.callback_query(AboutDiary.filter())
@@ -287,7 +288,7 @@ async def TestCategoryDesc_callback(callback: CallbackQuery, callback_data: Test
     if not image_path.exists():
         image_path = image_path.with_suffix(".jpg")
 
-    await send_section_card(user, image_path, text, open_tests_kb())
+    await send_section_card(user, image_path, text, open_tests_kb(from_category=True))
 
 @dp.callback_query(Psychologist.filter())
 async def Psychologist_callback(
@@ -360,7 +361,7 @@ async def contact_topic_callback(
         prompt = CONTACT_PROMPTS.get(topic, "Напиши, с чем хочешь обратиться. Можно отправить скриншот с подписью.")
         await edit_contact_card(
             callback.message.chat.id, callback.message.message_id,
-            f"<b>{html.escape(topic)}</b>\n\n{prompt}", contact_back_kb("← К темам"),
+            f"<b>{html.escape(topic)}</b>\n\n{prompt}", contact_back_kb(),
         )
         await state.update_data(contact_topic=topic)
 
@@ -387,7 +388,7 @@ async def send_contact_request(message: Message, user: User, state: FSMContext) 
     if settings.CONTACT_DESTINATIONS and destination is None:
         await message.answer(
             "Выбери тему, затем отправь сообщение ещё раз.",
-            reply_markup=contact_back_kb("Выбрать тему"),
+            reply_markup=contact_back_kb(),
         )
         return
 
@@ -441,7 +442,7 @@ async def send_contact_request(message: Message, user: User, state: FSMContext) 
     if await state.get_state() == TechStates.message.state:
         await state.clear()
     text = gettext("messages.tech_support.request_success.for_user")
-    keyboard = contact_back_kb("Написать ещё")
+    keyboard = contact_back_kb(sent=True)
     await confirm_contact_request(message, data.get("contact_card_id"), text, keyboard)
 
 
