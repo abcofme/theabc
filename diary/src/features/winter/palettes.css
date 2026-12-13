@@ -14,7 +14,6 @@
   --letter-filter: saturate(.93) hue-rotate(36deg) brightness(.94);
   --letter-accent: saturate(1.96) hue-rotate(8deg) brightness(.82);
   --letter-inverse: var(--ivory-base) saturate(.27) hue-rotate(2deg) brightness(1.61);
-  --winter-icon: brightness(.32) sepia(1) saturate(3.2) hue-rotate(303deg);
   --card: linear-gradient(148deg, #fff1d2, #fff4df);
   --paper: #fce1c6;
   --day: linear-gradient(150deg, #fff7e2, #ffebcf);
@@ -62,7 +61,6 @@
   --letter-filter: saturate(1.62) hue-rotate(288deg) brightness(.94);
   --letter-accent: saturate(1.29) hue-rotate(342deg) brightness(1.02);
   --letter-inverse: var(--ivory-base) saturate(.07) hue-rotate(233deg) brightness(1.63);
-  --winter-icon: brightness(.33) sepia(1) saturate(3.1) hue-rotate(215deg);
   --card: linear-gradient(128deg, #fff, #f3f5ff);
   --day: linear-gradient(145deg, #fafbff, #e4ebff);
   --accent: #de4651;
@@ -136,7 +134,6 @@
   --letter-filter: saturate(1.13) hue-rotate(240deg) brightness(1.06);
   --letter-accent: saturate(1.8) hue-rotate(12deg) brightness(.96);
   --letter-inverse: var(--ivory-base) saturate(.08) hue-rotate(149deg) brightness(1.64);
-  --winter-icon: brightness(.34) sepia(1) saturate(2.8) hue-rotate(165deg);
   --card: linear-gradient(145deg, #fffefa, #fff5e3);
   --paper: #e7f1f7;
   --day: linear-gradient(155deg, #fffefa, #eff9ff);
@@ -160,7 +157,6 @@
   --letter-filter: saturate(.68) hue-rotate(173deg) brightness(1.09);
   --letter-accent: saturate(1.42) hue-rotate(39deg) brightness(1.08);
   --letter-inverse: var(--ivory-base) saturate(.8) hue-rotate(12deg) brightness(1.58);
-  --winter-icon: brightness(.28) sepia(1) saturate(2.9) hue-rotate(335deg);
   --card: linear-gradient(145deg, #fffbed, #fff4dc);
   --paper: #fbe8c5;
   --day: linear-gradient(#fff9db, #fff0bc);

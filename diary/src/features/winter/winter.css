@@ -15,8 +15,16 @@
   --ui-action: var(--button-edge);
   --ui-action-hover: var(--button-edge);
   --ui-on-action: #fffaee;
-  --clay-filter: var(--winter-icon);
-  --clay-action-filter: brightness(1.08);
+  /* У значков один бежевый исходник, у ClayText — бордовый и светлый.
+     Сначала приводим значок к тону букв, затем применяем ту же палитру. */
+  --icon-burgundy: brightness(.315) contrast(1.29) sepia(1) saturate(4.15) hue-rotate(292deg);
+  --icon-ivory: brightness(1.055);
+  --icon-base: var(--icon-burgundy);
+  --icon-inverse-base: var(--icon-ivory);
+  --clay-filter: var(--icon-base) var(--letter-filter);
+  --clay-accent-filter: var(--icon-base) var(--letter-accent);
+  --clay-action-filter: var(--icon-inverse-base) var(--letter-inverse);
+  --clay-inverse-filter: var(--clay-action-filter);
   --color-rose-950: var(--paper);
   --color-rose-900: var(--winter-nav);
   --color-rose-800: var(--nav-active);
@@ -42,9 +50,8 @@
   --ui-on-action: #49241a;
   --ui-action: var(--accent);
   --ui-action-hover: var(--accent);
-  --clay-filter: brightness(1.04);
-  --clay-action-filter: brightness(.36) sepia(1);
-  --gold: sepia(1) saturate(3.2) hue-rotate(337deg) brightness(.98);
+  --icon-base: var(--icon-ivory);
+  --icon-inverse-base: var(--icon-burgundy);
 }
 [data-winter] body { background: var(--winter-top); }
 :root[data-winter] #root { background: var(--winter-top); }
@@ -77,9 +84,32 @@
 [data-winter] .clay-text { filter: var(--letter-filter); }
 [data-winter] .clay-text[data-clay-inverse] { filter: var(--letter-inverse); }
 [data-winter] .calendar-week .clay-text { opacity: 1; }
-[data-winter] .clay-navigation__item:not([aria-current]) .clay-text { opacity: .85; }
+[data-winter] .clay-navigation__item:not([aria-current]) :is(.clay-text, .clay-navigation__icon) { opacity: .85; }
 [data-winter] :is(.winter-question, .clay-navigation__item[aria-current="page"]) .clay-text {
   filter: var(--letter-accent);
+}
+[data-winter] .clay-navigation__item[aria-current="page"] .clay-navigation__icon,
+[data-winter] .winter-date .clay-icon:first-child,
+[data-winter] .dictation-button .clay-icon:first-child,
+[data-winter] .profile-stat__top .clay-icon {
+  filter: var(--clay-accent-filter);
+}
+
+/* У листиков в балансе и маркерах списков исходные цвета разные. */
+[data-winter] .clay-leaf,
+:root[data-winter] .clay-icon.clay-icon--balance-leaf,
+[data-winter] .result-reader--document .result-points > li::before,
+[data-winter] .result-reader--reply ul > li:not(.task-list-item)::before {
+  --leaf-base: grayscale(1) contrast(.65) brightness(1.55);
+  filter: var(--leaf-base) var(--clay-filter);
+}
+
+/* На миниатюрах достижений сохраняем различимыми светлые и тёмные детали. */
+[data-winter] .bonus-step__art:not(.clay-icon) {
+  filter: grayscale(1) contrast(.55) brightness(1.4) var(--clay-filter);
+}
+[data-winter][data-theme='light'] .bonus-step__art:not(.clay-icon) {
+  filter: grayscale(1) contrast(.67) brightness(1.27) var(--clay-filter) brightness(1.8) contrast(.72);
 }
 
 [data-winter] :is(.ui-card, .calendar-grid, .ui-dialog, .bonus-section, .bonus-toast__card, .clay-group, .clay-banner, .test-question-card, .portrait-document) {
@@ -204,7 +234,6 @@
   margin-bottom: 4px;
 }
 [data-winter] .clay-navigation { background: var(--winter-nav); border: none; }
-[data-winter] .clay-navigation__item[aria-current="page"] img { filter: var(--gold, var(--clay-filter)); }
 
 /* Месяц с теми же кнопками и отметками записей. */
 .winter-month .calendar-grid { margin-bottom: 18px; }
@@ -340,7 +369,12 @@
   box-shadow: inset 0 2px 2px #ffffff57, 0 2px var(--button-edge);
 }
 :root[data-winter] .ui-segmented > button:is([aria-selected="true"], [aria-pressed="true"]) .clay-icon,
-:root[data-winter] .ui-inverse-surface .clay-icon { filter: var(--clay-action-filter); }
+:root[data-winter] .ui-inverse-surface .clay-icon,
+:root[data-winter] .billing-premium__icon > .clay-icon,
+:root[data-winter] .profile-header__premium .clay-icon {
+  filter: var(--leaf-base, ) var(--clay-action-filter);
+}
+[data-winter] .billing-premium__icon { background: var(--button); }
 [data-winter] .ui-inverse-surface { background: var(--button); color: var(--ui-on-action); }
 [data-winter] .ui-button--outline,
 :root[data-winter] .test-retake-button,
@@ -450,7 +484,6 @@
   box-shadow: var(--clay-pressed);
 }
 [data-winter] .profile-header__premium { background: var(--button); color: var(--ui-on-action); }
-:root[data-winter] .profile-header__premium .clay-icon { filter: var(--clay-action-filter); }
 [data-winter] .profile-stat__top img { width: 24px; height: 24px; }
 
 @media (max-width: 374px) {
