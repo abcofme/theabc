@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="ru" data-theme="dark">
+<html lang="ru" data-theme="light">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
@@ -7,7 +7,7 @@
     <meta name="description" content="Личный дневник, психологические тесты и отчеты о себе" />
     <!-- Установка на главный экран: Android и Chrome берут manifest, iOS — теги apple-* -->
     <link rel="manifest" href="/manifest.json" />
-    <meta name="theme-color" content="#3B1819" />
+    <meta name="theme-color" content="#E6D0AD" />
     <link rel="icon" type="image/png" sizes="32x32" href="/icons/favicon-32.png" />
     <link rel="icon" type="image/png" sizes="48x48" href="/icons/favicon-48.png" />
     <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
@@ -16,7 +16,12 @@
     <meta name="apple-mobile-web-app-title" content="Азбука Я" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <script>
-      try { document.documentElement.dataset.theme = localStorage.getItem('azbuka-theme') === 'light' ? 'light' : 'dark'; } catch (e) {}
+      try {
+        if (localStorage.getItem('azbuka-theme') === 'dark') {
+          document.documentElement.dataset.theme = 'dark';
+          document.querySelector('meta[name="theme-color"]').content = '#3B1819';
+        }
+      } catch (e) {}
     </script>
     <style>
       html { --app-bg: #3B1819; }

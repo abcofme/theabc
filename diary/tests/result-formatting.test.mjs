@@ -5,7 +5,7 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
-import { formatResultText, remarkTestProse, remarkResultLabels, remarkResultLayout } from '../src/components/resultFormatting.js';
+import { formatResultText, remarkTestProse, remarkResultLabels, remarkResultLayout, remarkDiaryReply } from '../src/components/resultFormatting.js';
 
 const render = content => renderToStaticMarkup(createElement(ReactMarkdown, {
   remarkPlugins: [remarkGfm, [remarkResultLabels, { blocks: true }], [remarkResultLayout, { sections: true }]],
@@ -157,4 +157,25 @@ test('Двоеточия в списках, ссылках, коде и внут
   ]) {
     assert.doesNotMatch(formatResultText(text, [], { testResult: true }), /##/);
   }
+});
+
+const renderReply = content => renderToStaticMarkup(createElement(ReactMarkdown, {
+  remarkPlugins: [remarkGfm, remarkDiaryReply],
+}, formatResultText(content, [], { reply: true })));
+
+test('Ответ дневника оставляет все абзацы зеркала и сворачивает категории без вложенных карточек', () => {
+  const html = renderReply('## Зеркало\n\nПервая мысль.\n\nВторая мысль.\n\n## Мои предположения\n\n- **Вероятная:** нужна пауза.\n- **Вторая:** усталость.\n\n## Что можно дополнить\n\nПодробнее.\n\n## Могу предложить попробовать\n\n1. Шаг.\n\n## Что проверить после\n\nВопрос?');
+  assert.match(html, /Первая мысль[\s\S]*Вторая мысль[\s\S]*<details/);
+  assert.equal((html.match(/<details /g) || []).length, 4);
+  assert.match(html, /<summary>Мои предположения<\/summary>\s*<ul>\s*<li><strong>Вероятная:<\/strong> нужна пауза\./);
+  assert.match(html, /<summary>Что проверить после<\/summary>\s*<p>Вопрос\?<\/p>/);
+  assert.doesNotMatch(html, /result-(detail|points|section|steps)|<aside|<details[^>]*open/);
+});
+
+test('Старые ответы распознаются, подзаголовки остаются внутри категорий, простой текст открыт', () => {
+  const html = renderReply('Вступление.\n\nЗеркало\n\nМысль.\n\n**Мои предположения**\n\n### Вариант\n\n**Вероятная:**\n\nОтвет.');
+  assert.equal((html.match(/<details /g) || []).length, 1);
+  assert.match(html, /<summary>Мои предположения<\/summary>\s*<h3>Вариант<\/h3>/);
+  assert.match(renderReply('### Зеркало\n\nМысль.\n\n### Мои предположения\n\nОтвет.'), /<summary>Мои предположения<\/summary>/);
+  assert.doesNotMatch(renderReply('Вопрос?\n\nЕщё один абзац.'), /details/);
 });

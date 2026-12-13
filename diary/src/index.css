@@ -130,11 +130,12 @@ input[type='date']::-webkit-calendar-picker-indicator { background: url('./asset
 .billing-premium { border-color: var(--ui-accent-border); }
 .billing-premium__icon { display: flex; flex-shrink: 0; align-items: center; justify-content: center; width: 44px; height: 44px; border-radius: 14px; background: linear-gradient(145deg, #F1DFC1, #D9BD92); color: #502525; }
 
-.diary-entry { scroll-margin-top: 16px; }
+.diary-tagline { color: #FFCF79; font-size: 18px; font-weight: 800; line-height: 1.35; text-align: center; text-wrap: balance; }
+.diary-entry { scroll-margin-top: 16px; min-width: 0; padding-inline: clamp(14px, 4vw, 20px); }
 .entry-label { display: block; margin-bottom: 4px; color: var(--ui-muted); font-size: 13px; line-height: 18px; font-weight: 600; }
 .entry-event { color: var(--ui-text); font-size: 17px; line-height: 25px; font-weight: 600; white-space: pre-wrap; }
-.diary-reply { margin-top: 16px; padding: 16px; border: 1px solid var(--ui-line); border-radius: 16px; background: var(--color-rose-950); }
-.diary-reply__head { display: flex; align-items: center; gap: 6px; margin-bottom: 8px; color: var(--ui-gold); font-size: 13px; line-height: 18px; font-weight: 600; }
+.diary-reply { margin-top: 18px; padding-top: 16px; border-top: 1px solid var(--ui-line); }
+.diary-reply__head { display: flex; align-items: center; gap: 8px; margin-bottom: 12px; color: var(--ui-text); font-size: 19px; line-height: 26px; font-weight: 700; }
 
 /* Диктовка: панель поверх низа поля ввода; отступ снизу не дает тексту уйти под нее */
 .dictation-field { position: relative; }
@@ -244,13 +245,17 @@ input[type='date']::-webkit-calendar-picker-indicator { background: url('./asset
 .result-reader--document .result-toc button::before { counter-increment: result-contents; content: counter(result-contents, decimal-leading-zero); color: var(--ui-gold); font-size: 12px; line-height: 22px; font-variant-numeric: tabular-nums; }
 .result-reader--document .result-section > h3.result-heading { font-size: 21px; line-height: 30px; }
 .result-reader--document .result-section > h4.result-heading { font-size: 19px; line-height: 28px; }
-.result-reader--reply .result-section { margin: 0; padding: 0; border: 0; border-radius: 0; background: var(--color-rose-950); }
-.result-reader--reply .result-section + .result-section { margin-top: 22px; padding-top: 20px; border-top: 1px solid var(--ui-line); }
-.result-reader--reply .result-section > .result-heading { align-items: center; gap: 8px; margin: 0 0 12px; padding: 0; border: 0; font-size: 17px; line-height: 25px; }
-.result-reader--reply .result-section-number { min-width: 24px; height: 24px; margin: 0; border-radius: 8px; font-size: 10px; }
-.result-reader--reply .result-content .result-lead { font-size: 16px; line-height: 27px; }
-.result-reader--reply .result-content aside.result-detail { padding: 14px; }
-.result-reader--reply .result-content aside.result-detail > .result-heading { font-size: 16px; line-height: 24px; }
+.result-reader--reply .result-content { line-height: 1.6; }
+.result-reader--reply .result-heading { margin: 18px 0 8px; font-size: 17px; line-height: 24px; }
+.result-reader--reply .result-content p { margin-bottom: 12px; }
+.result-reader--reply .result-content :is(ul, ol) { margin: 0 0 14px; padding-left: 1.1em; }
+.result-reader--reply .result-content li { padding: 0; margin-bottom: 10px; }
+.result-reader--reply .result-content blockquote { margin: 14px 0; padding-left: 10px; border-left: 2px solid var(--ui-sage); }
+.result-reader--reply .result-content > :last-child { margin-bottom: 0; }
+.reply-category { border-top: 1px solid var(--ui-line); }
+.reply-category > summary { min-height: 52px; padding-block: 12px; font-size: 17px; line-height: 24px; font-weight: 700; }
+.reply-category[open] > summary { color: var(--ui-gold); }
+.reply-category[open] > :last-child { margin-bottom: 18px; }
 .result-reader--entry .result-content { font-size: inherit; line-height: inherit; font-weight: inherit; }
 .result-reader--entry .result-content p { margin-bottom: 12px; white-space: pre-wrap; }
 .result-reader--entry .result-content > :last-child { margin-bottom: 0; }

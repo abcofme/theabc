@@ -1,6 +1,9 @@
-const legacyHeadings = new Set([
+const diaryHeadings = [
   'Зеркало', 'Мои предположения', 'Что можно дополнить',
   'Могу предложить попробовать', 'Что проверить после',
+];
+const legacyHeadings = new Set([
+  ...diaryHeadings,
   'Личность', 'Устойчивые черты личности', 'Поведенческие паттерны',
   'Система ценностей', 'Внутренние барьеры', 'Сильные стороны', 'Зоны роста',
   'Главный паттерн', 'Как это связано с вашим Портретом', 'Краткий вывод',
@@ -40,7 +43,7 @@ function inlineTestHeading(lines, index) {
 
 // Сохраненные ответы могут содержать обычные строки вместо Markdown-заголовков.
 // В тестах также распознаём отдельную строку заголовка перед описанием.
-export function formatResultText(content, titles = [], { testResult = false } = {}) {
+export function formatResultText(content, titles = [], { testResult = false, reply = false } = {}) {
   let text = String(content ?? '').replace(/\r\n?/g, '\n').trim();
   const wrapped = /^```(?:markdown|md)\s*\n([\s\S]*?)\n```$/.exec(text);
   if (wrapped) text = wrapped[1];
@@ -73,12 +76,12 @@ export function formatResultText(content, titles = [], { testResult = false } = 
     const plain = line.trim().replace(/^\d+[.)]\s+/, '').replace(/:$/, '');
     const bold = /^\*\*(.+?)\*\*:?$/.exec(plain);
     const title = bold?.[1].replace(/:$/, '') || plain;
-    if (legacyHeadings.has(title) || (bold && title.length <= 100)) return `\n## ${title}\n`;
+    if (legacyHeadings.has(title) || (!reply && bold && title.length <= 100)) return `\n## ${title}\n`;
     return line.replace(/^(\s*)[•●]\s+/, '$1- ').replace(/^(\s*\d+)\)\s+/, '$1. ');
   }).join('\n');
   const firstHeading = /^\s*#{1,2}\s+(.+?)\s*\n/.exec(formatted);
   if (firstHeading && titles.some(title => title?.trim().toLocaleLowerCase('ru') === firstHeading[1].trim().toLocaleLowerCase('ru'))) {
-    return formatResultText(formatted.slice(firstHeading[0].length).trim(), [], { testResult });
+    return formatResultText(formatted.slice(firstHeading[0].length).trim(), [], { testResult, reply });
   }
   return formatted;
 }
@@ -197,6 +200,39 @@ export function remarkResultLayout({ sections = false, wrapIntro = false } = {})
       if (item.data?.hName === 'section') {
         const lead = item.children[item.children[0]?.type === 'heading' ? 1 : 0];
         if (lead?.type === 'paragraph') addClass(lead, 'result-lead');
+      }
+    }
+    tree.children = result;
+  };
+}
+
+function headingText(node) {
+  return node.value ?? node.children?.map(headingText).join('') ?? '';
+}
+
+// Вступление и «Зеркало» читаются целиком. Сохраняем исходные абзацы,
+// списки и цитаты внутри разделов, даже если у заголовков разная глубина.
+export function remarkDiaryReply() {
+  return tree => {
+    const result = [];
+    let current = result;
+    for (const node of tree.children) {
+      if (node.type !== 'heading') {
+        current.push(node);
+        continue;
+      }
+      const title = headingText(node).trim().replace(/^\d+[.)]\s*/, '').replace(/:$/, '');
+      if (node.depth > 2 && !diaryHeadings.includes(title)) {
+        current.push(node);
+      } else if (!result.length || /^зеркало$/iu.test(title)) {
+        current = result;
+        current.push(node);
+      } else {
+        current = [{ ...node, data: { hName: 'summary' } }];
+        result.push({
+          type: 'blockquote', data: { hName: 'details', hProperties: { className: ['ui-disclosure', 'reply-category'] } },
+          children: current,
+        });
       }
     }
     tree.children = result;

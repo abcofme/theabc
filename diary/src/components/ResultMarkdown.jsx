@@ -3,7 +3,7 @@ import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import ClayText from './ClayText';
 import ClayLeaf from './ClayLeaf';
-import { formatResultText, remarkTestProse, remarkResultLabels, remarkResultLayout } from './resultFormatting';
+import { formatResultText, remarkTestProse, remarkResultLabels, remarkResultLayout, remarkDiaryReply } from './resultFormatting';
 
 function headingsOf(content) {
   let fence = null;
@@ -26,10 +26,10 @@ function nodeText(node) {
 
 const noComponents = {};
 
-export default function ResultContent({ content = '', components = noComponents, contents = true, compact = false, titles = [], variant = 'plain', clayHeadings = false, testResult = false }) {
+export default function ResultContent({ content = '', components = noComponents, contents = true, compact = false, titles = [], variant = 'plain', clayHeadings = false, testResult = false, foldReply = false }) {
   const prefix = useId();
-  const formatted = variant === 'entry' ? String(content ?? '') : formatResultText(content, titles, { testResult });
-  const rich = variant === 'document' || variant === 'reply';
+  const reply = variant === 'reply';
+  const formatted = variant === 'entry' ? String(content ?? '') : formatResultText(content, titles, { testResult, reply });
   const botanical = variant === 'document';
   // Текст разбирается и компоненты создаются один раз на содержимое: новые компоненты на каждой перерисовке
   // заставляли React пересобирать весь документ — на портрете это тысячи элементов
@@ -44,7 +44,12 @@ export default function ResultContent({ content = '', components = noComponents,
         {clayHeadings ? (type ? <span className="result-heading__body"><ClayText text={type[1]} /><span className="result-heading__subtitle">({type[2]})</span></span> : <ClayText text={text} />) : <span className="result-heading__text">{children}</span>}
       </Tag>;
     };
-    return <ReactMarkdown remarkPlugins={[remarkGfm, ...(testResult ? [remarkTestProse] : []), [remarkResultLabels, { blocks: rich }], ...(rich ? [[remarkResultLayout, { sections: true, wrapIntro: botanical }]] : [])]} components={{
+    const plugins = [remarkGfm];
+    if (testResult) plugins.push(remarkTestProse);
+    if (!reply) plugins.push([remarkResultLabels, { blocks: botanical }]);
+    if (botanical) plugins.push([remarkResultLayout, { sections: true, wrapIntro: true }]);
+    if (reply && foldReply) plugins.push(remarkDiaryReply);
+    return <ReactMarkdown remarkPlugins={plugins} components={{
       h1: heading('h1'), h2: heading('h2'), h3: heading('h3'), h4: heading('h4'), h5: heading('h5'), h6: heading('h6'),
       section: ({ children, className = '' }) => <section className={className}>
         {botanical && className.split(' ').includes('result-section--intro') && <ClayLeaf className="result-intro-leaf" />}
@@ -60,10 +65,10 @@ export default function ResultContent({ content = '', components = noComponents,
       table: ({ children }) => <div className="result-table" role="region" aria-label="Таблица" tabIndex={0}><table>{children}</table></div>,
       ...components,
     }}>{formatted}</ReactMarkdown>;
-  }, [formatted, prefix, rich, botanical, clayHeadings, testResult, components]);
+  }, [formatted, prefix, reply, foldReply, botanical, clayHeadings, testResult, components]);
   const allHeadings = headingsOf(formatted);
   const mainHeadings = allHeadings.filter(item => item.depth <= 2);
-  const headings = rich && mainHeadings.length > 1 ? mainHeadings : allHeadings;
+  const headings = (botanical || reply) && mainHeadings.length > 1 ? mainHeadings : allHeadings;
   return (
     <div className={`result-reader result-reader--${variant}${clayHeadings ? ' result-reader--clay' : ''}`}>
       {contents && headings.length > 2 && (

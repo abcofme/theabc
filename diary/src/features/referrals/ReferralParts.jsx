@@ -45,7 +45,7 @@ export function ReferralMetrics({ stats, summary = false }) {
         <AdminRow label="Потрачено на услуги" value={number(stats.tokens.spent)} />
         {stats.tokens.pending > 0 && <AdminRow label="Листики в обработке" value={number(stats.tokens.pending)} />}
         <AdminRow label="Возвращено листиков" value={number(stats.tokens.refunded)} />
-        <AdminRow label="Партнёрское вознаграждение" value={kopecks(stats.commission)} />
+        {stats.commission != null && <AdminRow label="Партнёрское вознаграждение" value={kopecks(stats.commission)} />}
       </AdminSection>
       <AdminSection title="Купленные услуги">
         <CountList values={stats.purchases} empty="Покупок за период не было." />

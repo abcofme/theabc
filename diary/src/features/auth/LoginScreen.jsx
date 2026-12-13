@@ -67,7 +67,7 @@ export default function LoginScreen({ notice }) {
         <img src={logo} alt="" width="96" height="96" className="login-screen__logo" draggable="false" />
         <div>
           <h1 className="screen-title"><ClayText text="Азбука Я" /></h1>
-          <p className="ui-secondary mt-2">Личный дневник, психологические тесты и отчеты о себе</p>
+          <p className="diary-tagline mt-2">Дневник с уникальной психологической системой</p>
         </div>
 
         <div className="ui-segmented w-full" aria-label="Способ входа">

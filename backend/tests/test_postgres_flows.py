@@ -1,0 +1,281 @@
+"""Integration tests in an isolated PostgreSQL schema. Only external services are mocked."""
+import asyncio
+import os
+import unittest
+from datetime import datetime, timedelta
+from decimal import Decimal
+from types import SimpleNamespace
+from unittest.mock import AsyncMock, patch
+from uuid import uuid4
+
+from fastapi import FastAPI
+from httpx import ASGITransport, AsyncClient
+from sqlalchemy import func, select
+from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
+from sqlalchemy.schema import CreateSchema, DropSchema
+
+from backend import bonuses
+from backend.api.routers import diary, payments, referral, tests
+from backend.database.base import Base
+from backend.database.models import (
+    Answer, Bonus, Category, PartnerAccount, PartnerEarning, PartnerWithdrawal, Payment,
+    Question, ReferralAttribution, Test, TokenMovement, User,
+)
+from backend.diary_text import format_diary_entry
+from backend.integrations.payment import yoo
+from backend.pricing import AUTORENEW_TERMS_VERSION, BONUSES, PREMIUM_PERIOD_DAYS, PREMIUM_PRICE, TOKENS_PER_RUBLE
+from backend.scheduler import subscriptions
+from settings import settings
+
+
+@unittest.skipUnless(os.getenv("RUN_POSTGRES_TESTS") == "1", "Requires PostgreSQL")
+class PostgresFlows(unittest.IsolatedAsyncioTestCase):
+    async def asyncSetUp(self):
+        schema = "test_" + uuid4().hex
+        engine = create_async_engine(settings.url, connect_args={"server_settings": {"search_path": schema, "timezone": "UTC"}})
+        self.addAsyncCleanup(engine.dispose)
+        async with engine.begin() as conn:
+            await conn.execute(CreateSchema(schema))
+            await conn.run_sync(Base.metadata.create_all)
+
+        async def cleanup():
+            async with engine.begin() as conn:
+                await conn.execute(DropSchema(schema, cascade=True))
+
+        self.addAsyncCleanup(cleanup)
+        self.sessions = async_sessionmaker(engine, expire_on_commit=False)
+        async with self.sessions.begin() as db:
+            db.add_all([User(id=1), User(id=2)])
+
+        async def session():
+            async with self.sessions() as db:
+                yield db
+
+        self.user_id = 1
+        app = FastAPI()
+        for module in (diary, payments, referral, tests):
+            app.include_router(module.router)
+        app.dependency_overrides[payments.get_session] = session
+        app.dependency_overrides[payments.validate_twa_data] = lambda: {"id": self.user_id}
+        self.client = AsyncClient(transport=ASGITransport(app=app), base_url="https://app.example.org")
+        self.addAsyncCleanup(self.client.aclose)
+        self.enterContext(patch.multiple(settings, ACCOUNT_ID="test", SECRET_KEY="test", YOOKASSA_AUTORENEW=False,
+                                         WEB_APP_URL="https://example.org/", PAYMENT_RETURN_URL=None))
+        self.notify = self.enterContext(patch("backend.telegram.notify.notify", new_callable=AsyncMock, return_value=True))
+        self.create = self.enterContext(patch.object(yoo, "_create", new_callable=AsyncMock, return_value=SimpleNamespace(
+            id="order", confirmation=SimpleNamespace(confirmation_url="https://pay.example.org/order")
+        )))
+        self.check = self.enterContext(patch.object(payments, "_check_payment", new_callable=AsyncMock))
+
+    async def test_diary_single_text_and_legacy_fields(self):
+        day = "2026-12-01"
+        for payload in ({"text": "  "}, {"text": "x" * 25000}, {"reaction": "Обида"}):
+            result = await self.client.post("/api/diary", json={"date": day, **payload})
+            self.assertIn(result.status_code, (400, 413))
+        old = await self.client.post("/api/diary", json={"date": day, "event": "Встреча", "reaction": "Радость"})
+        url = f"/api/diary/{old.json()['id']}"
+        entry = (await self.client.get(url)).json()
+        self.assertEqual(format_diary_entry(entry["event"], entry["reaction"]), "Событие: Встреча\nРеакция: Радость")
+        text = "Мне позвонили.\n\nЯ обрадовалась."
+        changed = await self.client.patch(url, json={"text": text})
+        self.assertEqual(changed.status_code, 200)
+        created = await self.client.post("/api/diary", json={"date": day, "text": text})
+        self.assertEqual(created.status_code, 200)
+        entries = (await self.client.get(f"/api/diary/overview?today={day}")).json()["entries"]
+        self.assertEqual(len(entries), 2)
+        for entry in entries:
+            self.assertEqual(format_diary_entry(entry["event"], entry["reaction"]), f"Запись: {text}")
+
+    async def test_bonus_once_under_concurrency_and_after_retake(self):
+        with patch.object(bonuses, "async_session", self.sessions):
+            for kind, amount in BONUSES.items():
+                results = await asyncio.gather(*(bonuses.award(1, kind) for _ in range(5)))
+                self.assertCountEqual(results, [amount, 0, 0, 0, 0])
+        async with self.sessions.begin() as db:
+            db.add(Category(id=1, name="Тесты", price=0, description=""))
+            db.add(Test(id=1, category_id=1, name="Тест", questions=[
+                Question(id=i, name=str(i), answers=[Answer(id=i, name="Да", value=1)]) for i in (1, 2)
+            ]))
+        url = "/api/tests/1/submit"
+        responses = await asyncio.gather(*(self.client.post(url, json={"answer_ids": [1, 2]}) for _ in range(3)))
+        self.assertCountEqual([r.json()["bonus_amount"] for r in responses], [2, 0, 0])
+        self.assertEqual((await self.client.delete("/api/tests/1/progress")).status_code, 200)
+        retake = await self.client.post(url, json={"answer_ids": [1, 2]})
+        self.assertEqual(retake.json()["bonus_amount"], 0)
+        async with self.sessions() as db:
+            self.assertEqual((await db.get(User, 1)).balance, sum(BONUSES.values()) + 2)
+            for table in (Bonus, TokenMovement):
+                self.assertEqual(await db.scalar(select(func.count()).select_from(table)), len(BONUSES) + 1)
+
+    async def test_partner_links_and_metrics_without_finance_or_commission(self):
+        async with self.sessions.begin() as db:
+            db.add(PartnerAccount(user_id=1, enabled=True, payouts_enabled=False))
+        created = await self.client.post("/api/referral/links", json={"name": "Канал"})
+        self.assertEqual(created.status_code, 200)
+        self.assertEqual((await self.client.get("/api/referral/links")).json()["partner"], [created.json()])
+        async with self.sessions.begin() as db:
+            db.add(ReferralAttribution(user_id=2, inviter_id=1, partner_id=1, source_id=created.json()["id"], kind="partner"))
+        self.user_id = 2
+        await self.client.post("/api/balance/topup", json={"amount": 100})
+        self.check.return_value = yoo.PaymentInfo("succeeded", Decimal("100.00"), "RUB", None, None)
+        self.assertEqual((await self.client.get("/api/subscription/status/order")).json()["status"], "success")
+        self.user_id = 1
+        report = (await self.client.get("/api/referral?period=all")).json()
+        self.assertEqual(report["summary"]["topup_rubles"], 100)
+        self.assertIsNone(report["summary"]["commission"])
+        self.assertEqual(report["sources"][0]["name"], "Канал")
+        member = await self.client.get(f"/api/referral/members/{report['members'][0]['id']}?period=all")
+        self.assertIsNone(member.json()["stats"]["commission"])
+        for path in ("/api/referral/finance", "/api/referral?admin=true"):
+            self.assertEqual((await self.client.get(path)).status_code, 403)
+        req = {"request_key": str(uuid4()), "payout_phone": "+70000000000", "payout_bank": "Банк"}
+        self.assertEqual((await self.client.post("/api/referral/withdraw", json=req)).status_code, 403)
+        async with self.sessions() as db:
+            self.assertIsNone(await db.scalar(select(PartnerEarning.id)))
+            self.assertIsNone(await db.scalar(select(PartnerWithdrawal.id)))
+
+    async def test_topup_validation_status_and_concurrent_webhooks(self):
+        async with self.sessions.begin() as db:
+            db.add(PartnerAccount(user_id=2, enabled=True))
+            db.add(ReferralAttribution(user_id=1, inviter_id=2, partner_id=2, kind="partner"))
+        for amount in (payments.MIN_TOPUP - 1, payments.MAX_TOPUP + 1):
+            self.assertEqual((await self.client.post("/api/balance/topup", json={"amount": amount})).status_code, 400)
+        self.create.assert_not_awaited()
+        order = await self.client.post("/api/balance/topup?method=sbp", json={"amount": 300},
+                                       headers={"Origin": "https://app.example.org"})
+        self.assertEqual(order.json()["payment_id"], "order")
+        payload = self.create.await_args.args[0]
+        self.assertEqual(payload["payment_method_data"], {"type": "sbp"})
+        self.assertEqual(payload["confirmation"]["return_url"], "https://app.example.org/?page=billing")
+        self.assertEqual(payload["amount"], {"value": "300.00", "currency": "RUB"})
+        status = "/api/subscription/status/order"
+        self.user_id = 2
+        self.assertEqual((await self.client.get(status)).status_code, 404)
+        self.user_id = 1
+        hook = {"event": "payment.succeeded", "object": {"id": "order"}}
+        info = yoo.PaymentInfo("pending", Decimal(300), "RUB", None, None)
+        self.check.return_value = info
+        for state in ("pending", "canceled"):
+            info.status = state
+            self.assertEqual((await self.client.get(status)).json()["status"], state)
+            await self.client.post("/api/webhook/yookassa", json=hook)
+        info.status = "succeeded"
+        for amount, currency in [(301, "RUB"), (300, "USD")]:
+            info.amount, info.currency = Decimal(amount), currency
+            self.assertEqual((await self.client.get(status)).status_code, 502)
+        async with self.sessions() as db:
+            self.assertEqual((await db.get(User, 1)).balance, 0)
+        info.currency = "RUB"
+        responses = await asyncio.gather(self.client.get(status), *(self.client.post("/api/webhook/yookassa", json=hook) for _ in range(5)))
+        self.assertTrue(all(r.status_code == 200 for r in responses))
+        self.assertEqual((await self.client.get(status)).json(), {"status": "success"})
+        self.notify.assert_awaited_once()
+        async with self.sessions() as db:
+            self.assertEqual((await db.get(User, 1)).balance, 300 * TOKENS_PER_RUBLE)
+            self.assertEqual((await db.scalars(select(TokenMovement.amount))).all(), [300 * TOKENS_PER_RUBLE])
+            self.assertEqual((await db.scalars(select(PartnerEarning.amount_kopecks))).all(), [15000])
+
+    async def test_premium_once_without_consent(self):
+        await self.client.post("/api/subscription/buy", headers={"Authorization": "Bearer telegram"})
+        payload = self.create.await_args.args[0]
+        self.assertEqual(payload["confirmation"]["return_url"], settings.BOT_LINK.rstrip("/") + "?startapp=billing")
+        self.assertFalse(payload["save_payment_method"])
+        self.check.return_value = yoo.PaymentInfo("succeeded", Decimal(PREMIUM_PRICE), "RUB", "ignored", None)
+        before = datetime.utcnow()
+        for _ in range(2):
+            self.assertEqual((await self.client.get("/api/subscription/status/order")).json(), {"status": "success"})
+        async with self.sessions() as db:
+            user = await db.get(User, 1)
+            start = user.premium_until - timedelta(days=PREMIUM_PERIOD_DAYS)
+            self.assertTrue(before <= start <= datetime.utcnow())
+            self.assertIsNone(user.yookassa_payment_method_id)
+            self.assertEqual(user.balance, 0)
+
+    async def test_renewal_consent_reminder_and_cancellation(self):
+        consent = {"autorenew": {"terms_version": AUTORENEW_TERMS_VERSION, "period_days": PREMIUM_PERIOD_DAYS, "amount": PREMIUM_PRICE}}
+        url = "/api/subscription/buy"
+        self.assertEqual((await self.client.post(url, json=consent)).status_code, 409)
+        settings.YOOKASSA_AUTORENEW = True
+        self.assertEqual((await self.client.post(url + "?method=sbp", json=consent)).status_code, 409)
+        self.assertEqual((await self.client.post(url, json=consent)).status_code, 200)
+        self.assertTrue(self.create.await_args.args[0]["save_payment_method"])
+        self.check.return_value = yoo.PaymentInfo("succeeded", Decimal(PREMIUM_PRICE), "RUB", "saved", None)
+        await self.client.get("/api/subscription/status/order")
+        now = datetime.utcnow()
+        async with self.sessions() as db:
+            user = await db.get(User, 1)
+            user.premium_until = now
+            await db.commit()
+            self.assertIsNone(await subscriptions._prepare_renewal(db, 1, now))
+            self.assertEqual(user.autorenew_reminded_for, now)
+            self.assertIsNone(await subscriptions._prepare_renewal(db, 1, now + timedelta(hours=23)))
+            attempt = await subscriptions._prepare_renewal(db, 1, now + timedelta(hours=25))
+            self.assertIsNotNone(attempt)
+        await self.client.post("/api/subscription/cancel")
+        async with self.sessions() as db:
+            user = await db.get(User, 1)
+            self.assertIsNone(user.yookassa_payment_method_id)
+            self.assertIsNotNone((await db.get(Payment, attempt)).renewal_canceled_at)
+            self.assertEqual(user.premium_until, now)
+
+    async def test_recurring_payment_uses_one_attempt_and_settles_once(self):
+        now = datetime.utcnow()
+        due = now - timedelta(minutes=5)
+        async with self.sessions.begin() as db:
+            consent = Payment(user_id=1, is_premium_subscription=True, success=True, amount=PREMIUM_PRICE,
+                              premium_period_days=PREMIUM_PERIOD_DAYS, autorenew_consent_at=now - timedelta(days=30))
+            db.add(consent)
+            await db.flush()
+            user = await db.get(User, 1)
+            user.premium_until = user.autorenew_reminded_for = due
+            user.autorenew_reminded_at = due - timedelta(days=1)
+            user.autorenew_consent_payment_id = consent.id
+            user.yookassa_payment_method_id = "saved"
+        async with self.sessions() as db:
+            attempt = await subscriptions._prepare_renewal(db, 1, now)
+            self.assertIsNotNone(attempt)
+            self.assertEqual(await subscriptions._prepare_renewal(db, 1, now), attempt)
+            payment = await db.get(Payment, attempt)
+            info = yoo.PaymentInfo("succeeded", Decimal(PREMIUM_PRICE), "RUB", None, None, renewal_key=payment.renewal_key)
+            with (
+                patch.object(subscriptions, "_create_recurring_payment", return_value="renewal") as create,
+                patch.object(subscriptions, "_check_payment", return_value=info),
+            ):
+                await subscriptions._submit_renewal(db, attempt)
+                await subscriptions._submit_renewal(db, attempt)
+            create.assert_awaited_once()
+            self.assertEqual(create.await_args.kwargs["renewal_key"], payment.renewal_key)
+            self.assertTrue(payment.success)
+            until = (await db.get(User, 1)).premium_until
+            self.assertTrue(now <= until - timedelta(days=PREMIUM_PERIOD_DAYS) <= datetime.utcnow())
+
+    async def test_checkout_link_and_unavailable_shop(self):
+        checkout = uuid4()
+        endpoint = f"/api/payment/checkout/{checkout}"
+        with patch.object(payments, "async_redis", new_callable=AsyncMock) as redis:
+            created = await self.client.post(f"/api/subscription/buy?checkout_id={checkout}&method=sbp",
+                                             headers={"Authorization": "Bearer telegram"})
+            redis.set.assert_awaited_once_with(f"yoo-checkout:{checkout}", created.json()["url"], ex=120, nx=True)
+            redis.get.return_value = created.json()["url"]
+            checkout_response = await self.client.get(endpoint)
+            self.assertEqual(checkout_response.json()["url"], created.json()["url"])
+            self.assertEqual(checkout_response.headers["cache-control"], "no-store")
+            settings.SECRET_KEY = ""
+            self.assertIsNone((await self.client.get(endpoint)).json()["url"])
+            for path in ("/api/balance/topup", "/api/subscription/buy"):
+                response = await self.client.post(path, json={"amount": 100})
+                self.assertEqual(response.status_code, 503)
+            self.create.assert_awaited_once()
+
+    async def test_only_app_domains_override_default_browser_return(self):
+        for origin, expected in (
+            ("https://my.example.org", "https://my.example.org/?page=billing"),
+            ("https://app.example.org", "https://app.example.org/?page=billing"),
+            ("https://direct.example.org", "https://direct.example.org/?page=billing"),
+            ("https://app.example.org.invalid", "https://example.org/?page=billing"),
+        ):
+            await self.client.post("/api/subscription/buy", headers={"Origin": origin})
+            self.assertEqual(self.create.await_args.args[0]["confirmation"]["return_url"], expected)
+        settings.PAYMENT_RETURN_URL = "https://checkout.example.org/return"
+        await self.client.post("/api/subscription/buy", headers={"Origin": "https://app.example.org"})
+        self.assertEqual(self.create.await_args.args[0]["confirmation"]["return_url"], settings.PAYMENT_RETURN_URL)

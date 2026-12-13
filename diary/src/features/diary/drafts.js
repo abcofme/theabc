@@ -1,27 +1,25 @@
 const keyFor = (owner, key) => `diary_draft_${owner}_${key}`;
 
-export function readDraft(owner, key, initial) {
-  const fallback = { event: initial?.event || '', reaction: initial?.reaction || '', step: 'event' };
-  if (!key) return fallback;
-  try {
-    const saved = JSON.parse(localStorage.getItem(keyFor(owner, key)));
-    if (typeof saved?.event !== 'string' || typeof saved?.reaction !== 'string') return fallback;
-    return { event: saved.event, reaction: saved.reaction, step: saved.step === 'reaction' && saved.event.trim() ? 'reaction' : 'event' };
-  } catch {
-    return fallback;
-  }
+// Старые записи и черновики состояли из двух полей.
+function draftText(entry) {
+  if (!entry?.reaction) return entry?.event || '';
+  if (!entry.event) return entry.reaction;
+  return `Событие: ${entry.event}\n\nРеакция: ${entry.reaction}`;
 }
 
-export function saveDraft(owner, key, draft) {
-  if (!key) return false;
-  try {
-    if (!draft.event && !draft.reaction) localStorage.removeItem(keyFor(owner, key));
-    else localStorage.setItem(keyFor(owner, key), JSON.stringify(draft));
-    return true;
-  } catch {
-    // Дневник остается доступным, если хранилище устройства заполнено или запрещено.
-    return false;
+export function readDraft(owner, key, initial) {
+  if (key) {
+    try {
+      const saved = JSON.parse(localStorage.getItem(keyFor(owner, key)));
+      if (typeof saved?.text === 'string') return saved.text;
+      if (typeof saved?.event === 'string' && typeof saved?.reaction === 'string') return draftText(saved);
+    } catch { /* При ошибке открываем исходную запись. */ }
   }
+  return draftText(initial);
+}
+
+export function saveDraft(owner, key, text) {
+  return Boolean(key) && saveTextDraft(owner, key, text ? JSON.stringify({ text }) : '');
 }
 
 export function clearDraft(owner, key) {

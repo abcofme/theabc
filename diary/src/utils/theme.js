@@ -1,8 +1,8 @@
 export const THEME_STORAGE_KEY = 'azbuka-theme';
 
 export function readTheme(storage) {
-  try { return storage?.getItem(THEME_STORAGE_KEY) === 'light' ? 'light' : 'dark'; }
-  catch { return 'dark'; }
+  try { return storage?.getItem(THEME_STORAGE_KEY) === 'dark' ? 'dark' : 'light'; }
+  catch { return 'light'; }
 }
 
 export function saveTheme(storage, theme) {

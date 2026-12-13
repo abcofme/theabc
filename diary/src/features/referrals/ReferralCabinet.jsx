@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useProfile } from '../../context/profile';
 import Page from '../../components/Page';
 import ReferralAnalytics from './ReferralAnalytics';
 import ReferralFinance from './ReferralFinance';
@@ -8,7 +9,10 @@ const PERIODS = [['week', 'Неделя'], ['month', '30 дней'], ['custom', 
 const TABS = [['analytics', 'Аналитика'], ['links', 'Ссылки'], ['finance', 'Выплаты']];
 
 export function ReferralCabinet({ admin = false }) {
-  const [view, setView] = useState('analytics');
+  const { profile } = useProfile();
+  const payouts = !admin && profile?.partner_payouts_enabled === true;
+  const [selectedView, setView] = useState('analytics');
+  const view = !payouts && selectedView === 'finance' ? 'analytics' : selectedView;
   const [period, setPeriod] = useState('week');
   const [start, setStart] = useState('');
   const [end, setEnd] = useState('');
@@ -23,7 +27,7 @@ export function ReferralCabinet({ admin = false }) {
   return (
     <div className="flex flex-col gap-4">
       {!admin && <div role="group" aria-label="Разделы партнёрского кабинета" className="ui-segmented">
-        {TABS.map(([value, label]) => (
+        {TABS.filter(([value]) => value !== 'finance' || payouts).map(([value, label]) => (
           <button type="button" key={value} aria-pressed={view === value} onClick={() => setView(value)}>{label}</button>
         ))}
       </div>}
@@ -47,7 +51,7 @@ export function ReferralCabinet({ admin = false }) {
         </div>}
       </>}
       {view === 'analytics' && <ReferralAnalytics admin={admin} query={query} />}
-      {view === 'links' && <ReferralLinks />}
+      {view === 'links' && <ReferralLinks payouts={payouts} />}
       {view === 'finance' && <ReferralFinance query={query} />}
     </div>
   );

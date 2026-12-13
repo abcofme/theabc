@@ -1,5 +1,6 @@
 from datetime import datetime
 from typing import Literal
+from urllib.parse import urlsplit
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response, Security
 from loguru import logger
@@ -13,7 +14,7 @@ from backend.api.common import get_session
 from backend.api.security import header_scheme, validate_twa_data
 from backend.billing import disable_autorenew, handle_canceled_payment, settle_payment
 from backend.database.models import Payment, User
-from backend.integrations.payment.yoo import _check_payment, _create_payment
+from backend.integrations.payment.yoo import _check_payment, _create_payment, _return_url
 from backend.pricing import AUTORENEW_TERMS_VERSION, MAX_TOPUP, MIN_TOPUP, PREMIUM_PERIOD_DAYS, PREMIUM_PRICE, TOKENS_PER_RUBLE, tokens
 from backend.redis_db import async_redis
 from settings import settings
@@ -26,9 +27,23 @@ def require_checkout():
         raise HTTPException(status_code=503, detail="Приём платежей сейчас недоступен.")
 
 
-async def _start_payment(auth_header: str | None, **kwargs):
-    in_telegram = auth_header is not None and auth_header.startswith("Bearer ")
-    return_url = f"{settings.BOT_LINK.rstrip('/')}?startapp=billing" if in_telegram else None
+def _checkout_return_url(request: Request, auth_header: str | None) -> str | None:
+    if auth_header and auth_header.startswith("Bearer "):
+        return f"{settings.BOT_LINK.rstrip('/')}?startapp=billing"
+    # На каждом конечном домене свои cookie и sessionStorage. Второй выбор по IP
+    # после оплаты может вернуть браузер на сайт без сессии и ожидающего платежа.
+    target = urlsplit(_return_url())
+    site = urlsplit(settings.WEB_APP_URL)
+    if target.scheme == site.scheme == "https" and target.netloc == site.netloc:
+        for prefix in ("my", "app", "direct"):
+            host = f"{prefix}.{site.netloc}"
+            if request.headers.get("origin") == f"https://{host}":
+                return target._replace(netloc=host).geturl()
+    return None
+
+
+async def _start_payment(request: Request, auth_header: str | None, **kwargs):
+    return_url = _checkout_return_url(request, auth_header)
     try:
         return await _create_payment(return_url=return_url, **kwargs)
     except ForbiddenError as e:
@@ -68,6 +83,7 @@ class SubscriptionPurchase(BaseModel):
 
 @router.post("/api/subscription/buy", dependencies=[Depends(require_checkout)])
 async def buy_subscription(
+    request: Request,
     req: SubscriptionPurchase | None = None,
     user_data: dict = Depends(validate_twa_data),
     session: AsyncSession = Depends(get_session),
@@ -93,7 +109,7 @@ async def buy_subscription(
     consent_at = datetime.utcnow() if consent else None
 
     url, payment_id = await _start_payment(
-        auth_header,
+        request, auth_header,
         amount=PREMIUM_PRICE,
         chat_id=str(user_id),
         description=f"Premium «Азбука Я» ({PREMIUM_PERIOD_DAYS} дней)",
@@ -124,6 +140,7 @@ class TopUpRequest(BaseModel):
 
 @router.post("/api/balance/topup", dependencies=[Depends(require_checkout)])
 async def buy_balance_topup(
+    request: Request,
     req: TopUpRequest,
     user_data: dict = Depends(validate_twa_data),
     session: AsyncSession = Depends(get_session),
@@ -136,7 +153,7 @@ async def buy_balance_topup(
     user_id = user_data.get("id")
 
     url, payment_id = await _start_payment(
-        auth_header,
+        request, auth_header,
         amount=req.amount,
         chat_id=str(user_id),
         description=f"Пополнение баланса «Азбука Я»: {tokens(req.amount * TOKENS_PER_RUBLE)}",

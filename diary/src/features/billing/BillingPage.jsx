@@ -34,6 +34,7 @@ export default function BillingPage({ onBack }) {
   const storageKey = `azbuka-payment:${currentUser()?.id}`;
   const [pending, setPending] = useState(() => readPending(storageKey));
   const activePayment = useRef(pending);
+  const restoredPayment = useRef(pending);
   const [selectedMode, setMode] = useState(() => {
     if (pending) return pending.kind === 'premium' ? 'premium' : 'balance';
     const requested = new URLSearchParams(window.location.search).get('billing');
@@ -94,7 +95,9 @@ export default function BillingPage({ onBack }) {
   useEffect(() => {
     if (!pending) return;
     const onVisible = () => { if (document.visibilityState === 'visible') checkPending(); };
-    const initial = setTimeout(onVisible, 0);
+    // В браузере не опрашиваем только что созданный заказ перед уходом в ЮKassa.
+    // При возврате сразу проверяем заказ из хранилища. В Telegram страница не меняется.
+    const initial = isTelegram || pending === restoredPayment.current ? setTimeout(onVisible, 0) : null;
     const interval = setInterval(onVisible, PAYMENT_POLL_INTERVAL);
     document.addEventListener('visibilitychange', onVisible);
     WebApp.onEvent?.('activated', checkPending);

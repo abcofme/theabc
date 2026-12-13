@@ -43,12 +43,12 @@ function MatchScale({ score }) {
   );
 }
 
-// Ответ дневника — отдельный голос: своя подложка и подпись, а не еще одно поле анкеты
-function Reply({ text }) {
+// Уточняющие вопросы и кризисные ответы всегда показываем полностью.
+function Reply({ text, fold = false }) {
   return (
     <div className="diary-reply">
-      <p className="diary-reply__head"><Leaf size={16} className="text-[var(--ui-sage)]" aria-hidden="true" /> Ответ дневника</p>
-      <ResultContent content={text} contents={false} compact variant="reply" />
+      <p className="diary-reply__head"><Leaf size={22} className="text-[var(--ui-sage)]" aria-hidden="true" /> Ответ дневника</p>
+      <ResultContent content={text} contents={false} compact variant="reply" foldReply={fold} />
     </div>
   );
 }
@@ -137,14 +137,16 @@ export default function EntryCard({ entry, analysis, onDelete, onRetry, onEdit, 
       >
         <Trash2 size={16} />
       </button>
-      <div className="mb-4 pr-8">
-        <Label>Событие</Label>
-        <div className="entry-event"><ResultContent content={entry.event} contents={false} compact variant="entry" /></div>
-      </div>
       <div>
+        <Label>{entry.reaction ? 'Событие' : 'Запись'}</Label>
+        <div className={entry.reaction ? 'entry-event' : undefined}>
+          <ResultContent content={entry.event} contents={false} compact variant="entry" />
+        </div>
+      </div>
+      {entry.reaction && <div className="mt-4">
         <Label>Реакция</Label>
         <ResultContent content={entry.reaction} contents={false} compact variant="entry" />
-      </div>
+      </div>}
       {entry.addition && (
         <div className="mt-4">
           <Label>Дополнение</Label>
@@ -163,7 +165,7 @@ export default function EntryCard({ entry, analysis, onDelete, onRetry, onEdit, 
         <div className="mt-5">
           <Label>Насколько реакция для тебя типична</Label>
           <MatchScale score={score} />
-          {entry.portrait_match_explanation && <Reply text={entry.portrait_match_explanation} />}
+          {entry.portrait_match_explanation && <Reply text={entry.portrait_match_explanation} fold />}
         </div>
       )}
 

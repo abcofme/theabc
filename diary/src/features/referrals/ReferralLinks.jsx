@@ -26,7 +26,7 @@ function CopyLink({ label, value }) {
   );
 }
 
-export default function ReferralLinks() {
+export default function ReferralLinks({ payouts }) {
   const request = useReferralData('/api/referral/links');
   const [name, setName] = useState('');
   const [busy, setBusy] = useState(false);
@@ -53,7 +53,9 @@ export default function ReferralLinks() {
   return (
     <div className="flex flex-col gap-4">
       <AdminSection title="Партнёрские ссылки">
-        <p className="ui-muted mb-2">Создавайте отдельную ссылку для каждой площадки или кампании. Подтверждённые оплаты в вашей партнёрской ветке приносят 50% вознаграждения.</p>
+        <p className="ui-muted mb-2">Создавайте отдельную ссылку для каждой площадки или кампании.
+          {payouts && ' Подтверждённые оплаты в вашей партнёрской ветке приносят 50% вознаграждения.'}
+        </p>
         <form className="flex flex-wrap gap-2 mb-3" onSubmit={create}>
           <input className="ui-input flex-1" aria-label="Название кампании" placeholder="Название кампании" value={name}
             onChange={event => setName(event.target.value)} maxLength={100} required />

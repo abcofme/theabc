@@ -15,6 +15,7 @@ from backend.api.security import validate_twa_data
 from backend.billing import refund, refund_charge
 from backend.bonuses import award
 from backend.database.models import Category, ContentLog, DiaryEntry, Test
+from backend.diary_text import format_diary_entry
 from backend.token_usage import complete_charge
 from settings import settings
 
@@ -25,12 +26,23 @@ MAX_ACTIVE_DICTATIONS = 3
 _active_dictations: set[int] = set()
 
 
-def _diary_text(value, empty_message):
+def _diary_text(value, empty_message, limit=MAX_DIARY_TEXT):
     if not isinstance(value, str) or not value.strip():
         raise HTTPException(400, empty_message)
-    if len(value) > MAX_DIARY_TEXT:
-        raise HTTPException(413, f"В поле дневника может быть не больше {MAX_DIARY_TEXT} символов.")
+    if len(value) > limit:
+        raise HTTPException(413, f"В поле дневника может быть не больше {limit} символов.")
     return value.strip()
+
+
+def _entry_fields(data: dict) -> tuple[str, str]:
+    # Одна запись хранится целиком в event. Старые клиенты присылают два поля.
+    if "text" in data:
+        limit = 2 * MAX_DIARY_TEXT + len("Событие: \n\nРеакция: ")
+        return _diary_text(data["text"], "Напиши, что произошло и какой была твоя реакция.", limit), ""
+    return (
+        _diary_text(data.get("event"), "Заполни событие и реакцию."),
+        _diary_text(data.get("reaction"), "Заполни событие и реакцию."),
+    )
 
 
 def _serialize_diary_entry(e: DiaryEntry) -> dict:
@@ -155,7 +167,7 @@ async def get_diary_entry(
 # Эндпоинт 3: Создание записи в дневнике
 @router.post("/api/diary")
 async def create_diary_entry(
-    data: dict, # Ожидаем JSON: {"date": "YYYY-MM-DD", "event": "...", "reaction": "...", "rating": 5}
+    data: dict,
     user_data: dict = Depends(validate_twa_data),
     session: AsyncSession = Depends(get_session)
 ):
@@ -164,8 +176,7 @@ async def create_diary_entry(
         entry_date = datetime.strptime(data.get("date", ""), "%Y-%m-%d").date()
     except (TypeError, ValueError):
         raise HTTPException(400, "Укажи дату в формате YYYY-MM-DD.") from None
-    event = _diary_text(data.get("event"), "Заполни событие и реакцию.")
-    reaction = _diary_text(data.get("reaction"), "Заполни событие и реакцию.")
+    event, reaction = _entry_fields(data)
     rating = data.get("rating")
     if rating is not None and (type(rating) is not int or not -(2**31) <= rating < 2**31):
         raise HTTPException(400, "Оценка должна быть целым числом.")
@@ -276,7 +287,7 @@ async def _transcribe_dictation(request: Request, user_id: int):
 @router.patch("/api/diary/{entry_id}")
 async def update_diary_entry(
     entry_id: int,
-    data: dict, # {"event": "...", "reaction": "..."}
+    data: dict,
     user_data: dict = Depends(validate_twa_data),
     session: AsyncSession = Depends(get_session)
 ):
@@ -287,11 +298,7 @@ async def update_diary_entry(
     if not entry:
         raise HTTPException(status_code=404, detail="Entry not found")
 
-    event = _diary_text(data.get("event"), "Заполните событие и реакцию")
-    reaction = _diary_text(data.get("reaction"), "Заполните событие и реакцию")
-
-    entry.event = event
-    entry.reaction = reaction
+    entry.event, entry.reaction = _entry_fields(data)
     entry.portrait_match_score = None
     entry.portrait_match_explanation = None
     await session.commit()
@@ -416,7 +423,7 @@ DIARY_ANALYSIS_OUTPUT_FORMAT = """ТЕХНИЧЕСКИЙ ФОРМАТ ВЫВОД
 — видишь признаки кризиса — после === только кризисный ответ;
 — событие — бессмысленный набор символов или спам — после === фраза «Недостаточно данных для разбора.»
 
-В вопросе гейта называй недостающее простыми словами, а не названиями слотов. В приложении человек заполняет поля «Событие» и «Реакция», и фраза «не хватает события» при заполненном поле его запутает. Поясни, чего именно не хватает: например, «что конкретно произошло — где, с кем, что происходило с тобой в тот момент» или «какие ещё чувства и мысли появились, кроме усталости». Сам шаблон «В записи: … Для разбора не хватает … Опиши заново, добавив их.» сохраняй."""
+В вопросе гейта называй недостающее простыми словами, а не названиями слотов. Человек может описать событие и реакцию в одном тексте без подписей. Выдели их по смыслу, не требуй разметки или разделения на поля. Поясни, чего именно не хватает: например, «что конкретно произошло — где, с кем, что происходило с тобой в тот момент» или «какие ещё чувства и мысли появились, кроме усталости». Сам шаблон «В записи: … Для разбора не хватает … Опиши заново, добавив их.» сохраняй."""
 
 # Оценка, которую сохраняем, когда модель не делала разбор (гейт, кризис, спам): приложение не показывает шкалу
 NO_ANALYSIS_SCORE = -1
@@ -510,7 +517,7 @@ async def _run_reaction_analysis(
             addition = follow_up["earlier_addition"]
         user_message = (
             f"Результаты всех пройденных тестов пользователя:\n{format_test_results(test_results)}"
-            f"\n\nСобытие: {event}\nРеакция: {reaction}"
+            f"\n\n{format_diary_entry(event, reaction)}"
             + (f"\nДополнение (дописано позже): {addition}" if addition else "")
         )
         system_prompt = "\n\n".join((

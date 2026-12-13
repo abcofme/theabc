@@ -74,8 +74,8 @@ export default function DiaryTab() {
     setIsMonthOpen(false);
   };
 
-  const addToday = async (event, reaction) => {
-    const id = await diary.addEntry(today, event, reaction);
+  const addToday = async (text) => {
+    const id = await diary.addEntry(today, text);
     setSavedEntryId(id);
     setIsComposerOpen(false);
   };
@@ -130,13 +130,14 @@ export default function DiaryTab() {
               />
             </div>
           )}
+          {todayEntries.length === 0 && <p className="diary-tagline">Дневник с уникальной психологической системой</p>}
           <EntryList entries={todayEntries} diary={diary} lock={lock} savedEntryId={savedEntryId} />
           <AnalysisHint lock={showPath ? null : lock} />
         </div>
       )}
 
-      {/* НЕДАВНИЕ ДНИ ИЛИ ПОДСКАЗКА ДЛЯ НОВИЧКА */}
-      {recentDays.length > 0 ? (
+      {/* НЕДАВНИЕ ДНИ */}
+      {recentDays.length > 0 && (
         <section className="mt-6">
           <h3 className="ui-section-label mb-3">Недавние</h3>
           <div className="flex flex-col gap-2">
@@ -161,10 +162,6 @@ export default function DiaryTab() {
             })}
           </div>
         </section>
-      ) : overviewStatus === 'ready' && todayEntries.length === 0 && !showPath && (
-        <p className="mt-6 px-2 text-sm text-[var(--ui-secondary)] text-center leading-relaxed">
-          Записывай, что произошло и какой была твоя реакция. Дневник сопоставит её с результатами всех пройденных тестов.
-        </p>
       )}
 
       {isMonthOpen && (

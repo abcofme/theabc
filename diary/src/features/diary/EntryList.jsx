@@ -58,8 +58,8 @@ export default function EntryList({ entries, diary, lock, savedEntryId }) {
             draftKey={`edit:${entry.id}`}
             submitLabel="Отправить дневнику"
             onCancel={() => setEditingId(null)}
-            onSubmit={async (event, reaction) => {
-              await diary.updateEntry(entry, event, reaction);
+            onSubmit={async (text) => {
+              await diary.updateEntry(entry, text);
               setEditingId(null);
             }}
           />

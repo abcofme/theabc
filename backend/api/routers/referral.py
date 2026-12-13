@@ -39,9 +39,9 @@ def date_filter(
 async def analytics_scope(admin, user_data, session):
     if admin:
         await require_admin(user_data, session)
-        return None
-    await require_partner(session, user_data["id"])
-    return user_data["id"]
+        return None, True
+    account = await require_partner(session, user_data["id"])
+    return user_data["id"], account.payouts_enabled
 
 
 @router.get("/api/referral")
@@ -49,9 +49,9 @@ async def get_referrals(
     dates=Depends(date_filter), admin: bool = False, source_id: int | None = None, branch_id: int | None = None, page: PageNumber = 1,
     user_data: dict = Depends(validate_twa_data), session=Depends(get_session),
 ):
-    partner_id = await analytics_scope(admin, user_data, session)
+    partner_id, payouts = await analytics_scope(admin, user_data, session)
     (start_date, end_date), bounds = dates
-    result = await referral_report(session, bounds, partner_id, source_id, page, branch_id)
+    result = await referral_report(session, bounds, partner_id, source_id, page, branch_id, payouts=payouts)
     if result is None:
         raise HTTPException(404, "Ветка не найдена")
     return {**result, "start_date": start_date, "end_date": end_date}
@@ -62,8 +62,8 @@ async def get_referral_member(
     member_id: int, dates=Depends(date_filter), admin: bool = False, page: PageNumber = 1,
     user_data: dict = Depends(validate_twa_data), session=Depends(get_session),
 ):
-    partner_id = await analytics_scope(admin, user_data, session)
-    result = await referral_member(session, member_id, dates[1], partner_id, page)
+    partner_id, payouts = await analytics_scope(admin, user_data, session)
+    result = await referral_member(session, member_id, dates[1], partner_id, page, payouts=payouts)
     if result is None:
         raise HTTPException(404, "Участник не найден")
     return result
@@ -115,7 +115,7 @@ async def get_finance(
     user_data: dict = Depends(validate_twa_data), session=Depends(get_session),
 ):
     user_id = user_data["id"]
-    await require_partner(session, user_id)
+    await require_partner(session, user_id, payouts=True)
     start, end = dates[1]
     query = (select(PartnerEarning, ReferralAttribution.id.label("member_id"), Payment.is_topup)
              .outerjoin(Payment, Payment.id == PartnerEarning.payment_id)
@@ -196,7 +196,7 @@ async def request_withdrawal(
     user_data: dict = Depends(validate_twa_data), session=Depends(get_session),
 ):
     user_id = user_data["id"]
-    await require_partner(session, user_id, lock=True)
+    await require_partner(session, user_id, lock=True, payouts=True)
     request_key = str(req.request_key)
     existing = await session.scalar(select(PartnerWithdrawal).where(
         PartnerWithdrawal.partner_id == user_id, PartnerWithdrawal.request_key == request_key,
@@ -266,7 +266,8 @@ async def admin_accounts(
     ).order_by(PartnerAccount.changed_at.desc(), User.id)
       .offset((page - 1) * PAGE_SIZE).limit(PAGE_SIZE + 1))).all()
     return {"accounts": [{"id": str(account.user_id), "username": username, "name": name,
-                          "enabled": account.enabled, "changed_at": account.changed_at}
+                          "enabled": account.enabled, "payouts_enabled": account.payouts_enabled,
+                          "changed_at": account.changed_at}
                          for account, username, name in rows[:PAGE_SIZE]], "more": len(rows) > PAGE_SIZE}
 
 
@@ -356,12 +357,14 @@ async def resolve_withdrawal(
     row = await session.get(PartnerWithdrawal, withdrawal_id)
     if not row:
         raise HTTPException(404, "Заявка не найдена")
-    await session.get(PartnerAccount, row.partner_id, with_for_update=True)
+    account = await session.get(PartnerAccount, row.partner_id, with_for_update=True)
     await session.refresh(row, with_for_update=True)
     if row.status == req.status:
         return withdrawal_data(row)
     if row.status != "pending":
         raise HTTPException(409, "Заявка уже обработана")
+    if req.status == "paid" and (not account or not account.payouts_enabled):
+        raise HTTPException(409, "Выплаты для этого партнёра отключены")
     row.status = req.status
     row.resolved_at = datetime.utcnow()
     row.resolved_by = admin.id if admin else None

@@ -17,6 +17,7 @@ from backend.app_activity import APP_TIMEZONE
 from backend.billing import refund
 from backend.bonuses import award
 from backend.database.models import BehavioralReport, ContentLog, DiaryEntry
+from backend.diary_text import format_diary_entry
 from backend.token_usage import complete_charge
 
 router = APIRouter()
@@ -272,7 +273,7 @@ async def generate_report(
     chars = 0
     for e in entries:
         addition = f"\nДополнение: {e.addition}" if e.addition else ""
-        text = f"- Дата: {e.date}\nСобытие: {e.event}\nРеакция: {e.reaction}{addition}\nОценка дня: {e.rating if e.rating else 'Не указана'}\n\n"
+        text = f"- Дата: {e.date}\n{format_diary_entry(e.event, e.reaction)}{addition}\nОценка дня: {e.rating if e.rating else 'Не указана'}\n\n"
         chars += len(text)
         if chars > MAX_AI_PROMPT_CHARS:
             raise HTTPException(413, "Слишком много текста для одного отчёта. Выбери более короткий период.")

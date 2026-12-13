@@ -247,6 +247,7 @@ async def get_profile(
         renewal_method_label = "Мир •••• 4242"
 
     partner_account = await session.get(PartnerAccount, user_id) if db_user else None
+    is_partner = bool(partner_account and partner_account.enabled and not db_user.banned)
     return {
         "categories": result_data,
         "total_tests": total_tests,
@@ -273,7 +274,8 @@ async def get_profile(
         "diary_reminders": db_user.diary_reminders if db_user else True,
         "is_admin": is_admin(db_user),
         "codex_enabled": bool(codex_username(db_user)),
-        "is_partner": bool(partner_account and partner_account.enabled and not db_user.banned),
+        "is_partner": is_partner,
+        "partner_payouts_enabled": is_partner and partner_account.payouts_enabled,
         "bonuses": await bonus_list(session, user_id) if db_user else [],
         # Без Premium одна диктовка — пробная (backend/dictation.py)
         "dictation_trial": not premium and not await dictation_trial_used(session, user_id),

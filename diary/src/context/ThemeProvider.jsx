@@ -5,7 +5,7 @@ import { readTheme, saveTheme, syncTelegramTheme } from '../utils/theme';
 export default function ThemeProvider({ children }) {
   const [theme, setTheme] = useState(() => {
     try { return readTheme(window.localStorage); }
-    catch { return 'dark'; }
+    catch { return 'light'; }
   });
   useLayoutEffect(() => {
     document.documentElement.dataset.theme = theme;

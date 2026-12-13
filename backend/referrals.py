@@ -31,11 +31,13 @@ def new_partner_link(user_id, name):
     return TrackingLink(name=name, code=token_urlsafe(12), partner_id=user_id)
 
 
-async def require_partner(session, user_id, *, lock=False):
+async def require_partner(session, user_id, *, lock=False, payouts=False):
     account = await session.get(PartnerAccount, user_id, with_for_update=lock, populate_existing=lock)
     user = await session.get(User, user_id)
     if not account or not account.enabled or not user or user.banned:
         raise HTTPException(403, "Партнёрский доступ выдаёт администратор")
+    if payouts and not account.payouts_enabled:
+        raise HTTPException(403, "Доступны только статистика и создание ссылок")
     return account
 
 
@@ -107,9 +109,12 @@ async def capture_referral(session, user, payload, *, now):
 
 
 async def accrue_commission(session, payment, rubles, paid_at):
-    partner_id = await session.scalar(select(ReferralAttribution.partner_id).where(
-        ReferralAttribution.user_id == payment.user_id, ReferralAttribution.created_at <= paid_at,
-    ))
+    partner_id = await session.scalar(
+        select(ReferralAttribution.partner_id)
+        .join(PartnerAccount, PartnerAccount.user_id == ReferralAttribution.partner_id)
+        .where(ReferralAttribution.user_id == payment.user_id, ReferralAttribution.created_at <= paid_at,
+               PartnerAccount.payouts_enabled.is_(True))
+    )
     if partner_id is not None:
         session.add(PartnerEarning(
             partner_id=partner_id, payment_id=payment.id, amount_kopecks=rubles * COMMISSION_KOPECKS_PER_RUBLE,

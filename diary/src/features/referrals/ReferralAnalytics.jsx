@@ -114,7 +114,7 @@ export default function ReferralAnalytics({ query, admin }) {
                 <small>{`Уровень ${member.level} · ${displayDate(member.joined_at)}`}</small>
                 <small>{member.inviter ? `Пригласил · ${member.inviter.label}` : KINDS[member.kind]}</small>
                 {member.independent && <small>Самостоятельный партнёр</small>}
-                {member.separate_branch && <small>Отдельная ветка вознаграждений</small>}
+                {member.separate_branch && <small>Отдельная партнёрская ветка</small>}
               </span>
               <b className="flex items-center gap-2 text-sm">{number(member.invited_count)} пригл.
                 <ChevronDown size={16} aria-hidden="true" className={selected === member.id ? 'rotate-180' : ''} />

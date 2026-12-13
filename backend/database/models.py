@@ -377,6 +377,7 @@ class PartnerAccount(Base):
 
     user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
     enabled: Mapped[bool] = mapped_column(Boolean, nullable=False)
+    payouts_enabled: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default="true")
     changed_at: Mapped[datetime] = mapped_column(DateTime, nullable=False, default=datetime.utcnow, onupdate=datetime.utcnow)
 
 

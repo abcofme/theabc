@@ -86,7 +86,7 @@ def _activity_query(network, bounds, partner_id):
     )
 
 
-def _present(counts):
+def _present(counts, payouts):
     return {
         "members": counts["members"],
         "invited": counts["invited"],
@@ -96,7 +96,7 @@ def _present(counts):
         "topup_rubles": counts["amount:payment:topup"],
         "paid_rubles": sum(counts[f"amount:payment:{kind}"] for kind in ("topup", "premium", "career")),
         "unknown_payments": counts["payment_unknown"],
-        "commission": counts["amount:commission"],
+        "commission": counts["amount:commission"] if payouts else None,
         "tokens": {key: counts[f"amount:token:{key}"] for key in ("topup", "bonus", "demo", "spent", "refunded", "pending")},
         "purchases": {key.split(":", 1)[1]: value for key, value in sorted(counts.items()) if key.startswith("purchase:")},
         "usage": {key.split(":", 1)[1]: value for key, value in sorted(counts.items()) if key.startswith("use:")},
@@ -151,7 +151,7 @@ def _member_query(network, bounds):
             .outerjoin(PartnerAccount, PartnerAccount.user_id == network.c.user_id))
 
 
-async def referral_report(session, bounds, partner_id, source_id, page, branch_id=None):
+async def referral_report(session, bounds, partner_id, source_id, page, branch_id=None, *, payouts=True):
     network = referral_network(partner_id)
     branch = None
     if branch_id is not None:
@@ -184,21 +184,21 @@ async def referral_report(session, bounds, partner_id, source_id, page, branch_i
 
     offset = (page - 1) * PAGE_SIZE
     return {
-        "summary": _present(totals),
+        "summary": _present(totals, payouts),
         "branch": branch,
         "sources": [{
             "id": key,
             "name": sources[key].name if key in sources else "Без рекламного источника",
-            "stats": _present(counts),
+            "stats": _present(counts, payouts),
         } for key, counts in sorted(grouped.items(), key=lambda item: (-item[1]["invited"], item[0]))],
         "members": [{**_member(row, partner_id), "invited_count": children[row.user_id],
-                     "stats": _present(metrics[row.user_id])} for row in rows[offset:offset + PAGE_SIZE]],
+                     "stats": _present(metrics[row.user_id], payouts)} for row in rows[offset:offset + PAGE_SIZE]],
         "page": page,
         "pages": max(1, (len(rows) + PAGE_SIZE - 1) // PAGE_SIZE),
     }
 
 
-async def referral_member(session, member_id, bounds, partner_id, page):
+async def referral_member(session, member_id, bounds, partner_id, page, *, payouts=True):
     tree = referral_network(partner_id)
     member = (await session.execute(_member_query(tree, bounds).where(tree.c.id == member_id))).one_or_none()
     if member is None:
@@ -233,6 +233,6 @@ async def referral_member(session, member_id, bounds, partner_id, page):
     history = (await session.execute(select(operations).order_by(operations.c.at.desc(), operations.c.kind, operations.c.id.desc())
                                      .offset(offset).limit(PAGE_SIZE + 1))).mappings().all()
     return {
-        **_member(member, partner_id), "invited_count": child_count, "stats": _present(counts),
+        **_member(member, partner_id), "invited_count": child_count, "stats": _present(counts, payouts),
         "operations": [dict(operation) for operation in history[:PAGE_SIZE]], "more": len(history) > PAGE_SIZE,
     }

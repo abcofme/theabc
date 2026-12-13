@@ -202,7 +202,7 @@ export default function ProfileTab({ request, active }) {
           <MenuRow icon={FileText} label="Публичная оферта" onClick={() => { setPageOrigin(null); setPage('offer'); }} />
           <MenuRow icon={FileText} label="Контакты и реквизиты" onClick={() => { setPageOrigin(null); setPage('contacts'); }} />
           {profile?.is_partner && <MenuRow icon={Users} label="Партнёрская программа"
-            hint="Приглашения, аналитика и вознаграждения"
+            hint={profile.partner_payouts_enabled ? "Приглашения, аналитика и вознаграждения" : "Статистика и создание ссылок"}
             onClick={() => { setPageOrigin(null); setPage('referral'); }} />}
           {profile?.is_admin && <MenuRow icon={Shield} label="Админ-панель" onClick={() => { setPageOrigin(null); setPage('admin'); }} />}
           {!isTelegram && <MenuRow icon={ArrowRight} label="Выйти" onClick={logout}>{false}</MenuRow>}

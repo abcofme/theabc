@@ -53,7 +53,7 @@ function Access() {
         {request.data.accounts.length === 0 && <p className="ui-muted">Доступ ещё никому не выдавался.</p>}
         {request.data.accounts.map(account => (
           <AdminRow key={account.id} label={account.username ? `@${account.username}` : account.name || `ID ${account.id}`}
-            hint={`ID ${account.id} · ${account.enabled ? 'доступ открыт' : 'доступ закрыт'}`}
+            hint={`ID ${account.id} · ${account.enabled ? 'доступ открыт' : 'доступ закрыт'}${account.payouts_enabled ? '' : ' · только статистика и ссылки'}`}
             value={<button type="button" className="ui-button ui-button--secondary" disabled={busy}
               onClick={() => change(account.id, !account.enabled)}>{account.enabled ? 'Закрыть' : 'Открыть'}</button>} />
         ))}
