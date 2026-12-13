@@ -44,5 +44,14 @@ class AboutProject(CallbackData, prefix="about_project"):
     pass
 
 
+# У новых кнопок другой экран возврата. Старые сообщения по-прежнему ведут в меню.
+class TestsVideo(CallbackData, prefix="tests_video"):
+    pass
+
+
+class TestsSupport(CallbackData, prefix="tests_support"):
+    pass
+
+
 class TestCategoryDesc(CallbackData, prefix="test_cat_desc"):
     name: str

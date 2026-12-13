@@ -5,7 +5,10 @@ from types import SimpleNamespace
 from unittest.mock import AsyncMock, patch
 
 from aiogram.exceptions import TelegramBadRequest
-from aiogram.methods import AnswerCallbackQuery, EditMessageMedia, SendPhoto, SendVideo
+from aiogram.fsm.context import FSMContext
+from aiogram.fsm.storage.base import StorageKey
+from aiogram.fsm.storage.memory import MemoryStorage
+from aiogram.methods import AnswerCallbackQuery, EditMessageCaption, EditMessageMedia, SendPhoto, SendVideo
 from aiogram.types import CallbackQuery, Chat, Message, User
 from aiogram.utils.i18n import I18n
 
@@ -59,8 +62,8 @@ class TelegramWebAppTest(unittest.IsolatedAsyncioTestCase):
 
     def _buttons(self, method):
         rows = method.reply_markup.inline_keyboard
-        self.assertEqual([len(row) for row in rows], [1, 1])
-        return rows[0][0], rows[1][0]
+        self.assertTrue(all(len(row) == 1 for row in rows))
+        return [row[0] for row in rows]
 
     def _intro(self):
         with patch.object(self.settings, "BOT_TOKEN", "123456789:offline-test-token"), I18n(path=LOCALES).context():
@@ -74,7 +77,10 @@ class TelegramWebAppTest(unittest.IsolatedAsyncioTestCase):
         self.enterContext(patch.object(start, "delete_pending_messages", new_callable=AsyncMock))
         self.enterContext(patch.object(self.settings, "TELEGRAM_WEB_APP_URL", "https://app.example/"))
         self.session = self.enterContext(patch.object(start.bot, "session", new_callable=AsyncMock))
-        self.user = SimpleNamespace(id=42)
+        self.video = self.enterContext(patch.object(start, "DETAILS_VIDEO"))
+        self.video.name = "details.mp4"
+        self.video.is_file.return_value = True
+        self.user = SimpleNamespace(id=42, username=None, tg_first_name="Тест")
         self.state = AsyncMock()
         self.message = Message(message_id=7, chat=Chat(id=42, type="private"), date=1)
         self.session.return_value = self.message
@@ -115,7 +121,9 @@ class TelegramWebAppTest(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(edit.media.caption, caption)
             self.assertLessEqual(len(caption.encode("utf-16-le")), 2 * 1024)
             self.assertTrue(edit.media.show_caption_above_media)
-            button, back = self._buttons(edit)
+            button, *options, back = self._buttons(edit)
+            expected = ["Как это работает изнутри", "Связь"] if caption == start.TESTS_TEXT else []
+            self.assertEqual([item.text for item in options], expected)
             self.assertEqual(button.text, label)
             self.assertEqual((back.text, back.callback_data), ("← Назад", previous))
         self.assertEqual(button.web_app.url, "https://app.example/?tab=tests")
@@ -136,6 +144,64 @@ class TelegramWebAppTest(unittest.IsolatedAsyncioTestCase):
                 self.assertEqual(home.media.caption, start.START_TEXT)
                 self.assertEqual(home.reply_markup, welcome.reply_markup)
         self.state.clear.assert_awaited()
+
+    async def test_tests_video_and_legacy_video_return_to_their_own_menus(self):
+        start = self._intro()
+        await self._click(start, "about_tests")
+        tests = self.session.await_args.args[1]
+        _, video, _, _ = self._buttons(tests)
+        await self._click(start, video.callback_data)
+        player = self.session.await_args.args[1]
+        self.assertIsInstance(player, EditMessageMedia)
+        self.assertEqual(player.message_id, self.message.message_id)
+        self.assertEqual(player.media.type, "video")
+        self.assertEqual(player.media.media, "cached-details.mp4")
+        self.assertTrue(player.media.supports_streaming)
+        self.assertIn(video.text, player.media.caption)
+        back, = self._buttons(player)
+        self.assertEqual(back.text, "← Назад")
+        await self._click(start, back.callback_data)
+        self.assertEqual(self.session.await_args.args[1].reply_markup, tests.reply_markup)
+        await self._click(start, "about_project")
+        legacy_back, = self._buttons(self.session.await_args.args[1])
+        self.assertEqual(legacy_back.callback_data, "main_menu")
+
+        self.video.is_file.return_value = False
+        await self._click(start, "about_tests")
+        self.assertEqual([b.text for b in self._buttons(self.session.await_args.args[1])],
+                         ["Открыть тесты", "Связь", "← Назад"])
+
+    async def test_support_from_tests_returns_to_topics_then_tests_and_stops_listening(self):
+        start = self._intro()
+        self.state = FSMContext(MemoryStorage(), StorageKey(bot_id=1, chat_id=42, user_id=42))
+        self.enterContext(patch.object(start.contact_isolation, "lock", return_value=asyncio.Lock()))
+        await self._click(start, "about_tests")
+        tests = self.session.await_args.args[1]
+        _, _, contact, _ = self._buttons(tests)
+        await self._click(start, contact.callback_data)
+        card = self.session.await_args.args[1]
+        self.assertIsInstance(card, EditMessageMedia)
+        self.assertIn("Связь", card.media.caption)
+        self.assertEqual(card.message_id, tests.message_id)
+        self.assertEqual(await self.state.get_state(), start.TechStates.message.state)
+        topic, *_, back = self._buttons(card)
+        await self._click(start, topic.callback_data)
+        prompt = self.session.await_args.args[1]
+        self.assertIsInstance(prompt, EditMessageCaption)
+        self.assertEqual((await self.state.get_data())["contact_topic"], topic.text)
+        to_topics, _ = self._buttons(prompt)
+        self.assertEqual(to_topics.text, "← Назад")
+        await self._click(start, to_topics.callback_data)
+        self.assertEqual(self.session.await_args.args[1].reply_markup, card.reply_markup)
+        self.assertNotIn("contact_topic", await self.state.get_data())
+        await self._click(start, back.callback_data)
+        self.assertIsNone(await self.state.get_state())
+        self.assertEqual(await self.state.get_data(), {})
+        self.assertEqual(self.session.await_args.args[1].reply_markup, tests.reply_markup)
+
+        again, to_tests = start.contact_back_kb(sent=True, from_tests=True).inline_keyboard
+        self.assertEqual(again[0].callback_data, contact.callback_data)
+        self.assertEqual(to_tests[0].callback_data, back.callback_data)
 
     async def test_back_from_login_does_not_confirm_it(self):
         start = self._intro()
@@ -162,6 +228,7 @@ class TelegramWebAppTest(unittest.IsolatedAsyncioTestCase):
         card = self.session.await_args.args[1]
         self.assertIn("Связь", card.caption)
         self.assertEqual(card.reply_markup.inline_keyboard[-1][0].text, "← Назад")
+        self.assertEqual(card.reply_markup.inline_keyboard[-1][0].callback_data, "main_menu")
         for sent in (False, True):
             buttons = start.contact_back_kb(sent=sent).inline_keyboard
             back, = [btn for row in buttons for btn in row if btn.text == "← Назад"]
@@ -180,7 +247,9 @@ class TelegramWebAppTest(unittest.IsolatedAsyncioTestCase):
                 fallback = self.session.await_args.args[1]
                 self.assertIsInstance(fallback, SendPhoto)
                 self.assertEqual(fallback.caption, start.TESTS_TEXT)
-                tests, back = self._buttons(fallback)
+                tests, video, contact, back = self._buttons(fallback)
+                self.assertEqual(video.text, "Как это работает изнутри")
+                self.assertEqual(contact.text, "Связь")
                 self.assertEqual(tests.web_app.url, "https://app.example/?tab=tests")
                 self.assertEqual(back.callback_data, "about_diary")
 

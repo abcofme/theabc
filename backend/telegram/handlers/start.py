@@ -1,4 +1,3 @@
-from contextlib import suppress
 from datetime import datetime
 import html
 from pathlib import Path, PurePath
@@ -19,11 +18,11 @@ from backend.telegram.bot import dp, bot
 from backend.telegram.contact_replies import contact_reply_button
 from backend.telegram.callback_data.profile import (
     AboutDiary, AboutProject, AboutTests, ContactTopic, ContactTopicChoice, MainMenu, Psychologist, TechSupport,
-    TestCategoryDesc,
+    TestCategoryDesc, TestsSupport, TestsVideo,
 )
 from backend.referrals import capture_referral
 from backend.telegram.keyboards.start import (
-    about_diary_kb, contact_back_kb, contact_topics, contact_topics_kb, menu_kb, open_tests_kb, start_kb,
+    about_diary_kb, contact_back_kb, contact_topics, contact_topics_kb, menu_kb, open_tests_kb, start_kb, tests_back_btn,
 )
 from backend.telegram.states.user import TechStates
 from backend.telegram.utils.media import send_cached_media
@@ -159,21 +158,22 @@ async def start_callback(
     await show_intro_step(callback, user, media, START_TEXT, start_kb())
 
 
-async def edit_details_video(message: Message, video: str | FSInputFile) -> Message | bool:
+async def edit_details_video(message: Message, video: str | FSInputFile, *, from_tests: bool) -> Message | bool:
     return await bot(message.edit_media(
         media=InputMediaVideo(
             media=video,
             width=1072,
             height=1920,
             duration=139,
-            caption="<b>Как это выглядит изнутри</b>",
+            caption="<b>Как это работает изнутри</b>",
             show_caption_above_media=True,
             supports_streaming=True,
         ),
-        reply_markup=menu_kb(),
+        reply_markup=InlineKeyboardMarkup(inline_keyboard=[[tests_back_btn]]) if from_tests else menu_kb(),
     ), request_timeout=120)
 
 
+@dp.callback_query(TestsVideo.filter())
 @dp.callback_query(AboutProject.filter())
 async def about_project_callback(callback: CallbackQuery):
     if not isinstance(callback.message, Message) or not DETAILS_VIDEO.is_file():
@@ -184,7 +184,7 @@ async def about_project_callback(callback: CallbackQuery):
     message = callback.message
 
     async def send(video: str | FSInputFile) -> Message | bool:
-        return await edit_details_video(message, video)
+        return await edit_details_video(message, video, from_tests=callback.data == TestsVideo().pack())
 
     try:
         await send_cached_media(bot.id, DETAILS_VIDEO, send)
@@ -195,7 +195,7 @@ async def about_project_callback(callback: CallbackQuery):
 
 async def show_intro_step(
         callback: CallbackQuery, user: User, path: PurePath, caption: str, keyboard: InlineKeyboardMarkup,
-) -> None:
+) -> Message | None:
     message = callback.message
     if not isinstance(message, Message) or message.chat.id != user.id:
         await callback.answer("Открой знакомство с дневником через /start.", show_alert=True)
@@ -215,14 +215,14 @@ async def show_intro_step(
         await send_cached_media(bot.id, path, edit)
     except TelegramBadRequest as exc:
         if "message is not modified" in exc.message.lower():
-            return
+            return message
         # Старые сообщения Telegram может уже не разрешить редактировать.
         if path == WELCOME_VIDEO:
             await send_welcome(user)
-        else:
-            await send_section_card(user, path, caption, keyboard)
-    else:
-        await schedule_message_edition(user, message)
+            return
+        return await send_section_card(user, path, caption, keyboard)
+    await schedule_message_edition(user, message)
+    return message
 
 
 @dp.callback_query(AboutDiary.filter())
@@ -231,8 +231,13 @@ async def about_diary_callback(callback: CallbackQuery, user: User):
 
 
 @dp.callback_query(AboutTests.filter())
-async def about_tests_callback(callback: CallbackQuery, user: User):
-    await show_intro_step(callback, user, IMAGES / "о_тестах.jpg", TESTS_TEXT, open_tests_kb())
+async def about_tests_callback(callback: CallbackQuery, user: User, state: FSMContext):
+    # После возврата из «Связи» обычные сообщения больше не считаются обращениями.
+    if await state.get_state() == TechStates.message.state:
+        async with contact_isolation.lock(state.key):
+            await state.clear()
+    keyboard = open_tests_kb(has_details_video=DETAILS_VIDEO.is_file())
+    await show_intro_step(callback, user, IMAGES / "о_тестах.jpg", TESTS_TEXT, keyboard)
 
 
 # Описания категорий по кнопкам из прежних сообщений.
@@ -311,23 +316,24 @@ async def Psychologist_callback(
 
 @dp.message(Command("support"))
 @dp.callback_query(TechSupport.filter())
+@dp.callback_query(TestsSupport.filter())
 async def open_support(event: Message | CallbackQuery, user: User, state: FSMContext):
-    if isinstance(event, CallbackQuery):
-        await event.answer()
+    from_tests = isinstance(event, CallbackQuery) and event.data == TestsSupport().pack()
     async with contact_isolation.lock(state.key):
-        await delete_pending_messages(user)
-        await delete_editing_message(user)
-        if isinstance(event, CallbackQuery) and event.message:
-            with suppress(TelegramAPIError):
-                await bot.delete_message(chat_id=event.message.chat.id, message_id=event.message.message_id)
-        await state.clear()
-
         instruction = "Выбери тему и напиши сообщение в этот чат."
         if not settings.CONTACT_DESTINATIONS:
             instruction = "Выбери тему или напиши сообщение прямо в этот чат."
         text = f"<b>Связь</b>\n\n{instruction} Можно отправить скриншот с подписью."
-        card = await send_section_card(user, IMAGES / "связь.jpg", text, contact_topics_kb())
-        await state.set_data({"contact_card_id": card.message_id})
+        keyboard = contact_topics_kb(from_tests=from_tests)
+        if isinstance(event, CallbackQuery):
+            card = await show_intro_step(event, user, IMAGES / "связь.jpg", text, keyboard)
+            if not card:
+                return
+        else:
+            await delete_pending_messages(user)
+            await delete_editing_message(user)
+            card = await send_section_card(user, IMAGES / "связь.jpg", text, keyboard)
+        await state.set_data({"contact_card_id": card.message_id, "from_tests": from_tests})
         await state.set_state(TechStates.message)
 
 
@@ -362,7 +368,7 @@ async def contact_topic_callback(
         prompt = CONTACT_PROMPTS.get(topic, "Напиши, с чем хочешь обратиться. Можно отправить скриншот с подписью.")
         await edit_contact_card(
             callback.message.chat.id, callback.message.message_id,
-            f"<b>{html.escape(topic)}</b>\n\n{prompt}", contact_back_kb(),
+            f"<b>{html.escape(topic)}</b>\n\n{prompt}", contact_back_kb(from_tests=data.get("from_tests", False)),
         )
         await state.update_data(contact_topic=topic)
 
@@ -389,7 +395,7 @@ async def send_contact_request(message: Message, user: User, state: FSMContext) 
     if settings.CONTACT_DESTINATIONS and destination is None:
         await message.answer(
             "Выбери тему, затем отправь сообщение ещё раз.",
-            reply_markup=contact_back_kb(),
+            reply_markup=contact_back_kb(from_tests=data.get("from_tests", False)),
         )
         return
 
@@ -443,7 +449,7 @@ async def send_contact_request(message: Message, user: User, state: FSMContext) 
     if await state.get_state() == TechStates.message.state:
         await state.clear()
     text = gettext("messages.tech_support.request_success.for_user")
-    keyboard = contact_back_kb(sent=True)
+    keyboard = contact_back_kb(sent=True, from_tests=data.get("from_tests", False))
     await confirm_contact_request(message, data.get("contact_card_id"), text, keyboard)
 
 
