@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { entryExamples, readExampleIndex, rememberNextExample } from '../src/features/diary/entryExamples.js';
+import { entryExamples, entryPlaceholder, readExampleIndex, rememberNextExample } from '../src/features/diary/entryExamples.js';
 import { readDraft, saveDraft, clearDraft, readTextDraft, saveTextDraft } from '../src/features/diary/drafts.js';
 import { clearTestProgress, discardLegacyTestProgress, readTestProgress, resumeTestProgress, swipeOptions, saveTestProgress } from '../src/features/tests/testProgress.js';
 import { parseScales, scaleValue } from '../src/features/profile/portraitScales.js';
@@ -19,7 +19,7 @@ const storage = new MemoryStorage();
 globalThis.localStorage = storage;
 globalThis.window = { dispatchEvent() {} };
 
-test('Подсказки для двух полей идут парами без повторов до конца списка', () => {
+test('Подсказка в одном поле объединяет событие и реакцию без повторов до конца списка', () => {
   globalThis.sessionStorage = new MemoryStorage();
   const first = readExampleIndex();
   const events = new Set();
@@ -28,6 +28,7 @@ test('Подсказки для двух полей идут парами без
     const index = i === 0 ? first : readExampleIndex();
     const [event, reaction] = entryExamples[index];
     assert.ok(event.trim() && reaction.trim());
+    assert.equal(entryPlaceholder(index), `Опиши событие и реакцию на него. Например:\n\n${event} ${reaction}`);
     events.add(event);
     reactions.add(reaction);
     rememberNextExample(index);
@@ -48,24 +49,23 @@ test('Пример доступен и в браузере с заблокиро
   globalThis.sessionStorage = new MemoryStorage();
 });
 
-test('Оба поля записи восстанавливаются, черновики разных дат и пользователей изолированы', () => {
-  const draft = { event: 'Важное событие.', reaction: 'Моя реакция.' };
+test('Единая запись восстанавливается, черновики разных дат и пользователей изолированы', () => {
+  const draft = 'Важное событие.\nМоя реакция.';
   assert.equal(saveDraft(7, 'new:2026-10-23', draft), true);
   assert.deepEqual(readDraft(7, 'new:2026-10-23'), draft);
-  assert.deepEqual(readDraft(8, 'new:2026-10-23'), { event: '', reaction: '' });
-  assert.deepEqual(readDraft(7, 'new:2026-10-22'), { event: '', reaction: '' });
+  assert.equal(readDraft(8, 'new:2026-10-23'), '');
+  assert.equal(readDraft(7, 'new:2026-10-22'), '');
   clearDraft(7, 'new:2026-10-23');
-  assert.deepEqual(readDraft(7, 'new:2026-10-23'), { event: '', reaction: '' });
+  assert.equal(readDraft(7, 'new:2026-10-23'), '');
 });
 
 test('Пустое поле и недоступное хранилище не ломают ввод и не заявляют об успешном сохранении', () => {
-  saveDraft(7, 'new:empty', { event: '', reaction: 'Текст' });
-  assert.deepEqual(readDraft(7, 'new:empty'), { event: '', reaction: 'Текст' });
-  saveDraft(7, 'new:empty', { event: '', reaction: '' });
-  assert.deepEqual(readDraft(7, 'new:empty'), { event: '', reaction: '' });
+  saveDraft(7, 'new:empty', 'Текст');
+  saveDraft(7, 'new:empty', '');
+  assert.equal(readDraft(7, 'new:empty'), '');
   globalThis.localStorage = { getItem() { throw new Error('blocked'); }, setItem() { throw new Error('quota'); }, removeItem() { throw new Error('blocked'); } };
-  assert.equal(saveDraft(7, 'new:blocked', { event: 'Текст', reaction: '' }), false);
-  assert.deepEqual(readDraft(7, 'new:blocked', { event: 'Сохраненная запись', reaction: 'Реакция' }), { event: 'Сохраненная запись', reaction: 'Реакция' });
+  assert.equal(saveDraft(7, 'new:blocked', 'Текст'), false);
+  assert.deepEqual(readDraft(7, 'new:blocked', { event: 'Сохраненная запись', reaction: 'Реакция' }), 'Событие: Сохраненная запись\n\nРеакция: Реакция');
   assert.doesNotThrow(() => clearDraft(7, 'new:blocked'));
   globalThis.localStorage = storage;
 });
@@ -73,28 +73,35 @@ test('Пустое поле и недоступное хранилище не л
 test('Черновик дополнения хранится отдельно от записи и стирается пустым текстом', () => {
   saveTextDraft(7, 'addition:41', 'Потом позвонил брат');
   assert.equal(readTextDraft(7, 'addition:41'), 'Потом позвонил брат');
-  assert.deepEqual(readDraft(7, 'edit:41', { event: 'С сервера' }), { event: 'С сервера', reaction: '' });
+  assert.equal(readDraft(7, 'edit:41', { event: 'С сервера' }), 'С сервера');
   saveTextDraft(7, 'addition:41', '');
   assert.equal(readTextDraft(7, 'addition:41'), '');
 });
 
 test('Поврежденный черновик не подменяет сохраненную серверную запись', () => {
   storage.setItem('diary_draft_7_edit:41', '{bad json');
-  assert.deepEqual(readDraft(7, 'edit:41', { event: 'С сервера' }), { event: 'С сервера', reaction: '' });
+  assert.equal(readDraft(7, 'edit:41', { event: 'С сервера' }), 'С сервера');
   storage.setItem('diary_draft_7_edit:41', JSON.stringify({ event: 42, reaction: null }));
-  assert.deepEqual(readDraft(7, 'edit:41', { event: 'С сервера' }), { event: 'С сервера', reaction: '' });
+  assert.equal(readDraft(7, 'edit:41', { event: 'С сервера' }), 'С сервера');
 });
 
-test('Черновики с шагами и единым текстом открываются без потери данных', () => {
+test('Черновики с двумя полями и старые записи открываются в одном поле без потерь', () => {
   const pair = { event: 'Встреча', reaction: 'Радость' };
-  storage.setItem('diary_draft_7_edit:42', JSON.stringify({ ...pair, step: 'reaction' }));
-  assert.deepEqual(readDraft(7, 'edit:42'), pair);
-  storage.setItem('diary_draft_7_edit:42', JSON.stringify({ text: 'Событие: Встреча\n\nРеакция: Радость' }));
-  assert.deepEqual(readDraft(7, 'edit:42'), pair);
+  const full = 'Событие: Встреча\n\nРеакция: Радость';
+  assert.equal(readDraft(7, 'edit:42', pair), full);
+  for (const data of [pair, { ...pair, step: 'reaction' }, { text: full }]) {
+    storage.setItem('diary_draft_7_edit:42', JSON.stringify(data));
+    assert.equal(readDraft(7, 'edit:42'), full);
+  }
+  for (const field of ['event', 'reaction']) {
+    const partial = { ...pair, [field]: '' };
+    storage.setItem('diary_draft_7_edit:42', JSON.stringify(partial));
+    assert.equal(readDraft(7, 'edit:42'), partial.event || partial.reaction);
+  }
   const text = 'Свободный текст.\n\nЕщё один абзац.';
-  storage.setItem('diary_draft_7_edit:42', JSON.stringify({ text }));
-  assert.deepEqual(readDraft(7, 'edit:42'), { event: text, reaction: '' });
-  assert.deepEqual(readDraft(7, 'edit:43', { event: text, reaction: '' }), { event: text, reaction: '' });
+  assert.equal(saveDraft(7, 'edit:42', text), true);
+  assert.equal(readDraft(7, 'edit:42', pair), text);
+  assert.equal(readDraft(7, 'edit:43', { event: text, reaction: '' }), text);
 });
 
 test('После неудачной отправки результата восстанавливается полный набор ответов для повтора без добавления последнего', () => {

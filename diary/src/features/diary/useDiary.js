@@ -74,18 +74,18 @@ export default function useDiary(today) {
     replaceDays(entries, start, endOfMonth(start), version);
   }, [replaceDays]);
 
-  const addEntry = useCallback(async (date, event, reaction) => {
-    const res = await api('/api/diary', { method: 'POST', body: { date, event, reaction } });
-    upsert([{ id: res.id, date, event, reaction, addition: null, rating: null, portrait_match_score: null, portrait_match_explanation: null }]);
+  const addEntry = useCallback(async (date, text) => {
+    const res = await api('/api/diary', { method: 'POST', body: { date, text } });
+    upsert([{ id: res.id, date, event: text, reaction: '', addition: null, rating: null, portrait_match_score: null, portrait_match_explanation: null }]);
     window.dispatchEvent(new Event('diary:changed'));
     if (res.analysis_started) startWaiting(res.id);
     loadOverview(); // серия дней могла вырасти
     return res.id;
   }, [upsert, startWaiting, loadOverview]);
 
-  const updateEntry = useCallback(async (entry, event, reaction) => {
-    const res = await api(`/api/diary/${entry.id}`, { method: 'PATCH', body: { event, reaction } });
-    upsert([{ ...entry, event, reaction, portrait_match_score: null, portrait_match_explanation: null }]);
+  const updateEntry = useCallback(async (entry, text) => {
+    const res = await api(`/api/diary/${entry.id}`, { method: 'PATCH', body: { text } });
+    upsert([{ ...entry, event: text, reaction: '', portrait_match_score: null, portrait_match_explanation: null }]);
     window.dispatchEvent(new Event('diary:changed'));
     if (res.analysis_started) startWaiting(entry.id);
   }, [upsert, startWaiting]);

@@ -74,8 +74,8 @@ export default function DiaryTab() {
     setIsMonthOpen(false);
   };
 
-  const addToday = async (event, reaction) => {
-    const id = await diary.addEntry(today, event, reaction);
+  const addToday = async (text) => {
+    const id = await diary.addEntry(today, text);
     setSavedEntryId(id);
     setIsComposerOpen(false);
   };
@@ -124,7 +124,6 @@ export default function DiaryTab() {
               <EntryForm
                 key={today}
                 draftKey={`new:${today}`}
-                title={todayEntries.length > 0 ? 'Что ещё произошло?' : 'Что сегодня произошло?'}
                 onSubmit={addToday}
                 onCancel={todayEntries.length > 0 ? () => setIsComposerOpen(false) : undefined}
               />

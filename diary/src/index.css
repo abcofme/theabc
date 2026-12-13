@@ -139,7 +139,9 @@ input[type='date']::-webkit-calendar-picker-indicator { background: url('./asset
 
 /* Диктовка: панель поверх низа поля ввода; отступ снизу не дает тексту уйти под нее */
 .dictation-field { position: relative; }
-.dictation-field > textarea { padding-bottom: 60px; }
+.entry-input { display: grid; grid-template-columns: minmax(0, 1fr); }
+.entry-input > .ui-input { grid-area: 1 / 1; }
+.dictation-field .ui-input { padding-bottom: 60px; }
 .dictation-bar { position: absolute; right: 1px; bottom: 1px; left: 1px; display: flex; align-items: center; justify-content: flex-end; gap: 8px; padding: 12px 8px 8px; border-radius: 0 0 11px 11px; background: linear-gradient(to bottom, transparent, var(--color-rose-950) 12px); pointer-events: none; }
 .dictation-bar > * { pointer-events: auto; }
 .dictation-bar__status { display: inline-flex; align-items: center; gap: 8px; margin-right: auto; padding-left: 8px; color: var(--ui-secondary); font-size: 14px; line-height: 20px; font-weight: 600; font-variant-numeric: tabular-nums; }

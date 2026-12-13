@@ -9,7 +9,7 @@ const clock = (s) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 const WARN_SECONDS = 30;
 
 // Панель внизу поля ввода: «Надиктовать» → идет запись → «Распознаю…»
-function DictationBar({ dictation, disabled, onLocked, label }) {
+function DictationBar({ dictation, disabled, onLocked }) {
   const { access, state, seconds, meterRef, start, stop, cancel } = dictation;
   const left = MAX_SECONDS - seconds;
   return (
@@ -35,7 +35,7 @@ function DictationBar({ dictation, disabled, onLocked, label }) {
           onClick={access === 'locked' ? onLocked : start}
           disabled={disabled || state === 'starting'}
           className="dictation-button"
-          aria-label={access === 'locked' ? `${label} — доступно с Premium` : label}
+          aria-label={access === 'locked' ? 'Надиктовать — доступно с Premium' : undefined}
         >
           <Mic size={20} />Надиктовать{access === 'locked' && <Lock size={14} className="dictation-button__lock" />}
         </button>
@@ -67,7 +67,7 @@ function PremiumOffer({ onClose }) {
 }
 
 // Поле ввода с панелью диктовки. Где записывать нельзя (нет микрофона в WebView), остается обычное поле
-export default function DictationField({ dictation, disabled, children, label = 'Надиктовать', showTrialHint = true }) {
+export default function DictationField({ dictation, disabled, children }) {
   const [offerOpen, setOfferOpen] = useState(false);
   if (!dictation.supported) return children;
   const { access, state, error } = dictation;
@@ -75,10 +75,10 @@ export default function DictationField({ dictation, disabled, children, label = 
     <>
       <div className="dictation-field">
         {children}
-        <DictationBar label={label} dictation={dictation} disabled={disabled} onLocked={() => setOfferOpen(true)} />
+        <DictationBar dictation={dictation} disabled={disabled} onLocked={() => setOfferOpen(true)} />
       </div>
       {error && <p className="ui-secondary" role="alert">{error}</p>}
-      {showTrialHint && !error && access === 'trial' && state === 'idle' && (
+      {!error && access === 'trial' && state === 'idle' && (
         <p className="dictation-hint"><Mic size={16} />Без Premium доступна одна пробная диктовка.</p>
       )}
       {offerOpen && <PremiumOffer onClose={() => setOfferOpen(false)} />}
