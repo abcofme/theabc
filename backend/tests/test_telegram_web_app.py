@@ -1,8 +1,15 @@
-import importlib.util
+import asyncio
 import os
 import unittest
-from pathlib import Path
+from types import SimpleNamespace
 from unittest.mock import AsyncMock, patch
+
+from aiogram.exceptions import TelegramBadRequest
+from aiogram.methods import AnswerCallbackQuery, EditMessageMedia, SendPhoto, SendVideo
+from aiogram.types import CallbackQuery, Chat, Message, User
+from aiogram.utils.i18n import I18n
+
+from paths import LOCALES
 
 
 class TelegramWebAppTest(unittest.IsolatedAsyncioTestCase):
@@ -50,21 +57,87 @@ class TelegramWebAppTest(unittest.IsolatedAsyncioTestCase):
             await self.configure_menu(bot)
         bot.set_chat_menu_button.assert_not_awaited()
 
-    def test_diary_and_test_buttons_open_final_origin(self):
+    def _single_button(self, method):
+        rows = method.reply_markup.inline_keyboard
+        self.assertEqual([len(row) for row in rows], [1])
+        return rows[0][0]
+
+    def _intro(self):
+        with patch.object(self.settings, "BOT_TOKEN", "123456789:offline-test-token"), I18n(path=LOCALES).context():
+            from backend.telegram.handlers import start
+
+        async def cached_media(bot_id, path, send):
+            return await send("cached-" + path.name)
+
+        self.enterContext(patch.object(start, "send_cached_media", cached_media))
+        self.enterContext(patch.object(start, "schedule_message_edition", new_callable=AsyncMock))
+        self.enterContext(patch.object(self.settings, "TELEGRAM_WEB_APP_URL", "https://app.example/"))
+        self.session = self.enterContext(patch.object(start.bot, "session", new_callable=AsyncMock))
+        self.user = SimpleNamespace(id=42)
+        self.message = Message(message_id=7, chat=Chat(id=42, type="private"), date=1)
+        self.session.return_value = self.message
+        return start
+
+    async def _click(self, start, data):
+        callback = CallbackQuery(
+            id="query", from_user=User(id=42, is_bot=False, first_name="Тест"),
+            chat_instance="instance", message=self.message, data=data,
+        ).as_(start.bot)
+        await start.dp.callback_query.trigger(callback, user=self.user)
+
+    async def test_welcome_and_both_steps_have_a_single_button_in_the_same_message(self):
+        start = self._intro()
+        with patch.object(start, "WELCOME_VIDEO") as video:
+            for has_video in (True, False):
+                video.is_file.return_value = has_video
+                video.name = "welcome.mp4"
+                await start.send_welcome(self.user)
+                welcome = self.session.await_args.args[1]
+                self.assertIsInstance(welcome, SendVideo if has_video else SendPhoto)
+                button = self._single_button(welcome)
+                self.assertEqual(button.text, "Уникальная психологическая система")
+                self.assertEqual(button.callback_data, "about_diary")
+
+        for caption, label in [(start.SYSTEM_TEXT, "Что покажут тесты?"), (start.TESTS_TEXT, "Открыть тесты")]:
+            self.session.reset_mock()
+            await self._click(start, button.callback_data)
+            answer, edit = [call.args[1] for call in self.session.await_args_list]
+            self.assertIsInstance(answer, AnswerCallbackQuery)
+            self.assertIsInstance(edit, EditMessageMedia)
+            self.assertEqual((edit.chat_id, edit.message_id), (42, 7))
+            self.assertEqual(edit.media.caption, caption)
+            self.assertLessEqual(len(caption.encode("utf-16-le")), 2 * 1024)
+            self.assertTrue(edit.media.show_caption_above_media)
+            button = self._single_button(edit)
+            self.assertEqual(button.text, label)
+        self.assertEqual(button.web_app.url, "https://app.example/?tab=tests")
+
+    async def test_support_is_available_by_command_without_a_welcome_button(self):
+        start = self._intro()
+        state = AsyncMock()
+        message = self.message.model_copy(update={"text": "/support"})
         with (
-            patch.object(self.settings, "TELEGRAM_WEB_APP_URL", "https://app.example/"),
-            patch("aiogram.utils.i18n.gettext", side_effect=lambda text: text),
+            patch.object(start.contact_isolation, "lock", return_value=asyncio.Lock()),
+            patch.object(start, "delete_pending_messages", new_callable=AsyncMock),
+            patch.object(start, "delete_editing_message", new_callable=AsyncMock),
         ):
-            source = Path(__file__).resolve().parents[1] / "telegram" / "keyboards" / "start.py"
-            spec = importlib.util.spec_from_file_location("launch_keyboards_test", source)
-            keyboards = importlib.util.module_from_spec(spec)
-            spec.loader.exec_module(keyboards)
-            for keyboard in [keyboards.start_kb(), keyboards.about_diary_kb(), keyboards.categories_kb()]:
-                links = [button.web_app.url for row in keyboard.inline_keyboard for button in row if button.web_app]
-                self.assertEqual(len(links), 1)
-                self.assertTrue(links[0].startswith("https://app.example/"))
-            self.assertEqual(keyboards.categories_kb().inline_keyboard[0][0].web_app.url,
-                             "https://app.example/?tab=tests")
+            await start.dp.message.trigger(message, user=self.user, state=state, bot=start.bot)
+        card = self.session.await_args.args[1]
+        self.assertIn("Связь", card.caption)
+        state.set_state.assert_awaited_once_with(start.TechStates.message)
+
+    async def test_repeated_tap_does_not_duplicate_a_card_and_old_messages_have_a_fallback(self):
+        start = self._intro()
+        for error, expected in [("message is not modified", 2), ("message can't be edited", 3)]:
+            self.session.reset_mock()
+            self.session.side_effect = [True, TelegramBadRequest(method=SendPhoto, message=error), self.message]
+            await self._click(start, "about_tests")
+            self.assertEqual(self.session.await_count, expected)
+            if expected == 3:
+                fallback = self.session.await_args.args[1]
+                self.assertIsInstance(fallback, SendPhoto)
+                self.assertEqual(fallback.caption, start.TESTS_TEXT)
+                self.assertEqual(self._single_button(fallback).web_app.url, "https://app.example/?tab=tests")
 
 
 if __name__ == "__main__":

@@ -4,13 +4,11 @@ import html
 from pathlib import Path, PurePath
 
 from aiogram.exceptions import TelegramAPIError, TelegramBadRequest
-from aiogram.filters import CommandObject, CommandStart, StateFilter
+from aiogram.filters import Command, CommandObject, CommandStart, StateFilter
 from aiogram.fsm.context import FSMContext
 from aiogram.methods import EditMessageCaption, SendPhoto, SendVideo
-from aiogram.types import Message, CallbackQuery, FSInputFile, InlineKeyboardButton, InlineKeyboardMarkup, InputMediaVideo
+from aiogram.types import Message, CallbackQuery, FSInputFile, InlineKeyboardButton, InlineKeyboardMarkup, InputMediaPhoto, InputMediaVideo
 from aiogram.utils.i18n import gettext
-from aiogram.utils.keyboard import InlineKeyboardBuilder
-from aiogram.types.web_app_info import WebAppInfo
 from loguru import logger
 
 from backend.database.models import User
@@ -25,7 +23,7 @@ from backend.telegram.callback_data.profile import (
 )
 from backend.referrals import capture_referral
 from backend.telegram.keyboards.start import (
-    about_diary_kb, categories_kb, contact_back_kb, contact_topics, contact_topics_kb, menu_kb, start_kb,
+    about_diary_kb, contact_back_kb, contact_topics, contact_topics_kb, menu_kb, open_tests_kb, start_kb,
 )
 from backend.telegram.states.user import TechStates
 from backend.telegram.utils.media import send_cached_media
@@ -43,6 +41,39 @@ DETAILS_VIDEO = WELCOME_VIDEO.with_name("details.mp4")
 
 
 START_TEXT = "<b>Что такое «Азбука Я»?</b>"
+
+
+SYSTEM_TEXT = """<b>Чем «Азбука Я» отличается от чата с ИИ?</b>
+
+В обычном чате с ИИ многое зависит от того, как ты задашь вопрос. В дневнике достаточно описать событие и свою реакцию.
+
+<blockquote>Снова говорю «да» в ответ на просьбу, а потом злюсь, что на свои дела не остаётся времени.</blockquote>
+
+В «Азбуке Я» ИИ работает по правилам, которые мы разработали вместе со специалистами. Дневник сопоставляет твои мысли, чувства и поступки с <b>целостной моделью личности</b>, которую помогают составить тесты.
+
+<b>Что видно в «Зеркале»?</b>
+Тебе хочется помочь и при этом сохранить время для себя. Дневник отделяет факты от предположений и задаёт уточняющий вопрос. Что ты чувствуешь за секунду до своего «да»?
+
+<b>Как проверить предположение?</b>
+Возможно, тебе нужно время на решение. Попробуй сказать «Я сверюсь с планами и отвечу позже». Захочется ли тебе согласиться после паузы?
+
+А в <b>отчётах</b> можно увидеть, в каких ещё ситуациях повторяется такая реакция."""
+
+TESTS_TEXT = """<b>Что покажут тесты?</b>
+
+Тебе трудно отказать в любой просьбе или только тогда, когда просит кто-то важный для тебя? Пять групп тестов помогают посмотреть на одну и ту же ситуацию с разных сторон.
+
+<b>Темперамент</b> — в каком темпе тебе комфортно действовать и как легко переключаться между делами.
+
+<b>Личность</b> — какие черты проявляются в сложных ситуациях и как ты справляешься с напряжением.
+
+<b>Самооценка</b> — как ты оцениваешь свои возможности и чего от себя ждёшь.
+
+<b>Общительность</b> — как ты выстраиваешь отношения и отстаиваешь своё мнение.
+
+<b>Профориентация</b> — какие занятия тебе интересны и что мотивирует тебя в работе.
+
+<b>Начни с любого теста.</b> Все тесты бесплатны. Уже после первого дневник сможет учесть твои ответы при разборе записи."""
 
 
 CONTACT_PROMPTS = {
@@ -70,7 +101,7 @@ async def send_section_card(user: User, image: PurePath, caption: str, keyboard:
 
 
 async def send_welcome(user: User) -> None:
-    keyboard = start_kb(has_details_video=DETAILS_VIDEO.is_file())
+    keyboard = start_kb()
 
     async def send(video: str | FSInputFile) -> Message:
         return await bot(SendVideo(
@@ -166,42 +197,43 @@ async def about_project_callback(callback: CallbackQuery):
             raise
 
 
-@dp.callback_query(AboutDiary.filter())
-async def AboutDiary_callback(callback: CallbackQuery, user: User, state: FSMContext):
+async def show_intro_step(
+        callback: CallbackQuery, user: User, image: PurePath, caption: str, keyboard: InlineKeyboardMarkup,
+) -> None:
+    message = callback.message
+    if not isinstance(message, Message) or message.chat.id != user.id:
+        await callback.answer("Открой знакомство с дневником через /start.", show_alert=True)
+        return
     await callback.answer()
-    await callback.message.delete()
-    await delete_pending_messages(user)
-    await delete_editing_message(user)
-    
-    text = (
-        "<b>О дневнике</b>\n\n"
-        "Это твой <b>личный говорящий дневник</b>. Он работает с учётом требований закона № 152-ФЗ. "
-        "Твои записи доступны только тебе.\n\n"
-        "<b><u>Как это работает</u></b>\n"
-        "Дневник выделяет в записи событие и твою реакцию, а при анализе учитывает результаты твоих тестов.\n\n"
-        "В своих советах он опирается на классические подходы "
-        "<tg-spoiler>психодиагностики, психологии личности, поведенческой активации, "
-        "теории мотивации и психологии действия</tg-spoiler>.\n\n"
-        "<blockquote>Попробуй дневник, чтобы увидеть, как он работает на твоих записях.</blockquote>\n\n"
-        "<i>Пусть дневник помогает тебе лучше понимать себя!</i>"
-    )
-    await send_section_card(user, IMAGES / "о_дневнике.jpg", text, about_diary_kb())
+
+    async def edit(photo: str | FSInputFile) -> Message | bool:
+        return await bot.edit_message_media(
+            chat_id=user.id, message_id=message.message_id,
+            media=InputMediaPhoto(media=photo, caption=caption, show_caption_above_media=True),
+            reply_markup=keyboard,
+        )
+
+    try:
+        # Меняем карточку на месте. Её ID уже сохранён для следующего /start.
+        await send_cached_media(bot.id, image, edit)
+    except TelegramBadRequest as exc:
+        if "message is not modified" in exc.message.lower():
+            return
+        # Старые сообщения Telegram может уже не разрешить редактировать.
+        await send_section_card(user, image, caption, keyboard)
+
+
+@dp.callback_query(AboutDiary.filter())
+async def about_diary_callback(callback: CallbackQuery, user: User):
+    await show_intro_step(callback, user, IMAGES / "о_дневнике.jpg", SYSTEM_TEXT, about_diary_kb())
+
 
 @dp.callback_query(AboutTests.filter())
-async def AboutTests_callback(callback: CallbackQuery, user: User, state: FSMContext):
-    await callback.answer()
-    await callback.message.delete()
-    await delete_pending_messages(user)
-    await delete_editing_message(user)
-    
-    text = (
-        "<b>О тестах</b>\n\n"
-        "Мы собрали классические психодиагностические тесты, которые помогают понять особенности твоей личности. "
-        "В дневнике ты описываешь свой опыт, а в отчётах можешь увидеть, "
-        "<b>как особенности твоей личности проявляются в этом опыте</b>."
-    )
-    await send_section_card(user, IMAGES / "о_тестах.jpg", text, categories_kb())
+async def about_tests_callback(callback: CallbackQuery, user: User):
+    await show_intro_step(callback, user, IMAGES / "о_тестах.jpg", TESTS_TEXT, open_tests_kb())
 
+
+# Описания категорий по кнопкам из прежних сообщений.
 @dp.callback_query(TestCategoryDesc.filter())
 async def TestCategoryDesc_callback(callback: CallbackQuery, callback_data: TestCategoryDesc, user: User, state: FSMContext):
     await callback.answer()
@@ -251,19 +283,11 @@ async def TestCategoryDesc_callback(callback: CallbackQuery, callback_data: Test
     
     text = descriptions.get(callback_data.name, "Описание не найдено.")
     
-    builder = InlineKeyboardBuilder()
-    builder.button(
-        text="Открыть тесты",
-        web_app=WebAppInfo(url=settings.telegram_web_app_url + "?tab=tests")
-    )
-    builder.button(text="← Назад", callback_data=AboutTests().pack())
-    builder.adjust(1)
-    
     image_path = Path(IMAGES) / f"{callback_data.name.lower()}.png"
     if not image_path.exists():
         image_path = image_path.with_suffix(".jpg")
 
-    await send_section_card(user, image_path, text, builder.as_markup())
+    await send_section_card(user, image_path, text, open_tests_kb())
 
 @dp.callback_query(Psychologist.filter())
 async def Psychologist_callback(
@@ -283,17 +307,17 @@ async def Psychologist_callback(
     )
 
 
+@dp.message(Command("support"))
 @dp.callback_query(TechSupport.filter())
-async def TechSupport_callback(
-        callback: CallbackQuery, user: User, state: FSMContext
-):
-    await callback.answer()
+async def open_support(event: Message | CallbackQuery, user: User, state: FSMContext):
+    if isinstance(event, CallbackQuery):
+        await event.answer()
     async with contact_isolation.lock(state.key):
         await delete_pending_messages(user)
         await delete_editing_message(user)
-        if callback.message:
+        if isinstance(event, CallbackQuery) and event.message:
             with suppress(TelegramAPIError):
-                await bot.delete_message(chat_id=callback.message.chat.id, message_id=callback.message.message_id)
+                await bot.delete_message(chat_id=event.message.chat.id, message_id=event.message.message_id)
         await state.clear()
 
         instruction = "Выбери тему и напиши сообщение в этот чат."
@@ -324,7 +348,7 @@ async def contact_topic_callback(
         if callback_data.topic in (label, ContactTopicChoice.for_label(label).topic)
     ), None)
     if topic is None:
-        await TechSupport_callback(callback, user, state)
+        await open_support(callback, user, state)
         return
 
     async with contact_isolation.lock(state.key):

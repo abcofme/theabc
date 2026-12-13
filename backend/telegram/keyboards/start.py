@@ -4,36 +4,9 @@ from aiogram.utils.i18n import gettext
 from aiogram.utils.keyboard import InlineKeyboardBuilder
 
 from backend.telegram.callback_data.profile import (
-    AboutDiary, AboutProject, AboutTests, ContactTopic, ContactTopicChoice, MainMenu, Psychologist, TechSupport,
-    TestCategoryDesc,
+    AboutDiary, AboutTests, ContactTopic, ContactTopicChoice, MainMenu, Psychologist, TechSupport,
 )
 from settings import settings
-
-diary_btn = InlineKeyboardButton(
-    text="Личный дневник",
-    web_app=WebAppInfo(url=settings.telegram_web_app_url),
-    style="primary",
-)
-
-about_diary_btn = InlineKeyboardButton(
-    text="О дневнике",
-    callback_data=AboutDiary().pack()
-)
-
-about_tests_btn = InlineKeyboardButton(
-    text="О тестах",
-    callback_data=AboutTests().pack()
-)
-
-tech_support_btn = InlineKeyboardButton(
-    text="Связь",
-    callback_data=TechSupport().pack()
-)
-
-about_project_btn = InlineKeyboardButton(
-    text="Как это выглядит изнутри",
-    callback_data=AboutProject().pack()
-)
 
 psychologist_btn = InlineKeyboardButton(
     text=gettext("buttons.psychologist"),
@@ -46,16 +19,23 @@ main_menu_btn = InlineKeyboardButton(
 )
 
 
-def start_kb(*, has_details_video: bool = False) -> InlineKeyboardMarkup:
-    buttons = [[diary_btn]]
-    if has_details_video:
-        buttons.append([about_project_btn])
-    buttons.extend([
-        [about_diary_btn],
-        [about_tests_btn],
-        [tech_support_btn],
-    ])
-    return InlineKeyboardBuilder(buttons).as_markup()
+def start_kb() -> InlineKeyboardMarkup:
+    return InlineKeyboardMarkup(inline_keyboard=[[InlineKeyboardButton(
+        text="Уникальная психологическая система", callback_data=AboutDiary().pack(), style="primary",
+    )]])
+
+
+def about_diary_kb() -> InlineKeyboardMarkup:
+    return InlineKeyboardMarkup(inline_keyboard=[[InlineKeyboardButton(
+        text="Что покажут тесты?", callback_data=AboutTests().pack(), style="primary",
+    )]])
+
+
+def open_tests_kb() -> InlineKeyboardMarkup:
+    return InlineKeyboardMarkup(inline_keyboard=[[InlineKeyboardButton(
+        text="Открыть тесты", web_app=WebAppInfo(url=settings.telegram_web_app_url + "?tab=tests"), style="primary",
+    )]])
+
 
 def menu_kb() -> InlineKeyboardMarkup:
     buttons = [
@@ -82,28 +62,3 @@ def contact_back_kb(text: str) -> InlineKeyboardMarkup:
         [InlineKeyboardButton(text=text, callback_data=TechSupport().pack())],
         [InlineKeyboardButton(text="← В меню", callback_data=MainMenu().pack())],
     ])
-
-
-def about_diary_kb() -> InlineKeyboardMarkup:
-    builder = InlineKeyboardBuilder()
-    builder.row(InlineKeyboardButton(
-        text="Открыть личный дневник",
-        web_app=WebAppInfo(url=settings.telegram_web_app_url)
-    ))
-    builder.row(main_menu_btn)
-    return builder.as_markup()
-
-def categories_kb() -> InlineKeyboardMarkup:
-    categories = ("Личность", "Самооценка", "Темперамент", "Общительность", "Профориентация")
-    builder = InlineKeyboardBuilder()
-    
-    builder.row(InlineKeyboardButton(
-        text="Открыть тесты",
-        web_app=WebAppInfo(url=settings.telegram_web_app_url + "?tab=tests")
-    ))
-    
-    for category in categories:
-        builder.row(InlineKeyboardButton(text=category, callback_data=TestCategoryDesc(name=category).pack()))
-    
-    builder.row(main_menu_btn)
-    return builder.as_markup()

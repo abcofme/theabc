@@ -148,7 +148,8 @@ python3 -m unittest backend.tests.test_geo_routing
 `Check Telegram WebApp SDK`. Сборка сайта сверяет SHA-256 файла с `diary/telegram-web-app.sha256`.
 
 Ролик приветствия загружается на сервер в `/opt/theabc/backend/resources/videos/welcome.mp4` перед сборкой. Docker включает его в образ. Если файла нет, бот отправляет приветственную картинку.
-Для кнопки «Узнать подробнее» перед сборкой загружается `/opt/theabc/backend/resources/videos/details.mp4`.
+Под приветствием одна кнопка «Уникальная психологическая система». Следующая кнопка «Что покажут тесты?» открывает описание в том же сообщении. «Открыть тесты» запускает раздел тестов в приложении. Команда `/support` открывает форму связи.
+Файл `/opt/theabc/backend/resources/videos/details.mp4` используется только для старых сообщений с кнопкой «Как это выглядит изнутри».
 
 ```bash
 journalctl -u theabc-autodeploy -n 50     # лог деплоя
