@@ -42,7 +42,6 @@
   --ui-on-action: #49241a;
   --ui-action: var(--accent);
   --ui-action-hover: var(--accent);
-  --letter-filter: brightness(1.04);
   --clay-filter: brightness(1.04);
   --clay-action-filter: brightness(.36) sepia(1);
   --gold: sepia(1) saturate(3.2) hue-rotate(337deg) brightness(.98);
@@ -70,7 +69,19 @@
 }
 [data-winter] .app-main { padding-top: 0; }
 [data-winter] .app-screen { max-width: 460px; }
+
+/* Запасные знаки проходят тот же фильтр, что и буквы на спрайте. */
+[data-winter] .clay-text__fallback { color: #7d2941; }
+[data-winter][data-theme='dark'] .clay-text:not([data-clay-inverse]) .clay-text__fallback,
+[data-winter][data-theme='light'] [data-clay-inverse] .clay-text__fallback { color: #f1e1c7; }
 [data-winter] .clay-text { filter: var(--letter-filter); }
+[data-winter] .clay-text[data-clay-inverse] { filter: var(--letter-inverse); }
+[data-winter] .calendar-week .clay-text { opacity: 1; }
+[data-winter] .clay-navigation__item:not([aria-current]) .clay-text { opacity: .85; }
+[data-winter] :is(.winter-question, .clay-navigation__item[aria-current="page"]) .clay-text {
+  filter: var(--letter-accent);
+}
+
 [data-winter] :is(.ui-card, .calendar-grid, .ui-dialog, .bonus-section, .bonus-toast__card, .clay-group, .clay-banner, .test-question-card, .portrait-document) {
   background: var(--card);
   border-color: var(--rim);
@@ -150,7 +161,6 @@
   box-shadow: var(--clay-raised-sm);
 }
 [data-winter] .calendar-dot { margin-top: 1px; background: var(--accent); }
-[data-winter] .calendar-day.is-selected .clay-text { filter: brightness(1.09); }
 [data-winter] .calendar-day.is-selected .calendar-dot { background: var(--ui-on-action); }
 [data-winter] .ui-button--primary {
   border-radius: var(--radius, 16px);
@@ -192,10 +202,8 @@
   display: block;
   font-size: 17px;
   margin-bottom: 4px;
-  filter: var(--gold, var(--letter-filter));
 }
 [data-winter] .clay-navigation { background: var(--winter-nav); border: none; }
-[data-winter] .clay-navigation__item[aria-current="page"] .clay-text { filter: var(--gold, var(--letter-filter)); }
 [data-winter] .clay-navigation__item[aria-current="page"] img { filter: var(--gold, var(--clay-filter)); }
 
 /* Месяц с теми же кнопками и отметками записей. */
@@ -278,10 +286,10 @@
 [data-winter="pine"] .calendar-week .calendar-day:is(:nth-child(2), :nth-child(6)) { translate: 0 -3px; }
 [data-winter="pine"] .calendar-week .calendar-day:is(:nth-child(3), :nth-child(5)) { translate: 0 -1px; }
 [data-winter="pine"] .calendar-day.is-selected {
+  --letter-inverse: grayscale(1) contrast(.8) sepia(.2) brightness(3.2);
   background: radial-gradient(ellipse at 32% 20%, #ef524a, #c02025 64%, #9e191d 92%);
   box-shadow: inset 1px 1px 2px #fbb095, inset 0 -3px 2px #630e1259, 0 4px 8px #00160392;
 }
-[data-winter="pine"] .calendar-day.is-selected .clay-text { filter: brightness(0) invert(96%) sepia(.17); }
 [data-winter="pine"] .calendar-day.is-selected .calendar-dot { background: var(--accent); }
 
 /* Общая ледяная дорожка под днями недели. */

@@ -8,7 +8,7 @@ export default function ClayText({ text, as: Tag = 'span', className = '', inver
   const font = clayFonts[inverse ? inverseTheme : theme];
   const words = String(text).normalize().split(/(\s+)/).flatMap(word => /\s/.test(word) ? word : word.match(/[^-]+-?|-/g) || []);
   return (
-    <Tag className={`clay-text ${className}`.trim()} {...props}>
+    <Tag className={`clay-text ${className}`.trim()} data-clay-inverse={inverse || undefined} {...props}>
       <span className="sr-only">{text}</span>
       <span aria-hidden="true" style={baseline}>
         {words.map((word, i) => (/\s/.test(word)
