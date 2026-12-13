@@ -12,8 +12,8 @@ export default function DaySheet({ day, entries, diary, lock, onNavigate, onClos
   const [composing, setComposing] = useState(false);
   const [savedEntryId, setSavedEntryId] = useState(null);
 
-  const add = async (text) => {
-    const id = await diary.addEntry(day, text);
+  const add = async (event, reaction) => {
+    const id = await diary.addEntry(day, event, reaction);
     setSavedEntryId(id);
     setComposing(false);
   };

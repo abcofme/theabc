@@ -18,23 +18,24 @@ const storage = new MemoryStorage();
 globalThis.localStorage = storage;
 globalThis.window = { dispatchEvent() {} };
 
-test('Единая запись восстанавливается, черновики разных дат и пользователей изолированы', () => {
-  const draft = 'Важное событие.\nМоя реакция.';
+test('Оба поля записи восстанавливаются, черновики разных дат и пользователей изолированы', () => {
+  const draft = { event: 'Важное событие.', reaction: 'Моя реакция.' };
   assert.equal(saveDraft(7, 'new:2026-10-23', draft), true);
   assert.deepEqual(readDraft(7, 'new:2026-10-23'), draft);
-  assert.equal(readDraft(8, 'new:2026-10-23'), '');
-  assert.equal(readDraft(7, 'new:2026-10-22'), '');
+  assert.deepEqual(readDraft(8, 'new:2026-10-23'), { event: '', reaction: '' });
+  assert.deepEqual(readDraft(7, 'new:2026-10-22'), { event: '', reaction: '' });
   clearDraft(7, 'new:2026-10-23');
-  assert.equal(readDraft(7, 'new:2026-10-23'), '');
+  assert.deepEqual(readDraft(7, 'new:2026-10-23'), { event: '', reaction: '' });
 });
 
 test('Пустое поле и недоступное хранилище не ломают ввод и не заявляют об успешном сохранении', () => {
-  saveDraft(7, 'new:empty', 'Текст');
-  saveDraft(7, 'new:empty', '');
-  assert.equal(readDraft(7, 'new:empty'), '');
+  saveDraft(7, 'new:empty', { event: '', reaction: 'Текст' });
+  assert.deepEqual(readDraft(7, 'new:empty'), { event: '', reaction: 'Текст' });
+  saveDraft(7, 'new:empty', { event: '', reaction: '' });
+  assert.deepEqual(readDraft(7, 'new:empty'), { event: '', reaction: '' });
   globalThis.localStorage = { getItem() { throw new Error('blocked'); }, setItem() { throw new Error('quota'); }, removeItem() { throw new Error('blocked'); } };
-  assert.equal(saveDraft(7, 'new:blocked', 'Текст'), false);
-  assert.deepEqual(readDraft(7, 'new:blocked', { event: 'Сохраненная запись', reaction: 'Реакция' }), 'Событие: Сохраненная запись\n\nРеакция: Реакция');
+  assert.equal(saveDraft(7, 'new:blocked', { event: 'Текст', reaction: '' }), false);
+  assert.deepEqual(readDraft(7, 'new:blocked', { event: 'Сохраненная запись', reaction: 'Реакция' }), { event: 'Сохраненная запись', reaction: 'Реакция' });
   assert.doesNotThrow(() => clearDraft(7, 'new:blocked'));
   globalThis.localStorage = storage;
 });
@@ -42,16 +43,28 @@ test('Пустое поле и недоступное хранилище не л
 test('Черновик дополнения хранится отдельно от записи и стирается пустым текстом', () => {
   saveTextDraft(7, 'addition:41', 'Потом позвонил брат');
   assert.equal(readTextDraft(7, 'addition:41'), 'Потом позвонил брат');
-  assert.equal(readDraft(7, 'edit:41', { event: 'С сервера' }), 'С сервера');
+  assert.deepEqual(readDraft(7, 'edit:41', { event: 'С сервера' }), { event: 'С сервера', reaction: '' });
   saveTextDraft(7, 'addition:41', '');
   assert.equal(readTextDraft(7, 'addition:41'), '');
 });
 
 test('Поврежденный черновик не подменяет сохраненную серверную запись', () => {
   storage.setItem('diary_draft_7_edit:41', '{bad json');
-  assert.equal(readDraft(7, 'edit:41', { event: 'С сервера' }), 'С сервера');
+  assert.deepEqual(readDraft(7, 'edit:41', { event: 'С сервера' }), { event: 'С сервера', reaction: '' });
   storage.setItem('diary_draft_7_edit:41', JSON.stringify({ event: 42, reaction: null }));
-  assert.equal(readDraft(7, 'edit:41', { event: 'С сервера' }), 'С сервера');
+  assert.deepEqual(readDraft(7, 'edit:41', { event: 'С сервера' }), { event: 'С сервера', reaction: '' });
+});
+
+test('Черновики с шагами и единым текстом открываются без потери данных', () => {
+  const pair = { event: 'Встреча', reaction: 'Радость' };
+  storage.setItem('diary_draft_7_edit:42', JSON.stringify({ ...pair, step: 'reaction' }));
+  assert.deepEqual(readDraft(7, 'edit:42'), pair);
+  storage.setItem('diary_draft_7_edit:42', JSON.stringify({ text: 'Событие: Встреча\n\nРеакция: Радость' }));
+  assert.deepEqual(readDraft(7, 'edit:42'), pair);
+  const text = 'Свободный текст.\n\nЕщё один абзац.';
+  storage.setItem('diary_draft_7_edit:42', JSON.stringify({ text }));
+  assert.deepEqual(readDraft(7, 'edit:42'), { event: text, reaction: '' });
+  assert.deepEqual(readDraft(7, 'edit:43', { event: text, reaction: '' }), { event: text, reaction: '' });
 });
 
 test('После неудачной отправки результата восстанавливается полный набор ответов для повтора без добавления последнего', () => {
@@ -179,10 +192,4 @@ test('empty refresh removes deleted entries within the loaded period only', () =
   assert.deepEqual(replaceDiaryDays(existing, [], days), { 1: older });
   assert.deepEqual(replaceDiaryDays(existing, [{ id: 3, date: '2026-11-01T10:20:00' }], days),
     { 1: older, 3: { id: 3, date: '2026-11-01' } });
-});
-
-test('Оба поля старого черновика попадают в единое поле', () => {
-  storage.setItem('diary_draft_7_edit:42', JSON.stringify({ event: 'Встреча', reaction: 'Радость', step: 'reaction' }));
-  assert.equal(readDraft(7, 'edit:42'), 'Событие: Встреча\n\nРеакция: Радость');
-  assert.equal(readDraft(7, 'edit:43', { event: 'Свободный текст', reaction: '' }), 'Свободный текст');
 });

@@ -53,13 +53,12 @@ export default function EntryList({ entries, diary, lock, savedEntryId }) {
       {entries.map(entry => editingId === entry.id ? (
         <div key={entry.id} className="ui-card">
           <EntryForm
-            title="Дополни запись"
             initial={entry}
             draftKey={`edit:${entry.id}`}
             submitLabel="Отправить дневнику"
             onCancel={() => setEditingId(null)}
-            onSubmit={async (text) => {
-              await diary.updateEntry(entry, text);
+            onSubmit={async (event, reaction) => {
+              await diary.updateEntry(entry, event, reaction);
               setEditingId(null);
             }}
           />

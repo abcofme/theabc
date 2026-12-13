@@ -74,8 +74,8 @@ export default function DiaryTab() {
     setIsMonthOpen(false);
   };
 
-  const addToday = async (text) => {
-    const id = await diary.addEntry(today, text);
+  const addToday = async (event, reaction) => {
+    const id = await diary.addEntry(today, event, reaction);
     setSavedEntryId(id);
     setIsComposerOpen(false);
   };

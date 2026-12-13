@@ -1,25 +1,30 @@
 const keyFor = (owner, key) => `diary_draft_${owner}_${key}`;
 
-// Старые записи и черновики состояли из двух полей.
-function draftText(entry) {
-  if (!entry?.reaction) return entry?.event || '';
-  if (!entry.event) return entry.reaction;
-  return `Событие: ${entry.event}\n\nРеакция: ${entry.reaction}`;
+// При редактировании общей записи разделяем только явно подписанные части.
+// Свободный текст сохраняем целиком в первом поле.
+function fields(event = '', reaction = '') {
+  if (!reaction && /^Событие:/i.test(event)) {
+    const parts = event.split(/\r?\nРеакция:/i);
+    if (parts.length === 2) return { event: parts[0].slice('Событие:'.length).trim(), reaction: parts[1].trim() };
+  }
+  return { event, reaction };
 }
 
 export function readDraft(owner, key, initial) {
   if (key) {
     try {
       const saved = JSON.parse(localStorage.getItem(keyFor(owner, key)));
-      if (typeof saved?.text === 'string') return saved.text;
-      if (typeof saved?.event === 'string' && typeof saved?.reaction === 'string') return draftText(saved);
+      if (typeof saved?.text === 'string') return fields(saved.text);
+      if (typeof saved?.event === 'string' && typeof saved?.reaction === 'string') {
+        return { event: saved.event, reaction: saved.reaction };
+      }
     } catch { /* При ошибке открываем исходную запись. */ }
   }
-  return draftText(initial);
+  return fields(initial?.event, initial?.reaction);
 }
 
-export function saveDraft(owner, key, text) {
-  return Boolean(key) && saveTextDraft(owner, key, text ? JSON.stringify({ text }) : '');
+export function saveDraft(owner, key, { event, reaction }) {
+  return Boolean(key) && saveTextDraft(owner, key, event || reaction ? JSON.stringify({ event, reaction }) : '');
 }
 
 export function clearDraft(owner, key) {
