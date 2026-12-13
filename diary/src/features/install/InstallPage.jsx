@@ -1,3 +1,4 @@
+import ClayText from '../../components/ClayText';
 import { useEffect, useState } from 'react';
 import { Check, Download } from '../../components/ClayIcon';
 import OpenInBrowserButton from '../../components/OpenInBrowserButton';
@@ -74,7 +75,7 @@ export function FromBrowser({ card = true }) {
   if (isInstalled) {
     return (
       <Wrapper className={wrapperClass}>
-        <h3 className="text-lg font-semibold mb-2">Готово</h3>
+        <h3 className="text-lg font-semibold mb-2"><ClayText text="Готово" /></h3>
         <p className="ui-secondary">Значок «Азбуки Я» появится на главном экране. Если приложение попросит войти — нажми «Войти через Telegram».</p>
       </Wrapper>
     );
@@ -83,11 +84,11 @@ export function FromBrowser({ card = true }) {
   return (
     <Wrapper className={wrapperClass}>
       {canPrompt ? <>
-        <h3 className="text-lg font-semibold mb-2">Установить в одно касание</h3>
+        <h3 className="text-lg font-semibold mb-2"><ClayText text="Установить в одно касание" /></h3>
         <p className="ui-secondary mb-5">Браузер спросит подтверждение, и значок появится на главном экране.</p>
         <button type="button" onClick={install} className="ui-button ui-button--primary"><Download size={20} aria-hidden="true" /> Установить приложение</button>
       </> : <>
-        <h3 className="text-lg font-semibold">{isIOS ? 'Как добавить в Safari' : 'Как установить'}</h3>
+        <h3 className="text-lg font-semibold"><ClayText text={isIOS ? 'Как добавить в Safari' : 'Как установить'} /></h3>
         <Steps steps={isIOS ? IOS_STEPS : BROWSER_STEPS} />
         <p className="ui-muted">Если приложение попросит войти — нажми «Войти через Telegram», это займет пару секунд.</p>
       </>}
@@ -110,7 +111,7 @@ function FromTelegram() {
 
   return (
     <section className="ui-card">
-      <h3 className="text-lg font-semibold">Два шага</h3>
+      <h3 className="text-lg font-semibold"><ClayText text="Два шага" /></h3>
       <Steps steps={steps} />
       <OpenInBrowserButton query={{ tab: 'profile', page: 'install' }} />
     </section>

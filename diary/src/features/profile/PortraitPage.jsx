@@ -127,7 +127,7 @@ export default function PortraitPage({ onBack }) {
   const hasRemaining = profile.passed_tests < profile.total_tests;
   const showProgress = (!portrait || hasRemaining) && !isGeneratingPortrait;
   return (
-    <Page title="Портрет личности" onBack={onBack} clayTitle>
+    <Page title="Портрет личности" onBack={onBack}>
       <div className="portrait-page">
         <header className="portrait-intro">
           <ClayBanner id="portrait-hero" kind="profile" title="Мой портрет личности" description="Интерпретация результатов тестов" image={portraitBanner} />

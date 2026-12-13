@@ -6,7 +6,8 @@ import ClayBanner from '../../components/ClayBanner';
 import ClayText from '../../components/ClayText';
 import ResultContent from '../../components/ResultContent';
 import ScreenState from '../../components/ScreenState';
-import symbolSprite from '../../assets/clay-font/symbols.webp';
+import { symbolSprite } from '../../components/clayFont';
+import { useTheme } from '../../context/theme';
 import { readTestProgress, saveTestProgress, clearTestProgress, resumeTestProgress, swipeOptions } from './testProgress';
 import { questionIllustration, testIllustrationSources } from './questionIllustrations';
 import { questionImages } from '../../utils/imagePreloader';
@@ -33,7 +34,8 @@ function storage(action) {
 
 // Прохождение теста отдельной страницей: старт, карточки-свайпы «да/нет», результат
 export default function TestRunner({ ownerId, test, categoryStyle, onClose }) {
-  preload(symbolSprite, { as: 'image' });
+  const { theme } = useTheme();
+  preload(symbolSprite(theme), { as: 'image' });
   const image = categoryStyle?.image;
   const { profile, refreshProfile, generatePortrait, isGeneratingPortrait } = useProfile();
   const { navigate } = useAppNav();
@@ -243,7 +245,7 @@ export default function TestRunner({ ownerId, test, categoryStyle, onClose }) {
             </button>
           </>
         ) : (
-          <h2 className="page-title text-[var(--ui-text)] min-w-0 break-words">{result ? <ClayText text={test.name} /> : test.name}</h2>
+          <h2 className="page-title text-[var(--ui-text)] min-w-0 break-words"><ClayText text={test.name} /></h2>
         )}
       </header>
 
@@ -278,7 +280,7 @@ export default function TestRunner({ ownerId, test, categoryStyle, onClose }) {
           </div>
         ) : submitError ? (
           <div className="ui-card w-full max-w-md mx-auto" role="alert">
-            <h3 className="text-lg font-semibold mb-3">Ответы сохранены</h3>
+            <h3 className="text-lg font-semibold mb-3"><ClayText text="Ответы сохранены" /></h3>
             <p className="ui-secondary mb-5">{submitError}</p>
             <button type="button" onClick={() => submitAnswers(answers)} className="ui-button ui-button--primary">Повторить отправку</button>
           </div>

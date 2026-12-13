@@ -26,9 +26,9 @@ export default function AnalysisPath({ onNavigate }) {
         <ol className="portrait-path">
           {steps.map((step, index) => (
             <li key={step.title} data-current={index === 0 || undefined}>
-              <span className="portrait-path__mark" aria-hidden="true"><ClayText className="text-base" text={String(index + 1)} /></span>
+              <span className="portrait-path__mark" aria-hidden="true"><ClayText inverse={index === 0} className="text-base" text={String(index + 1)} /></span>
               <span className="min-w-0">
-                <span className="block font-medium leading-6">{step.title}</span>
+                <span className="block font-medium leading-6"><ClayText text={step.title} /></span>
                 {step.hint && <span className="ui-muted block">{step.hint}</span>}
               </span>
             </li>

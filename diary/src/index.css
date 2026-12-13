@@ -73,7 +73,7 @@ input, textarea, select { color-scheme: inherit; font-size: 16px; }
 .ui-card { background: var(--color-rose-900); border: 1px solid var(--ui-border); border-radius: 24px; padding: 20px; }
 .ui-secondary { color: var(--ui-secondary); font-size: 14px; line-height: 20px; }
 .ui-muted { color: var(--ui-muted); font-size: 12px; line-height: 16px; }
-.ui-section-label { color: var(--ui-secondary); font-size: 12px; line-height: 16px; font-weight: 600; letter-spacing: 0.6px; text-transform: uppercase; }
+.ui-section-label { font-size: 15px; line-height: 20px; }
 .ui-badge { display: inline-block; padding: 3px 8px; background: var(--ui-gold); color: var(--color-rose-950); border-radius: 99px; font-size: 12px; line-height: 16px; font-weight: 600; white-space: nowrap; }
 .ui-button { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; min-height: 48px; padding: 12px 16px; border: 1px solid transparent; border-radius: 12px; color: var(--ui-text); font-size: 16px; line-height: 24px; font-weight: 600; text-align: center; }
 .ui-button:active:not(:disabled) { transform: scale(0.98); }
@@ -130,9 +130,9 @@ input[type='date']::-webkit-calendar-picker-indicator { background: url('./asset
 .billing-premium { border-color: var(--ui-accent-border); }
 .billing-premium__icon { display: flex; flex-shrink: 0; align-items: center; justify-content: center; width: 44px; height: 44px; border-radius: 14px; background: linear-gradient(145deg, #F1DFC1, #D9BD92); color: #502525; }
 
-.diary-tagline { color: #FFCF79; font-size: 18px; font-weight: 800; line-height: 1.35; text-align: center; text-wrap: balance; }
+.diary-tagline { font-size: clamp(17px, 4.7vw, 21px); line-height: 1.35; text-align: center; text-wrap: balance; }
 .diary-entry { scroll-margin-top: 16px; min-width: 0; padding-inline: clamp(14px, 4vw, 20px); }
-.entry-label { display: block; margin-bottom: 4px; color: var(--ui-muted); font-size: 13px; line-height: 18px; font-weight: 600; }
+.entry-label { display: block; margin-bottom: 4px; font-size: 15px; line-height: 20px; }
 .entry-event { color: var(--ui-text); font-size: 17px; line-height: 25px; font-weight: 600; white-space: pre-wrap; }
 .diary-reply { margin-top: 18px; padding-top: 16px; border-top: 1px solid var(--ui-line); }
 .diary-reply__head { display: flex; align-items: center; gap: 8px; margin-bottom: 12px; color: var(--ui-text); font-size: 19px; line-height: 26px; font-weight: 700; }
@@ -166,7 +166,6 @@ input[type='date']::-webkit-calendar-picker-indicator { background: url('./asset
 .portrait-path > li[data-current], .portrait-path > li[data-done] { color: var(--ui-text); }
 .portrait-path__mark { display: flex; flex-shrink: 0; align-items: center; justify-content: center; width: 28px; height: 28px; border: 1.5px solid var(--ui-stroke); border-radius: 50%; font-size: 13px; font-weight: 700; }
 .portrait-path > li[data-current] .portrait-path__mark { border-color: var(--ui-text); background: var(--ui-text); color: var(--color-rose-950); }
-.portrait-path > li[data-current] .portrait-path__mark .clay-text__glyph { filter: var(--clay-inverse-filter); }
 .portrait-path > li[data-done] .portrait-path__mark { border-color: var(--ui-sage); background: var(--ui-sage); color: var(--color-rose-950); }
 .result-reader { width: 100%; min-width: 0; }
 .result-content { width: 100%; max-width: 64ch; margin-inline: auto; font-size: 16px; line-height: 1.75; font-weight: 400; overflow-wrap: anywhere; }
@@ -213,7 +212,6 @@ input[type='date']::-webkit-calendar-picker-indicator { background: url('./asset
 .result-heading__leaf { margin-top: 1px; }
 .result-intro-leaf { margin-bottom: 16px; }
 .result-heading .clay-text { line-height: 1.4; }
-.result-heading .clay-text__word { display: inline-block; max-width: 100%; white-space: normal; }
 .result-section-number { display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; min-width: 30px; height: 30px; margin-top: 3px; border: 1px solid var(--ui-line); border-radius: 10px; background: var(--color-rose-950); color: var(--ui-gold); font-size: 12px; line-height: 1; font-weight: 700; font-variant-numeric: tabular-nums; }
 .result-content .result-lead { font-size: 17px; line-height: 29px; color: var(--ui-text); }
 .result-reader--document .result-content strong, .result-reader--reply .result-content strong { padding: 0; background: none; }

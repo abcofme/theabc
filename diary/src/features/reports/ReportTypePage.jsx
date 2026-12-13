@@ -123,7 +123,7 @@ export default function ReportTypePage({ type, reports, onOpenReport, onCreated,
   const goToLock = () => { onBack(); navigate(lock.target); };
 
   return (
-    <Page title={type.shortTitle} onBack={onBack} clayTitle>
+    <Page title={type.shortTitle} onBack={onBack}>
       <div className="ui-stack">
         <div>
           <ClayBanner id={`report-hero-${type.id}`} kind="report" title={type.shortTitle} description={type.subtitle} image={type.image} />

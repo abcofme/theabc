@@ -1,3 +1,4 @@
+import ClayText from '../../components/ClayText';
 import Select from '../../components/Select';
 import { useState, useEffect, useCallback } from 'react';
 import { ChevronDown, ChevronUp, Users, Brain, Check, Trash2, Edit, Plus, Link2, Download, X } from '../../components/ClayIcon';
@@ -267,7 +268,7 @@ export default function AdminPanel({ section }) {
       <div className="ui-card mb-6">
         <h3 className="text-xl font-bold text-[var(--ui-text)] mb-4 flex items-center gap-2">
           <Link2 size={24} className="text-[var(--ui-secondary)]" />
-          Ссылки
+          <ClayText text="Ссылки" />
         </h3>
         <p className="ui-muted mb-4">Счётчик показывает, сколько пользователей привязано к ссылке.</p>
         
@@ -334,7 +335,7 @@ export default function AdminPanel({ section }) {
       </div>
 
         <div className="flex flex-col gap-4">
-          <h3 className="text-xl font-bold text-[var(--ui-text)] mt-8 mb-4">Управление доступом</h3>
+          <h3 className="text-xl font-bold text-[var(--ui-text)] mt-8 mb-4"><ClayText text="Управление доступом" /></h3>
           <div className="ui-card flex flex-col gap-4">
             <div>
               <label className="text-[var(--ui-text)] text-sm font-medium mb-1 block">@username или Telegram ID</label>
@@ -399,7 +400,7 @@ export default function AdminPanel({ section }) {
           {catalogError ? <ScreenState error title="Не удалось загрузить каталог тестов" onRetry={fetchTestCatalog} />
             : !catalog ? <ScreenState loading title="Загрузка каталога тестов…" /> : <>
           <div className="flex items-center justify-between mt-8 mb-4">
-            <h3 className="text-xl font-bold text-[var(--ui-text)]">ИИ-импорт теста</h3>
+            <h3 className="text-xl font-bold text-[var(--ui-text)]"><ClayText text="ИИ-импорт теста" /></h3>
           </div>
           <div className="bg-rose-900/40 p-4 rounded-3xl mb-2">
             <div className="mb-3">
@@ -443,7 +444,7 @@ export default function AdminPanel({ section }) {
           </div>
 
           <div className="flex items-center justify-between mt-8 mb-4">
-            <h3 className="text-xl font-bold text-[var(--ui-text)]">Экспорт тестов</h3>
+            <h3 className="text-xl font-bold text-[var(--ui-text)]"><ClayText text="Экспорт тестов" /></h3>
           </div>
           <div className="bg-rose-900/40 p-4 rounded-3xl mb-2">
             <div className="flex gap-2 mb-3">
@@ -497,7 +498,7 @@ export default function AdminPanel({ section }) {
           </div>
 
           <div className="flex items-center justify-between mt-8 mb-4">
-            <h3 className="text-xl font-bold text-[var(--ui-text)]">Управление тестами</h3>
+            <h3 className="text-xl font-bold text-[var(--ui-text)]"><ClayText text="Управление тестами" /></h3>
             <button 
               onClick={() => setEditingTestId(null)}
               className="p-2 px-3 bg-emerald-800/20 text-[var(--ui-sage)] hover:bg-emerald-800/30 rounded-xl transition-colors flex items-center gap-1 text-sm font-bold"

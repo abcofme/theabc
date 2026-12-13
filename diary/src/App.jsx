@@ -1,3 +1,4 @@
+import ClayText from './components/ClayText';
 import { lazy, Suspense, useState, useEffect, useLayoutEffect, useRef, useCallback, useMemo } from 'react';
 import DiaryTab from './features/diary/DiaryTab';
 import ProfileProvider from './context/ProfileProvider';
@@ -203,7 +204,7 @@ function HandoffScreen({ account, error, busy, confirm, cancel }) {
   if (!account && !error) return <div className="login-screen"><ScreenState loading title="Проверяем ссылку…" /></div>;
   return <div className="login-screen">
     <section className="ui-card ui-stack w-full max-w-sm mx-auto my-auto">
-      <h1 className="text-lg font-semibold">Вход в дневник</h1>
+      <h1 className="text-lg font-semibold"><ClayText text="Вход в дневник" /></h1>
       {error ? <p className="ui-secondary" role="alert">{error}</p> : <>
         <p>Открыть дневник аккаунта <strong>{account.first_name || 'Telegram'}{account.username ? ` · @${account.username}` : ''}</strong>?</p>
         <button type="button" className="ui-button ui-button--primary" disabled={busy} onClick={confirm}>{busy ? 'Входим…' : 'Подтвердить вход'}</button>
@@ -356,7 +357,7 @@ function Shell() {
                   }`}
                 >
                   <img src={tab.icon} className="clay-navigation__icon" width="32" height="32" alt="" draggable="false" />
-                  <span className={`text-[11px] leading-4 mt-1 ${isActive ? 'font-bold' : ''}`}>{tab.label}</span>
+                  <ClayText className={`text-xs mt-1 ${isActive ? '' : 'opacity-75'}`} text={tab.label} />
                 </button>
               );
             })}

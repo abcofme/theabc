@@ -1,3 +1,4 @@
+import ClayText from '../../components/ClayText';
 import { useState } from 'react';
 import Select from '../../components/Select';
 import { ChevronDown, RefreshCw } from '../../components/ClayIcon';
@@ -27,9 +28,9 @@ function SourceCards({ sources, sourceId, onSource }) {
               <AdminRow label="Оплаты" value={rubles(source.stats.paid_rubles)} />
               <AdminRow label="Покупки услуг" value={number(Object.values(source.stats.purchases).reduce((a, b) => a + b, 0))} />
             </div>
-            <h4 className="font-semibold">Покупки</h4>
+            <h4 className="font-semibold"><ClayText text="Покупки" /></h4>
             <CountList values={source.stats.purchases} empty="Покупок за период не было." />
-            <h4 className="font-semibold">Использование функций</h4>
+            <h4 className="font-semibold"><ClayText text="Использование функций" /></h4>
             <CountList values={source.stats.usage} empty="Событий за период не было." />
             <button className="ui-button ui-button--secondary" type="button"
               onClick={() => onSource(String(source.id) === sourceId ? '' : String(source.id))}>

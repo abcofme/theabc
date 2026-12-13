@@ -1,3 +1,4 @@
+import ClayText from '../../components/ClayText';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { RefreshCw } from '../../components/ClayIcon';
 import ScreenState from '../../components/ScreenState';
@@ -101,7 +102,7 @@ export default function AdminMailings({ active }) {
   return (
     <div className="ui-stack">
       <form onSubmit={showPreview} className="ui-card flex flex-col gap-4">
-        <h3 className="text-lg font-bold">Новая рассылка</h3>
+        <h3 className="text-lg font-bold"><ClayText text="Новая рассылка" /></h3>
         {preview ? (
           <>
             <div>
@@ -139,7 +140,7 @@ export default function AdminMailings({ active }) {
 
       <section className="flex flex-col gap-3" aria-labelledby="mailing-history-title">
         <div className="flex flex-wrap items-center justify-between gap-x-3">
-          <h3 id="mailing-history-title" className="text-lg font-bold">История рассылок</h3>
+          <h3 id="mailing-history-title" className="text-lg font-bold"><ClayText text="История рассылок" /></h3>
           <button type="button" onClick={load} aria-label="Обновить рассылки" className="ui-icon-button">
             <RefreshCw size={20} />
           </button>

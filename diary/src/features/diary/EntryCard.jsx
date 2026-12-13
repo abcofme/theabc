@@ -1,3 +1,4 @@
+import ClayText from '../../components/ClayText';
 import { useState, useEffect, useLayoutEffect, useRef, useId } from 'react';
 import { Trash2, Activity, PenLine, Leaf, Plus } from '../../components/ClayIcon';
 import { scoreColor } from './utils';
@@ -10,7 +11,7 @@ import { currentUser } from '../../utils/platform';
 const WebApp = window.Telegram.WebApp;
 
 const Label = ({ children }) => (
-  <span className="entry-label">{children}</span>
+  <span className="entry-label"><ClayText text={children} /></span>
 );
 
 // Шкала типичности реакции заполняется один раз при появлении
@@ -47,7 +48,7 @@ function MatchScale({ score }) {
 function Reply({ text, fold = false }) {
   return (
     <div className="diary-reply">
-      <p className="diary-reply__head"><Leaf size={22} className="text-[var(--ui-sage)]" aria-hidden="true" /> Ответ дневника</p>
+      <p className="diary-reply__head"><Leaf size={22} className="text-[var(--ui-sage)]" aria-hidden="true" /><ClayText text="Ответ дневника" /></p>
       <ResultContent content={text} contents={false} compact variant="reply" foldReply={fold} />
     </div>
   );
@@ -96,7 +97,7 @@ function AdditionForm({ entryId, canAnswer, onSubmit, onClose }) {
 
   return (
     <div className="mt-5 flex flex-col gap-3">
-      <label htmlFor={fieldId} className="text-lg leading-6 font-semibold">Что хочешь добавить?</label>
+      <label htmlFor={fieldId} className="text-lg leading-6 font-semibold"><ClayText text="Что хочешь добавить?" /></label>
       <DictationField dictation={dictation} disabled={isSubmitting}>
         <textarea
           id={fieldId}

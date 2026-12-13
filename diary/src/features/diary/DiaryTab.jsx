@@ -93,7 +93,7 @@ export default function DiaryTab() {
               </span>
             )}
           </div>
-          <p className="text-sm text-[var(--ui-secondary)] mt-0.5">{format(parseISO(today), 'EEEE, d MMMM', { locale: ru })}</p>
+          <p className="text-sm text-[var(--ui-secondary)] mt-0.5"><ClayText text={format(parseISO(today), 'EEEE, d MMMM', { locale: ru })} /></p>
         </div>
         <button
           onClick={() => setIsMonthOpen(true)}
@@ -130,7 +130,7 @@ export default function DiaryTab() {
               />
             </div>
           )}
-          {todayEntries.length === 0 && <p className="diary-tagline">Дневник с уникальной психологической системой</p>}
+          {todayEntries.length === 0 && <p className="diary-tagline"><ClayText text="Дневник с уникальной психологической системой" /></p>}
           <EntryList entries={todayEntries} diary={diary} lock={lock} savedEntryId={savedEntryId} />
           <AnalysisHint lock={showPath ? null : lock} />
         </div>
@@ -139,7 +139,7 @@ export default function DiaryTab() {
       {/* НЕДАВНИЕ ДНИ */}
       {recentDays.length > 0 && (
         <section className="mt-6">
-          <h3 className="ui-section-label mb-3">Недавние</h3>
+          <h3 className="ui-section-label mb-3"><ClayText text="Недавние" /></h3>
           <div className="flex flex-col gap-2">
             {recentDays.map(key => {
               const dayEntries = entriesByDay.get(key);

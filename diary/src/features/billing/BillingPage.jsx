@@ -1,3 +1,4 @@
+import ClayText from '../../components/ClayText';
 import { SERVICE_DESCRIPTIONS } from '../legal/serviceDescriptions';
 import { useCallback, useEffect, useRef, useState, useId } from 'react';
 import { Check, Sparkles, BalanceLeaf } from '../../components/ClayIcon';
@@ -179,16 +180,16 @@ export default function BillingPage({ onBack }) {
       <div className="ui-stack">
         <section className={`ui-card ${isPremium ? 'billing-premium' : ''}`}>
           {isPremium ? <>
-            <h3 className="text-lg font-semibold flex items-center gap-2 mb-3"><Sparkles size={20} className="text-[var(--ui-gold)]" /> Premium активен</h3>
+            <h3 className="text-lg font-semibold flex items-center gap-2 mb-3"><Sparkles size={20} className="text-[var(--ui-gold)]" /><ClayText text="Premium активен" /></h3>
             <Row label="Действует до" value={formatDate(profile.access_expires_at)} />
             {!profile.has_active_subscription && <Row label="Автопродление" value="выключено" />}
           </> : <>
-            <h3 className="text-lg font-semibold flex items-center gap-2 mb-2"><BalanceLeaf size={20} /> Баланс: {formatLeaves(balance)}</h3>
+            <h3 className="text-lg font-semibold flex items-center gap-2 mb-2"><BalanceLeaf size={20} /><ClayText text={`Баланс: ${formatLeaves(balance)}`} /></h3>
             <p className="ui-secondary">Оплачивай функции листиками по мере использования{paymentsEnabled ? ' или подключи Premium' : ''}. Если функция не сработала, листики возвращаются.</p>
           </>}
         </section>
         {profile.has_active_subscription && <section className="ui-card">
-          <h3 className="font-semibold">Автопродление Premium</h3>
+          <h3 className="font-semibold"><ClayText text="Автопродление Premium" /></h3>
           <Row label="Способ оплаты" value={paymentMethod} />
           {profile.autorenew_amount != null && <Row label="Сумма списания" value={`${profile.autorenew_amount} ₽`} />}
           {profile.autorenew_not_before && <Row label="Списание не раньше" value={formatDate(profile.autorenew_not_before)} />}
@@ -207,10 +208,10 @@ export default function BillingPage({ onBack }) {
         </div>}
         <section id={`${id}-panel-${mode}`} role={isPremium ? undefined : 'tabpanel'} aria-labelledby={isPremium ? undefined : `${id}-${mode}`} className={`ui-card ${mode === 'premium' ? 'billing-premium' : ''}`}>
           {mode === 'balance' ? <>
-            <h3 className="text-lg font-semibold mb-3">Оплата с баланса</h3>
+            <h3 className="text-lg font-semibold mb-3"><ClayText text="Оплата с баланса" /></h3>
             <div className="mb-6">{FEATURE_PRICES.map(([key, label]) => <div key={key} className="mb-3"><Row label={label} value={formatLeaves(prices[key])} /><p className="ui-secondary text-sm">{SERVICE_DESCRIPTIONS[key]}</p></div>)}</div>
             {paymentsEnabled && <>
-              <h4 className="font-semibold">Пополнить баланс</h4>
+              <h4 className="font-semibold"><ClayText text="Пополнить баланс" /></h4>
               <p className="ui-secondary mb-3">1 ₽ = {formatLeaves(prices.tokens_per_ruble)}</p>
               <div className="grid grid-cols-2 min-[360px]:grid-cols-4 gap-2 mb-4">{QUICK_AMOUNTS.map(value => <button key={value} type="button" aria-pressed={sum === value} onClick={() => setAmount(String(value))} className={`clay-raised-sm min-h-11 rounded-xl text-sm font-semibold ${sum === value ? 'bg-[var(--ui-text)] text-rose-950' : 'bg-rose-950 text-[var(--ui-text)]'}`}>{value} ₽</button>)}</div>
               <label className="ui-secondary block" htmlFor={`${id}-amount`}>Своя сумма, от {prices.min_topup} до {prices.max_topup} ₽</label>
@@ -229,7 +230,7 @@ export default function BillingPage({ onBack }) {
             <div className="flex items-center gap-3 mb-4">
               <span className="billing-premium__icon" aria-hidden="true"><Sparkles size={22} /></span>
               <div>
-                <h3 className="text-xl font-semibold leading-7">Premium</h3>
+                <h3 className="text-xl font-semibold leading-7"><ClayText text="Premium" /></h3>
                 <p className="text-[var(--ui-gold)] font-semibold">{prices.premium} ₽ за {premiumDays} дней</p>
               </div>
             </div>
@@ -257,7 +258,7 @@ export default function BillingPage({ onBack }) {
           </>}
         </section>
         <section className="ui-card">
-          <h3 className="text-lg font-semibold mb-3">Как получить услугу</h3>
+          <h3 className="text-lg font-semibold mb-3"><ClayText text="Как получить услугу" /></h3>
           <DeliveryInformation premiumOnly={isPremium} paymentsEnabled={paymentsEnabled} />
           <details className="mt-5"><summary className="font-semibold py-2">Контакты и реквизиты</summary><div className="mt-3"><ContactInformation /></div></details>
         </section>

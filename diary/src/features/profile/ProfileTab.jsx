@@ -1,3 +1,4 @@
+import ClayText from '../../components/ClayText';
 import { useRef, useState } from 'react';
 import { User, Sparkles, BalanceLeaf, Bell, FileText, Shield, ChevronRight, Users, Leaf, Download, ArrowRight } from '../../components/ClayIcon';
 import Avatar from '../../components/Avatar';
@@ -44,7 +45,7 @@ function MenuRow({ icon: Icon, label, hint, onClick, children }) {
     <Tag onClick={onClick} className="w-full flex items-center gap-3 py-3.5 text-left text-[var(--ui-text)]">
       <Icon size={20} className="shrink-0 text-[var(--ui-secondary)]" />
       <span className="flex-1 min-w-0">
-        <span className="block font-medium">{label}</span>
+        <span className="block"><ClayText text={label} /></span>
         {hint && <span className="block text-xs text-[var(--ui-muted)] mt-0.5">{hint}</span>}
       </span>
       {children ?? <ChevronRight size={20} className="shrink-0 text-[var(--ui-muted)]" />}

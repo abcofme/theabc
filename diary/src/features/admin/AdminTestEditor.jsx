@@ -1,3 +1,4 @@
+import ClayText from '../../components/ClayText';
 import Select from '../../components/Select';
 import { useState, useEffect, useLayoutEffect, useRef } from 'react';
 import { Plus, Trash2, Save, X, LoaderCircle } from '../../components/ClayIcon';
@@ -190,7 +191,7 @@ export default function AdminTestEditor({ testId, categories, onClose }) {
   return (
     <div ref={editorRef} className="admin-content flex flex-col w-full min-w-0 pb-8">
       <h2 className="text-2xl font-bold text-[var(--ui-text)] mb-6">
-        {testId ? "Редактирование теста" : "Создание теста"}
+        <ClayText text={testId ? 'Редактирование теста' : 'Создание теста'} />
       </h2>
 
       {/* Basic Info */}
@@ -230,7 +231,7 @@ export default function AdminTestEditor({ testId, categories, onClose }) {
       {/* Results / Interpretations */}
       <div className="mb-6">
         <div className="flex items-center justify-between mb-3">
-          <h3 className="text-xl font-bold text-[var(--ui-text)]">Результаты</h3>
+          <h3 className="text-xl font-bold text-[var(--ui-text)]"><ClayText text="Результаты" /></h3>
         </div>
         
         <div className="space-y-4">
@@ -290,7 +291,7 @@ export default function AdminTestEditor({ testId, categories, onClose }) {
       {fixedQuestions && <p className="ui-secondary mb-3">У этого теста особый подсчёт баллов. Вопросы и ответы доступны только для просмотра.</p>}
       <fieldset disabled={fixedQuestions} className="mb-8 min-w-0">
         <div className="flex items-center justify-between mb-3">
-          <h3 className="text-xl font-bold text-[var(--ui-text)]">Вопросы</h3>
+          <h3 className="text-xl font-bold text-[var(--ui-text)]"><ClayText text="Вопросы" /></h3>
         </div>
         
         <div className="space-y-6">

@@ -67,7 +67,7 @@ export default function LoginScreen({ notice }) {
         <img src={logo} alt="" width="96" height="96" className="login-screen__logo" draggable="false" />
         <div>
           <h1 className="screen-title"><ClayText text="Азбука Я" /></h1>
-          <p className="diary-tagline mt-2">Дневник с уникальной психологической системой</p>
+          <p className="diary-tagline mt-2"><ClayText text="Дневник с уникальной психологической системой" /></p>
         </div>
 
         <div className="ui-segmented w-full" aria-label="Способ входа">
@@ -75,7 +75,7 @@ export default function LoginScreen({ notice }) {
           <button type="button" aria-pressed={mode === 'password'} onClick={() => setMode('password')}>Логин и пароль</button>
         </div>
         {mode === 'password' ? <PasswordLogin /> : <section className="ui-card w-full text-left">
-          <h2 className="text-lg font-semibold mb-2">Вход через Telegram</h2>
+          <h2 className="text-lg font-semibold mb-2"><ClayText text="Вход через Telegram" /></h2>
           <p className="ui-secondary mb-5">
             {isWaiting
               ? 'В Telegram открылся наш бот — нажми там «Войти». Дневник откроется здесь сам.'
@@ -98,7 +98,7 @@ export default function LoginScreen({ notice }) {
           {message && <p className="ui-secondary text-center mt-4" role="alert">{message}</p>}
         </section>}
         <details className="w-full text-left ui-secondary">
-          <summary className="font-semibold text-center py-2">Оферта, тарифы и контакты</summary>
+          <summary className="font-semibold text-center py-2"><ClayText text="Оферта, тарифы и контакты" /></summary>
           <section className="ui-card mt-3">
             <ResultContent content={PUBLIC_OFFER_TEXT} />
           </section>
@@ -131,7 +131,7 @@ function PasswordLogin() {
   };
 
   return <form onSubmit={submit} className="ui-card w-full text-left">
-    <h2 className="text-lg font-semibold mb-2">Вход по логину и паролю</h2>
+    <h2 className="text-lg font-semibold mb-2"><ClayText text="Вход по логину и паролю" /></h2>
     <p className="ui-secondary mb-5">Отдельный профиль для работы в браузере.</p>
     <label htmlFor="browser-login" className="ui-secondary block">Логин</label>
     <input id="browser-login" name="username" autoComplete="username" autoCapitalize="none" spellCheck={false} required maxLength={64} value={username} onChange={event => setUsername(event.target.value)} disabled={busy} className="ui-input mt-2 mb-4" />

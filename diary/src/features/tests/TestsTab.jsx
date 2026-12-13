@@ -83,7 +83,7 @@ export default function TestsTab({ request }) {
             const passed = cat.tests.filter(test => test.passed).length;
             const toggle = () => setOpenCategory(isOpen ? null : cat.id);
             return <section key={cat.id} className={banner ? 'clay-group' : undefined}>
-              {banner ? <ClayBanner id={`test-category-${cat.id}`} kind="test" title={cat.name} image={banner.image} expanded={isOpen} onClick={toggle} controlsId={`test-category-panel-${cat.id}`} badge={cat.tests.length ? `Пройдено ${passed} из ${cat.tests.length}` : undefined} badgeAccent={cat.tests.length > 0 && passed === cat.tests.length} chevron /> : <button type="button" onClick={toggle} aria-expanded={isOpen} aria-controls={`test-category-panel-${cat.id}`} id={`clay-banner-title-test-category-${cat.id}`} className="ui-card w-full flex items-center justify-between gap-3 text-left"><span className="text-lg font-semibold">{cat.name}</span><span className="ui-muted">{passed}/{cat.tests.length}</span></button>}
+              {banner ? <ClayBanner id={`test-category-${cat.id}`} kind="test" title={cat.name} image={banner.image} expanded={isOpen} onClick={toggle} controlsId={`test-category-panel-${cat.id}`} badge={cat.tests.length ? `Пройдено ${passed} из ${cat.tests.length}` : undefined} badgeAccent={cat.tests.length > 0 && passed === cat.tests.length} chevron /> : <button type="button" onClick={toggle} aria-expanded={isOpen} aria-controls={`test-category-panel-${cat.id}`} id={`clay-banner-title-test-category-${cat.id}`} className="ui-card w-full flex items-center justify-between gap-3 text-left"><span className="text-lg min-w-0"><ClayText text={cat.name} /></span><span className="ui-muted">{passed}/{cat.tests.length}</span></button>}
               <div id={`test-category-panel-${cat.id}`} role="region" aria-labelledby={`clay-banner-title-test-category-${cat.id}`} hidden={!isOpen}>
                 {isOpen && <div className={banner ? 'clay-group__body' : 'px-1 pt-2'}>
                   {cat.tests.length === 0 ? <p className="ui-secondary py-4">В этой категории пока нет тестов.</p> : cat.tests.map(test => {
@@ -99,7 +99,7 @@ export default function TestsTab({ request }) {
           })}
         </div>
       </>}
-      {selectedResult && <Page title={selectedResult.name} onBack={() => setSelectedResult(null)} clayTitle>
+      {selectedResult && <Page title={selectedResult.name} onBack={() => setSelectedResult(null)}>
         <ResultContent content={selectedResult.result_text || 'Нет детального описания результата.'} titles={[selectedResult.name, 'Результат']} contents={false} variant="document" clayHeadings testResult />
         <div className="flex flex-col gap-3 mt-6">
         {nextTest && <button type="button" onClick={() => { setSelectedResult(null); openTest(nextTest); }} className="ui-button ui-button--primary">Продолжить тесты</button>}

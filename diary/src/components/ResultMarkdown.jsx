@@ -26,7 +26,7 @@ function nodeText(node) {
 
 const noComponents = {};
 
-export default function ResultContent({ content = '', components = noComponents, contents = true, compact = false, titles = [], variant = 'plain', clayHeadings = false, testResult = false, foldReply = false }) {
+export default function ResultContent({ content = '', components = noComponents, contents = true, compact = false, titles = [], variant = 'plain', clayHeadings = variant === 'reply', testResult = false, foldReply = false }) {
   const prefix = useId();
   const reply = variant === 'reply';
   const formatted = variant === 'entry' ? String(content ?? '') : formatResultText(content, titles, { testResult, reply });
@@ -51,6 +51,7 @@ export default function ResultContent({ content = '', components = noComponents,
     if (reply && foldReply) plugins.push(remarkDiaryReply);
     return <ReactMarkdown remarkPlugins={plugins} components={{
       h1: heading('h1'), h2: heading('h2'), h3: heading('h3'), h4: heading('h4'), h5: heading('h5'), h6: heading('h6'),
+      summary: ({ node }) => <summary><ClayText text={nodeText(node)} /></summary>,
       section: ({ children, className = '' }) => <section className={className}>
         {botanical && className.split(' ').includes('result-section--intro') && <ClayLeaf className="result-intro-leaf" />}
         {children}
@@ -73,7 +74,7 @@ export default function ResultContent({ content = '', components = noComponents,
     <div className={`result-reader result-reader--${variant}${clayHeadings ? ' result-reader--clay' : ''}`}>
       {contents && headings.length > 2 && (
         <details className="result-toc ui-disclosure">
-          <summary>Содержание</summary>
+          <summary><ClayText text="Содержание" /></summary>
           <nav aria-label="Содержание">
             {headings.map(item => (
               <button key={item.line} type="button" onClick={() => {

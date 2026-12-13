@@ -1,3 +1,4 @@
+import ClayText from '../../components/ClayText';
 import { Wand2 } from '../../components/ClayIcon';
 import { useProfile, portraitState } from '../../context/profile';
 import { useAppNav, useErrorHandler } from '../../navigation/appNav';
@@ -18,7 +19,7 @@ export default function PortraitProgress({ nextTest, onContinue }) {
   const text = isGeneratingPortrait ? 'Портрет формируется — это займет пару минут.' : state === 'tests' ? 'Пройди оставшиеся тесты, чтобы сформировать портрет.' : state === 'ready' ? 'Все тесты пройдены — можно сформировать портрет.' : state === 'outdated' ? 'Портрет можно обновить.' : 'Портрет готов. В нём собраны выводы по результатам тестов.';
   return (
     <section className="ui-card" aria-label="Путь к портрету личности">
-      <div className="flex items-baseline justify-between gap-3"><h2 className="text-lg leading-6 font-semibold">Портрет личности</h2><span className="ui-secondary shrink-0 tabular-nums">{Math.min(passed, total)} из {total}</span></div>
+      <div className="flex items-baseline justify-between gap-3"><h2 className="text-lg leading-6 font-semibold"><ClayText text="Портрет личности" /></h2><span className="ui-secondary shrink-0 tabular-nums">{Math.min(passed, total)} из {total}</span></div>
       <div className="clay-pressed h-1.5 bg-rose-950 rounded-full overflow-hidden my-3" role="progressbar" aria-label="Пройденные тесты" aria-valuenow={Math.min(passed, total)} aria-valuemin={0} aria-valuemax={total || 1}><div className="h-full bg-[var(--ui-sage)] transition-[width] duration-300" style={{ width: `${percent}%` }} /></div>
       <p className="ui-secondary">{text}</p>
       {passed < total && nextTest && <>

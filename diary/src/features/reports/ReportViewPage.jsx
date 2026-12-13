@@ -8,7 +8,7 @@ import { reportTypeOf, formatDay, periodLabel } from './reportTypes';
 export default function ReportViewPage({ report, onBack, onUpdate, onDelete }) {
   const type = reportTypeOf(report);
   return (
-    <Page title={type?.shortTitle || 'Отчет'} onBack={onBack} clayTitle>
+    <Page title={type?.shortTitle || 'Отчет'} onBack={onBack}>
       <div className="ui-stack">
         <header>
           {type && <ClayBanner id={`report-view-${report.id}`} kind="report" title={type.shortTitle} description={type.subtitle} image={type.image} />}

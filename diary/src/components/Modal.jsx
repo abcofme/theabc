@@ -1,3 +1,4 @@
+import ClayText from './ClayText';
 import { createPortal } from 'react-dom';
 import { X } from './ClayIcon';
 import { useBackHandler } from '../navigation/backStack';
@@ -11,7 +12,7 @@ export default function Modal({ title, onClose, children, footer }) {
       <div className="absolute inset-0" onClick={onClose} />
       <div role="dialog" aria-modal="true" aria-label={title} className="ui-dialog relative bg-rose-900 rounded-[2rem] w-full max-w-lg max-h-[85vh] flex flex-col">
         <div className="flex items-start justify-between gap-3 p-5 pb-3">
-          <h3 className="text-lg font-bold text-[var(--ui-text)] leading-snug">{title}</h3>
+          <h3 className="min-w-0 text-lg font-bold text-[var(--ui-text)] leading-snug"><ClayText text={title} /></h3>
           <button type="button" onClick={onClose} aria-label="Закрыть" className="ui-icon-button -m-1 shrink-0">
             <X size={20} />
           </button>

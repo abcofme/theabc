@@ -1,3 +1,4 @@
+import ClayText from '../../../components/ClayText';
 import { useEffect, useRef, useState } from 'react';
 import ResultContent from '../../../components/ResultContent';
 import ScreenState from '../../../components/ScreenState';
@@ -123,7 +124,7 @@ export default function FriendPage({ friend, myGender: knownMyGender, myPortrait
         ) : (
           <section className="ui-card flex flex-col gap-5">
             <div>
-              <p className="text-[var(--ui-text)] font-bold mb-3">Какая совместимость?</p>
+              <p className="text-[var(--ui-text)] font-bold mb-3"><ClayText text="Какая совместимость?" /></p>
               <Choice options={[['friendly', 'Дружеская'], ['partner', 'Партнерская']]} value={type} onChange={setType} />
             </div>
             {needsGender && !knownMyGender && (

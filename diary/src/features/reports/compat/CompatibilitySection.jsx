@@ -1,3 +1,4 @@
+import ClayText from '../../../components/ClayText';
 import { useCallback, useEffect, useState } from 'react';
 import { Check, ChevronRight, User, UserPlus, X } from '../../../components/ClayIcon';
 import Avatar from '../../../components/Avatar';
@@ -14,7 +15,7 @@ const InviteModal = lazyScreen(() => import('./InviteModal'));
 const FriendPage = lazyScreen(() => import('./FriendPage'));
 
 const SectionLabel = ({ children }) => (
-  <h3 className="ui-section-label">{children}</h3>
+  <h3 className="ui-section-label"><ClayText text={children} /></h3>
 );
 
 function FriendAvatar({ user }) {
@@ -90,7 +91,7 @@ export default function CompatibilitySection() {
       />
       <div className="p-5 flex flex-col gap-4">
         <div>
-          <h2 className="font-bold text-[var(--ui-text)] text-lg">Совместимость с друзьями</h2>
+          <h2 className="font-bold text-[var(--ui-text)] text-lg"><ClayText text="Совместимость с друзьями" /></h2>
           <p className="ui-secondary mt-1">
             Сравним ваши портреты личности: в чем вы дополняете друг друга, где нужно терпение и что помогает мириться.
           </p>

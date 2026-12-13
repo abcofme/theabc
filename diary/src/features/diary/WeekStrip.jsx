@@ -1,3 +1,4 @@
+import ClayText from '../../components/ClayText';
 import { format, parseISO, subDays } from 'date-fns';
 import { ru } from 'date-fns/locale';
 import { dayKey } from './utils';
@@ -11,8 +12,8 @@ export default function WeekStrip({ today, daysWithEntries, onSelect }) {
         const isToday = key === today;
         return (
           <button key={key} type="button" onClick={() => onSelect(key)} className={`calendar-day ${isToday ? 'is-selected' : ''}`} aria-current={isToday ? 'date' : undefined} aria-label={`${format(date, 'd MMMM, EEEE', { locale: ru })}${daysWithEntries.has(key) ? ', есть записи' : ''}`}>
-            <span className="text-[11px] leading-4 opacity-75">{format(date, 'EEEEEE', { locale: ru })}</span>
-            <span className="text-base leading-5 font-semibold">{format(date, 'd')}</span>
+            <ClayText inverse={isToday} className="text-xs opacity-85" text={format(date, 'EEEEEE', { locale: ru })} />
+            <ClayText inverse={isToday} className="text-base" text={format(date, 'd')} />
             <span className="calendar-dot" style={{ visibility: daysWithEntries.has(key) ? 'visible' : 'hidden' }} />
           </button>
         );

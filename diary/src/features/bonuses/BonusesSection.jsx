@@ -1,3 +1,4 @@
+import ClayText from '../../components/ClayText';
 import { Check, ChevronDown, ChevronRight, ChevronUp, Leaf, Sparkles } from '../../components/ClayIcon';
 import { formatLeaves } from '../diary/utils';
 import './bonuses.css';
@@ -87,7 +88,7 @@ export default function BonusesSection({ bonuses, categories = [], expanded, onT
       <header className="bonus-section__header">
         <span className="bonus-section__emblem"><Sparkles size={28} /></span>
         <div>
-          <h2 id="profile-bonuses-title">Бонусы за первые шаги</h2>
+          <h2 id="profile-bonuses-title"><ClayText text="Бонусы за первые шаги" /></h2>
           <p className="ui-secondary">Выполняй задания и получай листики на баланс.</p>
         </div>
       </header>
@@ -104,7 +105,7 @@ export default function BonusesSection({ bonuses, categories = [], expanded, onT
 
       <div className="bonus-section__steps-header">
         {(expanded || pending.length > 0) && (
-          <span className="ui-section-label">{expanded ? 'Задания' : 'Следующий шаг'}</span>
+          <span className="ui-section-label"><ClayText text={expanded ? 'Задания' : 'Следующий шаг'} /></span>
         )}
         <button type="button" className="bonus-section__toggle" aria-expanded={expanded} aria-controls="profile-bonus-steps" onClick={onToggle}>
           {expanded ? 'Свернуть' : 'Все шаги'}
@@ -123,13 +124,13 @@ export default function BonusesSection({ bonuses, categories = [], expanded, onT
             return collapsible ? (
               <details key={key} className="ui-disclosure">
                 <summary className="min-h-11 cursor-pointer rounded-[15px] border border-[var(--ui-line)] bg-[var(--ui-inset)] px-3 py-2 text-sm font-semibold">
-                  {title}
+                  <ClayText text={title} />
                 </summary>
                 {list}
               </details>
             ) : (
               <div key={key}>
-                {title && <h3 className="ui-section-label mb-2">{title}</h3>}
+                {title && <h3 className="ui-section-label mb-2"><ClayText text={title} /></h3>}
                 {list}
               </div>
             );

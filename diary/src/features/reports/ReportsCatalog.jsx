@@ -56,7 +56,7 @@ export default function ReportsCatalog({ reports, jobs, active, onOpenType, onOp
               <LoaderCircle size={20} className="shrink-0 animate-spin text-[var(--ui-gold)]" aria-hidden="true" />
               <span className="flex-1 min-w-0">
                 <span className="report-strip__label">Отчет формируется</span>
-                <span className="block font-semibold">{type.shortTitle}</span>
+                <span className="block font-semibold"><ClayText text={type.shortTitle} /></span>
                 <span className="ui-muted block mt-0.5">Можно закрыть приложение — пришлем сообщение, когда он будет готов</span>
               </span>
             </button>
@@ -66,7 +66,7 @@ export default function ReportsCatalog({ reports, jobs, active, onOpenType, onOp
               <FileText size={20} className="shrink-0 text-[var(--ui-gold)]" aria-hidden="true" />
               <span className="flex-1 min-w-0">
                 <span className="report-strip__label">Готов новый отчет</span>
-                <span className="block font-semibold">{reportTypeOf(report).shortTitle}</span>
+                <span className="block font-semibold"><ClayText text={reportTypeOf(report).shortTitle} /></span>
               </span>
               <ChevronRight size={20} className="shrink-0" aria-hidden="true" />
             </button>
