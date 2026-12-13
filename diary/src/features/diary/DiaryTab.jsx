@@ -4,7 +4,7 @@ import { ru } from 'date-fns/locale';
 import { CalendarDays, Flame, Plus, MessageCircle, ChevronRight } from '../../components/ClayIcon';
 import { useProfile } from '../../context/profile';
 import useDiary from './useDiary';
-import { WinterHeader, WinterQuestion } from './WinterDecor';
+import { WinterHeader, WinterQuestion } from '../winter/WinterDecor';
 import WeekStrip from './WeekStrip';
 import EntryList, { AnalysisHint } from './EntryList';
 import EntryForm from './EntryForm';

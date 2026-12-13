@@ -1,3 +1,4 @@
+import { TabTitle } from '../winter/WinterDecor';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import ReportsCatalog from './ReportsCatalog';
 import ReportTypePage from './ReportTypePage';
@@ -5,7 +6,6 @@ import CompatibilitySection from './compat/CompatibilitySection';
 import { REPORT_TYPES, reportTypeOf } from './reportTypes';
 import { useErrorHandler } from '../../navigation/appNav';
 import { api } from '../../utils/api';
-import ClayText from '../../components/ClayText';
 import ScreenState from '../../components/ScreenState';
 import { lazyScreen } from '../../components/lazyScreen';
 
@@ -107,7 +107,7 @@ export default function ReportsTab({ request, active }) {
 
   return (
     <div className="app-screen ui-stack" lang="ru">
-      <h1 className="screen-title"><ClayText text="Отчеты" /></h1>
+      <TabTitle title="Отчеты" />
       <SectionSwitch value={section} onChange={setSection} />
 
       {section === 'compatibility' ? (

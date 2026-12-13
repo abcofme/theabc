@@ -23,6 +23,7 @@
         }
       } catch (e) {}
     </script>
+    <link rel="stylesheet" href="/src/features/winter/palettes.css" />
     <style>
       html { --app-bg: #3B1819; }
       html[data-theme='light'] { --app-bg: #E6D0AD; }
@@ -45,6 +46,13 @@
         display: flex;
         align-items: center;
         justify-content: center;
+      }
+      [data-winter] .app-splash { background: var(--page); }
+      [data-winter] .app-splash::after {
+        content: '';
+        width: 76px;
+        aspect-ratio: 1;
+        background: var(--sticker) no-repeat;
       }
       .app-splash img {
         width: 96px;
@@ -80,11 +88,12 @@
           try {
             tg.ready();
             tg.expand();
+            var background = document.querySelector('meta[name="theme-color"]').content;
             if (typeof tg.setBackgroundColor === 'function') {
-              tg.setBackgroundColor(document.documentElement.dataset.theme === 'light' ? '#E6D0AD' : '#3B1819');
+              tg.setBackgroundColor(background);
             }
             if (typeof tg.setHeaderColor === 'function') {
-              tg.setHeaderColor(document.documentElement.dataset.theme === 'light' ? '#E6D0AD' : '#3B1819');
+              tg.setHeaderColor(background);
             }
           } catch (e) {
             console.error("Error initializing Telegram WebApp", e);

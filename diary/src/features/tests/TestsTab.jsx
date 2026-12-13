@@ -1,3 +1,4 @@
+import { TabTitle } from '../winter/WinterDecor';
 import { useState, useEffect, useCallback } from 'react';
 import { Check, ChevronRight, RefreshCw } from '../../components/ClayIcon';
 import ClayBanner from '../../components/ClayBanner';
@@ -50,7 +51,7 @@ export default function TestsTab({ request }) {
   useEffect(() => {
     if (request?.category && requestedCategoryId) document.getElementById(`test-category-panel-${requestedCategoryId}`)?.parentElement?.scrollIntoView({ block: 'start', behavior: 'auto' });
   }, [request?.id, request?.category, requestedCategoryId]);
-  const categoryOf = id => categories.find(c => c.tests.some(t => t.id === id));
+  const runningCategory = runningTest && categories.find(c => c.tests.some(t => t.id === runningTest.id))?.name.trim();
   const remaining = categories.flatMap(c => c.tests).filter(test => !test.passed);
   const nextTest = remaining.find(test => readTestProgress(ownerId, test.id).index > 0) || remaining[0];
   const openTest = test => {
@@ -73,7 +74,7 @@ export default function TestsTab({ request }) {
   };
   return (
     <div className="app-screen ui-stack" lang="ru">
-      <h1 className="screen-title"><ClayText text="Тесты" /></h1>
+      <TabTitle title="Тесты" />
       {!profile ? <Spinner /> : categories.length === 0 ? <p className="ui-secondary py-8">Нет доступных тестов.</p> : <>
         <PortraitProgress nextTest={nextTest} onContinue={() => openTest(nextTest)} />
         <div className="flex flex-col gap-4">
@@ -106,7 +107,7 @@ export default function TestsTab({ request }) {
         <button type="button" onClick={retake} className="ui-button test-retake-button"><RefreshCw size={24} className="clay-icon--dark" /> Пройти тест заново</button>
         </div>
       </Page>}
-      {runningTest && <TestRunner key={runningTest.id} ownerId={ownerId} test={runningTest} categoryStyle={categoryBanners[categoryOf(runningTest.id)?.name.trim()]} onClose={closeTest} />}
+      {runningTest && <TestRunner key={runningTest.id} ownerId={ownerId} test={runningTest} categoryName={runningCategory} categoryStyle={categoryBanners[runningCategory]} onClose={closeTest} />}
     </div>
   );
 }

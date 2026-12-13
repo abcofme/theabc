@@ -1,0 +1,147 @@
+/* Сцена и фигурка загружаются только для текущего дня. */
+:root[data-winter="cocoa"] {
+  --scene: url('../../assets/winter/cocoa.webp');
+  --sticker: left center / 300% 100% url('../../assets/winter/stickers.webp');
+  --winter-top: #fbac95;
+  --page: linear-gradient(#fbac95 0 23%, #ffd1b6 48%, #ffbda7);
+  --ink: #582528;
+  --letter-filter: hue-rotate(11deg) saturate(1.15) brightness(.93);
+  --winter-icon: brightness(.32) sepia(1) saturate(3.2) hue-rotate(303deg);
+  --card: linear-gradient(148deg, #fff1d2, #fff4df);
+  --paper: #fce1c6;
+  --day: linear-gradient(150deg, #fff7e2, #ffebcf);
+  --accent: #be3037;
+  --button: linear-gradient(#ca3a3b, #ac2430);
+  --button-edge: #941c28;
+  --rim: #fffdf1;
+  --edge: #dc9575;
+  --shadow: #8b361b30;
+  --winter-nav: #fff0d9;
+  --nav-active: #ffcfb4;
+}
+
+:root[data-winter="moon"] {
+  --scene: url('../../assets/winter/moon.webp');
+  --sticker: 17% top / 300% 200% url('../../assets/winter/friends.webp');
+  --winter-top: #152541;
+  --page: linear-gradient(#152541 0 20%, #243f63 50%, #112c4b);
+  --ink: #fff8e6;
+  --card: linear-gradient(140deg, #35547f, #244065);
+  --paper: #192f51;
+  --day: linear-gradient(150deg, #486997, #294a74);
+  --accent: #ffdf86;
+  --button: linear-gradient(#ffe69a, #ffc55c);
+  --button-edge: #af7129;
+  --rim: #ceedff47;
+  --edge: #102847;
+  --shadow: #02152d60;
+  --winter-nav: #172f51;
+  --nav-active: #375982;
+  --radius: 26px;
+}
+
+:root[data-winter="rink"] {
+  --scene: url('../../assets/winter/rink.webp');
+  --sticker: right center / 300% 100% url('../../assets/winter/stickers.webp');
+  --winter-top: #e1cafa;
+  --page: linear-gradient(#e1cafa 0 16%, #c1d6e8 23%, #d1e6ff 35%, #e0d1fc 88%);
+  --ink: #322c5c;
+  --letter-filter: hue-rotate(270deg) saturate(1.02) brightness(.96);
+  --winter-icon: brightness(.33) sepia(1) saturate(3.1) hue-rotate(215deg);
+  --card: linear-gradient(128deg, #fff, #f3f5ff);
+  --day: linear-gradient(145deg, #fafbff, #e4ebff);
+  --accent: #de4651;
+  --paper: #e9e9ff;
+  --button: linear-gradient(#8062c1, #6040a1);
+  --button-edge: #432988;
+  --rim: #fff;
+  --edge: #ada9de;
+  --shadow: #38336e2e;
+  --winter-nav: #faf9ff;
+  --nav-active: #e0dafa;
+  --radius: 22px;
+}
+
+:root[data-winter="clock"] {
+  --scene: url('../../assets/winter/clock.webp');
+  --sticker: 83% top / 300% 200% url('../../assets/winter/friends.webp');
+  --winter-top: #650711;
+  --page: linear-gradient(#650711 0 21%, #942536 55%, #5b0d1b);
+  --ink: #fff5dc;
+  --card: linear-gradient(145deg, #9f3541, #77202c);
+  --paper: #5b1422;
+  --day: linear-gradient(150deg, #b44148, #8b1d2b);
+  --accent: #ffce76;
+  --button: linear-gradient(#ffe699, #ffbe4a);
+  --button-edge: #b96c1d;
+  --rim: #ffde9e56;
+  --edge: #480712;
+  --shadow: #2e03146b;
+  --winter-nav: #60111e;
+  --nav-active: #902f39;
+  --radius: 24px;
+}
+
+:root[data-winter="pine"] {
+  --scene: url('../../assets/winter/pine.webp');
+  --sticker: center / 300% 100% url('../../assets/winter/stickers.webp');
+  --winter-top: #07290e;
+  --page: radial-gradient(ellipse 75% 47% at 48% 76%, #194a35, transparent),
+    linear-gradient(#07290e 0 23%, #0a3721 53%, #092a1d);
+  --ink: #fff5e0;
+  --card: linear-gradient(145deg, #2c5b40, #17412c);
+  --paper: #0e3222;
+  --day: linear-gradient(150deg, #3b724b, #215137);
+  --accent: #ffcc55;
+  --button: linear-gradient(#ffda79, #ffb837);
+  --button-edge: #bf7721;
+  --rim: #d8f6c43b;
+  --edge: #041f13;
+  --shadow: #02110969;
+  --winter-nav: #113725;
+  --nav-active: #34563a;
+  --radius: 26px;
+}
+
+:root[data-winter="post"] {
+  --scene: url('../../assets/winter/post.webp');
+  --sticker: 17% bottom / 300% 200% url('../../assets/winter/friends.webp');
+  --winter-top: #a6d0e9;
+  --page: linear-gradient(#a6d0e9 0 20%, #d4edff 47%, #aed8f0);
+  --ink: #163d60;
+  --letter-filter: hue-rotate(219deg) saturate(.9) brightness(.89);
+  --winter-icon: brightness(.34) sepia(1) saturate(2.8) hue-rotate(165deg);
+  --card: linear-gradient(145deg, #fffefa, #fff5e3);
+  --paper: #e7f1f7;
+  --day: linear-gradient(155deg, #fffefa, #eff9ff);
+  --accent: #c02f35;
+  --button: linear-gradient(#d44144, #b32435);
+  --button-edge: #831e33;
+  --rim: #fff;
+  --edge: #87adc8;
+  --shadow: #174e762d;
+  --winter-nav: #fffaf1;
+  --nav-active: #d0e9fa;
+}
+
+:root[data-winter="citrus"] {
+  --scene: url('../../assets/winter/citrus.webp');
+  --sticker: 83% bottom / 300% 200% url('../../assets/winter/friends.webp');
+  --winter-top: #ffdf86;
+  --page: linear-gradient(#ffdf86 0 21%, #ffedb9 48%, #ffcf78);
+  --ink: #5c3022;
+  --letter-filter: hue-rotate(22deg) saturate(1.1) brightness(.92);
+  --winter-icon: brightness(.28) sepia(1) saturate(2.9) hue-rotate(335deg);
+  --card: linear-gradient(145deg, #fffbed, #fff4dc);
+  --paper: #fbe8c5;
+  --day: linear-gradient(#fff9db, #fff0bc);
+  --accent: #e35615;
+  --button: linear-gradient(#247554, #13563f);
+  --button-edge: #0a412b;
+  --rim: #fffcec;
+  --edge: #e3a850;
+  --shadow: #99490330;
+  --winter-nav: #fff6db;
+  --nav-active: #ffdb88;
+  --radius: 28px;
+}

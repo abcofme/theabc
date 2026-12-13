@@ -4,6 +4,7 @@ import ClayBanner from '../../components/ClayBanner';
 import ClayText from '../../components/ClayText';
 import ResultContent from '../../components/ResultContent';
 import GenerationProgress from '../../components/GenerationProgress';
+import { useTheme } from '../../context/theme';
 import { useProfile, portraitState } from '../../context/profile';
 import { plural } from '../diary/utils';
 import { useAppNav, useErrorHandler } from '../../navigation/appNav';
@@ -20,20 +21,29 @@ import './portrait-cards.css';
 
 const WebApp = window.Telegram.WebApp;
 const categoryArt = {
-  'Темперамент': temperament,
-  'Личность': personality,
-  'Самооценка': selfEsteem,
-  'Общительность': sociability,
-  'Профориентация': career,
+  'Темперамент': [temperament, 'temperament'],
+  'Личность': [personality, 'personality'],
+  'Самооценка': [selfEsteem, 'self-esteem'],
+  'Общительность': [sociability, 'sociability'],
+  'Профориентация': [career, 'career'],
 };
+
+function CategoryArt({ category, className, size }) {
+  const { winter } = useTheme();
+  const art = categoryArt[category];
+  if (!art) return null;
+  const [src, cover] = art;
+  return winter
+    ? <span className="winter-figure" data-cover={cover} aria-hidden="true" />
+    : <img className={className} src={src} alt="" width={size} height={size} decoding="async" />;
+}
 
 function PortraitCategory({ section, onOpenTests }) {
   const { category, test_count: count, lead, interpretation } = section;
-  const art = categoryArt[category];
   return (
     <section className="portrait-chapter" aria-label={category}>
       <header className="portrait-chapter__header">
-        {art && <img className="portrait-chapter__art" src={art} alt="" width="88" height="88" decoding="async" />}
+        <CategoryArt category={category} className="portrait-chapter__art" size={88} />
         <ClayText as="h3" text={category} />
       </header>
       <div className="portrait-chapter__body">
@@ -57,10 +67,9 @@ function PortraitTests({ profile, onOpenTests }) {
       <ClayText as="h3" className="portrait-section-title" text="Обязательные тесты" />
       {required.length ? <div className="ui-card portrait-list">
         {required.map(({ id, name, tests }) => {
-          const art = categoryArt[name];
           const passed = tests.filter(test => test.passed).length;
           return <button key={id} type="button" className="portrait-row" onClick={() => onOpenTests(name)}>
-            {art && <img className="portrait-row__art" src={art} alt="" width="60" height="60" />}
+            <CategoryArt category={name} className="portrait-row__art" size={60} />
             <span className="portrait-row__label"><ClayText text={name} /><small>Пройдено {passed} из {tests.length}</small></span>
             <ChevronRight size={20} />
           </button>;

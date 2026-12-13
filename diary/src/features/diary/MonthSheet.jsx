@@ -3,7 +3,7 @@ import { useState, useEffect, useMemo } from 'react';
 import { format, parseISO, startOfMonth, endOfMonth, startOfWeek, endOfWeek, eachDayOfInterval, isSameMonth, addMonths, subMonths } from 'date-fns';
 import { ru } from 'date-fns/locale';
 import { ChevronLeft, ChevronRight } from '../../components/ClayIcon';
-import { WinterHeader, WinterQuestion } from './WinterDecor';
+import { WinterHeader, WinterQuestion } from '../winter/WinterDecor';
 import Page from '../../components/Page';
 import ScreenState from '../../components/ScreenState';
 import { dayKey } from './utils';

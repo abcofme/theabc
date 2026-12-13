@@ -1,3 +1,4 @@
+import { TabTitle } from '../winter/WinterDecor';
 import ClayText from '../../components/ClayText';
 import { useRef, useState } from 'react';
 import { User, Sparkles, BalanceLeaf, Bell, FileText, Shield, ChevronRight, Users, Leaf, Download, ArrowRight } from '../../components/ClayIcon';
@@ -54,7 +55,7 @@ function MenuRow({ icon: Icon, label, hint, onClick, children }) {
 }
 
 export default function ProfileTab({ request, active }) {
-  const { theme, toggleTheme } = useTheme();
+  const { preference, toggleTheme, winter } = useTheme();
   const { profile, isPremium, refreshProfile, isGeneratingPortrait } = useProfile();
   const { navigate, openBilling } = useAppNav();
   const handleError = useErrorHandler();
@@ -76,6 +77,11 @@ export default function ProfileTab({ request, active }) {
   const tgUser = currentUser() || { first_name: 'Пользователь', username: '' };
   const state = portraitState(profile);
   const lightThemeBonus = profile?.bonuses?.find(b => b.kind === 'light_theme' && !b.done);
+
+  const themeHint = [
+    winter && 'Выбранная тема вернётся 15 января',
+    lightThemeBonus && `За первое включение · +${formatLeaves(lightThemeBonus.amount)}`,
+  ].filter(Boolean).join('. ');
 
   const openPortrait = () => { setPageOrigin(null); setPage('portrait'); };
 
@@ -110,7 +116,7 @@ export default function ProfileTab({ request, active }) {
 
   const goFromBonuses = (target) => {
     if (target.theme === 'light') {
-      if (theme !== 'light') toggleTheme();
+      if (preference !== 'light') toggleTheme();
       return;
     }
     setPageOrigin(null);
@@ -124,7 +130,7 @@ export default function ProfileTab({ request, active }) {
 
   return (
     <div className="app-screen ui-stack">
-      <h1 className="sr-only">Профиль</h1>
+      <TabTitle title="Профиль" hidden />
 
       {/* ШАПКА: АВАТАР, ИМЯ И СТАТУС */}
       <div className="profile-header min-w-0">
@@ -186,8 +192,8 @@ export default function ProfileTab({ request, active }) {
             hint={isPremium ? 'Premium активен' : 'Баланс расходуется по мере использования'}
             onClick={openBilling}
           />
-          <MenuRow icon={Leaf} label="Светлая тема" hint={lightThemeBonus && `За первое включение · +${formatLeaves(lightThemeBonus.amount)}`}>
-            <Switch checked={theme === 'light'} label="Светлая тема" onClick={toggleTheme} />
+          <MenuRow icon={Leaf} label="Светлая тема" hint={themeHint}>
+            <Switch checked={preference === 'light'} label="Светлая тема" onClick={toggleTheme} />
           </MenuRow>
           {tgUser.auth_provider !== 'password' && <MenuRow icon={Bell} label="Напоминания о дневнике" hint="Вечером, если за день не было записей">
             <Switch checked={!!profile?.diary_reminders} label="Напоминания о дневнике" onClick={toggleReminders} disabled={!profile || isSavingReminder} />

@@ -1,7 +1,7 @@
 import { useState, useEffect, useRef, useId } from 'react';
 import { AlertTriangle, ChevronRight, FileText, Lock } from '../../components/ClayIcon';
 import Page from '../../components/Page';
-import ClayBanner from '../../components/ClayBanner';
+import ReportCover from './ReportCover';
 import ClayText from '../../components/ClayText';
 import GenerationProgress from '../../components/GenerationProgress';
 import { PERIODS, formatDay, periodLabel } from './reportTypes';
@@ -126,8 +126,7 @@ export default function ReportTypePage({ type, reports, onOpenReport, onCreated,
     <Page title={type.shortTitle} onBack={onBack}>
       <div className="ui-stack">
         <div>
-          <ClayBanner id={`report-hero-${type.id}`} kind="report" title={type.shortTitle} description={type.subtitle} image={type.image} />
-          <p className="report-question">{type.question}</p>
+          <ReportCover id={`report-hero-${type.id}`} type={type} />
         </div>
 
         {latest && (

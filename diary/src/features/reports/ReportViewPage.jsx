@@ -1,6 +1,6 @@
 import { RefreshCw, Trash2 } from '../../components/ClayIcon';
 import Page from '../../components/Page';
-import ClayBanner from '../../components/ClayBanner';
+import ReportCover from './ReportCover';
 import ResultContent from '../../components/ResultContent';
 import { reportTypeOf, formatDay, periodLabel } from './reportTypes';
 
@@ -11,8 +11,7 @@ export default function ReportViewPage({ report, onBack, onUpdate, onDelete }) {
     <Page title={type?.shortTitle || 'Отчет'} onBack={onBack}>
       <div className="ui-stack">
         <header>
-          {type && <ClayBanner id={`report-view-${report.id}`} kind="report" title={type.shortTitle} description={type.subtitle} image={type.image} />}
-          {type?.question && <p className="report-question">{type.question}</p>}
+          {type && <ReportCover id={`report-view-${report.id}`} type={type} />}
           <p className="ui-secondary mt-2 px-1">Отчет от {formatDay(report.created_at)} · {periodLabel(report)}</p>
         </header>
         <ResultContent content={report.content} titles={[report.title, type?.shortTitle]} contents={false} variant="document" clayHeadings />

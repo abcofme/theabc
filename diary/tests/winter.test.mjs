@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { addDays, format } from 'date-fns';
-import { winterForDay } from '../src/features/diary/winter.js';
+import { winterForDay } from '../src/features/winter/winter.js';
 
 test('Оформление действует с 14 декабря по 14 января включительно только в этом сезоне', () => {
   for (const date of ['2025-12-31', '2026-12-13', '2027-01-15', '2027-12-14']) {

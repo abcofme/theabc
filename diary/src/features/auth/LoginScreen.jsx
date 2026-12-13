@@ -2,6 +2,8 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import ClayText from '../../components/ClayText';
 import { LoaderCircle, Send } from '../../components/ClayIcon';
 import ResultContent from '../../components/ResultContent';
+import { useTheme } from '../../context/theme';
+import { WinterHeader } from '../winter/WinterDecor';
 import logo from '../../assets/logo.webp';
 import { api } from '../../utils/api';
 import { saveSession } from '../../utils/platform';
@@ -14,6 +16,7 @@ const CODE_REFRESH_MARGIN = 60 * 1000;
 // Вход вне Telegram: ссылка ведет в бота, там пользователь подтверждает вход, а экран ждет подтверждения
 // (backend/web_auth.py). Код берем заранее, чтобы кнопка была обычной ссылкой — ее не блокирует браузер
 export default function LoginScreen({ notice }) {
+  const { winter } = useTheme();
   const [mode, setMode] = useState('telegram');
   const [login, setLogin] = useState(null); // { code, secret, url, expiresAt }
   const [isWaiting, setIsWaiting] = useState(false);
@@ -64,9 +67,13 @@ export default function LoginScreen({ notice }) {
   return (
     <div className="login-screen justify-start!">
       <div className="w-full max-w-sm mx-auto my-auto flex flex-col items-center text-center gap-6">
-        <img src={logo} alt="" width="96" height="96" className="login-screen__logo" draggable="false" />
+        {winter ? (
+          <WinterHeader title="Вход" />
+        ) : (
+          <img src={logo} alt="" width="96" height="96" className="login-screen__logo" draggable="false" />
+        )}
         <div>
-          <h1 className="screen-title"><ClayText text="Азбука Я" /></h1>
+          {!winter && <h1 className="screen-title"><ClayText text="Азбука Я" /></h1>}
           <p className="diary-tagline mt-2"><ClayText text="Дневник с уникальной психологической системой" /></p>
         </div>
 

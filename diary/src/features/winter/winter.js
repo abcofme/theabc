@@ -1,10 +1,10 @@
 import { differenceInCalendarDays, parseISO } from 'date-fns';
 
-const start = '2026-12-14';
-const end = '2027-01-14';
+export const start = '2026-12-14';
+export const end = '2027-01-14';
 
 // С понедельника. 31 декабря — часы, 1 января — ёлка.
-const week = [
+export const week = [
   { id: 'cocoa', theme: 'light' },
   { id: 'moon', theme: 'dark' },
   { id: 'rink', theme: 'light' },

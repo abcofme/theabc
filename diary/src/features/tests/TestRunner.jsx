@@ -33,8 +33,8 @@ function storage(action) {
 }
 
 // Прохождение теста отдельной страницей: старт, карточки-свайпы «да/нет», результат
-export default function TestRunner({ ownerId, test, categoryStyle, onClose }) {
-  const { theme } = useTheme();
+export default function TestRunner({ ownerId, test, categoryName, categoryStyle, onClose }) {
+  const { theme, winter } = useTheme();
   preload(symbolSprite(theme), { as: 'image' });
   const image = categoryStyle?.image;
   const { profile, refreshProfile, generatePortrait, isGeneratingPortrait } = useProfile();
@@ -287,7 +287,7 @@ export default function TestRunner({ ownerId, test, categoryStyle, onClose }) {
         ) : !isStarted ? (
           <div className="flex-1 flex flex-col max-w-md mx-auto w-full">
             {/* Обложка категории: тест начинается в том же пластилиновом мире, что и каталог */}
-            {image && <ClayBanner id={`test-start-${test.id}`} kind="test" title={test.name} description={details.description} image={image} />}
+            {image && <ClayBanner id={`test-start-${test.id}`} kind="test" title={winter ? categoryName : test.name} description={details.description} image={image} />}
             <div className="mt-6 px-1">
               {details.description && <p className="text-base leading-[26px] mb-3">{details.description}</p>}
               <p className="ui-secondary">Вопросов: {questions.length} · около {minutes} мин{index > 0 ? ` · отвечено ${index}` : ''}</p>
@@ -330,10 +330,11 @@ export default function TestRunner({ ownerId, test, categoryStyle, onClose }) {
                   ...((!swipingOut && isDragging) ? { transform: `translateX(${dragOffset}px) rotate(${dragOffset * 0.05}deg)` } : {}),
                 }}
               >
-                {!illustration && categoryStyle?.frame && <div className="test-question-card__frame" aria-hidden="true">
+                {!winter && !illustration && categoryStyle?.frame && <div className="test-question-card__frame" aria-hidden="true">
                   <img className="test-question-card__edge test-question-card__edge--top" src={categoryStyle.frame.top} alt="" draggable="false" />
                   <img className="test-question-card__edge test-question-card__edge--bottom" src={categoryStyle.frame.bottom} alt="" draggable="false" />
                 </div>}
+                {winter && !illustration && <div className="winter-question-art" aria-hidden="true" />}
                 {/* Подсветка направления свайпа */}
                 <div
                   className="absolute inset-0 bg-[var(--ui-text)] transition-opacity duration-200"
