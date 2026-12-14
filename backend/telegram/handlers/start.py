@@ -5,7 +5,7 @@ from pathlib import Path, PurePath
 from aiogram.exceptions import TelegramAPIError, TelegramBadRequest
 from aiogram.filters import Command, CommandObject, CommandStart, StateFilter
 from aiogram.fsm.context import FSMContext
-from aiogram.methods import EditMessageCaption, SendPhoto, SendVideo
+from aiogram.methods import EditMessageCaption, SendPhoto
 from aiogram.types import Message, CallbackQuery, FSInputFile, InlineKeyboardButton, InlineKeyboardMarkup, InputMediaPhoto, InputMediaVideo
 from aiogram.utils.i18n import gettext
 from loguru import logger
@@ -35,12 +35,8 @@ from paths import IMAGES
 from settings import settings
 
 
-WELCOME_VIDEO = Path(IMAGES.parent / "videos" / "welcome.mp4")
-DETAILS_VIDEO = WELCOME_VIDEO.with_name("details.mp4")
-
-
-START_TEXT = "<b>Что такое «Азбука Я»?</b>"
-WELCOME_VIDEO_OPTIONS = dict(width=1080, height=1920, duration=26, supports_streaming=True)
+WELCOME_IMAGE = IMAGES / "приветствие.jpg"
+DETAILS_VIDEO = Path(IMAGES.parent / "videos" / "details.mp4")
 
 
 SYSTEM_TEXT = """<b>Чем «Азбука Я» отличается от чата с ИИ?</b>
@@ -86,44 +82,19 @@ CONTACT_PROMPTS = {
 contact_isolation = dp.storage.create_isolation()
 
 
-async def send_section_card(user: User, image: PurePath, caption: str, keyboard: InlineKeyboardMarkup) -> Message:
+async def send_section_card(user: User, image: PurePath, caption: str | None, keyboard: InlineKeyboardMarkup) -> Message:
     async def send(photo: str | FSInputFile) -> Message:
         return await bot(SendPhoto(
             chat_id=user.id,
             photo=photo,
             caption=caption,
-            show_caption_above_media=True,
+            show_caption_above_media=bool(caption),
             reply_markup=keyboard,
         ))
 
     msg = await send_cached_media(bot.id, image, send)
     await schedule_message_edition(user, msg)
     return msg
-
-
-async def send_welcome(user: User) -> None:
-    keyboard = start_kb()
-
-    async def send(video: str | FSInputFile) -> Message:
-        return await bot(SendVideo(
-            chat_id=user.id,
-            video=video,
-            caption=START_TEXT,
-            show_caption_above_media=True,
-            reply_markup=keyboard,
-            **WELCOME_VIDEO_OPTIONS,
-        ))
-
-    if WELCOME_VIDEO.is_file():
-        try:
-            msg = await send_cached_media(bot.id, WELCOME_VIDEO, send)
-        except TelegramBadRequest as exc:
-            logger.warning("Telegram отклонил приветственное видео: {}", exc.message)
-        else:
-            await schedule_message_edition(user, msg)
-            return
-
-    await send_section_card(user, IMAGES / "приветствие.jpg", START_TEXT, keyboard)
 
 
 @dp.message(CommandStart())
@@ -145,7 +116,7 @@ async def start_handler(
     await delete_editing_message(user)
     await state.clear()
 
-    await send_welcome(user)
+    await send_section_card(user, WELCOME_IMAGE, None, start_kb())
 
 
 @dp.callback_query(MainMenu.filter())
@@ -154,8 +125,7 @@ async def start_callback(
 ):
     await delete_pending_messages(user)
     await state.clear()
-    media = WELCOME_VIDEO if WELCOME_VIDEO.is_file() else IMAGES / "приветствие.jpg"
-    await show_intro_step(callback, user, media, START_TEXT, start_kb())
+    await show_intro_step(callback, user, WELCOME_IMAGE, None, start_kb())
 
 
 async def edit_details_video(message: Message, video: str | FSInputFile, *, from_tests: bool) -> Message | bool:
@@ -194,7 +164,7 @@ async def about_project_callback(callback: CallbackQuery):
 
 
 async def show_intro_step(
-        callback: CallbackQuery, user: User, path: PurePath, caption: str, keyboard: InlineKeyboardMarkup,
+        callback: CallbackQuery, user: User, path: PurePath, caption: str | None, keyboard: InlineKeyboardMarkup,
 ) -> Message | None:
     message = callback.message
     if not isinstance(message, Message) or message.chat.id != user.id:
@@ -203,10 +173,7 @@ async def show_intro_step(
     await callback.answer()
 
     async def edit(file: str | FSInputFile) -> Message | bool:
-        if path == WELCOME_VIDEO:
-            media = InputMediaVideo(media=file, caption=caption, show_caption_above_media=True, **WELCOME_VIDEO_OPTIONS)
-        else:
-            media = InputMediaPhoto(media=file, caption=caption, show_caption_above_media=True)
+        media = InputMediaPhoto(media=file, caption=caption, show_caption_above_media=bool(caption))
         return await bot.edit_message_media(
             chat_id=user.id, message_id=message.message_id, media=media, reply_markup=keyboard,
         )
@@ -217,9 +184,6 @@ async def show_intro_step(
         if "message is not modified" in exc.message.lower():
             return message
         # Старые сообщения Telegram может уже не разрешить редактировать.
-        if path == WELCOME_VIDEO:
-            await send_welcome(user)
-            return
         return await send_section_card(user, path, caption, keyboard)
     await schedule_message_edition(user, message)
     return message

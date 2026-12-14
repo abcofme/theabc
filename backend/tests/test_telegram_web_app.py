@@ -8,7 +8,7 @@ from aiogram.exceptions import TelegramBadRequest
 from aiogram.fsm.context import FSMContext
 from aiogram.fsm.storage.base import StorageKey
 from aiogram.fsm.storage.memory import MemoryStorage
-from aiogram.methods import AnswerCallbackQuery, EditMessageCaption, EditMessageMedia, SendPhoto, SendVideo
+from aiogram.methods import AnswerCallbackQuery, EditMessageCaption, EditMessageMedia, SendPhoto
 from aiogram.types import CallbackQuery, Chat, Message, User
 from aiogram.utils.i18n import I18n
 
@@ -95,18 +95,19 @@ class TelegramWebAppTest(unittest.IsolatedAsyncioTestCase):
 
     async def test_welcome_opens_diary_directly_or_steps_through_tests_and_back(self):
         start = self._intro()
-        with patch.object(start, "WELCOME_VIDEO") as video:
-            for has_video in (True, False):
-                video.is_file.return_value = has_video
-                video.name = "welcome.mp4"
-                await start.send_welcome(self.user)
-                welcome = self.session.await_args.args[1]
-                self.assertIsInstance(welcome, SendVideo if has_video else SendPhoto)
-                diary, button = self._buttons(welcome)
-                self.assertEqual(diary.text, "Личный дневник")
-                self.assertEqual(diary.web_app.url, "https://app.example/")
-                self.assertEqual(button.text, "Уникальная психологическая система")
-                self.assertEqual(button.callback_data, "about_diary")
+        message = self.message.model_copy(update={"text": "/start"}).as_(start.bot)
+        with patch.object(start, "delete_editing_message", new_callable=AsyncMock):
+            await start.dp.message.trigger(message, user=self.user, state=self.state, dao=AsyncMock(), bot=start.bot)
+        self.session.assert_awaited_once()
+        welcome = self.session.await_args.args[1]
+        self.assertIsInstance(welcome, SendPhoto)
+        self.assertEqual(welcome.photo, "cached-приветствие.jpg")
+        self.assertIsNone(welcome.caption)
+        diary, button = self._buttons(welcome)
+        self.assertEqual(diary.text, "Личный дневник")
+        self.assertEqual(diary.web_app.url, "https://app.example/")
+        self.assertEqual(button.text, "Уникальная психологическая система")
+        self.assertEqual(button.callback_data, "about_diary")
 
         for caption, label, previous in [
             (start.SYSTEM_TEXT, "Что покажут тесты?", "main_menu"),
@@ -132,17 +133,14 @@ class TelegramWebAppTest(unittest.IsolatedAsyncioTestCase):
         system = self.session.await_args.args[1]
         self.assertEqual(system.media.caption, start.SYSTEM_TEXT)
         _, back = self._buttons(system)
-        with patch.object(start, "WELCOME_VIDEO") as video:
-            video.name = "welcome.mp4"
-            for has_video in (True, False):
-                video.is_file.return_value = has_video
-                await self._click(start, back.callback_data)
-                home = self.session.await_args.args[1]
-                self.assertIsInstance(home, EditMessageMedia)
-                self.assertEqual(home.message_id, self.message.message_id)
-                self.assertEqual(home.media.type, "video" if has_video else "photo")
-                self.assertEqual(home.media.caption, start.START_TEXT)
-                self.assertEqual(home.reply_markup, welcome.reply_markup)
+        await self._click(start, back.callback_data)
+        home = self.session.await_args.args[1]
+        self.assertIsInstance(home, EditMessageMedia)
+        self.assertEqual(home.message_id, self.message.message_id)
+        self.assertEqual(home.media.type, "photo")
+        self.assertEqual(home.media.media, welcome.photo)
+        self.assertIsNone(home.media.caption)
+        self.assertEqual(home.reply_markup, welcome.reply_markup)
         self.state.clear.assert_awaited()
 
     async def test_tests_video_and_legacy_video_return_to_their_own_menus(self):
