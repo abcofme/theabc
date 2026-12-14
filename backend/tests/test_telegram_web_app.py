@@ -109,9 +109,9 @@ class TelegramWebAppTest(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(button.text, "Уникальная психологическая система")
         self.assertEqual(button.callback_data, "about_diary")
 
-        for caption, label, previous in [
-            (start.SYSTEM_TEXT, "Что покажут тесты?", "main_menu"),
-            (start.TESTS_TEXT, "Открыть тесты", "about_diary"),
+        for image, caption, label, previous in [
+            ("система.jpg", start.SYSTEM_TEXT, "Что покажут тесты?", "main_menu"),
+            ("о_тестах.jpg", start.TESTS_TEXT, "Открыть тесты", "about_diary"),
         ]:
             self.session.reset_mock()
             await self._click(start, button.callback_data)
@@ -119,6 +119,7 @@ class TelegramWebAppTest(unittest.IsolatedAsyncioTestCase):
             self.assertIsInstance(answer, AnswerCallbackQuery)
             self.assertIsInstance(edit, EditMessageMedia)
             self.assertEqual((edit.chat_id, edit.message_id), (42, 7))
+            self.assertEqual(edit.media.media, "cached-" + image)
             self.assertEqual(edit.media.caption, caption)
             self.assertLessEqual(len(caption.encode("utf-16-le")), 2 * 1024)
             self.assertTrue(edit.media.show_caption_above_media)
@@ -131,6 +132,7 @@ class TelegramWebAppTest(unittest.IsolatedAsyncioTestCase):
 
         await self._click(start, back.callback_data)
         system = self.session.await_args.args[1]
+        self.assertEqual(system.media.media, "cached-система.jpg")
         self.assertEqual(system.media.caption, start.SYSTEM_TEXT)
         _, back = self._buttons(system)
         await self._click(start, back.callback_data)

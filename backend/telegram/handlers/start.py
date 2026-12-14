@@ -191,7 +191,7 @@ async def show_intro_step(
 
 @dp.callback_query(AboutDiary.filter())
 async def about_diary_callback(callback: CallbackQuery, user: User):
-    await show_intro_step(callback, user, IMAGES / "о_дневнике.jpg", SYSTEM_TEXT, about_diary_kb())
+    await show_intro_step(callback, user, IMAGES / "система.jpg", SYSTEM_TEXT, about_diary_kb())
 
 
 @dp.callback_query(AboutTests.filter())
