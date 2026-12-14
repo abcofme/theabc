@@ -96,16 +96,38 @@ class PostgresFlows(unittest.IsolatedAsyncioTestCase):
             db.add(Test(id=1, category_id=1, name="Тест", questions=[
                 Question(id=i, name=str(i), answers=[Answer(id=i, name="Да", value=1)]) for i in (1, 2)
             ]))
+        details = (await self.client.get("/api/tests/1")).json()
+        self.assertEqual(details["bonus"], {"amount": 20, "completion": 0, "per_question": 10})
         url = "/api/tests/1/submit"
         responses = await asyncio.gather(*(self.client.post(url, json={"answer_ids": [1, 2]}) for _ in range(3)))
-        self.assertCountEqual([r.json()["bonus_amount"] for r in responses], [2, 0, 0])
+        self.assertCountEqual([r.json()["bonus_amount"] for r in responses], [20, 0, 0])
         self.assertEqual((await self.client.delete("/api/tests/1/progress")).status_code, 200)
         retake = await self.client.post(url, json={"answer_ids": [1, 2]})
         self.assertEqual(retake.json()["bonus_amount"], 0)
         async with self.sessions() as db:
-            self.assertEqual((await db.get(User, 1)).balance, sum(BONUSES.values()) + 2)
+            self.assertEqual((await db.get(User, 1)).balance, sum(BONUSES.values()) + 20)
             for table in (Bonus, TokenMovement):
                 self.assertEqual(await db.scalar(select(func.count()).select_from(table)), len(BONUSES) + 1)
+
+    async def test_bonus_increase_only_applies_to_unearned_rewards(self):
+        async with self.sessions.begin() as db:
+            db.add(Category(id=1, name="Тесты", price=0, description=""))
+            db.add(Test(id=1, category_id=1, name="Тест", questions=[Question(id=1, name="Вопрос")]))
+            with patch.dict(BONUSES, diary_answer=50), patch.object(bonuses, "TEST_QUESTION_BONUS", 1):
+                self.assertEqual(await bonuses.award(1, "diary_answer", session=db), 50)
+                self.assertEqual(await bonuses.award_test_bonus(db, 1, 1, 1), 1)
+
+        async with self.sessions.begin() as db:
+            earned = {b["kind"]: b["amount"] for b in await bonuses.bonus_list(db, 1) if b["done"]}
+            self.assertEqual(earned, {"diary_answer": 50, "test:1": 1})
+            self.assertEqual(await bonuses.award(1, "diary_answer", session=db), 0)
+            self.assertEqual(await bonuses.award_test_bonus(db, 1, 1, 1), 0)
+            self.assertEqual((await db.get(User, 1)).balance, 51)
+
+            available = {b["kind"]: b["amount"] for b in await bonuses.bonus_list(db, 2)}
+            expected = dict.fromkeys(bonuses.BONUS_TEXTS, 500)
+            expected.update({"friend_invited": 1500, "compatibility": 1000, "test:1": 10})
+            self.assertEqual(available, expected)
 
     async def test_partner_links_and_metrics_without_finance_or_commission(self):
         async with self.sessions.begin() as db:

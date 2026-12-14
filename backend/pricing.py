@@ -22,20 +22,20 @@ MAX_TOPUP = 50000
 
 # Токены за первое прохождение теста и за каждый его вопрос. 0 отключает соответствующую часть.
 TEST_COMPLETION_BONUS = 0
-TEST_QUESTION_BONUS = 1
+TEST_QUESTION_BONUS = 10
 
 # Бонусы за первые шаги в приложении: каждый начисляется один раз, в токенах (backend/bonuses.py)
 BONUSES = {
-    "portrait": 50,
-    "diary_answer": 50,
-    "report_repeating_events": 50,
-    "report_effective_reactions": 50,
-    "report_energy": 50,
-    "report_competence": 50,
-    "friend_invited": 150,
-    "compatibility": 100,
-    "install_app": 50,
-    "light_theme": 50,
+    "portrait": 500,
+    "diary_answer": 500,
+    "report_repeating_events": 500,
+    "report_effective_reactions": 500,
+    "report_energy": 500,
+    "report_competence": 500,
+    "friend_invited": 1500,
+    "compatibility": 1000,
+    "install_app": 500,
+    "light_theme": 500,
 }
 
 
