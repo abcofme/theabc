@@ -31,7 +31,7 @@ function SectionSwitch({ value, onChange }) {
 }
 
 // Ссылки из бота: ?tab=reports&report=12 — открыть отчет, ?tab=reports&section=compatibility — раздел друзей.
-// Со страницы бонусов приходит type — открыть форму отчета этого вида.
+// Со страницы бонусов открывается каталог, чтобы можно было выбрать любой вид отчёта.
 // Прежние разделы general и career ведут в «Обо мне», career — сразу к своей группе
 export default function ReportsTab({ request, active }) {
   const handleError = useErrorHandler();

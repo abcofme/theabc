@@ -9,13 +9,13 @@ from unittest.mock import AsyncMock, patch
 from uuid import uuid4
 
 from fastapi import FastAPI, HTTPException
-from httpx import ASGITransport, AsyncClient
+from httpx import ASGITransport, AsyncClient, Request, Response
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 from sqlalchemy.schema import CreateSchema, DropSchema
 
 from backend import billing, bonuses
-from backend.api.routers import diary, payments, referral, tests
+from backend.api.routers import diary, payments, referral, reports, tests
 from backend.database.base import Base
 from backend.database.models import (
     Answer, Bonus, Category, PartnerAccount, PartnerEarning, PartnerWithdrawal, Payment,
@@ -128,6 +128,52 @@ class PostgresFlows(unittest.IsolatedAsyncioTestCase):
             expected = dict.fromkeys(bonuses.BONUS_TEXTS, 500)
             expected.update({"friend_invited": 1500, "compatibility": 1000, "test:1": 10})
             self.assertEqual(available, expected)
+
+    async def test_all_report_types_share_one_bonus_even_when_created_together(self):
+        types = ("repeating_events", "effective_reactions", "energy", "competence")
+        url = "https://ai.example"
+        response = Response(200, request=Request("POST", url), json={
+            "choices": [{"finish_reason": "stop", "message": {"content": "Готовый отчёт"}}],
+        })
+        with (
+            patch.object(AsyncClient, "post", return_value=response),
+            patch("backend.database.async_session", self.sessions),
+            patch.object(bonuses, "async_session", self.sessions),
+            patch.object(reports, "_notify_if_unread", new_callable=AsyncMock),
+        ):
+            results = await asyncio.gather(*(
+                reports._generate_report_bg(1, kind, kind, "Записи", None, None, url, "test", 10, None)
+                for kind in types
+            ))
+        self.assertTrue(all(result["status"] == "success" for result in results))
+        async with self.sessions() as db:
+            self.assertEqual((await db.get(User, 1)).balance, 500)
+            self.assertEqual(list(await db.scalars(select(TokenMovement.amount))), [500])
+            tasks = [b for b in await bonuses.bonus_list(db, 1) if b["kind"].startswith("report")]
+            self.assertEqual([b["kind"] for b in tasks], ["report"])
+            self.assertTrue(tasks[0]["done"] and tasks[0]["new"])
+            self.assertEqual(await bonuses.award(1, "report", session=db), 0)
+
+    async def test_old_report_bonuses_count_as_one_completed_step_without_recrediting(self):
+        async with self.sessions.begin() as db:
+            db.add_all([
+                Bonus(user_id=1, kind="report_energy", amount=0, seen=True),
+                Bonus(user_id=1, kind="report_competence", amount=50, seen=False),
+                Bonus(user_id=1, kind="report_repeating_events", amount=50, seen=True),
+                Bonus(user_id=2, kind="report_effective_reactions", amount=0, seen=True),
+            ])
+            (await db.get(User, 1)).balance = 100
+
+        async with self.sessions() as db:
+            for user_id, balance, amount in [(1, 100, 50), (2, 0, 0)]:
+                self.assertEqual(await bonuses.award(user_id, "report", session=db), 0)
+                self.assertEqual((await db.get(User, user_id)).balance, balance)
+                tasks = [b for b in await bonuses.bonus_list(db, user_id) if b["kind"].startswith("report")]
+                self.assertEqual([(b["kind"], b["done"], b["amount"]) for b in tasks], [("report", True, amount)])
+            await bonuses.mark_seen(db, 1, ["report"])
+            self.assertFalse(any(b["new"] for b in await bonuses.bonus_list(db, 1)))
+            self.assertEqual(await db.scalar(select(func.count()).select_from(Bonus)), 4)
+            self.assertEqual(await db.scalar(select(func.count()).select_from(TokenMovement)), 0)
 
     async def test_partner_links_and_metrics_without_finance_or_commission(self):
         async with self.sessions.begin() as db:

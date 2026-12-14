@@ -9,15 +9,18 @@ from backend.database.models import Bonus, Progress, ProgressLog, Question, Test
 from backend.pricing import BONUSES, TEST_COMPLETION_BONUS, TEST_QUESTION_BONUS
 from backend.token_usage import credit_tokens
 
+# Раньше каждый вид отчёта был отдельным шагом. Сохраняем историю и учитываем
+# даже отметки с нулевой суммой за шаги, выполненные до запуска бонусов.
+LEGACY_REPORT_KINDS = (
+    "report_repeating_events", "report_effective_reactions", "report_energy", "report_competence",
+)
+
 # Задание на странице бонусов и за что начислено — в сообщении о бонусе.
 # Порядок — путь по приложению: в нем бонусы и показываются
 BONUS_TEXTS = {
     "portrait": ("Сформировать портрет личности", "за портрет личности"),
     "diary_answer": ("Получить ответ дневника на запись", "за первый ответ дневника"),
-    "report_repeating_events": ("Отчет «Повторяющиеся события»", "за первый отчет «Повторяющиеся события»"),
-    "report_effective_reactions": ("Отчет «Мои реакции»", "за первый отчет «Мои реакции»"),
-    "report_energy": ("Отчет «Энергия»", "за первый отчет «Энергия»"),
-    "report_competence": ("Отчет «Чувство компетентности»", "за первый отчет «Чувство компетентности»"),
+    "report": ("Сформировать любой отчёт", "за первый отчёт"),
     "friend_invited": ("Пригласить друга по своей ссылке", "за друга по твоей ссылке"),
     "compatibility": ("Узнать совместимость с другом", "за первый анализ совместимости"),
     "install_app": ("Установить приложение на главный экран", "за приложение на главном экране"),
@@ -26,6 +29,10 @@ BONUS_TEXTS = {
 
 
 async def _credit_bonus(session: AsyncSession, user_id: int, kind: str, amount: int, *, seen: bool = False) -> int:
+    if kind == "report":
+        previous = select(Bonus.id).where(Bonus.user_id == user_id, Bonus.kind.in_(LEGACY_REPORT_KINDS))
+        if await session.scalar(select(previous.exists())):
+            return 0
     inserted_id = await session.scalar(
         insert(Bonus).values(user_id=user_id, kind=kind, amount=amount, seen=seen)
         .on_conflict_do_nothing(constraint="uq_bonuses_user_kind")
@@ -90,9 +97,13 @@ async def bonus_list(session: AsyncSession, user_id: int) -> list[dict]:
     """Список бонусов за первые шаги для профиля и уведомлений приложения."""
     rows = await session.scalars(select(Bonus).where(
         Bonus.user_id == user_id,
-        or_(Bonus.kind.in_(list(BONUS_TEXTS)), Bonus.kind.like("test:%")),
+        or_(Bonus.kind.in_([*BONUS_TEXTS, *LEGACY_REPORT_KINDS]), Bonus.kind.like("test:%")),
     ))
     got = {b.kind: b for b in rows}
+    old_reports = [got[kind] for kind in LEGACY_REPORT_KINDS if kind in got]
+    if old_reports and "report" not in got:
+        # Показываем первое реальное начисление, если оно было.
+        got["report"] = min(old_reports, key=lambda b: (b.amount == 0, b.id))
     completed = set(await session.scalars(_completed_tests(user_id)))
     tests = await session.execute(
         select(Test.id, Test.name, func.count(Question.id))
@@ -132,6 +143,8 @@ async def bonus_list(session: AsyncSession, user_id: int) -> list[dict]:
 
 
 async def mark_seen(session: AsyncSession, user_id: int, kinds: list[str]):
+    if "report" in kinds:
+        kinds = [*kinds, *LEGACY_REPORT_KINDS]
     await session.execute(
         update(Bonus).where(Bonus.user_id == user_id, Bonus.kind.in_(kinds)).values(seen=True)
     )

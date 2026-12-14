@@ -141,7 +141,7 @@ async def _notify_if_unread(user_id: int, report_id: int, title: str):
 async def _generate_report_bg(user_id: int, report_type: str, report_title: str, report_prompt: str, start_d, end_d, ai_url: str, ai_token: str, num_entries: int, charged: int | None):
     result = await _generate_report(user_id, report_type, report_title, report_prompt, start_d, end_d, ai_url, ai_token, num_entries, charged)
     if result.get("status") == "success":
-        await award(user_id, f"report_{report_type}")
+        await award(user_id, "report")
         run_in_background(_notify_if_unread(user_id, result["report"].id, REPORT_TITLES_SHORT.get(report_title, report_title)))
     else:
         await refund(user_id, charged)

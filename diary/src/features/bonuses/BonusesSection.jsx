@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import ClayText from '../../components/ClayText';
-import { Check, ChevronDown, ChevronRight, ChevronUp, Leaf, Sparkles } from '../../components/ClayIcon';
+import { Check, ChevronDown, ChevronRight, ChevronUp, FileText, Leaf, Sparkles } from '../../components/ClayIcon';
 import { formatLeaves } from '../diary/utils';
 import './bonuses.css';
 
@@ -8,10 +8,10 @@ const stepArt = import.meta.glob('../../assets/bonuses/*.webp', { eager: true, q
 
 // Куда вести за невыполненным шагом
 function targetOf(kind) {
-  if (kind.startsWith('report_')) return { tab: 'reports', type: kind.slice('report_'.length) };
   return {
     portrait: { tab: 'profile', page: 'portrait' },
     diary_answer: { tab: 'diary' },
+    report: { tab: 'reports' },
     friend_invited: { tab: 'reports', section: 'compatibility' },
     compatibility: { tab: 'reports', section: 'compatibility' },
     install_app: { tab: 'profile', page: 'install' },
@@ -21,8 +21,8 @@ function targetOf(kind) {
 
 function BonusRow({ bonus, onGo }) {
   const art = stepArt[`../../assets/bonuses/${bonus.test_id ? 'first_test' : bonus.kind}.webp`];
-  const isLightTheme = bonus.kind === 'light_theme';
-  const hasArt = Boolean(art || isLightTheme);
+  const Icon = { light_theme: Leaf, report: FileText }[bonus.kind];
+  const hasArt = Boolean(art || Icon);
   const target = !bonus.done && (bonus.test_id ? { tab: 'tests', testId: bonus.test_id } : targetOf(bonus.kind));
   const Tag = target ? 'button' : 'div';
   return (
@@ -34,7 +34,7 @@ function BonusRow({ bonus, onGo }) {
       >
         <span className="bonus-step__visual" aria-hidden="true">
           {art ? <img className="bonus-step__art" src={art} alt="" width={36} height={36} loading="lazy" decoding="async" draggable="false" />
-            : isLightTheme && <Leaf size={24} className="bonus-step__art" />}
+            : Icon && <Icon size={24} className="bonus-step__art" />}
           {(!hasArt || bonus.done) && (
             <span className="bonus-step__mark" data-done={bonus.done || undefined}>
               {bonus.done && <Check size={hasArt ? 10 : 14} />}

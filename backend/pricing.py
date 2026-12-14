@@ -28,10 +28,7 @@ TEST_QUESTION_BONUS = 10
 BONUSES = {
     "portrait": 500,
     "diary_answer": 500,
-    "report_repeating_events": 500,
-    "report_effective_reactions": 500,
-    "report_energy": 500,
-    "report_competence": 500,
+    "report": 500,
     "friend_invited": 1500,
     "compatibility": 1000,
     "install_app": 500,
