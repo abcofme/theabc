@@ -24,7 +24,7 @@ menu_shortcut_btn = InlineKeyboardButton(text="В меню", callback_data=MainM
 def start_kb() -> InlineKeyboardMarkup:
     return InlineKeyboardMarkup(inline_keyboard=[
         [InlineKeyboardButton(text="Личный дневник", web_app=WebAppInfo(url=settings.telegram_web_app_url), style="primary")],
-        [InlineKeyboardButton(text="Уникальная психологическая система", callback_data=AboutDiary().pack())],
+        [InlineKeyboardButton(text="Уникальная система", callback_data=AboutDiary().pack())],
     ])
 
 

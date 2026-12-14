@@ -106,7 +106,7 @@ class TelegramWebAppTest(unittest.IsolatedAsyncioTestCase):
         diary, button = self._buttons(welcome)
         self.assertEqual(diary.text, "Личный дневник")
         self.assertEqual(diary.web_app.url, "https://app.example/")
-        self.assertEqual(button.text, "Уникальная психологическая система")
+        self.assertEqual(button.text, "Уникальная система")
         self.assertEqual(button.callback_data, "about_diary")
 
         for image, caption, label, previous in [
