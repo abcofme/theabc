@@ -2,7 +2,7 @@ import { useLayoutEffect } from 'react';
 import { createPortal } from 'react-dom';
 import ClayText from './ClayText';
 import { ArrowLeft } from './ClayIcon';
-import logo from '../assets/logo.webp';
+import { useTheme } from '../context/theme';
 import { useBackStack } from '../navigation/backStack';
 import { isTelegram } from '../utils/platform';
 
@@ -17,6 +17,7 @@ export default function TelegramChrome({ hideBrand }) {
 }
 
 function Brand() {
+  const { logo } = useTheme();
   return (
     <div className="telegram-brand" aria-label="Азбука Я">
       <img src={logo} alt="" width="32" height="32" draggable="false" />

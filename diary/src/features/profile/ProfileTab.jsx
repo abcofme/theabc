@@ -13,7 +13,6 @@ import headerVine from '../../assets/profile/header-vine-thick.webp';
 import bonusArt from '../../assets/bonuses/report_competence.webp';
 import portraitArt from '../../assets/bonuses/portrait.webp';
 import friendsArt from '../../assets/bonuses/compatibility.webp';
-import logo from '../../assets/logo.webp';
 import { useProfile, portraitState } from '../../context/profile';
 import { useAppNav, useErrorHandler } from '../../navigation/appNav';
 import { api } from '../../utils/api';
@@ -76,7 +75,7 @@ function MenuRow({ icon: Icon, label, hint, onClick, children }) {
 }
 
 export default function ProfileTab({ request }) {
-  const { preference, toggleTheme, winter } = useTheme();
+  const { preference, toggleTheme, winter, logo } = useTheme();
   const { profile, isPremium, refreshProfile, isGeneratingPortrait } = useProfile();
   const { navigate, openBilling } = useAppNav();
   const handleError = useErrorHandler();
@@ -158,7 +157,7 @@ export default function ProfileTab({ request }) {
         <div className="profile-header__content flex flex-col items-center text-center w-full min-w-0">
           <Avatar
             src={tgUser.avatar_kind === 'logo' ? logo : tgUser.photo_url && tgUser.id ? `/api/avatar/${tgUser.id}` : null}
-            className="profile-header__avatar w-20 h-20 sm:w-24 sm:h-24 rounded-full object-cover shadow-lg shrink-0"
+            className={`profile-header__avatar w-20 h-20 sm:w-24 sm:h-24 rounded-full object-cover shadow-lg shrink-0${tgUser.avatar_kind === 'logo' ? ' profile-header__avatar--logo' : ''}`}
             fallback={
               <div className="profile-header__avatar w-20 h-20 sm:w-24 sm:h-24 ui-avatar text-[var(--ui-text)] rounded-full flex items-center justify-center font-bold text-3xl shadow-inner shrink-0">
                 {tgUser.first_name?.[0] || <User size={36} />}

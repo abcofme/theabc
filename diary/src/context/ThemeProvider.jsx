@@ -3,6 +3,8 @@ import { ThemeContext } from './theme';
 import { readTheme, saveTheme, syncTelegramTheme } from '../utils/theme';
 import useLocalDay from '../features/diary/useLocalDay';
 import { winterForDay } from '../features/winter/winter';
+import standardLogo from '../assets/logo.webp';
+import winterLogo from '../assets/winter/logo.webp';
 
 export default function ThemeProvider({ children }) {
   const [preference, setPreference] = useState(() => {
@@ -32,6 +34,15 @@ export default function ThemeProvider({ children }) {
   }, [theme, winter]);
 
   const toggleTheme = useCallback(() => setPreference(current => current === 'dark' ? 'light' : 'dark'), []);
-  const value = useMemo(() => ({ theme, preference, toggleTheme, today, winter }), [theme, preference, toggleTheme, today, winter]);
-  return <ThemeContext.Provider value={value}>{children}</ThemeContext.Provider>;
+  const value = useMemo(() => ({
+    theme, preference, toggleTheme, today, winter, logo: winter ? winterLogo : standardLogo,
+  }), [theme, preference, toggleTheme, today, winter]);
+  const icon = winter ? 'winter' : 'favicon';
+  return (
+    <ThemeContext.Provider value={value}>
+      <link rel="icon" type="image/png" sizes="32x32" href={`/icons/${icon}-32.png`} />
+      <link rel="icon" type="image/png" sizes="48x48" href={`/icons/${icon}-48.png`} />
+      {children}
+    </ThemeContext.Provider>
+  );
 }

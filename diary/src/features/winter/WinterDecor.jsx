@@ -3,7 +3,6 @@ import { ru } from 'date-fns/locale';
 import { ArrowLeft, CalendarDays, ChevronRight } from '../../components/ClayIcon';
 import ClayText from '../../components/ClayText';
 import { useTheme } from '../../context/theme';
-import logo from '../../assets/logo.webp';
 
 export function TabTitle({ title, hidden = false }) {
   const { winter } = useTheme();
@@ -12,10 +11,11 @@ export function TabTitle({ title, hidden = false }) {
 }
 
 export function WinterHeader({ today, onClick, title }) {
+  const { logo } = useTheme();
   return (
     <header className={title ? 'winter-header winter-header--tab' : 'winter-header'}>
       <div className="winter-brand">
-        <img src={logo} alt="" width="34" height="34" />
+        <img src={logo} alt="" width="34" height="34" draggable="false" />
         <ClayText text="Азбука Я" />
       </div>
       <h1 className={title || today ? 'winter-title' : 'winter-title winter-title--month'}>

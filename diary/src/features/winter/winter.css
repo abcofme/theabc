@@ -155,7 +155,9 @@
 }
 .winter-brand, .winter-date { display: flex; align-items: center; gap: 6px; }
 .winter-brand { font-size: clamp(14px, 4.1vw, 18px); }
-.winter-brand img { width: clamp(28px, 8.7vw, 38px); }
+.winter-brand img { width: clamp(28px, 8.7vw, 38px); transform: scale(1.13); }
+.winter-brand img, [data-winter] .telegram-brand img { filter: drop-shadow(0 2px 1px var(--shadow)); }
+[data-winter] :is(.cx-logo, .cx-empty-logo) { content: var(--brand-logo); }
 .winter-title {
   font-size: clamp(26px, 8.7vw, 39px);
   line-height: 1.28;
@@ -497,6 +499,7 @@
   background-color: var(--nav-active);
   box-shadow: var(--clay-pressed);
 }
+[data-winter] .profile-header__avatar--logo { padding: clamp(4px, 1.4vw, 7px); }
 [data-winter] .profile-header__premium { background: var(--button); color: var(--ui-on-action); }
 
 [data-winter] .profile-tiles { gap: 16px 14px; }

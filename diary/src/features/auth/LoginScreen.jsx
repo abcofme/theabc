@@ -4,7 +4,6 @@ import { LoaderCircle, Send } from '../../components/ClayIcon';
 import ResultContent from '../../components/ResultContent';
 import { useTheme } from '../../context/theme';
 import { WinterHeader } from '../winter/WinterDecor';
-import logo from '../../assets/logo.webp';
 import { api } from '../../utils/api';
 import { saveSession } from '../../utils/platform';
 import { PUBLIC_OFFER_TEXT } from '../legal/offer';
@@ -16,7 +15,7 @@ const CODE_REFRESH_MARGIN = 60 * 1000;
 // Вход вне Telegram: ссылка ведет в бота, там пользователь подтверждает вход, а экран ждет подтверждения
 // (backend/web_auth.py). Код берем заранее, чтобы кнопка была обычной ссылкой — ее не блокирует браузер
 export default function LoginScreen({ notice }) {
-  const { winter } = useTheme();
+  const { winter, logo } = useTheme();
   const [mode, setMode] = useState('telegram');
   const [login, setLogin] = useState(null); // { code, secret, url, expiresAt }
   const [isWaiting, setIsWaiting] = useState(false);

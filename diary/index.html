@@ -8,8 +8,6 @@
     <!-- Установка на главный экран: Android и Chrome берут manifest, iOS — теги apple-* -->
     <link rel="manifest" href="/manifest.json" />
     <meta name="theme-color" content="#E6D0AD" />
-    <link rel="icon" type="image/png" sizes="32x32" href="/icons/favicon-32.png" />
-    <link rel="icon" type="image/png" sizes="48x48" href="/icons/favicon-48.png" />
     <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="mobile-web-app-capable" content="yes" />
@@ -48,22 +46,21 @@
         justify-content: center;
       }
       [data-winter] .app-splash { background: var(--page); }
-      [data-winter] .app-splash::after {
+      .app-splash::before {
         content: '';
-        width: 76px;
-        aspect-ratio: 1;
-        background: var(--sticker) no-repeat;
-      }
-      .app-splash img {
         width: 96px;
         height: 96px;
+        background: var(--brand-logo) center / contain no-repeat;
         animation: app-splash-pulse 1.6s ease-in-out infinite;
+      }
+      [data-winter] .app-splash::before {
+        filter: drop-shadow(0 6px 4px var(--shadow));
       }
       @keyframes app-splash-pulse {
         50% { opacity: 0.6; transform: scale(0.94); }
       }
       @media (prefers-reduced-motion: reduce) {
-        .app-splash img { animation: none; }
+        .app-splash::before { animation: none; }
       }
     </style>
     <script>
@@ -107,9 +104,7 @@
   </head>
   <body>
     <div id="root">
-      <div class="app-splash" role="status" aria-label="Загрузка">
-        <img src="/src/assets/logo.webp" alt="" width="96" height="96" />
-      </div>
+      <div class="app-splash" role="status" aria-label="Загрузка"></div>
     </div>
     <script type="module" src="/src/main.jsx"></script>
   </body>
