@@ -14,8 +14,7 @@ const coverNames = new Map(Object.entries(artwork).map(([path, url]) => [
   url, path.split('/').pop().split('-handmade')[0],
 ]));
 
-// У отчетов и портрета остаются обложка и стрелка; подписи категорий тестов — под артом.
-// meta и aside заменяют стандартную строку под артом (слева и справа от стрелки)
+// На минимальных обложках строка под артом нужна только для обновлений отчёта.
 export default function ClayBanner({ id, title, description, image, expanded, onClick, controlsId, badge, badgeAccent = false, kind, question, chevron = false, disabled = false, locked = false, meta, aside }) {
   const { theme, winter } = useTheme();
   const [isLoaded, setIsLoaded] = useState(false);
@@ -27,7 +26,7 @@ export default function ClayBanner({ id, title, description, image, expanded, on
   const descriptionId = `clay-banner-description-${id}`;
   const ActionIcon = expanded ? ChevronUp : chevron ? ChevronDown : ChevronRight;
   const left = meta ?? (badge ? <span className={`clay-banner__badge ${badgeAccent ? 'clay-banner__badge--accent' : ''}`}>{badge}</span> : <span className="clay-banner__caption">{description}</span>);
-  const hasMeta = !minimal && (interactive || badge || meta || aside);
+  const hasMeta = !!aside || (!minimal && (interactive || badge || meta));
 
   return (
     <Container
@@ -75,10 +74,10 @@ export default function ClayBanner({ id, title, description, image, expanded, on
           />
           {/* The sculpted heading is baked into the art; retain one accessible text label. */}
           <Heading className="sr-only" id={titleId}>{title}</Heading>
-          {minimal && interactive && <span className="clay-banner__arrow" aria-hidden="true"><ActionIcon size={22} /></span>}
+          {minimal && !hasMeta && interactive && <span className="clay-banner__arrow" aria-hidden="true"><ActionIcon size={22} /></span>}
           {hasMeta && (
             <span className="clay-banner__meta" aria-hidden="true">
-              <span className="clay-banner__left">{left}</span>
+              {!minimal && <span className="clay-banner__left">{left}</span>}
               {aside}
               {interactive && <ActionIcon size={20} className="shrink-0" />}
             </span>

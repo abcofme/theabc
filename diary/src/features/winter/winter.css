@@ -430,7 +430,11 @@
 .winter-cover__meta .clay-banner__badge { padding: 5px 10px; }
 .winter-cover__meta .clay-banner__badge--accent { background: var(--button); color: var(--ui-on-action); }
 .winter-cover__meta .clay-banner__caption { font-size: inherit; }
-.winter-cover .clay-banner__chip { display: inline-block; margin-top: 6px; }
+.winter-cover .clay-banner__update {
+  flex-direction: column;
+  align-items: flex-start;
+  margin-top: 6px;
+}
 [data-winter] .winter-figure {
   flex: none;
   width: min(33%, 136px);

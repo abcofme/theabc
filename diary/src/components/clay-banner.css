@@ -109,6 +109,16 @@ button.clay-banner:disabled .clay-banner__badge {
   min-width: 0;
 }
 
+.clay-banner__update {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  color: var(--ui-secondary);
+  font-size: 12px;
+  line-height: 1.35;
+}
+
 .clay-banner__chip {
   flex-shrink: 0;
   padding: 3px 8px;

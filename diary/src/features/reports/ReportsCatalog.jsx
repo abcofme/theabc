@@ -8,7 +8,8 @@ import useNewEntries from './useNewEntries';
 import { plural } from '../diary/utils';
 import { useProfile } from '../../context/profile';
 
-const entriesText = (n) => `${n} ${plural(n, ['запись', 'записи', 'записей'])}`;
+const entriesText = (n) => `+${n} ${plural(n, ['запись', 'записи', 'записей'])}`;
+const entriesCaption = 'с последнего отчёта';
 
 // Обложка вида отчета; под ней — статус последнего отчета и сколько записей добавилось с тех пор
 function TypeCard({ type, reports, lock, isGenerating, newCount, onOpen }) {
@@ -19,7 +20,7 @@ function TypeCard({ type, reports, lock, isGenerating, newCount, onOpen }) {
     : isNew ? 'Новый отчет'
     : latest ? `Последний — ${formatDay(latest.created_at)}`
     : type.subtitle;
-  const showNew = !lock && latest && newCount > 0;
+  const countLabel = !lock && latest && newCount > 0 ? entriesText(newCount) : null;
   const meta = isNew && !lock && !isGenerating
     ? <span className="clay-banner__badge clay-banner__badge--accent">{status}</span>
     : <>{lock && <Lock size={14} className="shrink-0" />}<span className="clay-banner__caption">{status}</span></>;
@@ -28,12 +29,17 @@ function TypeCard({ type, reports, lock, isGenerating, newCount, onOpen }) {
       id={`report-${type.id}`}
       kind="report"
       title={type.shortTitle}
-      description={[type.subtitle, status !== type.subtitle && status, showNew && `с тех пор ${entriesText(newCount)}`].filter(Boolean).join('. ')}
+      description={[type.subtitle, status !== type.subtitle && status, countLabel && `${countLabel} ${entriesCaption}`].filter(Boolean).join('. ')}
       image={type.image}
       onClick={onOpen}
       locked={!!lock}
       meta={meta}
-      aside={showNew ? <span className="clay-banner__chip">+{entriesText(newCount)}</span> : null}
+      aside={countLabel && (
+        <span className="clay-banner__update" aria-hidden="true">
+          <span className="clay-banner__chip">{countLabel}</span>
+          <span>{entriesCaption}</span>
+        </span>
+      )}
     />
   );
 }
