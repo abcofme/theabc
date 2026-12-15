@@ -35,8 +35,8 @@ function TypeCard({ type, reports, lock, isGenerating, newCount, onOpen }) {
       locked={!!lock}
       meta={meta}
       aside={countLabel && (
-        <span className="clay-banner__update" aria-hidden="true">
-          <span className="clay-banner__chip">{countLabel}</span>
+        <span className="clay-banner__chip" aria-hidden="true">
+          <strong>{countLabel}</strong>{' '}
           <span>{entriesCaption}</span>
         </span>
       )}

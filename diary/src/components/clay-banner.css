@@ -109,25 +109,23 @@ button.clay-banner:disabled .clay-banner__badge {
   min-width: 0;
 }
 
-.clay-banner__update {
+.clay-banner__chip {
   display: flex;
   flex-wrap: wrap;
-  align-items: center;
-  gap: 4px 8px;
-  color: var(--ui-secondary);
-  font-size: 12px;
-  line-height: 1.35;
-}
-
-.clay-banner__chip {
-  flex-shrink: 0;
-  padding: 3px 8px;
-  border-radius: 999px;
+  align-items: baseline;
+  gap: 1px 4px;
+  width: fit-content;
+  padding: 5px 10px;
+  border-radius: 12px;
   background: var(--color-rose-950);
   color: var(--ui-gold);
   font-size: 12px;
-  font-weight: 600;
+  font-weight: 500;
   line-height: 1.35;
+}
+
+.clay-banner__chip strong {
+  font-weight: 700;
   white-space: nowrap;
 }
 
