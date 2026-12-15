@@ -248,7 +248,7 @@ function replyBlock(body, heading) {
   };
 }
 
-// Показываем первый абзац «Зеркала» один раз. Остальной текст, включая цитаты
+// Показываем последний абзац «Зеркала» один раз. Остальной текст, включая цитаты
 // и подзаголовки, раскрывается в том же ряду категорий, что и предположения.
 export function remarkDiaryReply() {
   return tree => {
@@ -273,7 +273,7 @@ export function remarkDiaryReply() {
     }
 
     const mirror = categories.find(item => item.mirror);
-    const leadIndex = mirror ? mirror.body.findIndex(node => node.type === 'paragraph') : -1;
+    const leadIndex = mirror ? mirror.body.findLastIndex(node => node.type === 'paragraph') : -1;
     if (leadIndex >= 0) {
       const [lead] = mirror.body.splice(leadIndex, 1);
       // В старых ответах перед «Зеркалом» иногда есть вводный текст.
