@@ -3,6 +3,7 @@ import random
 from datetime import datetime, timedelta
 
 from apscheduler.triggers.cron import CronTrigger
+from loguru import logger
 from sqlalchemy import select
 
 from backend.database import async_session
@@ -10,8 +11,6 @@ from backend.database.models import DiaryEntry, User
 from backend.scheduler import scheduler
 from backend.telegram.notify import notify
 
-# Напоминаем тем, кто ведёт дневник: писал за последние две недели, но не сегодня
-ACTIVE_DAYS = 14
 # Москва без перехода на летнее время — UTC+3
 MOSCOW_OFFSET = timedelta(hours=3)
 
@@ -38,7 +37,7 @@ TEMPLATES = [
     ),
     (
         "<b>Какой была твоя реакция?</b>\n\n"
-        "Дневник сопоставит твою реакцию с результатами пройденных тестов.\n\n"
+        "Вспомни момент, когда что-то пошло не по плану. Что хотелось сделать в ту минуту?\n\n"
         "<i>Запиши одно событие за сегодня.</i>",
         "Открыть дневник",
     ),
@@ -56,14 +55,14 @@ TEMPLATES = [
         "Записать",
     ),
     (
-        "<b>Отчётам нужны новые записи</b>\n\n"
-        "Сделай запись за сегодня.\n\n"
+        "<b>Что запомнилось сегодня?</b>\n\n"
+        "Попробуй описать один момент в двух предложениях. Что произошло и как это на тебя повлияло?\n\n"
         "<i>Чем больше записей, тем точнее отчёты отражают твой опыт.</i>",
         "Открыть дневник",
     ),
     (
-        "<b>Не теряй ритм</b>\n\n"
-        "Ты уже ведёшь дневник — запись за сегодня продолжит серию.\n\n"
+        "<b>Что сегодня порадовало?</b>\n\n"
+        "Вспомни одну приятную мелочь. Как она повлияла на твоё настроение?\n\n"
         "<i>Регулярность важнее длины.</i>",
         "Сделать запись",
     ),
@@ -86,19 +85,22 @@ TEMPLATES = [
 async def diary_reminders():
     today = (datetime.utcnow() + MOSCOW_OFFSET).date()
     async with async_session() as session:
-        active = select(DiaryEntry.user_id).where(DiaryEntry.date >= today - timedelta(days=ACTIVE_DAYS))
         wrote_today = select(DiaryEntry.user_id).where(DiaryEntry.date == today)
         user_ids = (await session.execute(
             select(User.id).where(
-                User.id.in_(active),
+                User.id > 0,
+                User.has_started_bot.is_(True),
                 User.id.not_in(wrote_today),
                 User.diary_reminders.is_(True),
                 User.banned.is_not(True),
             )
         )).scalars().all()
 
+    sent = 0
     for user_id in user_ids:
         text, button = random.choice(TEMPLATES)
-        await notify(user_id, text, button=button)
+        if await notify(user_id, text, button=button):
+            sent += 1
         # Лимит Telegram — около 30 сообщений в секунду
         await asyncio.sleep(0.05)
+    logger.info("Diary reminders for {}: Telegram accepted {} of {}", today, sent, len(user_ids))

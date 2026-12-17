@@ -8,6 +8,7 @@ from types import SimpleNamespace
 from unittest.mock import AsyncMock, patch
 from uuid import uuid4
 
+from aiogram.types import Update
 from fastapi import FastAPI, HTTPException
 from httpx import ASGITransport, AsyncClient, Request, Response
 from sqlalchemy import func, select
@@ -18,13 +19,16 @@ from backend import billing, bonuses
 from backend.api.routers import diary, payments, referral, reports, tests
 from backend.database.base import Base
 from backend.database.models import (
-    Answer, Bonus, Category, PartnerAccount, PartnerEarning, PartnerWithdrawal, Payment,
+    Answer, Bonus, Category, DiaryEntry, PartnerAccount, PartnerEarning, PartnerWithdrawal, Payment,
     Question, ReferralAttribution, Test, TokenMovement, User,
 )
+from backend.database.patterns.dao import DataAccessObject
 from backend.diary_text import format_diary_entry
 from backend.integrations.payment import yoo
 from backend.pricing import AUTORENEW_TERMS_VERSION, BONUSES, PREMIUM_PERIOD_DAYS, PREMIUM_PRICE, TOKENS_PER_RUBLE
-from backend.scheduler import subscriptions
+from backend.scheduler import diary_reminders, subscriptions
+from backend.telegram.middlewares.user import UserMiddleware
+from deploy.backfill_bot_chats import backfill
 from settings import settings
 
 
@@ -66,6 +70,76 @@ class PostgresFlows(unittest.IsolatedAsyncioTestCase):
             id="order", confirmation=SimpleNamespace(confirmation_url="https://pay.example.org/order")
         )))
         self.check = self.enterContext(patch.object(payments, "_check_payment", new_callable=AsyncMock))
+
+    async def test_bot_chat_is_remembered_without_opening_app_or_resetting_preferences(self):
+        async def message(user_id, chat_type="private", **payload):
+            event = Update.model_validate({"update_id": 1, "message": {
+                "message_id": 1, "date": 1797500000,
+                "from": {"id": user_id, "first_name": "Саша", "is_bot": False},
+                "chat": {"type": chat_type, "id": user_id if chat_type == "private" else -100},
+                **payload,
+            }})
+            async with self.sessions() as db:
+                data = {"dao": DataAccessObject(db), "event_from_user": event.message.from_user,
+                        "event_chat": event.message.chat}
+                await UserMiddleware()(AsyncMock(), event, data)
+                return data["user"]
+
+        new_user = await message(3, text="/start")
+        self.assertTrue(new_user.has_started_bot and new_user.diary_reminders)
+        self.assertFalse(new_user.has_opened_app)
+        self.assertFalse((await message(4, "group", text="/start")).has_started_bot)
+        self.assertFalse((await message(1, write_access_allowed={"from_request": True})).has_started_bot)
+        async with self.sessions.begin() as db:
+            user = await db.get(User, 1)
+            user.diary_reminders = False
+            user.has_opened_app = True
+        self.assertTrue((await message(1, text="/start login_example")).has_started_bot)
+        returning = await message(1, "group", text="Привет")
+        self.assertTrue(returning.has_started_bot)
+        self.assertFalse(returning.diary_reminders)
+
+    async def test_diary_reminders_include_first_time_and_inactive_chats_only_when_due(self):
+        now = datetime(2026, 12, 16, 22)
+        today = (now + timedelta(hours=3)).date()
+        async with self.sessions.begin() as db:
+            (await db.get(User, 1)).has_started_bot = True
+            (await db.get(User, 2)).has_opened_app = True  # Только Mini App.
+            db.add_all([
+                User(id=3, has_started_bot=True, has_opened_app=True),
+                User(id=4, has_started_bot=True),
+                User(id=5, has_started_bot=True, diary_reminders=False),
+                User(id=6, has_started_bot=True, banned=True),
+                User(id=-1, has_started_bot=True),
+                User(id=7, has_started_bot=True, has_opened_app=True),
+                User(id=8, has_started_bot=True, has_opened_app=True),
+            ])
+            await db.flush()
+            for user_id, days_ago in [(3, 90), (3, 91), (4, 0), (4, 3), (7, 1)]:
+                db.add(DiaryEntry(user_id=user_id, date=today - timedelta(days=days_ago), event="День", reaction=""))
+        with (
+            patch.object(diary_reminders, "async_session", self.sessions),
+            patch.object(diary_reminders, "datetime") as clock,
+            patch.object(diary_reminders, "notify", side_effect=[False, True, True, True]) as send,
+        ):
+            clock.utcnow.return_value = now
+            await diary_reminders.diary_reminders()
+        self.assertCountEqual([call.args[0] for call in send.await_args_list], [1, 3, 7, 8])
+
+    async def test_bot_chat_backfill_uses_history_and_preserves_opt_out(self):
+        redis = AsyncMock()
+        redis.exists.side_effect = lambda key: key == "context:2"
+        async with self.sessions.begin() as db:
+            (await db.get(User, 1)).created_at = datetime(2026, 9, 1)
+            user = await db.get(User, 2)
+            user.created_at = datetime(2026, 12, 1)
+            user.diary_reminders = False
+            db.add_all([User(id=3, created_at=datetime(2026, 12, 1)), User(id=-1, created_at=datetime(2026, 9, 1))])
+            self.assertEqual(await backfill(db, redis), 2)
+            self.assertEqual(await backfill(db, redis), 0)
+        async with self.sessions() as db:
+            self.assertCountEqual(list(await db.scalars(select(User.id).where(User.has_started_bot))), [1, 2])
+            self.assertFalse((await db.get(User, 2)).diary_reminders)
 
     async def test_diary_single_text_and_legacy_fields(self):
         day = "2026-12-01"
