@@ -51,7 +51,9 @@ Telegram Mini App ──► app.abcofme.ru → NL: TLS ────────�
   - без SNI — ретранслятор Bot API (`relay/nginx-tg-relay.conf`, слушает `127.0.0.1:8443`): из российских ДЦ
     `api.telegram.org` недоступен. Пускает только IP московского сервера (`geo` в stream),
     сертификат самоподписанный, бот проверяет именно его. Ретранслятор проверяет сертификат
-    `api.telegram.org` по системным CA. Логи HTTP-запросов отключены, поскольку URL содержит токен бота.
+    `api.telegram.org` по системным CA. Для Bot API используются IPv4 и повторное использование соединений.
+    Если соединение установить не удалось, nginx делает вторую попытку. Уже переданный POST не повторяется.
+    Логи HTTP-запросов отключены, поскольку URL содержит токен бота.
   - мониторинг: раз в минуту проверяет `/api/health` и шлёт алерт в Telegram.
   - `relay/nginx-restart.conf` устанавливается как `/etc/systemd/system/nginx.service.d/restart.conf`:
     systemd повторяет запуск nginx через 10 секунд при ошибке. Это нужно, если после загрузки ОС
@@ -189,7 +191,9 @@ gunzip -c /var/backups/theabc/db-ДАТА.sql.gz | docker compose exec -T db sh 
 
 1. `apt install nginx ca-certificates`, сгенерировать сертификат с `subjectAltName=IP:<новый IP>`
    (команда — в истории настройки, `openssl req -x509 -newkey ec ...`), положить в `/etc/nginx/relay/`.
-2. `apt install libnginx-mod-stream`. Скопировать `relay/nginx-tg-relay.conf` в `/etc/nginx/sites-enabled/`,
+2. `apt install libnginx-mod-stream`. Для `resolve` в upstream на рабочем сервере используется nginx 1.28.3.
+   Проверьте, что DNS-сервер `127.0.0.53` доступен, или укажите локальный DNS в директиве `resolver`.
+   Скопировать `relay/nginx-tg-relay.conf` в `/etc/nginx/sites-enabled/`,
    `relay/nginx-stream.conf` — в `/etc/nginx/stream.conf` и добавить `include /etc/nginx/stream.conf;`
    в `nginx.conf` вне блока `http`. ufw: открыть 80 и 443.
    Установить `relay/nginx-restart.conf` в `/etc/systemd/system/nginx.service.d/restart.conf`,
