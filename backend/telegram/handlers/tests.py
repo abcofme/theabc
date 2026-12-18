@@ -23,6 +23,7 @@ from backend.database.patterns.dao import DataAccessObject
 from backend.database.patterns.result import ResultDAO
 from backend.pricing import tokens
 from backend.progress import lock_user_progress, save_test_progress
+from backend.telegram.banners import banner_path
 from backend.telegram.bot import bot, dp
 from backend.telegram.callback_data.base import SliderPage
 from backend.telegram.callback_data.tests import (
@@ -55,7 +56,6 @@ from backend.telegram.utils.message import (
 from backend.telegram.utils.text import split_string
 from backend.telegram.views.hardcoded_tests import get_hardcoded_test_result
 from backend.utils.text import question_mark, upcase_first_letter
-from paths import IMAGES
 
 
 def question_text(question: Question, answers: list[Answer], number: int, total: int) -> str:
@@ -126,7 +126,7 @@ async def CategoryChoose_callback(
     ]:
         msg = await bot.send_photo(
             chat_id=user.id,
-            photo=FSInputFile(IMAGES / f"{category.name.lower()}.jpg"),
+            photo=FSInputFile(banner_path(category.name.lower())),
             caption=text,
             reply_markup=kb
         )

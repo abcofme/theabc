@@ -1,6 +1,8 @@
 import asyncio
 import os
 import unittest
+from datetime import datetime, timezone
+from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, patch
 
@@ -12,7 +14,7 @@ from aiogram.methods import AnswerCallbackQuery, EditMessageCaption, EditMessage
 from aiogram.types import CallbackQuery, Chat, Message, User
 from aiogram.utils.i18n import I18n
 
-from paths import LOCALES
+from paths import IMAGES, LOCALES
 
 
 class TelegramWebAppTest(unittest.IsolatedAsyncioTestCase):
@@ -59,6 +61,33 @@ class TelegramWebAppTest(unittest.IsolatedAsyncioTestCase):
         with patch.object(self.settings, "TELEGRAM_WEB_APP_URL", ""):
             await self.configure_menu(bot)
         bot.set_chat_menu_button.assert_not_awaited()
+
+    def test_banner_season_ends_at_moscow_midnight_and_does_not_repeat(self):
+        from backend.telegram.banners import banner_path
+
+        permanent = Path(IMAGES) / "приветствие.jpg"
+        winter = Path(IMAGES) / "winter" / permanent.name
+        for utc, expected in [
+            (datetime(2026, 12, 13, 20, 59, 59), permanent),
+            (datetime(2026, 12, 13, 21), winter),
+            (datetime(2027, 1, 14, 20, 59, 59), winter),
+            (datetime(2027, 1, 14, 21), permanent),
+            (datetime(2027, 12, 31), permanent),
+        ]:
+            with self.subTest(utc=utc):
+                self.assertEqual(banner_path("приветствие", now=utc.replace(tzinfo=timezone.utc)), expected)
+
+    def test_each_banner_has_a_distinct_winter_and_permanent_image(self):
+        from backend.telegram.banners import banner_path
+
+        for name in ("приветствие", "система", "о_тестах", "связь", "о_дневнике",
+                     "личность", "общительность", "профориентация", "самооценка", "темперамент"):
+            with self.subTest(name=name):
+                winter = banner_path(name, now=datetime(2027, 1, 1, tzinfo=timezone.utc)).read_bytes()
+                permanent = banner_path(name, now=datetime(2027, 1, 15, tzinfo=timezone.utc)).read_bytes()
+                self.assertNotEqual(winter, permanent)
+                for image in (winter, permanent):
+                    self.assertTrue(image.startswith(b"\xff\xd8") and image.endswith(b"\xff\xd9"))
 
     def _buttons(self, method):
         rows = method.reply_markup.inline_keyboard

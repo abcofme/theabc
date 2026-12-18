@@ -13,6 +13,7 @@ from loguru import logger
 from backend.database.models import User
 from backend.database.patterns.dao import DataAccessObject
 from backend.friends import befriend, inviter_from_payload
+from backend.telegram.banners import banner_path
 from backend.telegram.notify import greet_new_friend
 from backend.telegram.bot import dp, bot
 from backend.telegram.contact_replies import contact_reply_button
@@ -35,7 +36,6 @@ from paths import IMAGES
 from settings import settings
 
 
-WELCOME_IMAGE = IMAGES / "приветствие.jpg"
 DETAILS_VIDEO = Path(IMAGES.parent / "videos" / "details.mp4")
 
 
@@ -116,7 +116,7 @@ async def start_handler(
     await delete_editing_message(user)
     await state.clear()
 
-    await send_section_card(user, WELCOME_IMAGE, None, start_kb())
+    await send_section_card(user, banner_path("приветствие"), None, start_kb())
 
 
 @dp.callback_query(MainMenu.filter())
@@ -125,7 +125,7 @@ async def start_callback(
 ):
     await delete_pending_messages(user)
     await state.clear()
-    await show_intro_step(callback, user, WELCOME_IMAGE, None, start_kb())
+    await show_intro_step(callback, user, banner_path("приветствие"), None, start_kb())
 
 
 async def edit_details_video(message: Message, video: str | FSInputFile, *, from_tests: bool) -> Message | bool:
@@ -191,7 +191,7 @@ async def show_intro_step(
 
 @dp.callback_query(AboutDiary.filter())
 async def about_diary_callback(callback: CallbackQuery, user: User):
-    await show_intro_step(callback, user, IMAGES / "система.jpg", SYSTEM_TEXT, about_diary_kb())
+    await show_intro_step(callback, user, banner_path("система"), SYSTEM_TEXT, about_diary_kb())
 
 
 @dp.callback_query(AboutTests.filter())
@@ -201,7 +201,7 @@ async def about_tests_callback(callback: CallbackQuery, user: User, state: FSMCo
         async with contact_isolation.lock(state.key):
             await state.clear()
     keyboard = open_tests_kb(has_details_video=DETAILS_VIDEO.is_file())
-    await show_intro_step(callback, user, IMAGES / "о_тестах.jpg", TESTS_TEXT, keyboard)
+    await show_intro_step(callback, user, banner_path("о_тестах"), TESTS_TEXT, keyboard)
 
 
 # Описания категорий по кнопкам из прежних сообщений.
@@ -254,9 +254,7 @@ async def TestCategoryDesc_callback(callback: CallbackQuery, callback_data: Test
     
     text = descriptions.get(callback_data.name, "Описание не найдено.")
     
-    image_path = Path(IMAGES) / f"{callback_data.name.lower()}.png"
-    if not image_path.exists():
-        image_path = image_path.with_suffix(".jpg")
+    image_path = banner_path(callback_data.name.lower() if callback_data.name in descriptions else "о_тестах")
 
     await send_section_card(user, image_path, text, open_tests_kb(from_category=True))
 
@@ -290,13 +288,13 @@ async def open_support(event: Message | CallbackQuery, user: User, state: FSMCon
         text = f"<b>Связь</b>\n\n{instruction} Можно отправить скриншот с подписью."
         keyboard = contact_topics_kb(from_tests=from_tests)
         if isinstance(event, CallbackQuery):
-            card = await show_intro_step(event, user, IMAGES / "связь.jpg", text, keyboard)
+            card = await show_intro_step(event, user, banner_path("связь"), text, keyboard)
             if not card:
                 return
         else:
             await delete_pending_messages(user)
             await delete_editing_message(user)
-            card = await send_section_card(user, IMAGES / "связь.jpg", text, keyboard)
+            card = await send_section_card(user, banner_path("связь"), text, keyboard)
         await state.set_data({"contact_card_id": card.message_id, "from_tests": from_tests})
         await state.set_state(TechStates.message)
 
