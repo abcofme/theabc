@@ -3,6 +3,7 @@ import Select from '../../components/Select';
 import { useState, useEffect, useCallback } from 'react';
 import { ChevronDown, ChevronUp, Users, Brain, Check, Trash2, Edit, Plus, Link2, Download, X } from '../../components/ClayIcon';
 import AdminTestEditor from './AdminTestEditor';
+import AdminLeafGrant from './AdminLeafGrant';
 import AdminMailings from './AdminMailings';
 import AdminMonitoring from './AdminMonitoring';
 import AdminStats from './AdminStats';
@@ -22,7 +23,7 @@ const API_URL = window.location.origin;
 export default function AdminPanel({ section }) {
   const { profile } = useProfile();
   const codexEnabled = Boolean(profile?.codex_enabled);
-  const [view, setView] = useState(['monitoring', 'partners', ...(codexEnabled ? ['codex'] : [])].includes(section) ? section : 'stats');
+  const [view, setView] = useState(['monitoring', 'tools', 'partners', ...(codexEnabled ? ['codex'] : [])].includes(section) ? section : 'stats');
   const [unseenAlerts, setUnseenAlerts] = useState(0);
   useEffect(() => {
     api('/api/admin/alerts').then(data => setUnseenAlerts(data.unseen)).catch(() => {});
@@ -263,6 +264,7 @@ export default function AdminPanel({ section }) {
       {view === 'partners' && <AdminPartners />}
       {view === 'codex' && codexEnabled && <AdminCodex />}
       <div hidden={view !== 'mailings'}><AdminMailings active={view === 'mailings'} /></div>
+      <div hidden={view !== 'tools'}><AdminLeafGrant /></div>
       {view === 'tools' && <>
 
       <div className="ui-card mb-6">

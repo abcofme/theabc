@@ -4,8 +4,9 @@ from datetime import datetime, timedelta
 from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, HTTPException
-from pydantic import AliasChoices, BaseModel, Field, StringConstraints, ValidationError, model_validator
+from pydantic import UUID4, AliasChoices, BaseModel, Field, StringConstraints, ValidationError, model_validator
 from sqlalchemy import delete, select, func
+from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
@@ -13,7 +14,7 @@ from backend.admin_stats import collect_stats, stats_period, test_catalog
 from backend.api.common import AI_MODEL, ai_endpoint, get_session, require_admin
 from backend.api.security import validate_twa_data
 from backend.database.models import (
-    User, Test, Category, Question, Answer, Result, TrackingLink, AdminAlert,
+    User, Test, Category, Question, Answer, Result, TrackingLink, AdminAlert, TokenMovement,
 )
 
 router = APIRouter()
@@ -28,14 +29,17 @@ class AccessTarget(BaseModel):
 
 async def resolve_target(session, identifier: str, expected_id: int | None = None, *, lock=False):
     value = identifier.strip()
-    if value.isascii() and value.isdigit():
-        if len(value) > 19 or not 0 < int(value) < 2**63:
-            raise HTTPException(422, "Проверьте Telegram ID")
-        condition = User.id == int(value)
+    # У браузерного аккаунта нет username, а ID отрицательный.
+    digits = value.removeprefix("-")
+    if digits.isascii() and digits.isdigit():
+        user_id = int(value) if len(digits) <= 19 else None
+        if not user_id or not -(2**63) <= user_id < 2**63:
+            raise HTTPException(422, "Проверьте ID пользователя")
+        condition = User.id == user_id
     else:
         username = value.removeprefix("@")
         if not username or not username.isascii() or not username.replace("_", "a").isalnum():
-            raise HTTPException(422, "Укажите @username или Telegram ID")
+            raise HTTPException(422, "Укажите @username или ID пользователя")
         condition = func.lower(User.username) == username.lower()
 
     query = select(User).where(condition).order_by(User.id).limit(2)
@@ -57,6 +61,7 @@ def target_info(user):
         "id": str(user.id),
         "name": " ".join(filter(None, (user.tg_first_name, user.tg_last_name))),
         "username": user.username,
+        "balance": user.balance,
         "premium_until": user.premium_until.isoformat() + "Z" if user.premium_until else None,
     }
 
@@ -66,6 +71,36 @@ async def access_target(req: AccessTarget, user_data: dict = Depends(validate_tw
                         session: AsyncSession = Depends(get_session)):
     await require_admin(user_data, session)
     return target_info(await resolve_target(session, req.username_or_id))
+
+
+class GrantLeavesRequest(AccessTarget):
+    grant_id: UUID4
+    expected_id: int
+    amount: int = Field(strict=True, gt=0, lt=2**31)
+
+
+@router.post("/api/admin/grant-leaves")
+async def admin_grant_leaves(req: GrantLeavesRequest, user_data: dict = Depends(validate_twa_data),
+                             session: AsyncSession = Depends(get_session)):
+    admin = await require_admin(user_data, session)
+    user = await resolve_target(session, req.username_or_id, req.expected_id, lock=True)
+    # Бонус и баланс фиксируем вместе. Повтор после потери ответа не меняет баланс.
+    movement_id = await session.scalar(
+        insert(TokenMovement).values(user_id=user.id, kind="bonus", amount=req.amount,
+                                     grant_id=req.grant_id, granted_by=admin.id)
+        .on_conflict_do_nothing(index_elements=[TokenMovement.grant_id], index_where=TokenMovement.grant_id.is_not(None))
+        .returning(TokenMovement.id)
+    )
+    if movement_id is None:
+        previous = await session.scalar(select(TokenMovement).where(TokenMovement.grant_id == req.grant_id))
+        if (previous.granted_by, previous.user_id, previous.amount) != (admin.id, user.id, req.amount):
+            raise HTTPException(409, "Этот номер начисления уже используется")
+        return {"target": target_info(user), "credited": False}
+    if user.balance + req.amount >= 2**31:
+        raise HTTPException(422, "Сумма превышает допустимый баланс. Уменьшите количество листиков")
+    user.balance += req.amount
+    await session.commit()
+    return {"target": target_info(user), "credited": True}
 
 
 class AdminGrantRequest(BaseModel):

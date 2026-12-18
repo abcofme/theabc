@@ -16,7 +16,7 @@ from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 from sqlalchemy.schema import CreateSchema, DropSchema
 
 from backend import billing, bonuses
-from backend.api.routers import diary, payments, referral, reports, tests
+from backend.api.routers import admin, diary, payments, referral, reports, tests
 from backend.database.base import Base
 from backend.database.models import (
     Answer, Bonus, Category, DiaryEntry, PartnerAccount, PartnerEarning, PartnerWithdrawal, Payment,
@@ -57,7 +57,7 @@ class PostgresFlows(unittest.IsolatedAsyncioTestCase):
 
         self.user_id = 1
         app = FastAPI()
-        for module in (diary, payments, referral, tests):
+        for module in (admin, diary, payments, referral, tests):
             app.include_router(module.router)
         app.dependency_overrides[payments.get_session] = session
         app.dependency_overrides[payments.validate_twa_data] = lambda: {"id": self.user_id}
@@ -159,6 +159,60 @@ class PostgresFlows(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(len(entries), 2)
         for entry in entries:
             self.assertEqual(format_diary_entry(entry["event"], entry["reaction"]), f"Запись: {text}")
+
+    async def test_admin_leaf_grants_are_additive_and_safe_to_retry(self):
+        async with self.sessions.begin() as db:
+            (await db.get(User, 1)).admin = True
+            user = await db.get(User, 2)
+            user.username = "Demo_name"
+            user.balance = 41
+            user.premium_until = datetime(2099, 1, 1)
+
+        lookup = {"username_or_id": " @demo_name "}
+        target = (await self.client.post("/api/admin/access-target", json=lookup)).json()
+        self.assertEqual((target["id"], target["balance"]), ("2", 41))
+        url = "/api/admin/grant-leaves"
+        request = {**lookup, "expected_id": target["id"], "amount": 500, "grant_id": str(uuid4())}
+        responses = await asyncio.gather(*(self.client.post(url, json=request) for _ in range(2)))
+        self.assertCountEqual([r.json()["credited"] for r in responses], [True, False])
+        self.assertTrue(all(r.json()["target"]["balance"] == 541 for r in responses))
+        for changes in ({"amount": 100}, {"username_or_id": "1", "expected_id": "1"}):
+            self.assertEqual((await self.client.post(url, json=request | changes)).status_code, 409)
+
+        # Отдельные подтверждения с одинаковой суммой должны зачислиться оба.
+        responses = await asyncio.gather(*(self.client.post(url, json=request | {"grant_id": str(uuid4())})
+                                           for _ in range(2)))
+        self.assertTrue(all(r.json()["credited"] for r in responses))
+        async with self.sessions() as db:
+            user = await db.get(User, 2)
+            self.assertEqual((user.balance, user.premium_until), (1541, datetime(2099, 1, 1)))
+            movements = (await db.scalars(select(TokenMovement))).all()
+            self.assertEqual([(m.user_id, m.granted_by, m.kind, m.amount) for m in movements], [(2, 1, "bonus", 500)] * 3)
+            self.assertEqual(await db.scalar(select(func.count()).select_from(Payment)), 0)
+            self.assertEqual(await db.scalar(select(func.count()).select_from(Bonus)), 0)
+
+    async def test_admin_leaf_grant_checks_access_recipient_and_amount(self):
+        url = "/api/admin/grant-leaves"
+        request = {"username_or_id": "2", "expected_id": "2", "amount": 5, "grant_id": str(uuid4())}
+        self.assertEqual((await self.client.post(url, json=request)).status_code, 403)
+        async with self.sessions.begin() as db:
+            user = await db.get(User, 1)
+            user.admin = user.banned = True
+            (await db.get(User, 2)).balance = 2**31 - 5
+            db.add(User(id=-1))
+        self.assertEqual((await self.client.post(url, json=request)).status_code, 403)
+        async with self.sessions.begin() as db:
+            (await db.get(User, 1)).banned = False
+        for amount in (0, -1, 1.5, True, "5", 2**31, 5):
+            result = await self.client.post(url, json=request | {"amount": amount})
+            self.assertEqual(result.status_code, 422)
+        self.assertEqual((await self.client.post(url, json=request | {"expected_id": "1"})).status_code, 409)
+        self.assertEqual((await self.client.post(url, json=request | {"username_or_id": "3"})).status_code, 404)
+        async with self.sessions() as db:
+            self.assertEqual((await db.get(User, 2)).balance, 2**31 - 5)
+            self.assertEqual(await db.scalar(select(func.count()).select_from(TokenMovement)), 0)
+        result = await self.client.post(url, json=request | {"username_or_id": "-1", "expected_id": "-1"})
+        self.assertEqual(result.json()["target"]["balance"], 5)
 
     async def test_bonus_once_under_concurrency_and_after_retake(self):
         with patch.object(bonuses, "async_session", self.sessions):

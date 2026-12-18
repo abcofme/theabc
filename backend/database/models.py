@@ -1,5 +1,6 @@
 from datetime import datetime, date
 from typing import List, Optional
+from uuid import UUID
 
 from sqlalchemy import (
     String, BigInteger, DateTime, func, Date,
@@ -425,15 +426,21 @@ class PartnerWithdrawal(BaseModel):
 
 class TokenMovement(BaseModel):
     __tablename__ = "token_movements"
-    __table_args__ = (Index("ix_token_movements_user_created", "user_id", "created_at"),)
 
     user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
     kind: Mapped[str] = mapped_column(String(16), nullable=False)
     feature: Mapped[Optional[str]] = mapped_column(String(32))
     amount: Mapped[int] = mapped_column(Integer, nullable=False)
+    grant_id: Mapped[Optional[UUID]] = mapped_column()
+    granted_by: Mapped[Optional[int]] = mapped_column(BigInteger)
     created_at: Mapped[datetime] = mapped_column(DateTime, nullable=False, default=datetime.utcnow)
     completed_at: Mapped[Optional[datetime]] = mapped_column(DateTime)
     refunded_at: Mapped[Optional[datetime]] = mapped_column(DateTime)
+
+    __table_args__ = (
+        Index("ix_token_movements_user_created", "user_id", "created_at"),
+        Index("uq_token_movements_grant_id", grant_id, unique=True, postgresql_where=grant_id.is_not(None)),
+    )
 
 
 class DictationLog(BaseModel):
