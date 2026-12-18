@@ -1,12 +1,14 @@
 """Разовые бонусы за первые шаги и за прохождение тестов. Суммы задаются в backend/pricing.py."""
+from collections.abc import Iterable
+
 from loguru import logger
-from sqlalchemy import func, or_, select, update
+from sqlalchemy import func, select, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from backend.database import async_session
 from backend.database.models import Bonus, Question, Test, User
-from backend.pricing import BONUSES, TEST_COMPLETION_BONUS, TEST_QUESTION_BONUS
+from backend.pricing import BONUSES, FIRST_TEST_BONUS, TEST_COMPLETION_BONUS, TEST_QUESTION_BONUS
 from backend.progress import completed_tests
 from backend.token_usage import credit_tokens
 
@@ -63,25 +65,40 @@ async def award(user_id: int, kind: str, *, session: AsyncSession | None = None)
     return credited
 
 
-def _test_bonus_amount(question_count: int) -> int:
-    return TEST_COMPLETION_BONUS + question_count * TEST_QUESTION_BONUS if question_count > 0 else 0
+async def test_history(session: AsyncSession, user_id: int, earned: Iterable[str] | None = None) -> set[str]:
+    # После сброса остаётся журнал, а после удаления теста из каталога — его бонус.
+    # До введения бонусов по тестам первый тест отмечали отдельным ключом first_test.
+    if earned is None:
+        earned = await session.scalars(select(Bonus.kind).where(Bonus.user_id == user_id))
+    history = {kind for kind in earned if kind == "first_test" or kind.startswith("test:")}
+    history.update(f"test:{test_id}" for test_id in await session.scalars(completed_tests(user_id)))
+    return history
 
 
-async def available_test_bonus(session: AsyncSession, user_id: int, test_id: int, question_count: int) -> dict | None:
-    amount = _test_bonus_amount(question_count)
-    if amount <= 0:
+def _test_bonus(question_count: int, *, first_test: bool) -> dict | None:
+    completion = FIRST_TEST_BONUS if first_test else TEST_COMPLETION_BONUS
+    per_question = 0 if first_test else TEST_QUESTION_BONUS
+    amount = completion + question_count * per_question
+    if question_count <= 0 or amount <= 0:
         return None
-    completed = completed_tests(user_id).subquery()
-    already_passed = select(completed.c.test_id).where(completed.c.test_id == test_id).exists()
-    already_earned = select(Bonus.id).where(Bonus.user_id == user_id, Bonus.kind == f"test:{test_id}").exists()
-    if await session.scalar(select(or_(already_passed, already_earned))):
+    return {"amount": amount, "completion": completion, "per_question": per_question, "first_test": first_test}
+
+
+async def available_test_bonus(
+    session: AsyncSession, user_id: int, test_id: int, question_count: int, *, history: set[str] | None = None,
+) -> dict | None:
+    if history is None:
+        history = await test_history(session, user_id)
+    if f"test:{test_id}" in history:
         return None
-    return {"amount": amount, "completion": TEST_COMPLETION_BONUS, "per_question": TEST_QUESTION_BONUS}
+    return _test_bonus(question_count, first_test=not history)
 
 
-async def award_test_bonus(session: AsyncSession, user_id: int, test_id: int, question_count: int) -> int:
+async def award_test_bonus(
+    session: AsyncSession, user_id: int, test_id: int, question_count: int, *, history: set[str] | None = None,
+) -> int:
     """Начисляет бонус под блокировкой пользователя перед сохранением результата."""
-    bonus = await available_test_bonus(session, user_id, test_id, question_count)
+    bonus = await available_test_bonus(session, user_id, test_id, question_count, history=history)
     if bonus is None:
         return 0
     return await _credit_bonus(session, user_id, f"test:{test_id}", bonus["amount"], seen=True)
@@ -89,16 +106,13 @@ async def award_test_bonus(session: AsyncSession, user_id: int, test_id: int, qu
 
 async def bonus_list(session: AsyncSession, user_id: int) -> list[dict]:
     """Список бонусов за первые шаги для профиля и уведомлений приложения."""
-    rows = await session.scalars(select(Bonus).where(
-        Bonus.user_id == user_id,
-        or_(Bonus.kind.in_([*BONUS_TEXTS, *LEGACY_REPORT_KINDS]), Bonus.kind.like("test:%")),
-    ))
+    rows = await session.scalars(select(Bonus).where(Bonus.user_id == user_id))
     got = {b.kind: b for b in rows}
     old_reports = [got[kind] for kind in LEGACY_REPORT_KINDS if kind in got]
     if old_reports and "report" not in got:
         # Показываем первое реальное начисление, если оно было.
         got["report"] = min(old_reports, key=lambda b: (b.amount == 0, b.id))
-    completed = set(await session.scalars(completed_tests(user_id)))
+    history = await test_history(session, user_id, got)
     tests = await session.execute(
         select(Test.id, Test.name, func.count(Question.id))
         .outerjoin(Question)
@@ -109,22 +123,21 @@ async def bonus_list(session: AsyncSession, user_id: int) -> list[dict]:
     for test_id, name, question_count in tests:
         kind = f"test:{test_id}"
         earned = got.get(kind)
-        amount = _test_bonus_amount(question_count)
-        if amount <= 0 and earned is None:
+        bonus = _test_bonus(question_count, first_test=not history)
+        if bonus is None and earned is None:
             continue
-        already_passed = test_id in completed
-        if earned is not None:
-            amount = earned.amount
-        elif already_passed:
-            amount = 0
+        done = kind in history
+        amount = earned.amount if earned is not None else (0 if done else bonus["amount"])
         test_bonuses.append({
             "kind": kind,
             "test_id": test_id,
             "title": f"Пройти тест «{name}»",
             "reason": f"за первое прохождение теста «{name}»",
             "amount": amount,
-            "done": earned is not None or already_passed,
+            "done": done,
             "new": earned is not None and not earned.seen,
+            # Пока первый тест не выбран, это варианты одного бонуса.
+            **({"first_test": True, "next_per_question": TEST_QUESTION_BONUS} if not history else {}),
         })
     return test_bonuses + [{
         "kind": kind,

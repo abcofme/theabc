@@ -217,12 +217,13 @@ export default function TestRunner({ ownerId, test, categoryName, categoryStyle,
   const invalid = questions.some(q => !q.answers || q.answers.length < 2);
   const isAnswering = isStarted && !invalid && questions.length > 0 && !result && !isSubmitting && !submitError;
   const bonus = details?.bonus;
+  const bonusTitle = bonus?.first_test ? 'За самый первый тест' : 'Бонус за первое прохождение';
   const answerBonusTotal = bonus ? bonus.amount - bonus.completion : 0;
   const answerBonusGain = swipingOut ? (bonus?.per_question ?? 0) : 0;
   const answerBonusEarned = bonus ? answers.length * bonus.per_question + answerBonusGain : 0;
   const bonusNote = bonus && (
     <p className="mt-3 text-center text-sm ui-secondary">
-      Бонус за первое прохождение · <strong className="text-[var(--ui-gold)]">+{formatLeaves(bonus.amount)}</strong>
+      {bonusTitle} · <strong className="text-[var(--ui-gold)]">+{formatLeaves(bonus.amount)}</strong>
       {bonus.per_question > 0 && <span className="block">
         {bonus.completion > 0 && `${formatLeaves(bonus.completion)} за завершение и `}
         {formatLeaves(bonus.per_question)} за каждый ответ · на баланс после завершения
@@ -412,7 +413,7 @@ export default function TestRunner({ ownerId, test, categoryName, categoryStyle,
           {bonus && (
             <div className="mt-2 text-center">
               <p className="ui-secondary" role="status">
-                {answerBonusTotal > 0 ? 'Бонус за ответы' : 'Бонус за первое прохождение'} ·{' '}
+                {answerBonusTotal > 0 ? 'Бонус за ответы' : bonusTitle} ·{' '}
                 <strong className="tabular-nums text-[var(--ui-gold)]">
                   {answerBonusTotal > 0
                     ? `${answerBonusEarned.toLocaleString('ru-RU')}/${formatLeaves(answerBonusTotal)}`

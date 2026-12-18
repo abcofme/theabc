@@ -9,11 +9,11 @@ from sqlalchemy.orm import selectinload
 from backend.analysis_results import has_test_result
 from backend.api.common import get_session
 from backend.api.security import validate_twa_data
-from backend.bonuses import available_test_bonus, award_test_bonus
+from backend.bonuses import available_test_bonus, award_test_bonus, test_history
 from backend.database.models import Test, Question, Answer, Progress, ProgressLog
 from backend.database.patterns.result import result_for_points
 from backend.telegram.views.hardcoded_tests import get_hardcoded_test_result
-from backend.progress import completed_tests, lock_user_progress, save_test_progress
+from backend.progress import lock_user_progress, save_test_progress
 
 router = APIRouter()
 
@@ -121,12 +121,12 @@ async def submit_test(
             )
             result_text = result_obj.name if result_obj and result_obj.name else "Результат не найден"
             
-        first_test = not await session.scalar(select(completed_tests(user_id).exists()))
-        bonus_amount = await award_test_bonus(session, user_id, test_id, len(question_ids))
+        history = await test_history(session, user_id)
+        bonus_amount = await award_test_bonus(session, user_id, test_id, len(question_ids), history=history)
         save_test_progress(session, progress)
         await session.commit()
 
-        return {"result": result_text, "bonus_amount": bonus_amount, "saved": True, "first_test": first_test}
+        return {"result": result_text, "bonus_amount": bonus_amount, "saved": True, "first_test": not history}
     except HTTPException:
         raise
     except Exception as error:

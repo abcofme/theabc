@@ -45,7 +45,7 @@ function BonusRow({ bonus, onGo }) {
           {bonus.title}
           {bonus.done && <span className="sr-only"> — выполнено</span>}
         </span>
-        {bonus.amount > 0 && (
+        {!bonus.first_test && bonus.amount > 0 && (
           <span className="bonus-step__amount" data-done={bonus.done || undefined}>
             <span aria-hidden="true">+{bonus.amount.toLocaleString('ru-RU')}</span>
             <span className="sr-only">, {formatLeaves(bonus.amount)} на баланс</span>
@@ -82,7 +82,9 @@ export default function BonusesSection({ bonuses, categories = [], onGo }) {
 
   const pending = bonuses.filter(bonus => !bonus.done);
   const done = bonuses.length - pending.length;
-  const available = pending.reduce((sum, bonus) => sum + bonus.amount, 0);
+  // Пока пользователь выбирает первый тест, итог зависит от его выбора.
+  const firstTest = pending.find(bonus => bonus.first_test);
+  const available = firstTest ? null : pending.reduce((sum, bonus) => sum + bonus.amount, 0);
   const groups = expanded ? groupSteps(bonuses, categories) : [{ key: 'next', steps: pending.slice(0, 1) }];
 
   return (
@@ -91,13 +93,18 @@ export default function BonusesSection({ bonuses, categories = [], onGo }) {
         <span className="bonus-section__emblem"><Sparkles size={28} /></span>
         <div>
           <h2 id="profile-bonuses-title"><ClayText text="Бонусы за первые шаги" /></h2>
-          <p className="ui-secondary">Выполняй задания и получай листики на баланс.</p>
+          <p className="ui-secondary">
+            {firstTest
+              ? `Начни с любого теста. В следующих тестах получай по ${formatLeaves(firstTest.next_per_question)} за каждый ответ.`
+              : 'Выполняй задания и получай листики на баланс.'}
+          </p>
         </div>
       </header>
 
       <div className="bonus-section__progress">
         <div className="bonus-section__numbers">
           <span>{pending.length ? `Выполнено ${done} из ${bonuses.length}` : 'Все шаги выполнены'}</span>
+          {firstTest && <span className="bonus-section__available">За первый тест +{formatLeaves(firstTest.amount)}</span>}
           {available > 0 && <span className="bonus-section__available">Впереди +{formatLeaves(available)}</span>}
         </div>
         <div className="bonus-progress" data-complete={pending.length === 0 || undefined} role="progressbar" aria-label="Выполнено шагов" aria-valuemin={0} aria-valuemax={bonuses.length} aria-valuenow={done}>

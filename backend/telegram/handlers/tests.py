@@ -168,7 +168,8 @@ async def TestChoose_callback(
         async with dao.session.begin():
             bonus = await available_test_bonus(dao.session, user.id, test.id, len(test.questions))
         if bonus:
-            text += f"\n\n<b>Бонус за первое прохождение</b> · +{tokens(bonus['amount'])}"
+            title = "За самый первый тест" if bonus["first_test"] else "Бонус за первое прохождение"
+            text += f"\n\n<b>{title}</b> · +{tokens(bonus['amount'])}"
         kb = test_accept_choose_kb(test.id)
 
     if len(text) < 1024:
