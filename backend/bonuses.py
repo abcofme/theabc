@@ -5,8 +5,9 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from backend.database import async_session
-from backend.database.models import Bonus, Progress, ProgressLog, Question, Test, User
+from backend.database.models import Bonus, Question, Test, User
 from backend.pricing import BONUSES, TEST_COMPLETION_BONUS, TEST_QUESTION_BONUS
+from backend.progress import completed_tests
 from backend.token_usage import credit_tokens
 
 # Раньше каждый вид отчёта был отдельным шагом. Сохраняем историю и учитываем
@@ -66,18 +67,11 @@ def _test_bonus_amount(question_count: int) -> int:
     return TEST_COMPLETION_BONUS + question_count * TEST_QUESTION_BONUS if question_count > 0 else 0
 
 
-def _completed_tests(user_id: int):
-    # После сброса результата прохождение остаётся в журнале. У старых результатов журнала могло не быть.
-    return select(Progress.test_id).where(Progress.user_id == user_id).union(
-        select(ProgressLog.test_id).where(ProgressLog.user_id == user_id)
-    )
-
-
 async def available_test_bonus(session: AsyncSession, user_id: int, test_id: int, question_count: int) -> dict | None:
     amount = _test_bonus_amount(question_count)
     if amount <= 0:
         return None
-    completed = _completed_tests(user_id).subquery()
+    completed = completed_tests(user_id).subquery()
     already_passed = select(completed.c.test_id).where(completed.c.test_id == test_id).exists()
     already_earned = select(Bonus.id).where(Bonus.user_id == user_id, Bonus.kind == f"test:{test_id}").exists()
     if await session.scalar(select(or_(already_passed, already_earned))):
@@ -104,7 +98,7 @@ async def bonus_list(session: AsyncSession, user_id: int) -> list[dict]:
     if old_reports and "report" not in got:
         # Показываем первое реальное начисление, если оно было.
         got["report"] = min(old_reports, key=lambda b: (b.amount == 0, b.id))
-    completed = set(await session.scalars(_completed_tests(user_id)))
+    completed = set(await session.scalars(completed_tests(user_id)))
     tests = await session.execute(
         select(Test.id, Test.name, func.count(Question.id))
         .outerjoin(Question)

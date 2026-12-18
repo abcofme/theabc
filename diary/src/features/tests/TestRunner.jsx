@@ -16,6 +16,7 @@ import { useAppNav, useErrorHandler } from '../../navigation/appNav';
 import { useProfile, portraitState } from '../../context/profile';
 import { api } from '../../utils/api';
 import { formatLeaves } from '../diary/utils';
+import DiaryTopicBanner from './DiaryTopicBanner';
 import './test-runner.css';
 
 const WebApp = window.Telegram.WebApp;
@@ -34,7 +35,7 @@ function storage(action) {
 
 // Прохождение теста отдельной страницей: старт, карточки-свайпы «да/нет», результат
 export default function TestRunner({ ownerId, test, categoryName, categoryStyle, onClose }) {
-  const { theme, winter } = useTheme();
+  const { theme, winter, today } = useTheme();
   preload(symbolSprite(theme), { as: 'image' });
   const image = categoryStyle?.image;
   const { profile, refreshProfile, generatePortrait, isGeneratingPortrait } = useProfile();
@@ -199,6 +200,11 @@ export default function TestRunner({ ownerId, test, categoryName, categoryStyle,
     }
   };
 
+  const openDiary = (question) => {
+    onClose();
+    navigate({ tab: 'diary', question, date: today });
+  };
+
   const questions = details?.questions || [];
   const illustration = questionIllustration(details || test, questions[index], categoryStyle?.theme);
   const nextIllustration = questionIllustration(details || test, questions[index + 1], categoryStyle?.theme);
@@ -260,10 +266,20 @@ export default function TestRunner({ ownerId, test, categoryName, categoryStyle,
           <div className="flex-1 flex flex-col max-w-2xl mx-auto w-full">
             {submission.bonus_amount > 0 && (
               <p className="ui-secondary mb-4" role="status">
-                Бонус за первое прохождение · <strong className="text-[var(--ui-gold)]">+{formatLeaves(submission.bonus_amount)}</strong> на баланс
+                <BalanceLeaf size={20} className="mr-1" />
+                <strong className="text-[var(--ui-gold)]">+{formatLeaves(submission.bonus_amount)}</strong>{' '}
+                {submission.first_test ? 'за первый тест' : 'за прохождение теста'}
               </p>
             )}
+            {submission.saved && (
+              <DiaryTopicBanner testId={test.id} bonusAmount={submission.bonus_amount} onOpen={openDiary} unlock={submission.first_test} />
+            )}
             <ResultContent content={result} titles={[test.name, 'Результат']} contents={false} variant="document" clayHeadings testResult />
+            {submission.first_test && (
+              <div className="mt-6">
+                <DiaryTopicBanner testId={test.id} bonusAmount={submission.bonus_amount} onOpen={openDiary} />
+              </div>
+            )}
               {portraitState(profile) === 'ready' ? (
                 <div className="mt-6 border-t border-[var(--ui-text)]/10 pt-6">
                   <p className="text-sm text-[var(--ui-secondary)] mt-2">Все тесты пройдены — можно сформировать портрет личности.</p>

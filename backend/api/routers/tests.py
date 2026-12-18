@@ -13,7 +13,7 @@ from backend.bonuses import available_test_bonus, award_test_bonus
 from backend.database.models import Test, Question, Answer, Progress, ProgressLog
 from backend.database.patterns.result import result_for_points
 from backend.telegram.views.hardcoded_tests import get_hardcoded_test_result
-from backend.progress import lock_user_progress, save_test_progress
+from backend.progress import completed_tests, lock_user_progress, save_test_progress
 
 router = APIRouter()
 
@@ -81,7 +81,7 @@ async def submit_test(
         user_id = user_data.get("id")
         await lock_user_progress(session, user_id)
         if await _has_current_result(session, user_id, test_id):
-            return {"result": "Вы уже прошли этот тест.", "bonus_amount": 0}
+            return {"result": "Вы уже прошли этот тест.", "bonus_amount": 0, "saved": False, "first_test": False}
         
         query = select(Test).options(selectinload(Test.category)).where(Test.id == test_id).with_for_update(read=True)
         test = (await session.execute(query)).scalar_one_or_none()
@@ -121,11 +121,12 @@ async def submit_test(
             )
             result_text = result_obj.name if result_obj and result_obj.name else "Результат не найден"
             
+        first_test = not await session.scalar(select(completed_tests(user_id).exists()))
         bonus_amount = await award_test_bonus(session, user_id, test_id, len(question_ids))
         save_test_progress(session, progress)
         await session.commit()
 
-        return {"result": result_text, "bonus_amount": bonus_amount}
+        return {"result": result_text, "bonus_amount": bonus_amount, "saved": True, "first_test": first_test}
     except HTTPException:
         raise
     except Exception as error:

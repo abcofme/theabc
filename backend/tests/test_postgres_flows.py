@@ -174,14 +174,32 @@ class PostgresFlows(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(details["bonus"], {"amount": 20, "completion": 0, "per_question": 10})
         url = "/api/tests/1/submit"
         responses = await asyncio.gather(*(self.client.post(url, json={"answer_ids": [1, 2]}) for _ in range(3)))
-        self.assertCountEqual([r.json()["bonus_amount"] for r in responses], [20, 0, 0])
+        self.assertCountEqual(
+            [(r.json()["saved"], r.json()["first_test"], r.json()["bonus_amount"]) for r in responses],
+            [(True, True, 20), (False, False, 0), (False, False, 0)],
+        )
         self.assertEqual((await self.client.delete("/api/tests/1/progress")).status_code, 200)
         retake = await self.client.post(url, json={"answer_ids": [1, 2]})
+        self.assertTrue(retake.json()["saved"])
+        self.assertFalse(retake.json()["first_test"])
         self.assertEqual(retake.json()["bonus_amount"], 0)
         async with self.sessions() as db:
             self.assertEqual((await db.get(User, 1)).balance, sum(BONUSES.values()) + 20)
             for table in (Bonus, TokenMovement):
                 self.assertEqual(await db.scalar(select(func.count()).select_from(table)), len(BONUSES) + 1)
+
+    async def test_only_one_of_two_different_tests_unlocks_diary_answers(self):
+        async with self.sessions.begin() as db:
+            db.add(Category(id=1, name="Тесты", price=0, description=""))
+            for i in (1, 2):
+                db.add(Test(id=i, category_id=1, name=str(i), questions=[
+                    Question(id=i, name=str(i), answers=[Answer(id=i, name="Да", value=1)])
+                ]))
+        responses = await asyncio.gather(*(
+            self.client.post(f"/api/tests/{i}/submit", json={"answer_ids": [i]}) for i in (1, 2)
+        ))
+        self.assertTrue(all(r.json()["saved"] for r in responses))
+        self.assertCountEqual([r.json()["first_test"] for r in responses], [True, False])
 
     async def test_bonus_increase_only_applies_to_unearned_rewards(self):
         async with self.sessions.begin() as db:

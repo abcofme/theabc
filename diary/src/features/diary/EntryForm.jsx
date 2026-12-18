@@ -8,11 +8,11 @@ import { currentUser } from '../../utils/platform';
 
 const WebApp = window.Telegram.WebApp;
 
-export default function EntryForm({ initial, draftKey, rows = 6, submitLabel = 'Сохранить', onSubmit, onCancel }) {
+export default function EntryForm({ initial, draftKey, question, rows = 6, submitLabel = 'Сохранить', onSubmit, onCancel }) {
   const owner = currentUser()?.id || 'current';
   const [text, setText] = useState(() => readDraft(owner, draftKey, initial));
   const [exampleIndex] = useState(readExampleIndex);
-  const placeholder = entryPlaceholder(exampleIndex);
+  const placeholder = question || entryPlaceholder(exampleIndex);
   const [draftSaved, setDraftSaved] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const submittingRef = useRef(false);
@@ -20,8 +20,12 @@ export default function EntryForm({ initial, draftKey, rows = 6, submitLabel = '
   const fieldId = useId();
 
   useEffect(() => {
-    if (!initial) rememberNextExample(exampleIndex);
-  }, [initial, exampleIndex]);
+    if (!initial && !question) rememberNextExample(exampleIndex);
+  }, [initial, question, exampleIndex]);
+
+  useEffect(() => {
+    if (question) fieldRef.current?.scrollIntoView({ block: 'nearest' });
+  }, [question]);
 
   const change = value => {
     setText(value);
@@ -62,7 +66,7 @@ export default function EntryForm({ initial, draftKey, rows = 6, submitLabel = '
 
   return (
     <div className="flex flex-col gap-4">
-      <ClayText as="label" htmlFor={fieldId} text="Что сегодня произошло?" className="text-lg text-balance" />
+      <ClayText as="label" htmlFor={fieldId} text={question ? 'Новая запись' : 'Что сегодня произошло?'} className="text-lg text-balance" />
       <DictationField dictation={dictation} disabled={isSubmitting}>
         <div className="entry-input">
           <textarea

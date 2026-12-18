@@ -44,6 +44,64 @@
   object-position: center bottom;
 }
 
+.diary-answers-banner {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) clamp(90px, 50% - 31px, 188px);
+  align-items: center;
+  flex: none;
+  margin-bottom: 20px;
+  padding: 18px 6px 21px clamp(14px, 4.8vw, 24px);
+  border: 1px solid var(--ui-accent-border);
+  border-radius: 24px;
+  background:
+    radial-gradient(ellipse 52% 85% at 82% 50%, #ffcd673d, transparent),
+    var(--card, var(--color-rose-900));
+  box-shadow: var(--clay-raised);
+}
+
+.diary-answers-banner h3 {
+  max-width: 24ch;
+  font-size: clamp(14px, 3.9vw, 17px);
+  font-weight: 500;
+  line-height: 1.3;
+  text-wrap: balance;
+}
+
+.diary-answers-banner__unlock.clay-text { font-size: clamp(16px, 5vw, 25px); }
+
+.diary-answers-banner__topic.clay-text {
+  display: block;
+  margin-top: 3px;
+  font-size: clamp(17px, 5.3vw, 26px);
+}
+
+.diary-answers-banner .ui-secondary { max-width: 34ch; margin: 8px 0 14px; text-wrap: pretty; }
+.diary-answers-banner .ui-muted { margin-top: 12px; text-wrap: balance; }
+
+.diary-answers-banner .ui-button.ui-button--primary {
+  width: fit-content;
+  min-height: 44px;
+  gap: 6px;
+  padding: 9px clamp(9px, 3vw, 16px);
+  font-size: clamp(13px, 3.8vw, 16px);
+  line-height: 1.3;
+}
+
+.diary-answers-banner__art {
+  width: 112%;
+  justify-self: center;
+  aspect-ratio: 1;
+  background-repeat: no-repeat;
+  filter: drop-shadow(0 6px 4px #33150638);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .diary-answers-banner__art { animation: diary-answers-in 480ms cubic-bezier(.2, .8, .3, 1.3); }
+  @keyframes diary-answers-in {
+    from { opacity: 0; transform: translateY(8px) rotate(5deg) scale(.86); }
+  }
+}
+
 .test-answer-bonus {
   position: absolute;
   left: 50%;
@@ -76,4 +134,5 @@
 
 @media (max-width: 360px) {
   .test-question-card { padding-left: 20px; padding-right: 20px; }
+  .diary-answers-banner .ui-button .clay-icon { display: none; }
 }

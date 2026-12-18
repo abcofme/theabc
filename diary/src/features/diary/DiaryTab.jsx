@@ -16,7 +16,7 @@ import AnalysisPath from './AnalysisPath';
 import { dayKey, plural, analysisLock, newestEntryFirst } from './utils';
 
 // Дневник открывается на сегодняшнем дне: что произошло сегодня, ответ дневника и неделя вокруг.
-export default function DiaryTab({ today, winter, isMonthOpen, setIsMonthOpen }) {
+export default function DiaryTab({ today, winter, isMonthOpen, setIsMonthOpen, request }) {
   const { profile } = useProfile();
   const [reloadTick, setReloadTick] = useState(0);
   const diary = useDiary(today);
@@ -24,6 +24,8 @@ export default function DiaryTab({ today, winter, isMonthOpen, setIsMonthOpen })
 
   const [openDay, setOpenDay] = useState(null);
   const [isComposerOpen, setIsComposerOpen] = useState(false);
+  const [dismissedQuestion, setDismissedQuestion] = useState(null);
+  const question = request?.date === today && request.id !== dismissedQuestion ? request.question : null;
   const [savedEntryId, setSavedEntryId] = useState(null);
 
   const lock = analysisLock(profile);
@@ -52,6 +54,7 @@ export default function DiaryTab({ today, winter, isMonthOpen, setIsMonthOpen })
   const daysWithEntries = useMemo(() => new Set(entriesByDay.keys()), [entriesByDay]);
 
   const todayEntries = entriesByDay.get(today) || [];
+  const showComposer = todayEntries.length === 0 || isComposerOpen || !!question;
   const recentDays = Array.from({ length: 6 }, (_, i) => dayKey(subDays(parseISO(today), i + 1)))
     .filter(key => entriesByDay.has(key))
     .slice(0, 3);
@@ -71,10 +74,15 @@ export default function DiaryTab({ today, winter, isMonthOpen, setIsMonthOpen })
     setIsMonthOpen(false);
   };
 
+  const closeComposer = () => {
+    setIsComposerOpen(false);
+    if (question) setDismissedQuestion(request.id);
+  };
+
   const addToday = async (text) => {
     const id = await diary.addEntry(today, text);
     setSavedEntryId(id);
-    setIsComposerOpen(false);
+    closeComposer();
   };
 
   const streakBadge = streak >= 2 && (
@@ -116,23 +124,24 @@ export default function DiaryTab({ today, winter, isMonthOpen, setIsMonthOpen })
           <ScreenState error title="Не удалось загрузить дневник" onRetry={() => setReloadTick(t => t + 1)} />
         ) : (
           <div className="flex flex-col gap-4">
-            {todayEntries.length > 0 && !isComposerOpen && (
+            {!showComposer && (
               <button type="button" onClick={() => setIsComposerOpen(true)} className="ui-button ui-button--primary">
                 <Plus size={20} /> Записать событие
               </button>
             )}
-            {(todayEntries.length === 0 || isComposerOpen) && (
+            {showComposer && (
               <div className="ui-card winter-composer">
                 <EntryForm
                   key={today}
                   rows={winter ? 4 : 6}
                   draftKey={`new:${today}`}
+                  question={question}
                   onSubmit={addToday}
-                  onCancel={todayEntries.length > 0 ? () => setIsComposerOpen(false) : undefined}
+                  onCancel={todayEntries.length > 0 || question ? closeComposer : undefined}
                 />
               </div>
             )}
-            {winter && <WinterQuestion question={winter.question} />}
+            {winter && !question && <WinterQuestion question={winter.question} />}
             {!winter && todayEntries.length === 0 && (
               <p className="diary-tagline"><ClayText text="Дневник с уникальной психологической системой" /></p>
             )}
