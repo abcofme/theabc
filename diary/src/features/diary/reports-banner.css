@@ -27,10 +27,6 @@
   flex: 1.65 1 318px;
   padding: 15px clamp(14px, 5cqi, 24px) 18px;
 }
-.reports-banner__explanation {
-  border-left: 4px solid var(--ui-sage);
-  padding-left: 11px;
-}
 .reports-banner .ui-button.ui-button--primary {
   min-height: 48px;
   padding-block: 9px;
