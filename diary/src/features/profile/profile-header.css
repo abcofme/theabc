@@ -1,9 +1,9 @@
-.profile-home, .profile-menu {
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-}
-.profile-home { gap: 22px; }
+/* Кнопки делят свободное место под профилем, на больших экранах ограничиваем высоту меню. */
+.profile-screen, .profile-home, .profile-menu, .profile-menu .profile-tile { flex-grow: 1; }
+.profile-screen { max-height: 672px; }
+.profile-home, .profile-menu { display: flex; flex-direction: column; }
+.profile-home { gap: 24px; }
+.profile-menu { gap: 20px; }
 
 .ui-card.profile-header {
   padding: 14px clamp(12px, 4vw, 20px) 6px;
@@ -59,7 +59,7 @@
   .profile-header__balance { padding-inline: 6px; }
   .profile-header__bonuses .ui-secondary { font-size: 12px; }
 }
-@media (max-height: 780px) {
+@media (max-height: 720px) {
   .profile-home, .profile-menu { gap: 12px; }
   .profile-home .profile-menu .profile-tile { padding-block: 7px; }
   .profile-home .profile-menu .profile-tile .profile-tile__art { width: clamp(54px, 9.4vh, 72px); }

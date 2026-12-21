@@ -6,8 +6,9 @@ import { useTheme } from '../../context/theme';
 
 export function TabTitle({ title, hidden = false }) {
   const { winter } = useTheme();
+  if (hidden) return <h1 className="sr-only">{title}</h1>;
   if (winter) return <WinterHeader title={title} />;
-  return <h1 className={hidden ? 'sr-only' : 'screen-title'}><ClayText text={title} /></h1>;
+  return <h1 className="screen-title"><ClayText text={title} /></h1>;
 }
 
 export function WinterHeader({ today, onClick, title }) {

@@ -317,7 +317,7 @@ function Shell() {
 
   return (
     <AppNavContext.Provider value={nav}>
-      <TelegramChrome hideBrand={!!winter && !hasOverlay} />
+      <TelegramChrome hideBrand={!hasOverlay && (!!winter || activeTab === 'profile')} />
       <div className="app-shell flex flex-col h-full font-sans bg-rose-950 relative">
         <main ref={mainRef} className={`app-main ${isNavHidden ? '' : 'app-main--with-nav'}`}>
           {!profile ? <ScreenState loading={!profileError} error={!!profileError} title={profileError ? 'Не удалось загрузить приложение' : 'Загружаем твои данные…'} onRetry={profileError ? refreshProfile : undefined} /> : <>
