@@ -13,7 +13,6 @@ import DaySheet from './DaySheet';
 import ScreenState from '../../components/ScreenState';
 import ClayText from '../../components/ClayText';
 import AnalysisPath from './AnalysisPath';
-import DiaryTagline from './DiaryTagline';
 import { dayKey, plural, analysisLock, newestEntryFirst } from './utils';
 
 // Дневник открывается на сегодняшнем дне: что произошло сегодня, ответ дневника и неделя вокруг.
@@ -140,9 +139,9 @@ export default function DiaryTab({ today, winter, isMonthOpen, setIsMonthOpen, r
                 />
               </div>
             )}
-            {todayEntries.length === 0
-              ? <DiaryTagline />
-              : <EntryList entries={todayEntries} diary={diary} lock={lock} savedEntryId={savedEntryId} />}
+            {todayEntries.length > 0 && (
+              <EntryList entries={todayEntries} diary={diary} lock={lock} savedEntryId={savedEntryId} />
+            )}
             <AnalysisHint lock={lock} />
             <AnalysisPath day={today} />
             {winter && !question && <WinterQuestion question={winter.question} />}
