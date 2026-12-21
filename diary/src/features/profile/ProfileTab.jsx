@@ -1,6 +1,6 @@
-import { TabTitle } from '../winter/WinterDecor';
 import ClayText from '../../components/ClayText';
-import { useId, useRef, useState } from 'react';
+import { Fragment, useId, useRef, useState } from 'react';
+import { WinterHeader } from '../winter/WinterDecor';
 import { User, Sparkles, BalanceLeaf, Bell, FileText, Shield, ChevronRight, Users, Leaf, Download, ArrowRight } from '../../components/ClayIcon';
 import Avatar from '../../components/Avatar';
 import Switch from '../../components/Switch';
@@ -71,7 +71,7 @@ function MenuRow({ icon: Icon, label, hint, onClick, children }) {
 }
 
 function ProfileHeader({ onBonuses }) {
-  const { logo } = useTheme();
+  const { logo, winter } = useTheme();
   const { profile, isPremium } = useProfile();
   const { openBilling } = useAppNav();
   const user = currentUser() || { first_name: 'Пользователь' };
@@ -80,29 +80,40 @@ function ProfileHeader({ onBonuses }) {
   const bonusStatus = !bonuses.length ? 'Пока нет заданий' : completed === bonuses.length ? 'Всё выполнено' : `${completed} из ${bonuses.length} заданий`;
   const balance = formatLeaves(profile.balance);
 
+  const Header = winter ? WinterHeader : Fragment;
+
   return (
-    <div className="ui-card profile-header">
-      <div className="profile-header__content">
-        <Avatar
-          src={user.avatar_kind === 'logo' ? logo : user.photo_url && user.id ? `/api/avatar/${user.id}` : null}
-          className={`profile-header__avatar rounded-full object-cover shadow-lg${user.avatar_kind === 'logo' ? ' profile-header__avatar--logo' : ''}`}
-          fallback={
-            <div className="profile-header__avatar ui-avatar rounded-full flex items-center justify-center font-bold text-2xl shadow-inner" aria-hidden="true">
-              {user.first_name?.[0] || <User size={28} />}
-            </div>
-          }
-        />
-        <div className="flex-1 min-w-0">
-          <h2 className="text-lg font-bold text-[var(--ui-text)] truncate">{user.first_name}</h2>
-          {user.username && <p className="text-sm text-[var(--ui-secondary)] truncate">@{user.username}</p>}
-          {isPremium && <span className="profile-header__premium inline-flex items-center gap-1 rounded-lg px-1.5 text-xs font-bold"><Sparkles size={12} /> Premium</span>}
+    <div className={winter ? 'profile-header' : 'ui-card profile-header'}>
+      <Header>
+        <h1 className="sr-only">Я</h1>
+        <div className="profile-header__content">
+          <Avatar
+            src={user.avatar_kind === 'logo' ? logo : user.photo_url && user.id ? `/api/avatar/${user.id}` : null}
+            className={`profile-header__avatar rounded-full object-cover shadow-lg${user.avatar_kind === 'logo' ? ' profile-header__avatar--logo' : ''}`}
+            fallback={
+              <div className="profile-header__avatar ui-avatar rounded-full flex items-center justify-center font-bold text-2xl shadow-inner" aria-hidden="true">
+                {user.first_name?.[0] || <User size={28} />}
+              </div>
+            }
+          />
+          <div className="flex-1 min-w-0">
+            <h2 className="text-lg font-bold text-[var(--ui-text)] truncate">{user.first_name}</h2>
+            {user.username && <p className="text-sm text-[var(--ui-secondary)] truncate">@{user.username}</p>}
+            {isPremium && <span className="profile-header__premium inline-flex items-center gap-1 rounded-lg px-1.5 text-xs font-bold"><Sparkles size={12} /> Premium</span>}
+          </div>
+          <button type="button" onClick={openBilling} className="profile-header__balance clay-raised-sm bg-rose-900 active:scale-95"
+            aria-label={isPremium ? 'Подписка' : 'Подписка и баланс'} aria-description={balance}>
+            <BalanceLeaf size={16} /> {balance}
+          </button>
         </div>
-        <button type="button" onClick={openBilling} className="profile-header__balance clay-raised-sm bg-rose-900 active:scale-95"
-          aria-label={isPremium ? 'Подписка' : 'Подписка и баланс'} aria-description={balance}>
-          <BalanceLeaf size={16} /> {balance}
-        </button>
-      </div>
-      <button type="button" className="profile-header__bonuses" onClick={onBonuses} aria-label="Бонусы" aria-description={bonusStatus}>
+      </Header>
+      <button
+        type="button"
+        className={winter ? 'ui-card profile-header__bonuses' : 'profile-header__bonuses'}
+        onClick={onBonuses}
+        aria-label="Бонусы"
+        aria-description={bonusStatus}
+      >
         <ProfileArt name="bonuses" className="profile-header__gift" />
         <ClayText text="Бонусы" />
         <span className="ui-secondary ml-auto tabular-nums">{bonusStatus}</span>
@@ -229,7 +240,6 @@ export default function ProfileTab({ request, active }) {
 
   return (
     <div className="app-screen profile-screen ui-stack" lang="ru">
-      <TabTitle title="Я" hidden />
       <div className="profile-home" inert={!!section || page === 'bonuses' || page === 'portrait'}>
         <ProfileHeader onBonuses={() => openPage('bonuses')} />
         <div className="profile-menu" role="group" aria-label="Разделы вкладки «Я»">

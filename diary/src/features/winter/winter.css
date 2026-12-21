@@ -116,7 +116,7 @@
   border-color: var(--rim);
 }
 [data-winter] .clay-group > .clay-banner { background: transparent; }
-[data-winter] .ui-card:not(.portrait-list, .profile-tile, .profile-header), [data-winter] .calendar-grid {
+[data-winter] .ui-card:not(.portrait-list, .profile-tile, .profile-header__bonuses), [data-winter] .calendar-grid {
   border: 1px solid var(--rim);
   border-radius: 25px;
   padding: clamp(14px, 5vw, 20px);
@@ -132,17 +132,19 @@
 }
 
 .winter-header {
+  --scene-height: clamp(174px, calc(50vw + 10px), 256px);
   position: relative;
   isolation: isolate;
   margin-inline: -16px;
   flex: none;
-  height: clamp(174px, calc(50vw + 10px), 256px);
+  min-height: var(--scene-height);
   padding: clamp(12px, 5vw, 21px) 0 0 clamp(16px, 5.4vw, 26px);
 }
 .winter-header::before {
   content: '';
   position: absolute;
-  inset: 0;
+  inset: 0 0 auto;
+  height: var(--scene-height);
   z-index: -1;
   background: var(--scene) center top / 100% auto no-repeat;
   mask-image: linear-gradient(#000 84%, transparent 95%);
@@ -465,25 +467,41 @@
 }
 [data-winter] :is(.bonus-section__emblem, .bonus-toast__icon) .clay-icon { display: none; }
 
-/* В профиле высоту шапки задают логотип и заголовок. Иллюстрация целиком помещается справа. */
+/* Профиль занимает левую половину общей шапки. */
 .profile-screen .winter-header {
   display: flex;
   flex-direction: column;
-  align-items: flex-start;
-  height: auto;
-  padding-block: 12px;
-  gap: 6px;
+  padding-right: calc(50% + 16px);
+  padding-bottom: 14px;
+  gap: 10px;
 }
-.profile-screen .winter-header::before {
-  left: auto;
-  height: 100%;
-  aspect-ratio: 2;
-  mask-image: linear-gradient(#000 86%, transparent 100%), linear-gradient(to right, transparent, #000 45%);
-  mask-composite: intersect;
+[data-winter] .profile-header__content {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  margin-block: auto;
+  gap: 10px;
+  padding-bottom: 0;
 }
-.profile-screen .winter-title { margin: 0; }
+[data-winter] .profile-header__balance {
+  grid-column: 1 / -1;
+  width: fit-content;
+  max-width: 100%;
+  background: var(--day);
+  color: var(--ink);
+}
+[data-winter] .profile-header__bonuses { padding: 7px 16px; }
+@container profile (min-width: 400px) and (max-height: 720px) {
+  [data-winter] .profile-home, [data-winter] .profile-menu { gap: 12px; }
+  [data-winter] .profile-menu .profile-tile__art { max-width: 11.5cqb; }
+}
+@container profile (max-height: 510px) {
+  .profile-screen .winter-header { padding-bottom: 10px; gap: 6px; }
+  [data-winter] .profile-header__content { row-gap: 6px; }
+  [data-winter] .profile-header__content h2 { line-height: 1.25; }
+  [data-winter] .profile-header__bonuses { padding-block: 3px; }
+  [data-winter] .profile-home .profile-menu .profile-tile { padding-block: 4px; }
+}
 [data-winter] :is(.portrait-document__vine, .vine-card__vine) { display: none; }
-[data-winter] .profile-header__balance { background: var(--day); color: var(--ink); }
 [data-winter] .profile-header__avatar {
   background-color: var(--nav-active);
   box-shadow: var(--clay-pressed);
