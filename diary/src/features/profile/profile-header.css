@@ -1,6 +1,10 @@
 /* Кнопки делят свободное место под профилем, на больших экранах ограничиваем высоту меню. */
 .profile-screen, .profile-home, .profile-menu, .profile-menu .profile-tile { flex-grow: 1; }
-.profile-screen { max-height: 672px; }
+.profile-screen {
+  container: profile / size;
+  min-height: 420px;
+  max-height: 812px;
+}
 .profile-home, .profile-menu { display: flex; flex-direction: column; }
 .profile-home { gap: 24px; }
 .profile-menu { gap: 20px; }
@@ -59,15 +63,18 @@
   .profile-header__balance { padding-inline: 6px; }
   .profile-header__bonuses .ui-secondary { font-size: 12px; }
 }
-@media (max-height: 720px) {
+@container profile (max-height: 540px) {
   .profile-home, .profile-menu { gap: 12px; }
   .profile-home .profile-menu .profile-tile { padding-block: 7px; }
-  .profile-home .profile-menu .profile-tile .profile-tile__art { width: clamp(54px, 9.4vh, 72px); }
-}
-@media (max-height: 700px) {
   .ui-card.profile-header { padding-block: 10px 4px; }
   .profile-header__content { padding-bottom: 8px; }
   .profile-header__bonuses { min-height: 44px; }
+}
+@container profile (min-height: 650px) {
+  .ui-card.profile-header { padding-block: 18px 8px; }
+  .profile-header__avatar { width: clamp(52px, 16vw, 72px); }
+  .profile-header__content { padding-bottom: 16px; }
+  .profile-header__bonuses { min-height: 58px; }
 }
 
 .profile-tile {
@@ -98,6 +105,13 @@
   font-size: clamp(13px, 4cqi, 15px);
   line-height: 1.35;
   font-variant-numeric: tabular-nums;
+}
+.profile-menu .profile-tile .profile-tile__art {
+  width: min(31cqi, clamp(56px, 33cqb - 100px, 120px));
+}
+@container profile (min-height: 540px) {
+  .profile-menu .profile-tile__title.clay-text { font-size: clamp(18px, 6.4cqi, 24px); }
+  .profile-menu .profile-tile__caption { font-size: clamp(14px, 4.5cqi, 16px); }
 }
 .profile-tile__progress {
   display: block;
