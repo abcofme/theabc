@@ -7,7 +7,7 @@ const SENSOR_INTERVAL = 40;
 const EASE = 0.18;
 // Те же картинки, что в depth-motion.css. Сдвиг пишем им самим, а не на :root: переменная на :root
 // заставляет WebKit пересчитать всю страницу, на длинном портрете это ~45 мс на кадр против 0,03 мс
-const MOVING = '.clay-banner__art, .test-question-card__illustration img, .test-question-card__edge, .vine-card__vine, .profile-header__vine, .profile-header__avatar';
+const MOVING = '.clay-banner__art, .test-question-card__illustration img, .test-question-card__edge, .vine-card__vine, .profile-header__avatar';
 
 function setTilt(x, y) {
   for (const image of document.querySelectorAll(MOVING)) {

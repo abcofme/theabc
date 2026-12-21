@@ -6,7 +6,7 @@ export function readDeepLink(search, startParam) {
   const link = {
     tab: tab === 'profile' || tab === 'diary' ? tab : 'tests',
     page: params.get('page') ?? (startParam === 'billing' ? 'billing' : null),
-    section: params.get('section'),
+    section: params.get('section') ?? (requested === 'reports' ? 'reports' : null),
     report: params.get('report'),
     id: 0,
   };
@@ -16,9 +16,11 @@ export function readDeepLink(search, startParam) {
   return link;
 }
 
-export function profileSection({ page, section, report }) {
-  if (page === 'portrait' || report) return 'reports';
-  if (page && page !== 'billing') return 'settings';
+export function profileSection({ page, section, report, type }) {
+  if (page === 'bonuses' || page === 'billing') return null;
+  if (page === 'portrait' || report || type) return 'reports';
+  if (['install', 'contacts', 'referral', 'offer', 'admin'].includes(page)) return 'settings';
   if (section === 'compatibility' || section === 'friends') return 'compatibility';
-  return section === 'settings' ? 'settings' : 'reports';
+  if (['reports', 'general', 'career', 'mine'].includes(section)) return 'reports';
+  return section === 'settings' ? 'settings' : null;
 }

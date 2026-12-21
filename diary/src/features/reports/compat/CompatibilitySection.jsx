@@ -2,14 +2,13 @@ import ClayText from '../../../components/ClayText';
 import { useCallback, useEffect, useState } from 'react';
 import { Check, ChevronRight, User, UserPlus, X } from '../../../components/ClayIcon';
 import Avatar from '../../../components/Avatar';
-import ClayBanner from '../../../components/ClayBanner';
+import ProfileArt from '../../profile/ProfileArt';
 import Spinner from '../../../components/Spinner';
 import ScreenState from '../../../components/ScreenState';
 import { lazyScreen } from '../../../components/lazyScreen';
 import { friendName, compatStatus } from './friends';
 import { useAppNav, useErrorHandler } from '../../../navigation/appNav';
 import { api } from '../../../utils/api';
-import friendsImage from '../../../assets/reports/friends-handmade.webp';
 
 const InviteModal = lazyScreen(() => import('./InviteModal'));
 const FriendPage = lazyScreen(() => import('./FriendPage'));
@@ -81,26 +80,18 @@ export default function CompatibilitySection() {
   );
   // Обложка и приглашение — одна карточка, пока друзей и заявок нет
   const introduction = (
-    <section className="clay-group">
-      <ClayBanner
-        id="compatibility"
-        kind="report"
-        title="Друзья"
-        description="Совместимость с друзьями"
-        image={friendsImage}
-      />
-      <div className="p-5 flex flex-col gap-4">
-        <div>
-          <h2 className="font-bold text-[var(--ui-text)] text-lg"><ClayText text="Совместимость с друзьями" /></h2>
-          <p className="ui-secondary mt-1">
-            Сравним ваши портреты личности: в чем вы дополняете друг друга, где нужно терпение и что помогает мириться.
-          </p>
-        </div>
-        <button type="button" onClick={() => setIsInviteOpen(true)} className="ui-button ui-button--primary">
-          <UserPlus size={20} /> Пригласить друга
-        </button>
-        {portraitHint}
+    <section className="ui-card flex flex-col gap-4">
+      <div className="flex items-center justify-between gap-3">
+        <h2 className="font-bold text-[var(--ui-text)] text-lg"><ClayText text="Совместимость" /></h2>
+        <ProfileArt name="friends" className="w-20! shrink-0" />
       </div>
+      <p className="ui-secondary">
+        Сравним ваши портреты личности и покажем, в чём вы дополняете друг друга, где нужно терпение и что помогает мириться.
+      </p>
+      <button type="button" onClick={() => setIsInviteOpen(true)} className="ui-button ui-button--primary">
+        <UserPlus size={20} /> Пригласить друга
+      </button>
+      {portraitHint}
     </section>
   );
 

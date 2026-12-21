@@ -4,6 +4,7 @@ import ReportTypePage from './ReportTypePage';
 import { REPORT_TYPES, reportTypeOf } from './reportTypes';
 import { useErrorHandler } from '../../navigation/appNav';
 import { api } from '../../utils/api';
+import Page from '../../components/Page';
 import ScreenState from '../../components/ScreenState';
 import { lazyScreen } from '../../components/lazyScreen';
 
@@ -11,7 +12,7 @@ const WebApp = window.Telegram.WebApp;
 const ReportViewPage = lazyScreen(() => import('./ReportViewPage'));
 
 // Оставляем состояние заданий и готовых отчётов при переходах в «Друзья» и «Настройки».
-export default function ReportsSection({ request, active, visible }) {
+export default function ReportsSection({ request, active, onBack, children }) {
   const handleError = useErrorHandler();
   const [reports, setReports] = useState(null);
   const [loadError, setLoadError] = useState(false);
@@ -31,18 +32,18 @@ export default function ReportsSection({ request, active, visible }) {
       .catch(() => setLoadError(true));
   }, []);
   useEffect(() => {
-    if (visible && !reports && !loadError) loadReports();
-  }, [visible, reports, loadError, loadReports]);
+    if (active && !reports && !loadError) loadReports();
+  }, [active, reports, loadError, loadReports]);
 
-  if (visible && request && request.id !== handledRequest) {
+  if (active && request?.id != null && request.id !== handledRequest) {
     setHandledRequest(request.id);
     setPendingReportId(request.report ? Number(request.report) : null);
     if (request.type) setOpenType(REPORT_TYPES.find(t => t.id === request.type) || null);
   }
 
   useEffect(() => {
-    if (request?.section === 'career') document.getElementById('reports-group-career')?.scrollIntoView({ block: 'start', behavior: 'auto' });
-  }, [request?.id, request?.section, reports]);
+    if (active && request?.section === 'career') document.getElementById('reports-group-career')?.scrollIntoView({ block: 'start', behavior: 'auto' });
+  }, [active, request?.id, request?.section, reports]);
 
   const openReport = (report) => {
     setViewReport(report);
@@ -83,20 +84,29 @@ export default function ReportsSection({ request, active, visible }) {
     if (activeRef.current && openTypeRef.current?.id === typeId) openReport(unread);
   };
 
-  if (!visible) return null;
+  if (!active) {
+    if (openType) setOpenType(null);
+    if (viewReport) setViewReport(null);
+    return null;
+  }
   return (
     <>
-      {loadError ? (
-        <ScreenState error title="Не удалось загрузить отчеты" onRetry={loadReports} />
-      ) : (
-        <ReportsCatalog
-          reports={reports}
-          jobs={jobs}
-          active={active}
-          onOpenType={setOpenType}
-          onOpenReport={openReport}
-        />
-      )}
+      <Page title="Отчёты" onBack={onBack}>
+        <div className="app-screen ui-stack">
+          {children}
+          {loadError ? (
+            <ScreenState error title="Не удалось загрузить отчеты" onRetry={loadReports} />
+          ) : (
+            <ReportsCatalog
+              reports={reports}
+              jobs={jobs}
+              active={active}
+              onOpenType={setOpenType}
+              onOpenReport={openReport}
+            />
+          )}
+        </div>
+      </Page>
 
       {openType && (
         <ReportTypePage

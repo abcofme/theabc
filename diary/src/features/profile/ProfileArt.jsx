@@ -1,0 +1,22 @@
+import { useTheme } from '../../context/theme';
+import reportsArt from '../../assets/bonuses/all_tests.webp';
+import friendsArt from '../../assets/bonuses/compatibility.webp';
+import settingsArt from '../../assets/bonuses/install_app.webp';
+import bonusArt from '../../assets/bonuses/report_competence.webp';
+import portraitArt from '../../assets/bonuses/portrait.webp';
+
+const illustrations = {
+  bonuses: { image: bonusArt, cover: 'bonuses' },
+  reports: { image: reportsArt, cover: 'portrait-woman' },
+  portrait: { image: portraitArt, cover: 'portrait-woman' },
+  friends: { image: friendsArt, cover: 'friends' },
+  settings: { image: settingsArt, cover: 'energy' },
+};
+
+export default function ProfileArt({ name, className }) {
+  const { winter } = useTheme();
+  const { image, cover } = illustrations[name];
+  return winter
+    ? <span className={`${className} winter-figure`} data-cover={cover} aria-hidden="true" />
+    : <img className={className} src={image} alt="" draggable="false" />;
+}

@@ -11,8 +11,22 @@ test('Обычный запуск открывает тесты, напомин�
   assert.equal(readDeepLink('?page=billing').page, 'billing');
 });
 
-test('«Я» открывается на отчётах и сохраняет старые ссылки на отчёт, группу и портрет', () => {
-  for (const search of ['?tab=profile', '?tab=reports', '?tab=reports&section=general', '?tab=reports&section=career',
+test('«Я» открывается на главном экране, туда же возвращаемся из баланса и бонусов', () => {
+  for (const search of ['?tab=profile', '?tab=profile&page=bonuses', '?tab=profile&page=billing', '?tab=profile&section=unknown']) {
+    const link = readDeepLink(search);
+    assert.equal(link.tab, 'profile');
+    assert.equal(profileSection(link), null);
+  }
+});
+
+test('Три кнопки в «Я» ведут в свои разделы', () => {
+  for (const section of ['reports', 'compatibility', 'settings']) {
+    assert.equal(profileSection({ section }), section);
+  }
+});
+
+test('Прямые ссылки открывают отчёты, группу, готовый отчёт или портрет', () => {
+  for (const search of ['?tab=profile&section=reports', '?tab=reports', '?tab=reports&section=general', '?tab=reports&section=career',
     '?tab=reports&report=12', '?tab=profile&page=portrait']) {
     const link = readDeepLink(search);
     assert.equal(link.tab, 'profile');
@@ -33,7 +47,7 @@ test('Ссылки на друзей из обеих прежних вкладо
 });
 
 test('Ссылки на настройки не теряют вложенную страницу или раздел админ-панели', () => {
-  for (const page of ['install', 'bonuses', 'contacts', 'referral', 'offer', 'admin']) {
+  for (const page of ['install', 'contacts', 'referral', 'offer', 'admin']) {
     const link = readDeepLink(`?tab=profile&page=${page}`);
     assert.equal(profileSection(link), 'settings');
     assert.equal(link.page, page);
