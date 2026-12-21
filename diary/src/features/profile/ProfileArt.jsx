@@ -4,11 +4,13 @@ import friendsArt from '../../assets/bonuses/compatibility.webp';
 import settingsArt from '../../assets/bonuses/install_app.webp';
 import bonusArt from '../../assets/bonuses/report_competence.webp';
 import portraitArt from '../../assets/bonuses/portrait.webp';
+import mirror from '../../assets/profile/portrait-symbols/self-esteem.webp';
 
 const illustrations = {
   bonuses: { image: bonusArt, cover: 'bonuses' },
   reports: { image: reportsArt, cover: 'portrait-woman' },
   portrait: { image: portraitArt, cover: 'portrait-woman' },
+  portraitProgress: { image: mirror, cover: 'portrait-woman' },
   friends: { image: friendsArt, cover: 'friends' },
   settings: { image: settingsArt, cover: 'energy' },
 };
