@@ -34,7 +34,7 @@ function storage(action) {
 }
 
 // Прохождение теста отдельной страницей: старт, карточки-свайпы «да/нет», результат
-export default function TestRunner({ ownerId, test, categoryName, categoryStyle, onClose }) {
+export default function TestRunner({ ownerId, test, resume = false, categoryName, categoryStyle, onClose }) {
   const { theme, winter, today } = useTheme();
   preload(symbolSprite(theme), { as: 'image' });
   const image = categoryStyle?.image;
@@ -81,13 +81,14 @@ export default function TestRunner({ ownerId, test, categoryName, categoryStyle,
         if (saved.answers.length && !restored.answers.length) clearTestProgress(ownerId, test.id);
         setIndex(restored.index);
         setAnswers(restored.answers);
-        if (restored.pending) { setIsStarted(true); setSubmitError('Ответы сохранены. Повтори отправку результата.'); }
+        if (restored.pending || (resume && restored.index > 0)) setIsStarted(true);
+        if (restored.pending) setSubmitError('Ответы сохранены. Повтори отправку результата.');
       })
       .catch(err => {
         handleError(err, 'Не удалось загрузить тест');
         onCloseRef.current();
       });
-  }, [test.id, handleError, saved, ownerId]);
+  }, [test.id, handleError, saved, ownerId, resume]);
 
   // Прогресс сохраняется, чтобы продолжить с того же вопроса
   useEffect(() => {

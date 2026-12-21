@@ -40,6 +40,20 @@ export function resumeTestProgress(saved, total, questions) {
   return { index, answers: saved.answers.slice(0, pending ? total : index), pending };
 }
 
+// В каталоге доступны сохранённые ответы. Сами вопросы проверит TestRunner при открытии.
+export function nextTestStep(ownerId, tests) {
+  const remaining = tests.filter(test => !test.passed);
+  for (const test of remaining) {
+    const saved = readTestProgress(ownerId, test.id);
+    if (!saved.answers.length || !(saved.total > 0)) continue;
+    const { index, pending } = resumeTestProgress(saved, saved.total);
+    if (pending || index > 0) {
+      return { test, progress: { question: index + 1, total: saved.total, pending } };
+    }
+  }
+  return { test: remaining[0], progress: null };
+}
+
 export function swipeOptions(question) {
   if (question?.answers?.length !== 2) return null;
   const labels = question.answers.map(a => a.name.trim().toLowerCase());

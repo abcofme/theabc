@@ -7,8 +7,9 @@ import Page from '../../components/Page';
 import { lazyScreen } from '../../components/lazyScreen';
 import ResultContent from '../../components/ResultContent';
 import PortraitProgress from './PortraitProgress';
+import NextTestBanner from './NextTestBanner';
 import { categoryBanners } from './categoryBanners';
-import { readTestProgress, clearTestProgress } from './testProgress';
+import { readTestProgress, clearTestProgress, nextTestStep } from './testProgress';
 import { useProfile } from '../../context/profile';
 import { useTheme } from '../../context/theme';
 import { useErrorHandler } from '../../navigation/appNav';
@@ -25,7 +26,8 @@ export default function TestsTab({ request }) {
   const handleError = useErrorHandler();
   const [openCategory, setOpenCategory] = useState(null);
   const [selectedResult, setSelectedResult] = useState(null);
-  const [runningTest, setRunningTest] = useState(null);
+  const [runner, setRunner] = useState(null);
+  const runningTest = runner?.test;
   const [handledRequest, setHandledRequest] = useState(null);
   const [, updateProgress] = useState(0);
   const categories = profile?.categories || [];
@@ -42,7 +44,7 @@ export default function TestsTab({ request }) {
       if (test) {
         setOpenCategory(category.id);
         setSelectedResult(test.passed ? test : null);
-        setRunningTest(test.passed ? null : test);
+        setRunner(test.passed ? null : { test });
       }
     } else if (request.category) {
       setOpenCategory(categories.find(c => c.name === request.category || c.id === request.category)?.id || null);
@@ -53,14 +55,12 @@ export default function TestsTab({ request }) {
     if (request?.category && requestedCategoryId) document.getElementById(`test-category-panel-${requestedCategoryId}`)?.parentElement?.scrollIntoView({ block: 'start', behavior: 'auto' });
   }, [request?.id, request?.category, requestedCategoryId]);
   const runningCategory = runningTest && categories.find(c => c.tests.some(t => t.id === runningTest.id))?.name.trim();
-  const remaining = categories.flatMap(c => c.tests).filter(test => !test.passed);
-  const startedTest = remaining.find(test => readTestProgress(ownerId, test.id).index > 0);
-  const nextTest = startedTest || remaining[0];
-  const openTest = test => {
+  const { test: nextTest, progress } = nextTestStep(ownerId, categories.flatMap(c => c.tests));
+  const openTest = (test, resume = false) => {
     if (test.passed) { setSelectedResult(test); WebApp.HapticFeedback?.selectionChanged(); }
-    else { WebApp.HapticFeedback?.impactOccurred('light'); setRunningTest(test); }
+    else { WebApp.HapticFeedback?.impactOccurred('light'); setRunner({ test, resume }); }
   };
-  const closeTest = useCallback(() => setRunningTest(null), []);
+  const closeTest = useCallback(() => setRunner(null), []);
   const retake = () => {
     const test = selectedResult;
     WebApp.showConfirm('Пройти тест заново? Текущий результат удалится. Если портрет уже сформирован, его можно будет обновить.', async confirmed => {
@@ -70,7 +70,7 @@ export default function TestsTab({ request }) {
         clearTestProgress(ownerId, test.id);
         setSelectedResult(null);
         refreshProfile();
-        setRunningTest({ ...test, passed: false });
+        setRunner({ test: { ...test, passed: false } });
       } catch (err) { handleError(err, 'Не удалось сбросить результат теста'); }
     });
   };
@@ -84,18 +84,12 @@ export default function TestsTab({ request }) {
         <PortraitProgress />
       </header>
       {categories.length === 0 ? <p className="ui-secondary py-8">Нет доступных тестов.</p> : <>
-        {!profile.passed_tests && !profile.portrait && !startedTest ? (
+        {!profile.passed_tests && !profile.portrait && !progress ? (
           <p className="text-base leading-6 text-pretty px-1">
             Выбери, что тебя сейчас волнует. Все тесты бесплатны. Уже после первого дневник сможет ответить на твою запись.
           </p>
         ) : nextTest && (
-          <button type="button" className="report-strip" onClick={() => openTest(nextTest)}>
-            <span className="flex-1 min-w-0">
-              <span className="report-strip__label">{startedTest ? 'Продолжить тест' : 'Следующий тест'}</span>
-              {nextTest.name}
-            </span>
-            <ChevronRight size={18} />
-          </button>
+          <NextTestBanner name={nextTest.name} progress={progress} onOpen={() => openTest(nextTest, Boolean(progress))} />
         )}
         <div className="flex flex-col gap-4">
           {categories.map(cat => {
@@ -147,7 +141,7 @@ export default function TestsTab({ request }) {
         <button type="button" onClick={retake} className="ui-button test-retake-button"><RefreshCw size={24} className="clay-icon--dark" /> Пройти тест заново</button>
         </div>
       </Page>}
-      {runningTest && <TestRunner key={runningTest.id} ownerId={ownerId} test={runningTest} categoryName={runningCategory} categoryStyle={categoryBanners[runningCategory]} onClose={closeTest} />}
+      {runningTest && <TestRunner key={runningTest.id} ownerId={ownerId} test={runningTest} resume={runner.resume} categoryName={runningCategory} categoryStyle={categoryBanners[runningCategory]} onClose={closeTest} />}
     </div>
   );
 }

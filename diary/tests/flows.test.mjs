@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { entryExamples, entryPlaceholder, readExampleIndex, rememberNextExample } from '../src/features/diary/entryExamples.js';
 import { readDraft, saveDraft, clearDraft, readTextDraft, saveTextDraft } from '../src/features/diary/drafts.js';
-import { clearTestProgress, discardLegacyTestProgress, readTestProgress, resumeTestProgress, swipeOptions, saveTestProgress } from '../src/features/tests/testProgress.js';
+import { clearTestProgress, discardLegacyTestProgress, nextTestStep, readTestProgress, resumeTestProgress, swipeOptions, saveTestProgress } from '../src/features/tests/testProgress.js';
 import { parseScales, scaleValue } from '../src/features/profile/portraitScales.js';
 import { analysisLock, analysisState, newestEntryFirst, replaceDiaryDays, streakProgress } from '../src/features/diary/utils.js';
 import { formatResultText, remarkResultLabels } from '../src/components/resultFormatting.js';
@@ -118,6 +118,30 @@ test('Черновики с двумя полями и старые записи
   assert.equal(saveDraft(7, 'edit:42', text), true);
   assert.equal(readDraft(7, 'edit:42', pair), text);
   assert.equal(readDraft(7, 'edit:43', { event: text, reaction: '' }), text);
+});
+
+test('Баннер продолжает начатый тест с первого вопроса без ответа только для его владельца', () => {
+  const tests = [{ id: 1, passed: true }, { id: 2 }, { id: 3 }];
+  const saved = { answers: [11, 22], index: 2, total: 20 };
+  saveTestProgress(41, 1, saved);
+  saveTestProgress(41, 3, saved);
+  assert.deepEqual(nextTestStep(41, tests), {
+    test: tests[2], progress: { question: 3, total: 20, pending: false },
+  });
+  assert.deepEqual(nextTestStep(42, tests), { test: tests[1], progress: null });
+  clearTestProgress(41, 3);
+  assert.deepEqual(nextTestStep(41, tests), { test: tests[1], progress: null });
+  assert.equal(nextTestStep(41, [tests[0]]).test, undefined);
+  clearTestProgress(41, 1);
+});
+
+test('Баннер отличает последний вопрос от сохранённой отправки результата', () => {
+  const tests = [{ id: 4 }];
+  saveTestProgress(41, 4, { answers: [11], index: 1, total: 2 });
+  assert.deepEqual(nextTestStep(41, tests).progress, { question: 2, total: 2, pending: false });
+  saveTestProgress(41, 4, { answers: [11, 22], index: 1, total: 2 });
+  assert.deepEqual(nextTestStep(41, tests).progress, { question: 2, total: 2, pending: true });
+  clearTestProgress(41, 4);
 });
 
 test('После неудачной отправки результата восстанавливается полный набор ответов для повтора без добавления последнего', () => {
