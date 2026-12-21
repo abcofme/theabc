@@ -159,10 +159,6 @@ input[type='date']::-webkit-calendar-picker-indicator { background: url('./asset
 .dictation-hint { display: flex; align-items: flex-start; gap: 6px; margin-top: -8px; color: var(--ui-secondary); font-size: 13px; line-height: 18px; }
 .dictation-hint > .clay-icon { margin-top: 1px; }
 
-/* Карточка с пластилиновой лозой в правом верхнем углу; угол рисунка совпадает с углом карточки */
-.vine-card { position: relative; isolation: isolate; overflow: hidden; }
-.vine-card__vine { position: absolute; z-index: 0; top: -6px; right: -6px; width: 116px; height: auto; pointer-events: none; user-select: none; opacity: .9; }
-.vine-card__content { position: relative; z-index: 1; }
 .portrait-path { display: flex; flex-direction: column; gap: 10px; margin: 16px 0; }
 .portrait-path > li { display: flex; align-items: flex-start; gap: 12px; color: var(--ui-secondary); }
 .portrait-path > li[data-current], .portrait-path > li[data-done] { color: var(--ui-text); }

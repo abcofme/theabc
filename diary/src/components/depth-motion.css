@@ -6,7 +6,7 @@
    и Telegram перезапускал мини-приложение. */
 :root { --tilt-x: 0; --tilt-y: 0; }
 
-.clay-banner__art, .test-question-card__illustration img, .test-question-card__edge, .vine-card__vine,
+.clay-banner__art, .test-question-card__illustration img, .test-question-card__edge, .reports-banner__art,
 .profile-header__avatar {
   translate: calc(var(--tilt-x) * var(--depth)) calc(var(--tilt-y) * var(--depth-y, var(--depth)));
 }
@@ -18,8 +18,8 @@
 :root[data-tilt] .test-question-card__edge { scale: 1.05; }
 
 .test-question-card__illustration img { --depth: 10px; --depth-y: 6px; }
-.vine-card__vine { --depth: 5px; }
+.reports-banner__art { --depth: 5px; }
 .profile-header__avatar { --depth: 3px; }
 
-:root[data-tilt] :is(.clay-banner__art, .test-question-card__illustration img, .test-question-card__edge, .vine-card__vine,
+:root[data-tilt] :is(.clay-banner__art, .test-question-card__illustration img, .test-question-card__edge, .reports-banner__art,
 .profile-header__avatar) { will-change: translate; }

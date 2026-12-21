@@ -501,7 +501,7 @@
   [data-winter] .profile-header__bonuses { padding-block: 3px; }
   [data-winter] .profile-home .profile-menu .profile-tile { padding-block: 4px; }
 }
-[data-winter] :is(.portrait-document__vine, .vine-card__vine) { display: none; }
+[data-winter] .portrait-document__vine { display: none; }
 [data-winter] .profile-header__avatar {
   background-color: var(--nav-active);
   box-shadow: var(--clay-pressed);
@@ -537,7 +537,6 @@
 [data-winter] .test-runner > header:has(.page-title)::after,
 [data-winter] .ui-dialog::before,
 [data-winter] .login-screen > section::before,
-[data-winter] .vine-card::before,
 .winter-question-art {
   content: '';
   background: var(--sticker) no-repeat;
@@ -553,7 +552,6 @@
   width: 72px;
   margin: -35px auto -12px;
 }
-[data-winter] .vine-card::before { position: absolute; right: 12px; top: 8px; }
 [data-winter] body:has(.app-overlay--modal) .winter-brand { visibility: hidden; }
 [data-winter] .browser-back {
   background: var(--day);
