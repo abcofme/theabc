@@ -95,7 +95,7 @@
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(55px, 21%), 1fr));
   gap: 6px;
-  margin-block: 10px;
+  margin-top: 10px;
   font-size: clamp(12px, 3.5vw, 14px);
 }
 .diary-streak__steps li {

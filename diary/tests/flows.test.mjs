@@ -23,6 +23,7 @@ test('Прогресс серии показывает ближайший неп
   const first = { streak_days: 3, amount: 100, done: false };
   const week = { streak_days: 7, amount: 250, done: false };
   const bonuses = [{ kind: 'diary_answer' }, week, first];
+  assert.equal(streakProgress(0, []).hint, '');
   assert.deepEqual(streakProgress(0, bonuses), { rewards: [first, week], next: first, hint: 'За 3 дня подряд' });
   assert.equal(streakProgress(2, bonuses).hint, 'До бонуса ещё 1 день');
   assert.equal(streakProgress(3, bonuses).hint, 'Бонус за новую запись');

@@ -71,9 +71,6 @@ export default function DiaryStreak({ streak, bonuses }) {
             ))}
           </ul>
         )}
-        <p className="ui-secondary">
-          Пиши каждый день. После пропуска серия начнётся заново. {rewards.length > 0 && 'Бонусы разовые.'}
-        </p>
       </div>
     </details>
   );

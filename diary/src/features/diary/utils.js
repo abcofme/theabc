@@ -29,7 +29,7 @@ export function streakProgress(days, bonuses) {
   const rewards = (bonuses || []).filter(b => b.streak_days).sort((a, b) => a.streak_days - b.streak_days);
   const next = rewards.find(b => !b.done);
   let hint;
-  if (!rewards.length) hint = 'Пиши каждый день';
+  if (!rewards.length) hint = '';
   else if (!next) hint = 'Все бонусы получены';
   else if (!days) hint = `За ${daysLabel(next.streak_days)} подряд`;
   else if (days >= next.streak_days) hint = 'Бонус за новую запись';
