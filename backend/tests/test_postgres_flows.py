@@ -125,6 +125,8 @@ class PostgresFlows(unittest.IsolatedAsyncioTestCase):
             clock.utcnow.return_value = now
             await diary_reminders.diary_reminders()
         self.assertCountEqual([call.args[0] for call in send.await_args_list], [1, 3, 7, 8])
+        for call in send.await_args_list:
+            self.assertEqual(call.kwargs["query"], "tab=diary")
 
     async def test_bot_chat_backfill_uses_history_and_preserves_opt_out(self):
         redis = AsyncMock()

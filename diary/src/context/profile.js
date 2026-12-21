@@ -15,10 +15,10 @@ export const useProfile = () => useContext(ProfileContext);
 // Считаем категории с тестами, включая профориентацию.
 export function analysisTestProgress(profile) {
   const categories = (profile.categories ?? []).filter(category => category.tests.length > 0);
-  const covered = categories.filter(category =>
-    category.has_test_result ?? category.tests.some(test => test.passed)
-  ).length;
-  return { covered, total: categories.length };
+  const missing = categories.filter(category =>
+    !(category.has_test_result ?? category.tests.some(test => test.passed))
+  );
+  return { covered: categories.length - missing.length, total: categories.length, nextCategory: missing[0]?.name };
 }
 
 // Где пользователь на пути к портрету личности: тесты → портрет → его обновление

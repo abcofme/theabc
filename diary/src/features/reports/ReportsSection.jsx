@@ -1,8 +1,6 @@
-import { TabTitle } from '../winter/WinterDecor';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import ReportsCatalog from './ReportsCatalog';
 import ReportTypePage from './ReportTypePage';
-import CompatibilitySection from './compat/CompatibilitySection';
 import { REPORT_TYPES, reportTypeOf } from './reportTypes';
 import { useErrorHandler } from '../../navigation/appNav';
 import { api } from '../../utils/api';
@@ -12,30 +10,9 @@ import { lazyScreen } from '../../components/lazyScreen';
 const WebApp = window.Telegram.WebApp;
 const ReportViewPage = lazyScreen(() => import('./ReportViewPage'));
 
-// Два раздела: отчеты по дневнику («Поведенческий код» и «Профориентация») и совместимость с друзьями
-const SECTIONS = [
-  ['mine', 'Обо мне'],
-  ['compatibility', 'С друзьями'],
-];
-
-function SectionSwitch({ value, onChange }) {
-  return (
-    <div role="tablist" aria-label="Разделы отчетов" className="ui-segmented">
-      {SECTIONS.map(([id, label]) => (
-        <button key={id} type="button" role="tab" aria-selected={value === id} onClick={() => onChange(id)}>
-          {label}
-        </button>
-      ))}
-    </div>
-  );
-}
-
-// Ссылки из бота: ?tab=reports&report=12 — открыть отчет, ?tab=reports&section=compatibility — раздел друзей.
-// Со страницы бонусов открывается каталог, чтобы можно было выбрать любой вид отчёта.
-// Прежние разделы general и career ведут в «Обо мне», career — сразу к своей группе
-export default function ReportsTab({ request, active }) {
+// Оставляем состояние заданий и готовых отчётов при переходах в «Друзья» и «Настройки».
+export default function ReportsSection({ request, active, visible }) {
   const handleError = useErrorHandler();
-  const [section, setSection] = useState('mine');
   const [reports, setReports] = useState(null);
   const [loadError, setLoadError] = useState(false);
   const [jobs, setJobs] = useState({});
@@ -53,11 +30,12 @@ export default function ReportsTab({ request, active }) {
       .then(data => { setReports(Array.isArray(data) ? data : []); setLoadError(false); })
       .catch(() => setLoadError(true));
   }, []);
-  useEffect(() => { loadReports(); }, [loadReports]);
+  useEffect(() => {
+    if (visible && !reports && !loadError) loadReports();
+  }, [visible, reports, loadError, loadReports]);
 
-  if (request && request.id !== handledRequest) {
+  if (visible && request && request.id !== handledRequest) {
     setHandledRequest(request.id);
-    setSection(request.section === 'compatibility' ? 'compatibility' : 'mine');
     setPendingReportId(request.report ? Number(request.report) : null);
     if (request.type) setOpenType(REPORT_TYPES.find(t => t.id === request.type) || null);
   }
@@ -68,14 +46,14 @@ export default function ReportsTab({ request, active }) {
 
   const openReport = (report) => {
     setViewReport(report);
-    setSection('mine');
     if (report.is_read) return;
     setReports(prev => (prev || []).map(r => (r.id === report.id ? { ...r, is_read: true } : r)));
     api(`/api/reports/${report.id}/read`, { method: 'POST' }).catch(console.error);
   };
 
-  if (pendingReportId && reports) {
-    const report = reports.find(r => r.id === pendingReportId);
+  // Если во время загрузки уже ушли в другой раздел, не открываем и не отмечаем отчёт прочитанным.
+  if (pendingReportId && (!active || reports)) {
+    const report = active && reports.find(r => r.id === pendingReportId);
     setPendingReportId(null);
     if (report) openReport(report);
   }
@@ -105,20 +83,16 @@ export default function ReportsTab({ request, active }) {
     if (activeRef.current && openTypeRef.current?.id === typeId) openReport(unread);
   };
 
+  if (!visible) return null;
   return (
-    <div className="app-screen ui-stack" lang="ru">
-      <TabTitle title="Отчеты" />
-      <SectionSwitch value={section} onChange={setSection} />
-
-      {section === 'compatibility' ? (
-        <CompatibilitySection />
-      ) : loadError ? (
+    <>
+      {loadError ? (
         <ScreenState error title="Не удалось загрузить отчеты" onRetry={loadReports} />
       ) : (
         <ReportsCatalog
           reports={reports}
           jobs={jobs}
-          active={active && section === 'mine'}
+          active={active}
           onOpenType={setOpenType}
           onOpenReport={openReport}
         />
@@ -143,6 +117,6 @@ export default function ReportsTab({ request, active }) {
           onDelete={() => deleteReport(viewReport)}
         />
       )}
-    </div>
+    </>
   );
 }

@@ -13,9 +13,29 @@ const frameFor = (theme) => {
 };
 
 export const categoryBanners = {
-  'Темперамент': { image: temperament, theme: 'temperament', frame: frameFor('temperament') },
-  'Личность': { image: personality, theme: 'personality', frame: frameFor('personality') },
-  'Самооценка': { image: selfEsteem, theme: 'self-esteem', frame: frameFor('self-esteem') },
-  'Общительность': { image: sociability, theme: 'sociability', frame: frameFor('sociability') },
-  'Профориентация': { image: career, theme: 'career', frame: frameFor('career') },
+  'Темперамент': {
+    image: temperament, theme: 'temperament', frame: frameFor('temperament'),
+    question: 'Быстро устаёшь и отвлекаешься?',
+    description: 'Найди темп, в котором тебе легче сосредоточиться и беречь силы.',
+  },
+  'Личность': {
+    image: personality, theme: 'personality', frame: frameFor('personality'),
+    question: 'Хочется покоя, а мысли не отпускают?',
+    description: 'Разберись, как ты реагируешь на стресс и что помогает тебе успокоиться.',
+  },
+  'Самооценка': {
+    image: selfEsteem, theme: 'self-esteem', frame: frameFor('self-esteem'),
+    question: 'Кажется, что до идеала далеко?',
+    description: 'Посмотри, где ты требуешь от себя слишком многого и какие успехи не замечаешь.',
+  },
+  'Общительность': {
+    image: sociability, theme: 'sociability', frame: frameFor('sociability'),
+    question: 'Одиноко даже вдвоём?',
+    description: 'Узнай, как ты ведёшь себя в споре и что мешает вам с близким человеком услышать друг друга.',
+  },
+  'Профориентация': {
+    image: career, theme: 'career', frame: frameFor('career'),
+    question: 'Цели не зажигают?',
+    description: 'Выясни, какие задачи тебя увлекают и чего ты на самом деле хочешь от работы.',
+  },
 };

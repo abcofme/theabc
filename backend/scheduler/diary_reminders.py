@@ -99,7 +99,7 @@ async def diary_reminders():
     sent = 0
     for user_id in user_ids:
         text, button = random.choice(TEMPLATES)
-        if await notify(user_id, text, button=button):
+        if await notify(user_id, text, query="tab=diary", button=button):
             sent += 1
         # Лимит Telegram — около 30 сообщений в секунду
         await asyncio.sleep(0.05)

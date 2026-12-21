@@ -33,13 +33,14 @@ export function reportExcerpt(content = '', limit = 180) {
 // Почему новый отчёт пока недоступен и куда вести пользователя. null — доступен.
 export function reportLock(profile) {
   if (!profile) return null;
-  const { covered, total } = analysisTestProgress(profile);
+  const { covered, total, nextCategory } = analysisTestProgress(profile);
   if (total === 0 || covered < total) {
     return {
       label: 'Нужны результаты тестов',
       text: 'Пройди хотя бы по одному тесту в каждой категории, чтобы сформировать отчёт.',
-      action: 'К тестам',
-      target: { tab: 'tests' },
+      progress: covered ? `Пройдено категорий — ${covered} из ${total}.` : '',
+      action: covered && nextCategory ? `Открыть «${nextCategory}»` : 'Выбрать тест',
+      target: covered && nextCategory ? { tab: 'tests', category: nextCategory } : { tab: 'tests' },
     };
   }
   return null;

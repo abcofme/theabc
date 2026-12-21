@@ -54,7 +54,7 @@ class TelegramWebAppTest(unittest.IsolatedAsyncioTestCase):
         button = bot.set_chat_menu_button.await_args.kwargs["menu_button"]
         self.assertEqual(button.type, "web_app")
         self.assertEqual(button.web_app.url, "https://app.example/")
-        self.assertEqual(button.text, "Открыть дневник")
+        self.assertEqual(button.text, "Открыть приложение")
 
     async def test_menu_is_untouched_without_explicit_configuration(self):
         bot = AsyncMock()
@@ -122,7 +122,7 @@ class TelegramWebAppTest(unittest.IsolatedAsyncioTestCase):
         ).as_(start.bot)
         await start.dp.callback_query.trigger(callback, user=self.user, state=self.state)
 
-    async def test_welcome_opens_diary_directly_or_steps_through_tests_and_back(self):
+    async def test_welcome_opens_app_directly_or_steps_through_tests_and_back(self):
         start = self._intro()
         message = self.message.model_copy(update={"text": "/start"}).as_(start.bot)
         with patch.object(start, "delete_editing_message", new_callable=AsyncMock):
@@ -132,9 +132,9 @@ class TelegramWebAppTest(unittest.IsolatedAsyncioTestCase):
         self.assertIsInstance(welcome, SendPhoto)
         self.assertEqual(welcome.photo, "cached-приветствие.jpg")
         self.assertIsNone(welcome.caption)
-        diary, button = self._buttons(welcome)
-        self.assertEqual(diary.text, "Личный дневник")
-        self.assertEqual(diary.web_app.url, "https://app.example/")
+        app, button = self._buttons(welcome)
+        self.assertEqual(app.text, "Открыть «Азбуку Я»")
+        self.assertEqual(app.web_app.url, "https://app.example/")
         self.assertEqual(button.text, "Уникальная система")
         self.assertEqual(button.callback_data, "about_diary")
 

@@ -7,6 +7,7 @@ import { reportLock } from './reportHelpers';
 import useNewEntries from './useNewEntries';
 import { plural } from '../diary/utils';
 import { useProfile } from '../../context/profile';
+import { useAppNav } from '../../navigation/appNav';
 
 const entriesText = (n) => `+${n} ${plural(n, ['запись', 'записи', 'записей'])}`;
 const entriesCaption = 'с последнего отчёта';
@@ -15,8 +16,7 @@ const entriesCaption = 'с последнего отчёта';
 function TypeCard({ type, reports, lock, isGenerating, newCount, onOpen }) {
   const latest = reports.find(r => reportTypeOf(r)?.id === type.id);
   const isNew = latest?.is_read === false;
-  const status = lock ? lock.label
-    : isGenerating ? 'Формируется…'
+  const status = isGenerating ? 'Формируется…'
     : isNew ? 'Новый отчет'
     : latest ? `Последний — ${formatDay(latest.created_at)}`
     : type.subtitle;
@@ -29,7 +29,7 @@ function TypeCard({ type, reports, lock, isGenerating, newCount, onOpen }) {
       id={`report-${type.id}`}
       kind="report"
       title={type.shortTitle}
-      description={[type.subtitle, status !== type.subtitle && status, countLabel && `${countLabel} ${entriesCaption}`].filter(Boolean).join('. ')}
+      description={[type.subtitle, lock?.label, status !== type.subtitle && status, countLabel && `${countLabel} ${entriesCaption}`].filter(Boolean).join('. ')}
       image={type.image}
       onClick={onOpen}
       locked={!!lock}
@@ -44,9 +44,10 @@ function TypeCard({ type, reports, lock, isGenerating, newCount, onOpen }) {
   );
 }
 
-// «Обо мне»: что готово или формируется — сверху, ниже обе группы отчетов с обложками видов
+// Под портретом сначала показываем готовые и формирующиеся отчёты, затем каталог.
 export default function ReportsCatalog({ reports, jobs, active, onOpenType, onOpenReport }) {
   const { profile } = useProfile();
+  const { navigate } = useAppNav();
   const newEntries = useNewEntries(reports, active);
   if (!reports) return <Spinner />;
   const unread = reports.filter(r => r.is_read === false && reportTypeOf(r)).slice(0, 2);
@@ -78,6 +79,16 @@ export default function ReportsCatalog({ reports, jobs, active, onOpenType, onOp
             </button>
           ))}
         </div>
+      )}
+
+      {lock && (
+        <button type="button" className="report-strip" onClick={() => navigate(lock.target)}>
+          <span className="flex-1 min-w-0">
+            <span className="ui-secondary block text-pretty">Для отчётов по дневнику пройди по одному тесту в каждой категории. {lock.progress}</span>
+            <span className="block font-semibold mt-1">{lock.action}</span>
+          </span>
+          <ChevronRight size={20} />
+        </button>
       )}
 
       {REPORT_GROUPS.map(group => (

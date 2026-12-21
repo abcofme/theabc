@@ -1,10 +1,11 @@
 import ClayText from './components/ClayText';
 import { lazy, Suspense, useState, useEffect, useLayoutEffect, useRef, useCallback, useMemo } from 'react';
-import DiaryTab from './features/diary/DiaryTab';
+import TestsTab from './features/tests/TestsTab';
 import ProfileProvider from './context/ProfileProvider';
 import BackStackProvider from './navigation/BackStackProvider';
 import { useBackDepth } from './navigation/backStack';
 import { AppNavContext } from './navigation/appNav';
+import { readDeepLink } from './navigation/routes';
 import ScreenState from './components/ScreenState';
 import { lazyScreen } from './components/lazyScreen';
 import TelegramChrome from './components/TelegramChrome';
@@ -21,23 +22,20 @@ import { api, prefetch } from './utils/api';
 import { clearLegacySession, clearSession, getSession, isMobile, isStandalone, isTelegram, legacySessionToken, onSessionChange, onSessionChangeInAnotherTab, saveSession } from './utils/platform';
 import diaryIcon from './assets/navigation/diary-clay.webp';
 import testsIcon from './assets/navigation/tests-clay.webp';
-import reportsIcon from './assets/navigation/reports-clay.webp';
 import profileIcon from './assets/navigation/profile-clay.webp';
 import './components/clay-navigation.css';
 
 const WebApp = window.Telegram.WebApp;
 const BillingPage = lazyScreen(() => import('./features/billing/BillingPage'));
-const loadTests = () => import('./features/tests/TestsTab');
-const loadReports = () => import('./features/reports/ReportsTab');
+const loadDiary = () => import('./features/diary/DiaryTab');
 const loadProfile = () => import('./features/profile/ProfileTab');
 
 const initialHandoff = readBrowserHandoff();
 
 const TABS = [
-  { id: 'diary', label: 'Дневник', icon: diaryIcon, Screen: DiaryTab },
-  { id: 'tests', label: 'Тесты', icon: testsIcon, Screen: lazy(loadTests), load: loadTests },
-  { id: 'reports', label: 'Отчеты', icon: reportsIcon, Screen: lazy(loadReports), load: loadReports },
-  { id: 'profile', label: 'Профиль', icon: profileIcon, Screen: lazy(loadProfile), load: loadProfile },
+  { id: 'tests', label: 'Тесты', icon: testsIcon, Screen: TestsTab },
+  { id: 'diary', label: 'Дневник', icon: diaryIcon, Screen: lazy(loadDiary), load: loadDiary },
+  { id: 'profile', label: 'Я', icon: profileIcon, Screen: lazy(loadProfile), load: loadProfile },
 ];
 
 // Панели мобильного браузера тоже меняют видимую высоту, но обычно меньше клавиатуры.
@@ -48,25 +46,6 @@ function isKeyboardInput(el) {
   const isTextField = el instanceof HTMLTextAreaElement ||
     (el instanceof HTMLInputElement && KEYBOARD_INPUT_TYPES.includes(el.type));
   return isTextField && !el.readOnly && !el.disabled && el.inputMode !== 'none';
-}
-
-// Ссылки из бота открывают нужный экран: ?tab=reports&report=12, ?tab=reports&section=compatibility,
-// ?tab=profile&page=portrait, ?page=billing, ?tab=profile&page=install
-function readDeepLink() {
-  const params = new URLSearchParams(window.location.search);
-  const tab = params.get('tab');
-  const link = {
-    tab: TABS.some(t => t.id === tab) ? tab : 'diary',
-    page: params.get('page') ?? (WebApp.initDataUnsafe?.start_param === 'billing' ? 'billing' : null),
-    section: params.get('section'),
-    report: params.get('report'),
-    id: 0,
-  };
-  // Друзья раньше были в профиле: старые сообщения бота ведут туда
-  if (link.tab === 'profile' && link.page === 'friends') {
-    return { ...link, tab: 'reports', page: null, section: 'compatibility' };
-  }
-  return link;
 }
 
 export default function App() {
@@ -258,7 +237,7 @@ function Shell() {
   const { profile, profileError, refreshProfile } = useProfile();
   const { preference, today, winter } = useTheme();
   const [isMonthOpen, setIsMonthOpen] = useState(false);
-  const [request, setRequest] = useState(readDeepLink);
+  const [request, setRequest] = useState(() => readDeepLink(window.location.search, WebApp.initDataUnsafe?.start_param));
   const [activeTab, setActiveTab] = useState(request.tab);
   // Вкладка загружается при открытии и остаётся смонтированной, чтобы сохранить её состояние.
   const [mountedTabs, setMountedTabs] = useState(() => [request.tab]);
@@ -273,7 +252,7 @@ function Shell() {
   const hasOverlay = depth > (winterMonth ? 1 : 0);
   const isNavHidden = hasOverlay || isKeyboardOpen;
 
-  // Дневник — первый экран: его записи запрашиваем вместе с профилем, а не когда профиль загрузится
+  // По прямой ссылке из напоминания загружаем записи одновременно с профилем.
   const [startsWithDiary] = useState(request.tab === 'diary');
   useEffect(() => {
     if (startsWithDiary) prefetch(overviewPath(dayKey(new Date())));
@@ -323,8 +302,13 @@ function Shell() {
   }, [activeTab, winterMonth]);
 
   const navigate = useCallback((target) => {
+    if (target.section) scrollTops.current[target.tab] = 0;
     selectTab(target.tab);
-    setRequest({ ...target, returnTo: target.page && target.tab !== activeTab ? activeTab : null, id: Date.now() });
+    setRequest(previous => ({
+      ...target,
+      returnTo: target.page && target.tab !== activeTab ? activeTab : null,
+      id: previous.id + 1,
+    }));
   }, [selectTab, activeTab]);
   const openBilling = useCallback(() => setIsBillingOpen(true), []);
   const nav = useMemo(() => ({ navigate, openBilling }), [navigate, openBilling]);

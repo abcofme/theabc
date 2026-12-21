@@ -4,6 +4,7 @@ import { LoaderCircle, Send } from '../../components/ClayIcon';
 import ResultContent from '../../components/ResultContent';
 import { useTheme } from '../../context/theme';
 import { WinterHeader } from '../winter/WinterDecor';
+import DiaryTagline from '../diary/DiaryTagline';
 import { api } from '../../utils/api';
 import { saveSession } from '../../utils/platform';
 import { PUBLIC_OFFER_TEXT } from '../legal/offer';
@@ -72,8 +73,8 @@ export default function LoginScreen({ notice }) {
           <img src={logo} alt="" width="96" height="96" className="login-screen__logo" draggable="false" />
         )}
         <div>
-          {!winter && <h1 className="screen-title"><ClayText text="Азбука Я" /></h1>}
-          <p className="diary-tagline mt-2"><ClayText text="Дневник с уникальной психологической системой" /></p>
+          {!winter && <h1 className="screen-title mb-2"><ClayText text="Азбука Я" /></h1>}
+          <DiaryTagline />
         </div>
 
         <div className="ui-segmented w-full" aria-label="Способ входа">
@@ -84,7 +85,7 @@ export default function LoginScreen({ notice }) {
           <h2 className="text-lg font-semibold mb-2"><ClayText text="Вход через Telegram" /></h2>
           <p className="ui-secondary mb-5">
             {isWaiting
-              ? 'В Telegram открылся наш бот — нажми там «Войти». Дневник откроется здесь сам.'
+              ? 'В Telegram открылся наш бот — нажми там «Войти». Приложение откроется здесь само.'
               : 'Аккаунт тот же, что в боте «Азбука Я»: записи, тесты и баланс сохранятся.'}
           </p>
           {isWaiting ? <>

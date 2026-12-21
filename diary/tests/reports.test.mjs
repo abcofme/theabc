@@ -32,5 +32,8 @@ test('У всех личных отчётов общий порог: по одн
   assert.deepEqual(reportLock(withCategories(empty)).target, { tab: 'tests' });
   assert.match(reportLock(withCategories(temperament, { ...career, has_test_result: false })).text, /по одному тесту в каждой категории/);
   assert.match(reportLock(withCategories({ ...temperament, has_test_result: false }, career)).text, /по одному тесту в каждой категории/);
+  const lock = reportLock(withCategories(temperament, empty, { ...career, has_test_result: false }));
+  assert.deepEqual(lock.target, { tab: 'tests', category: 'Профориентация' });
+  assert.match(lock.progress, /1 из 2/);
   assert.equal(reportLock(withCategories(temperament, career, empty)), null);
 });

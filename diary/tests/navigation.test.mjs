@@ -1,0 +1,44 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { profileSection, readDeepLink } from '../src/navigation/routes.js';
+
+test('Обычный запуск открывает тесты, напоминание — дневник', () => {
+  for (const search of ['', '?source=app', '?tab=tests', '?tab=unknown']) {
+    assert.equal(readDeepLink(search).tab, 'tests');
+  }
+  assert.equal(readDeepLink('?tab=diary').tab, 'diary');
+  assert.equal(readDeepLink('', 'billing').page, 'billing');
+  assert.equal(readDeepLink('?page=billing').page, 'billing');
+});
+
+test('«Я» открывается на отчётах и сохраняет старые ссылки на отчёт, группу и портрет', () => {
+  for (const search of ['?tab=profile', '?tab=reports', '?tab=reports&section=general', '?tab=reports&section=career',
+    '?tab=reports&report=12', '?tab=profile&page=portrait']) {
+    const link = readDeepLink(search);
+    assert.equal(link.tab, 'profile');
+    assert.equal(profileSection(link), 'reports');
+  }
+  assert.equal(readDeepLink('?tab=reports&report=12').report, '12');
+  assert.equal(readDeepLink('?tab=reports&section=career').section, 'career');
+  assert.equal(readDeepLink('?tab=profile&page=portrait').page, 'portrait');
+});
+
+test('Ссылки на друзей из обеих прежних вкладок открывают совместимость', () => {
+  for (const search of ['?tab=profile&page=friends', '?tab=reports&section=compatibility', '?tab=profile&section=compatibility']) {
+    const link = readDeepLink(search);
+    assert.equal(link.tab, 'profile');
+    assert.equal(profileSection(link), 'compatibility');
+    assert.equal(link.page, null);
+  }
+});
+
+test('Ссылки на настройки не теряют вложенную страницу или раздел админ-панели', () => {
+  for (const page of ['install', 'bonuses', 'contacts', 'referral', 'offer', 'admin']) {
+    const link = readDeepLink(`?tab=profile&page=${page}`);
+    assert.equal(profileSection(link), 'settings');
+    assert.equal(link.page, page);
+  }
+  const link = readDeepLink('?tab=profile&page=admin&section=monitoring');
+  assert.equal(profileSection(link), 'settings');
+  assert.equal(link.section, 'monitoring');
+});

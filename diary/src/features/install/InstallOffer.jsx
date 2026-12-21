@@ -9,7 +9,7 @@ export default function InstallOffer({ onClose }) {
       onClose={onClose}
       footer={<button type="button" onClick={onClose} className="ui-button ui-button--quiet">Не сейчас</button>}
     >
-      <p className="ui-secondary mb-4">Дневник будет открываться с главного экрана в одно касание, как обычное приложение. Позже это можно сделать в профиле.</p>
+      <p className="ui-secondary mb-4">«Азбука Я» будет открываться с главного экрана в одно касание. Установить приложение позже можно в настройках на вкладке «Я».</p>
       <FromBrowser card={false} />
     </Modal>
   );

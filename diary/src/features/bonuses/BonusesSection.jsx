@@ -11,9 +11,9 @@ function targetOf(kind) {
   return {
     portrait: { tab: 'profile', page: 'portrait' },
     diary_answer: { tab: 'diary' },
-    report: { tab: 'reports' },
-    friend_invited: { tab: 'reports', section: 'compatibility' },
-    compatibility: { tab: 'reports', section: 'compatibility' },
+    report: { tab: 'profile', section: 'reports' },
+    friend_invited: { tab: 'profile', section: 'compatibility' },
+    compatibility: { tab: 'profile', section: 'compatibility' },
     install_app: { tab: 'profile', page: 'install' },
     light_theme: { theme: 'light' },
   }[kind] || null;

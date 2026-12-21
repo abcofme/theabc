@@ -5,6 +5,7 @@ import { Plus } from '../../components/ClayIcon';
 import Page from '../../components/Page';
 import EntryList, { AnalysisHint } from './EntryList';
 import EntryForm from './EntryForm';
+import AnalysisPath from './AnalysisPath';
 
 // Прошлый день: его записи и возможность дописать то, что не успел
 export default function DaySheet({ day, entries, diary, lock, onNavigate, onClose }) {
@@ -26,9 +27,10 @@ export default function DaySheet({ day, entries, diary, lock, onNavigate, onClos
         </div> : <button type="button" onClick={() => setComposing(true)} className="ui-button ui-button--primary"><Plus size={20} /> Записать событие</button>}
       </div>
       {entries.length > 0 ? (
-        <section>
+        <section className="flex flex-col gap-4">
           <EntryList entries={entries} diary={diary} lock={lock} savedEntryId={savedEntryId} />
           <AnalysisHint lock={lock} onNavigate={onNavigate} />
+          <AnalysisPath day={day} onNavigate={onNavigate} />
         </section>
       ) : (
         <p className="text-[var(--ui-secondary)] text-center py-6">В этот день записей нет</p>

@@ -13,6 +13,7 @@ import DaySheet from './DaySheet';
 import ScreenState from '../../components/ScreenState';
 import ClayText from '../../components/ClayText';
 import AnalysisPath from './AnalysisPath';
+import DiaryTagline from './DiaryTagline';
 import { dayKey, plural, analysisLock, newestEntryFirst } from './utils';
 
 // Дневник открывается на сегодняшнем дне: что произошло сегодня, ответ дневника и неделя вокруг.
@@ -29,7 +30,6 @@ export default function DiaryTab({ today, winter, isMonthOpen, setIsMonthOpen, r
   const [savedEntryId, setSavedEntryId] = useState(null);
 
   const lock = analysisLock(profile);
-  const showPath = lock?.action === 'tests';
 
   // Вернулись в приложение — мог смениться день, а записи — добавиться с другого устройства
   useEffect(() => {
@@ -116,7 +116,6 @@ export default function DiaryTab({ today, winter, isMonthOpen, setIsMonthOpen, r
         <WeekStrip today={today} daysWithEntries={daysWithEntries} onSelect={selectDay} />
 
         {winter && streakBadge && <div className="self-start mb-4">{streakBadge}</div>}
-        {showPath && <div className="mb-4"><AnalysisPath onNavigate={closeSheets} /></div>}
 
         {overviewStatus === 'loading' ? (
           <ScreenState loading title="Загружаем записи…" />
@@ -141,12 +140,12 @@ export default function DiaryTab({ today, winter, isMonthOpen, setIsMonthOpen, r
                 />
               </div>
             )}
+            {todayEntries.length === 0
+              ? <DiaryTagline />
+              : <EntryList entries={todayEntries} diary={diary} lock={lock} savedEntryId={savedEntryId} />}
+            <AnalysisHint lock={lock} />
+            <AnalysisPath day={today} />
             {winter && !question && <WinterQuestion question={winter.question} />}
-            {!winter && todayEntries.length === 0 && (
-              <p className="diary-tagline"><ClayText text="Дневник с уникальной психологической системой" /></p>
-            )}
-            <EntryList entries={todayEntries} diary={diary} lock={lock} savedEntryId={savedEntryId} />
-            <AnalysisHint lock={showPath ? null : lock} />
           </div>
         )}
 

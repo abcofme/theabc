@@ -8,6 +8,6 @@ async def configure_web_app_menu(bot: Bot) -> None:
     # Без отдельного URL сохраняем существующую настройку меню бота.
     if settings.TELEGRAM_WEB_APP_URL:
         await bot.set_chat_menu_button(menu_button=MenuButtonWebApp(
-            text="Открыть дневник",
+            text="Открыть приложение",
             web_app=WebAppInfo(url=settings.telegram_web_app_url),
         ))

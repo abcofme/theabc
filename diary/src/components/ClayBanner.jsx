@@ -14,7 +14,7 @@ const coverNames = new Map(Object.entries(artwork).map(([path, url]) => [
   url, path.split('/').pop().split('-handmade')[0],
 ]));
 
-// На минимальных обложках строка под артом нужна только для обновлений отчёта.
+// В каталоге под обложкой видны подсказка и статус, на странице разбора остаётся сам арт.
 export default function ClayBanner({ id, title, description, image, expanded, onClick, controlsId, badge, badgeAccent = false, kind, question, chevron = false, disabled = false, locked = false, meta, aside }) {
   const { theme, winter } = useTheme();
   const [isLoaded, setIsLoaded] = useState(false);
@@ -26,7 +26,13 @@ export default function ClayBanner({ id, title, description, image, expanded, on
   const descriptionId = `clay-banner-description-${id}`;
   const ActionIcon = expanded ? ChevronUp : chevron ? ChevronDown : ChevronRight;
   const left = meta ?? (badge ? <span className={`clay-banner__badge ${badgeAccent ? 'clay-banner__badge--accent' : ''}`}>{badge}</span> : <span className="clay-banner__caption">{description}</span>);
-  const hasMeta = !!aside || (!minimal && (interactive || badge || meta));
+  const hasMeta = !!aside || !!meta || (!minimal && (interactive || badge));
+  const categoryIntro = interactive && kind === 'test' && (
+    <p className="clay-banner__intro ui-secondary" id={descriptionId}>
+      <strong>{question}</strong>{' '}{description}
+      {badge && <span className="sr-only"> {badge}</span>}
+    </p>
+  );
 
   return (
     <Container
@@ -43,13 +49,13 @@ export default function ClayBanner({ id, title, description, image, expanded, on
         'aria-describedby': descriptionId,
       } : {})}
     >
-      {(!winter || interactive) && (
+      {!categoryIntro && (!winter || interactive) && (
         <p className="sr-only" id={descriptionId}>{[description, badge].filter(Boolean).join('. ')}</p>
       )}
       {winter ? (
         <div className="winter-cover" data-cover={coverNames.get(image)}>
           <div className="winter-cover__body">
-            {question || (!interactive && kind === 'profile') ? (
+            {!interactive && (question || kind === 'profile') ? (
               <p className="winter-cover__question">{question || description}</p>
             ) : (
               <ClayText as={Heading} className="winter-cover__title" id={titleId} text={title} />
@@ -74,16 +80,18 @@ export default function ClayBanner({ id, title, description, image, expanded, on
           />
           {/* The sculpted heading is baked into the art; retain one accessible text label. */}
           <Heading className="sr-only" id={titleId}>{title}</Heading>
+          {categoryIntro}
           {minimal && !hasMeta && interactive && <span className="clay-banner__arrow" aria-hidden="true"><ActionIcon size={22} /></span>}
           {hasMeta && (
             <span className="clay-banner__meta" aria-hidden="true">
-              {!minimal && <span className="clay-banner__left">{left}</span>}
+              {(!minimal || meta) && <span className="clay-banner__left">{left}</span>}
               {aside}
               {interactive && <ActionIcon size={20} className="shrink-0" />}
             </span>
           )}
         </>
       )}
+      {winter && categoryIntro}
     </Container>
   );
 }

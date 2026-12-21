@@ -9,49 +9,46 @@
 .profile-header__vine--bottom { bottom: 0; right: 0; transform: scaleY(-1); }
 .profile-header__content { position: relative; z-index: 1; }
 
-.profile-tiles {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 14px;
-  container-type: inline-size;
-}
-
 .profile-tile {
-  position: relative;
+  container-type: inline-size;
   display: flex;
-  flex-direction: column;
   align-items: center;
-  gap: 8px;
-  padding: 14px 8px 16px;
-  cursor: pointer;
+  gap: clamp(10px, 4vw, 22px);
+  padding: 12px 14px;
+  text-align: left;
 }
 
 .profile-tile:active { box-shadow: var(--clay-pressed); }
 .profile-tile:focus-visible { outline: 2px solid var(--ui-gold); outline-offset: 4px; }
 
 .profile-tile .profile-tile__art {
-  width: clamp(68px, 23cqi, 100px);
+  width: clamp(66px, 24cqi, 100px);
   aspect-ratio: 1;
   object-fit: contain;
   flex: none;
 }
 
-.profile-tile__title.clay-text { display: block; font-size: clamp(17px, 5.7cqi, 23px); }
+.profile-tile__title.clay-text { display: block; font-size: clamp(17px, 5.7cqi, 23px); text-wrap: balance; }
 .profile-tile__caption {
   display: block;
   margin-top: 4px;
   color: var(--ui-secondary);
-  font-size: clamp(12px, 3.8cqi, 15px);
+  font-size: clamp(13px, 4cqi, 15px);
   line-height: 1.35;
+  font-variant-numeric: tabular-nums;
 }
-.profile-tile__arrow { position: absolute; top: 16px; right: 12px; }
-
-.profile-tile--wide {
-  grid-column: 1 / -1;
-  flex-direction: row;
-  padding: 12px 14px;
-  gap: clamp(10px, 4cqi, 22px);
-  text-align: left;
+.profile-tile__progress {
+  display: block;
+  height: 7px;
+  margin-top: 9px;
+  background: var(--color-rose-950);
+  border-radius: 12px;
+  box-shadow: var(--clay-pressed);
+  overflow: hidden;
 }
-.profile-tile--wide .profile-tile__title { text-wrap: balance; }
-.profile-tile--wide .profile-tile__arrow { position: static; flex: none; margin-left: auto; }
+.profile-tile__progress > span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--ui-sage);
+}
