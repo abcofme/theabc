@@ -22,6 +22,21 @@ export function plural(n, [one, few, many]) {
 // Баланс и цены функций — в листиках: formatLeaves(50) → '50 листиков'
 export const formatLeaves = n => `${n.toLocaleString('ru-RU')} ${plural(Math.abs(n), ['листик', 'листика', 'листиков'])}`;
 
+export const daysLabel = n => `${n} ${plural(n, ['день', 'дня', 'дней'])}`;
+
+// После пропуска длина серии обнуляется, а уже полученные награды остаются в профиле.
+export function streakProgress(days, bonuses) {
+  const rewards = (bonuses || []).filter(b => b.streak_days).sort((a, b) => a.streak_days - b.streak_days);
+  const next = rewards.find(b => !b.done);
+  let hint;
+  if (!rewards.length) hint = 'Пиши каждый день';
+  else if (!next) hint = 'Все бонусы получены';
+  else if (!days) hint = `За ${daysLabel(next.streak_days)} подряд`;
+  else if (days >= next.streak_days) hint = 'Бонус за новую запись';
+  else hint = `До бонуса ещё ${daysLabel(next.streak_days - days)}`;
+  return { rewards, next, hint };
+}
+
 // Почему дневник не может ответить и куда вести пользователя (action: tests | billing | bonuses). null — ответ доступен
 export function analysisLock(profile) {
   if (!profile) return { text: null };

@@ -30,7 +30,7 @@ export default function DaySheet({ day, entries, diary, lock, onNavigate, onClos
         <section className="flex flex-col gap-4">
           <EntryList entries={entries} diary={diary} lock={lock} savedEntryId={savedEntryId} />
           <AnalysisHint lock={lock} onNavigate={onNavigate} />
-          <AnalysisPath day={day} onNavigate={onNavigate} />
+          <AnalysisPath onNavigate={onNavigate} />
         </section>
       ) : (
         <p className="text-[var(--ui-secondary)] text-center py-6">В этот день записей нет</p>

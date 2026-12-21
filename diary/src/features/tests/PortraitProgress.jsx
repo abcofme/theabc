@@ -1,33 +1,36 @@
 import ClayText from '../../components/ClayText';
-import { Wand2 } from '../../components/ClayIcon';
+import { ArrowRight } from '../../components/ClayIcon';
 import { useProfile, portraitState } from '../../context/profile';
-import { useAppNav, useErrorHandler } from '../../navigation/appNav';
+import { useAppNav } from '../../navigation/appNav';
+import './portrait-progress.css';
 
-export default function PortraitProgress({ nextTest, onContinue }) {
-  const { profile, generatePortrait, isGeneratingPortrait } = useProfile();
+export default function PortraitProgress() {
+  const { profile, isGeneratingPortrait } = useProfile();
   const { navigate } = useAppNav();
-  const handleError = useErrorHandler();
+  const total = profile.total_tests;
+  const passed = Math.min(profile.passed_tests, total);
   const state = portraitState(profile);
-  if (!state) return null;
-  const { passed_tests: passed, total_tests: total } = profile;
-  const percent = total > 0 ? Math.round(Math.min(passed, total) / total * 100) : 0;
-  const openPortrait = () => navigate({ tab: 'profile', page: 'portrait' });
-  const generate = async () => {
-    try { await generatePortrait(); openPortrait(); }
-    catch (err) { handleError(err); }
-  };
-  const text = isGeneratingPortrait ? 'Портрет формируется — это займет пару минут.' : state === 'tests' ? 'Пройди оставшиеся тесты, чтобы сформировать портрет.' : state === 'ready' ? 'Все тесты пройдены — можно сформировать портрет.' : state === 'outdated' ? 'Портрет можно обновить.' : 'Портрет готов. В нём собраны выводы по результатам тестов.';
+  const action = isGeneratingPortrait ? 'Формируется…' : {
+    tests: 'К портрету',
+    ready: 'Можно создать',
+    outdated: 'Можно обновить',
+    done: 'Читать портрет',
+  }[state];
+
   return (
-    <section className="ui-card" aria-label="Путь к портрету личности">
-      <div className="flex items-baseline justify-between gap-3"><h2 className="text-lg leading-6 font-semibold"><ClayText text="Портрет личности" /></h2><span className="ui-secondary shrink-0 tabular-nums">{Math.min(passed, total)} из {total}</span></div>
-      <div className="clay-pressed h-1.5 bg-rose-950 rounded-full overflow-hidden my-3" role="progressbar" aria-label="Пройденные тесты" aria-valuenow={Math.min(passed, total)} aria-valuemin={0} aria-valuemax={total || 1}><div className="h-full bg-[var(--ui-sage)] transition-[width] duration-300" style={{ width: `${percent}%` }} /></div>
-      <p className="ui-secondary">{text}</p>
-      {passed < total && nextTest && <>
-        <button type="button" onClick={onContinue} className="ui-button ui-button--primary mt-4">Продолжить тест</button>
-        <p className="ui-muted mt-3">{nextTest.name}</p>
+    <section className="portrait-banner clay-raised" aria-label="Портрет личности">
+      <ClayText as="h2" text="Портрет личности" />
+      {total > 0 && <>
+        <p><span>Пройдено <span className="portrait-banner__unit">тестов</span></span> <strong>{passed} из {total}</strong></p>
+        <div className="portrait-banner__track clay-pressed" role="progressbar" aria-label="Пройденные тесты"
+          aria-valuenow={passed} aria-valuemax={total} aria-valuemin={0}>
+          <div style={{ width: `${passed / total * 100}%` }} />
+        </div>
       </>}
-      {!isGeneratingPortrait && (state === 'ready' || state === 'outdated') && <button type="button" onClick={generate} className="ui-button ui-button--primary mt-4"><Wand2 size={20} />{state === 'ready' ? 'Сформировать' : 'Обновить'} портрет</button>}
-      {(state === 'done' || isGeneratingPortrait) && <button type="button" onClick={openPortrait} className="ui-button ui-button--outline mt-4">Открыть портрет</button>}
+      <button type="button" className="portrait-banner__button ui-action-surface clay-raised-sm"
+        onClick={() => navigate({ tab: 'profile', page: 'portrait' })}>
+        {action} <ArrowRight size={16} />
+      </button>
     </section>
   );
 }

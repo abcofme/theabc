@@ -7,7 +7,8 @@ const POLL_INTERVAL = 3000;
 // Разбор записи может занять до пары минут.
 const POLL_TIMEOUT = 150000;
 
-export const overviewPath = (today) => `/api/diary/overview?today=${today}`;
+const localZone = () => Intl.DateTimeFormat().resolvedOptions().timeZone || 'Europe/Moscow';
+export const overviewPath = (today) => `/api/diary/overview?today=${today}&timezone=${encodeURIComponent(localZone())}`;
 
 const withoutKey = (obj, key) => {
   const next = { ...obj };
@@ -19,7 +20,7 @@ const withoutKey = (obj, key) => {
 // Разбор новой записи запускает бэкенд; здесь мы только ждём его, опрашивая запись
 export default function useDiary(today) {
   const [entriesById, setEntriesById] = useState({});
-  const [streak, setStreak] = useState(0);
+  const [streak, setStreak] = useState(null);
   const [overviewStatus, setOverviewStatus] = useState('loading'); // loading | ready | error
   const [pending, setPending] = useState({}); // id записи → когда начали ждать разбор
 
@@ -58,7 +59,7 @@ export default function useDiary(today) {
       if (latestOverview.current !== version) return;
       const end = parseISO(today);
       replaceDays(data.entries, subDays(end, 6), end, version);
-      setStreak(data.streak);
+      setStreak({ days: data.streak, best: data.best_streak, today: data.streak_today });
       setOverviewStatus('ready');
     } catch (err) {
       if (latestOverview.current !== version) return;
@@ -75,7 +76,7 @@ export default function useDiary(today) {
   }, [replaceDays]);
 
   const addEntry = useCallback(async (date, text) => {
-    const res = await api('/api/diary', { method: 'POST', body: { date, text } });
+    const res = await api('/api/diary', { method: 'POST', body: { date, text, timezone: localZone() } });
     upsert([{ id: res.id, date, event: text, reaction: '', addition: null, rating: null, portrait_match_score: null, portrait_match_explanation: null }]);
     window.dispatchEvent(new Event('diary:changed'));
     if (res.analysis_started) startWaiting(res.id);

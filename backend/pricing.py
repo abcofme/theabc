@@ -26,7 +26,11 @@ FIRST_TEST_BONUS = 500
 TEST_COMPLETION_BONUS = 0
 TEST_QUESTION_BONUS = 10
 
-# Бонусы за первые шаги в приложении: каждый начисляется один раз, в токенах (backend/bonuses.py)
+# Дни подряд с новыми записями → листики. Каждая награда доступна один раз.
+DIARY_STREAK_BONUSES = {3: 100, 7: 250, 14: 500, 30: 1000}
+STREAK_DAYS = {f"diary_streak:{days}": days for days in DIARY_STREAK_BONUSES}
+
+# Разовые бонусы, в токенах (backend/bonuses.py)
 BONUSES = {
     "portrait": 500,
     "diary_answer": 500,
@@ -35,6 +39,7 @@ BONUSES = {
     "compatibility": 1000,
     "install_app": 500,
     "light_theme": 500,
+    **{kind: DIARY_STREAK_BONUSES[days] for kind, days in STREAK_DAYS.items()},
 }
 
 

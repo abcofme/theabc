@@ -9,7 +9,6 @@ from sqlalchemy.orm import joinedload
 
 from backend.analysis_results import has_test_result
 from backend.api.common import get_session, is_admin, run_in_background
-from backend.api.routers.diary import _count_streak, _longest_streak
 from backend.api.security import validate_twa_data
 from backend.app_activity import record_app_opening
 from backend.billing import is_premium
@@ -20,6 +19,7 @@ from backend.database.models import (
     User, Category, Progress, Result, PersonalityPortrait,
     DiaryEntry, BehavioralReport, CompatibilityReport, Friendship, PartnerAccount, Payment,
 )
+from backend.diary_streak import diary_streaks
 from backend.friends import befriend, inviter_from_payload
 from backend.portrait_content import read_portrait_metadata
 from backend.pricing import AI_PRICES, AUTORENEW_TERMS_VERSION, MAX_TOPUP, MIN_TOPUP, PREMIUM_PERIOD_DAYS, PREMIUM_PRICE, TOKENS_PER_RUBLE
@@ -288,7 +288,8 @@ async def get_profile(
 async def get_profile_stats(
     today: str,
     user_data: dict = Depends(validate_twa_data),
-    session: AsyncSession = Depends(get_session)
+    session: AsyncSession = Depends(get_session),
+    timezone: str | None = None,
 ):
     user_id = user_data.get("id")
     try:
@@ -304,10 +305,6 @@ async def get_profile_stats(
         return (await session.execute(query)).scalar_one()
 
     entries = await count(select(func.count(DiaryEntry.id)).where(DiaryEntry.user_id == user_id))
-    dates = (await session.execute(
-        select(DiaryEntry.date).distinct()
-        .where(DiaryEntry.user_id == user_id, DiaryEntry.date <= today_date)
-    )).scalars().all()
     reports = await count(select(func.count(BehavioralReport.id)).where(BehavioralReport.user_id == user_id))
     compatibility = await count(select(func.count(CompatibilityReport.id)).where(CompatibilityReport.user_id == user_id))
     friends = await count(select(func.count(Friendship.id)).where(
@@ -319,8 +316,7 @@ async def get_profile_stats(
     return {
         "days_with_us": max((today_date - joined).days + 1, 1),
         "diary_entries": entries,
-        "streak": _count_streak(dates, today_date),
-        "best_streak": _longest_streak(dates),
+        **await diary_streaks(session, user_id, today_date, timezone),
         "reports": reports + compatibility,
         "friends": friends,
     }

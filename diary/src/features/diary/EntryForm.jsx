@@ -66,7 +66,7 @@ export default function EntryForm({ initial, draftKey, question, rows = 6, submi
 
   return (
     <div className="flex flex-col gap-4">
-      <ClayText as="label" htmlFor={fieldId} text={question ? 'Новая запись' : 'Что сегодня произошло?'} className="text-lg text-balance" />
+      <ClayText as="label" htmlFor={fieldId} text="Дневник, который отвечает" className="text-lg text-balance" />
       <DictationField dictation={dictation} disabled={isSubmitting}>
         <div className="entry-input">
           <textarea

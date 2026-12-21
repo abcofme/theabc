@@ -4,7 +4,7 @@ import { entryExamples, entryPlaceholder, readExampleIndex, rememberNextExample 
 import { readDraft, saveDraft, clearDraft, readTextDraft, saveTextDraft } from '../src/features/diary/drafts.js';
 import { clearTestProgress, discardLegacyTestProgress, readTestProgress, resumeTestProgress, swipeOptions, saveTestProgress } from '../src/features/tests/testProgress.js';
 import { parseScales, scaleValue } from '../src/features/profile/portraitScales.js';
-import { analysisLock, analysisState, newestEntryFirst, replaceDiaryDays } from '../src/features/diary/utils.js';
+import { analysisLock, analysisState, newestEntryFirst, replaceDiaryDays, streakProgress } from '../src/features/diary/utils.js';
 import { formatResultText, remarkResultLabels } from '../src/components/resultFormatting.js';
 
 class MemoryStorage {
@@ -19,6 +19,21 @@ const storage = new MemoryStorage();
 globalThis.localStorage = storage;
 globalThis.window = { dispatchEvent() {} };
 
+test('Прогресс серии показывает ближайший неполученный бонус, в том числе после пропуска', () => {
+  const first = { streak_days: 3, amount: 100, done: false };
+  const week = { streak_days: 7, amount: 250, done: false };
+  const bonuses = [{ kind: 'diary_answer' }, week, first];
+  assert.deepEqual(streakProgress(0, bonuses), { rewards: [first, week], next: first, hint: 'За 3 дня подряд' });
+  assert.equal(streakProgress(2, bonuses).hint, 'До бонуса ещё 1 день');
+  assert.equal(streakProgress(3, bonuses).hint, 'Бонус за новую запись');
+  first.done = true;
+  assert.equal(streakProgress(3, bonuses).next.amount, 250);
+  assert.equal(streakProgress(0, bonuses).hint, 'За 7 дней подряд');
+  week.done = true;
+  assert.equal(streakProgress(8, bonuses).hint, 'Все бонусы получены');
+  assert.equal(streakProgress(1, bonuses).next, undefined);
+});
+
 test('Подсказка в одном поле объединяет событие и реакцию без повторов до конца списка', () => {
   globalThis.sessionStorage = new MemoryStorage();
   const first = readExampleIndex();
@@ -28,7 +43,7 @@ test('Подсказка в одном поле объединяет событ�
     const index = i === 0 ? first : readExampleIndex();
     const [event, reaction] = entryExamples[index];
     assert.ok(event.trim() && reaction.trim());
-    assert.equal(entryPlaceholder(index), `Опиши событие и реакцию на него. Например:\n\n${event} ${reaction}`);
+    assert.equal(entryPlaceholder(index), `Что сегодня произошло?\n\n«${event} ${reaction}»`);
     events.add(event);
     reactions.add(reaction);
     rememberNextExample(index);

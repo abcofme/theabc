@@ -217,6 +217,20 @@ class AnalysisResultsTest(unittest.IsolatedAsyncioTestCase):
         with self.assertRaises(HTTPException):
             reports._period_bounds("custom", today, today - timedelta(days=1), today)
 
+    async def test_streak_uses_local_writing_days_and_survives_until_tomorrow(self):
+        # По Берлину это 28, 29 и дважды 30 марта. В ночь на 29-е часы переводят вперёд.
+        self.db.add(User(id=5))
+        for i, created in enumerate((
+            datetime(2026, 3, 28, 21, 30), datetime(2026, 3, 28, 23, 30),
+            datetime(2026, 3, 29, 22, 30), datetime(2026, 3, 30, 12),
+        )):
+            self.db.add(DiaryEntry(id=50 + i, user_id=5, created_at=created,
+                                   date=date(2025, 1, 1), event="Воспоминание", reaction=""))
+        self.db.commit()
+        for today, active, written in [("2026-03-30", 3, True), ("2026-03-31", 3, False), ("2026-04-01", 0, False)]:
+            overview = await diary.get_diary_overview(today, {"id": 5}, self.session, timezone="Europe/Berlin")
+            self.assertEqual(overview, {"entries": [], "streak": active, "best_streak": 3, "streak_today": written})
+
     async def test_invalid_diary_answers_are_refunded_and_never_saved(self):
         @asynccontextmanager
         async def database_session():

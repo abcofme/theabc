@@ -7,7 +7,9 @@ import './bonuses.css';
 const stepArt = import.meta.glob('../../assets/bonuses/*.webp', { eager: true, query: '?url&no-inline', import: 'default' });
 
 // Куда вести за невыполненным шагом
-function targetOf(kind) {
+function targetOf({ kind, test_id, streak_days }) {
+  if (test_id) return { tab: 'tests', testId: test_id };
+  if (streak_days) return { tab: 'diary' };
   return {
     portrait: { tab: 'profile', page: 'portrait' },
     diary_answer: { tab: 'diary' },
@@ -20,10 +22,11 @@ function targetOf(kind) {
 }
 
 function BonusRow({ bonus, onGo }) {
-  const art = stepArt[`../../assets/bonuses/${bonus.test_id ? 'first_test' : bonus.kind}.webp`];
+  const artName = bonus.test_id ? 'first_test' : bonus.streak_days ? 'diary_week' : bonus.kind;
+  const art = stepArt[`../../assets/bonuses/${artName}.webp`];
   const Icon = { light_theme: Leaf, report: FileText }[bonus.kind];
   const hasArt = Boolean(art || Icon);
-  const target = !bonus.done && (bonus.test_id ? { tab: 'tests', testId: bonus.test_id } : targetOf(bonus.kind));
+  const target = !bonus.done && targetOf(bonus);
   const Tag = target ? 'button' : 'div';
   return (
     <li>
@@ -64,12 +67,16 @@ function groupSteps(bonuses, categories) {
     for (const test of category.tests) stepsByTest.set(test.id, steps);
     return { key: category.id, title: category.name, steps, collapsible: true };
   });
+  const streakSteps = [];
   const otherSteps = [];
   for (const bonus of bonuses) {
-    const steps = stepsByTest.get(bonus.test_id) ?? otherSteps;
+    const steps = bonus.streak_days ? streakSteps : stepsByTest.get(bonus.test_id) ?? otherSteps;
     steps.push(bonus);
   }
   const testGroups = groups.filter(group => group.steps.length > 0);
+  if (streakSteps.length > 0) {
+    testGroups.push({ key: 'streak', title: 'Серии записей', steps: streakSteps });
+  }
   if (otherSteps.length > 0) {
     testGroups.push({ key: 'other', title: testGroups.length ? 'Другие достижения' : undefined, steps: otherSteps });
   }
@@ -92,7 +99,7 @@ export default function BonusesSection({ bonuses, categories = [], onGo }) {
       <header className="bonus-section__header">
         <span className="bonus-section__emblem"><Sparkles size={28} /></span>
         <div>
-          <h2 id="profile-bonuses-title"><ClayText text="Бонусы за первые шаги" /></h2>
+          <h2 id="profile-bonuses-title"><ClayText text="Твои достижения" /></h2>
           <p className="ui-secondary">
             {firstTest
               ? `Начни с любого теста. В следующих тестах получай по ${formatLeaves(firstTest.next_per_question)} за каждый ответ.`

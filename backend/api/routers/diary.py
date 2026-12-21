@@ -12,9 +12,10 @@ from backend.analysis_results import TestResult, format_test_results, load_analy
 from backend.api.ai_jobs import check_prompt_size, start_ai_job
 from backend.api.common import AI_MODEL, GENDER_NEUTRAL_RULE, ai_endpoint, get_session, run_in_background
 from backend.api.security import validate_twa_data
-from backend.billing import refund, refund_charge
+from backend.billing import can_use, refund, refund_charge
 from backend.bonuses import award
-from backend.database.models import Category, ContentLog, DiaryEntry, Test
+from backend.database.models import Category, ContentLog, DiaryEntry, Test, User
+from backend.diary_streak import award_diary_streak, diary_streaks
 from backend.diary_text import format_diary_entry
 from backend.token_usage import complete_charge
 from settings import settings
@@ -57,27 +58,6 @@ def _serialize_diary_entry(e: DiaryEntry) -> dict:
         "portrait_match_explanation": e.portrait_match_explanation
     }
 
-def _longest_streak(dates) -> int:
-    """Самая длинная серия дней подряд с записями за всё время."""
-    best = run = 0
-    prev = None
-    for day in sorted(dates):
-        run = run + 1 if prev and day - prev == timedelta(days=1) else 1
-        best = max(best, run)
-        prev = day
-    return best
-
-def _count_streak(dates, today):
-    """Сколько дней подряд есть записи. Если сегодня ещё не писали, серия считается до вчера — она ещё не прервана."""
-    days = set(dates)
-    day = today if today in days or today == today.min else today - timedelta(days=1)
-    streak = 0
-    while day in days:
-        streak += 1
-        if day == day.min:
-            break
-        day -= timedelta(days=1)
-    return streak
 
 async def _start_reaction_analysis(
     user_id: int, entry_id: int, session: AsyncSession, follow_up: dict | None = None, *, prepare=None,
@@ -124,7 +104,8 @@ async def get_diary_entries(
 async def get_diary_overview(
     today: str,
     user_data: dict = Depends(validate_twa_data),
-    session: AsyncSession = Depends(get_session)
+    session: AsyncSession = Depends(get_session),
+    timezone: str | None = None,
 ):
     user_id = user_data.get("id")
     try:
@@ -139,14 +120,9 @@ async def get_diary_overview(
         .order_by(DiaryEntry.date, DiaryEntry.id)
     )).scalars().all()
 
-    dates = (await session.execute(
-        select(DiaryEntry.date).distinct()
-        .where(DiaryEntry.user_id == user_id, DiaryEntry.date <= today_date)
-    )).scalars().all()
-
     return {
         "entries": [_serialize_diary_entry(e) for e in entries],
-        "streak": _count_streak(dates, today_date),
+        **await diary_streaks(session, user_id, today_date, timezone),
     }
 
 # Эндпоинт 2.2: Одна запись — фронт опрашивает её, пока идёт разбор
@@ -181,6 +157,8 @@ async def create_diary_entry(
     if rating is not None and (type(rating) is not int or not -(2**31) <= rating < 2**31):
         raise HTTPException(400, "Оценка должна быть целым числом.")
 
+    # Не тратим награду за эту запись на автоматический ответ, если до неё листиков не хватало.
+    can_answer = can_use(await session.get(User, user_id), "diary_answer")
     created_at = datetime.utcnow()
     new_entry = DiaryEntry(
         user_id=user_id,
@@ -191,11 +169,13 @@ async def create_diary_entry(
         rating=rating,
     )
     session.add_all([new_entry, ContentLog(user_id=user_id, kind="diary_entry", created_at=created_at)])
+    await session.flush()
+    await award_diary_streak(session, user_id, created_at, data.get("timezone"))
     await session.commit()
     await session.refresh(new_entry)
 
     # Разбор запускается только здесь: фронт его не дублирует, а ждёт, опрашивая запись
-    analysis_started = await _start_reaction_analysis(user_id, new_entry.id, session)
+    analysis_started = can_answer and await _start_reaction_analysis(user_id, new_entry.id, session)
 
     return {"id": new_entry.id, "status": "success", "analysis_started": analysis_started}
 

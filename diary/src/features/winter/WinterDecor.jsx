@@ -4,20 +4,20 @@ import { ArrowLeft, CalendarDays, ChevronRight } from '../../components/ClayIcon
 import ClayText from '../../components/ClayText';
 import { useTheme } from '../../context/theme';
 
-export function TabTitle({ title, hidden = false }) {
-  const { winter } = useTheme();
-  if (winter) return <WinterHeader title={title} />;
-  return <h1 className={hidden ? 'sr-only' : 'screen-title'}><ClayText text={title} /></h1>;
+export function WinterBrand() {
+  const { logo } = useTheme();
+  return (
+    <div className="winter-brand">
+      <img src={logo} alt="" width="34" height="34" draggable="false" />
+      <ClayText text="Азбука Я" />
+    </div>
+  );
 }
 
 export function WinterHeader({ today, onClick, title, children }) {
-  const { logo } = useTheme();
   return (
     <header className={title ? 'winter-header winter-header--tab' : 'winter-header'}>
-      <div className="winter-brand">
-        <img src={logo} alt="" width="34" height="34" draggable="false" />
-        <ClayText text="Азбука Я" />
-      </div>
+      <WinterBrand />
       {children ?? (
         <h1 className={title || today ? 'winter-title' : 'winter-title winter-title--month'}>
           <ClayText text={title ?? (today ? 'Сегодня' : 'Календарь')} />

@@ -83,7 +83,7 @@ export const entryExamples = [
 ];
 
 export function entryPlaceholder(index) {
-  return `Опиши событие и реакцию на него. Например:\n\n${entryExamples[index].join(' ')}`;
+  return `Что сегодня произошло?\n\n«${entryExamples[index].join(' ')}»`;
 }
 
 // Случайная первая пара, дальше — по кругу без повторов в пределах вкладки.

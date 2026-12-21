@@ -1,7 +1,7 @@
 import { useState, useEffect, useMemo } from 'react';
 import { format, parseISO, subDays } from 'date-fns';
 import { ru } from 'date-fns/locale';
-import { CalendarDays, Flame, Plus, MessageCircle, ChevronRight } from '../../components/ClayIcon';
+import { CalendarDays, Plus, MessageCircle, ChevronRight } from '../../components/ClayIcon';
 import { useProfile } from '../../context/profile';
 import useDiary from './useDiary';
 import { WinterHeader, WinterQuestion } from '../winter/WinterDecor';
@@ -13,8 +13,8 @@ import DaySheet from './DaySheet';
 import ScreenState from '../../components/ScreenState';
 import ClayText from '../../components/ClayText';
 import AnalysisPath from './AnalysisPath';
-import DiaryTagline from './DiaryTagline';
-import { dayKey, plural, analysisLock, newestEntryFirst } from './utils';
+import DiaryStreak from './DiaryStreak';
+import { dayKey, analysisLock, newestEntryFirst } from './utils';
 
 // Дневник открывается на сегодняшнем дне: что произошло сегодня, ответ дневника и неделя вокруг.
 export default function DiaryTab({ today, winter, isMonthOpen, setIsMonthOpen, request }) {
@@ -85,22 +85,13 @@ export default function DiaryTab({ today, winter, isMonthOpen, setIsMonthOpen, r
     closeComposer();
   };
 
-  const streakBadge = streak >= 2 && (
-    <span className="flex items-center gap-1 ui-action-surface text-xs font-bold px-2 py-1 rounded-lg">
-      <Flame size={14} /> {streak} {plural(streak, ['день', 'дня', 'дней'])} подряд
-    </span>
-  );
-
   return (
     <>
       <div className="app-screen flex flex-col flex-1" style={winter && isMonthOpen ? { display: 'none' } : undefined}>
         {winter ? <WinterHeader today={today} onClick={() => setIsMonthOpen(true)} /> : (
           <div className="flex items-start justify-between gap-3 mb-5">
             <div className="min-w-0">
-              <div className="flex items-center gap-2 flex-wrap">
-                <h1 className="screen-title"><ClayText text="Сегодня" /></h1>
-                {streakBadge}
-              </div>
+              <h1 className="screen-title"><ClayText text="Сегодня" /></h1>
               <p className="text-sm text-[var(--ui-secondary)] mt-0.5"><ClayText text={format(parseISO(today), 'EEEE, d MMMM', { locale: ru })} /></p>
             </div>
             <button
@@ -115,14 +106,13 @@ export default function DiaryTab({ today, winter, isMonthOpen, setIsMonthOpen, r
 
         <WeekStrip today={today} daysWithEntries={daysWithEntries} onSelect={selectDay} />
 
-        {winter && streakBadge && <div className="self-start mb-4">{streakBadge}</div>}
-
         {overviewStatus === 'loading' ? (
           <ScreenState loading title="Загружаем записи…" />
         ) : overviewStatus === 'error' ? (
           <ScreenState error title="Не удалось загрузить дневник" onRetry={() => setReloadTick(t => t + 1)} />
         ) : (
           <div className="flex flex-col gap-4">
+            <DiaryStreak streak={streak} bonuses={profile.bonuses} />
             {!showComposer && (
               <button type="button" onClick={() => setIsComposerOpen(true)} className="ui-button ui-button--primary">
                 <Plus size={20} /> Записать событие
@@ -140,11 +130,11 @@ export default function DiaryTab({ today, winter, isMonthOpen, setIsMonthOpen, r
                 />
               </div>
             )}
-            {todayEntries.length === 0
-              ? <DiaryTagline compact />
-              : <EntryList entries={todayEntries} diary={diary} lock={lock} savedEntryId={savedEntryId} />}
+            {todayEntries.length > 0 && (
+              <EntryList entries={todayEntries} diary={diary} lock={lock} savedEntryId={savedEntryId} />
+            )}
             <AnalysisHint lock={lock} />
-            <AnalysisPath day={today} />
+            <AnalysisPath />
             {winter && !question && <WinterQuestion question={winter.question} />}
           </div>
         )}

@@ -1,4 +1,4 @@
-"""Разовые бонусы за первые шаги и за прохождение тестов. Суммы задаются в backend/pricing.py."""
+"""Разовые бонусы за первые шаги, тесты и серии записей. Суммы задаются в backend/pricing.py."""
 from collections.abc import Iterable
 
 from loguru import logger
@@ -8,7 +8,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from backend.database import async_session
 from backend.database.models import Bonus, Question, Test, User
-from backend.pricing import BONUSES, FIRST_TEST_BONUS, TEST_COMPLETION_BONUS, TEST_QUESTION_BONUS
+from backend.pricing import BONUSES, FIRST_TEST_BONUS, STREAK_DAYS, TEST_COMPLETION_BONUS, TEST_QUESTION_BONUS
 from backend.progress import completed_tests
 from backend.token_usage import credit_tokens
 
@@ -28,6 +28,8 @@ BONUS_TEXTS = {
     "compatibility": ("Узнать совместимость с другом", "за первый анализ совместимости"),
     "install_app": ("Установить приложение на главный экран", "за приложение на главном экране"),
     "light_theme": ("Попробовать светлую тему", "за светлую тему"),
+    **{kind: (f"Собрать серию из {days} дней", f"за серию из {days} дней в дневнике")
+       for kind, days in STREAK_DAYS.items()},
 }
 
 
@@ -105,7 +107,7 @@ async def award_test_bonus(
 
 
 async def bonus_list(session: AsyncSession, user_id: int) -> list[dict]:
-    """Список бонусов за первые шаги для профиля и уведомлений приложения."""
+    """Список бонусов для профиля и уведомлений приложения."""
     rows = await session.scalars(select(Bonus).where(Bonus.user_id == user_id))
     got = {b.kind: b for b in rows}
     old_reports = [got[kind] for kind in LEGACY_REPORT_KINDS if kind in got]
@@ -146,6 +148,7 @@ async def bonus_list(session: AsyncSession, user_id: int) -> list[dict]:
         "amount": got[kind].amount if kind in got else BONUSES[kind],
         "done": kind in got,
         "new": kind in got and not got[kind].seen,
+        **({"streak_days": STREAK_DAYS[kind]} if kind in STREAK_DAYS else {}),
     } for kind, (title, reason) in BONUS_TEXTS.items()]
 
 

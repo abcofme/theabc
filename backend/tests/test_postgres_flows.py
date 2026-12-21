@@ -16,7 +16,7 @@ from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 from sqlalchemy.schema import CreateSchema, DropSchema
 
 from backend import billing, bonuses
-from backend.api.routers import admin, diary, payments, referral, reports, tests
+from backend.api.routers import admin, diary, payments, profile, referral, reports, tests
 from backend.database.base import Base
 from backend.database.models import (
     Answer, Bonus, Category, DiaryEntry, PartnerAccount, PartnerEarning, PartnerWithdrawal, Payment,
@@ -57,7 +57,7 @@ class PostgresFlows(unittest.IsolatedAsyncioTestCase):
 
         self.user_id = 1
         app = FastAPI()
-        for module in (admin, diary, payments, referral, tests):
+        for module in (admin, diary, payments, profile, referral, tests):
             app.include_router(module.router)
         app.dependency_overrides[payments.get_session] = session
         app.dependency_overrides[payments.validate_twa_data] = lambda: {"id": self.user_id}
@@ -161,6 +161,63 @@ class PostgresFlows(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(len(entries), 2)
         for entry in entries:
             self.assertEqual(format_diary_entry(entry["event"], entry["reaction"]), f"Запись: {text}")
+
+    async def test_streak_tracks_saves_and_does_not_spend_the_new_reward(self):
+        async with self.sessions.begin() as db:
+            (await db.get(User, 1)).balance = 400
+        params = {"today": "2026-12-18", "timezone": "Europe/Moscow"}
+        payload = {"timezone": params["timezone"], "text": "Воспоминание", "date": "2025-01-01"}
+        with patch.object(diary, "datetime", wraps=datetime) as clock, patch.object(diary, "_start_reaction_analysis") as ai:
+            clock.utcnow.return_value = datetime(2026, 12, 16, 20, 45)
+            # Три даты событий за один вечер дают один день в серии.
+            for day in ("2026-12-14", "2026-12-15", "2026-12-16"):
+                result = await self.client.post("/api/diary", json=payload | {"date": day})
+                self.assertEqual(result.status_code, 200)
+            async with self.sessions() as db:
+                self.assertEqual((await db.get(User, 1)).balance, 400)
+            # Полночь в Москве, затем ещё один день.
+            clock.utcnow.return_value = datetime(2026, 12, 16, 21)
+            await self.client.post("/api/diary", json=payload)
+            clock.utcnow.return_value = datetime(2026, 12, 17, 21)
+            saved = (await self.client.post("/api/diary", json=payload)).json()
+            self.assertFalse(saved["analysis_started"])
+            ai.assert_not_awaited()
+
+        for path in ("/api/diary/overview", "/api/profile/stats"):
+            result = (await self.client.get(path, params=params)).json()
+            self.assertEqual((result["streak"], result["best_streak"], result["streak_today"]), (3, 3, True))
+        async with self.sessions() as db:
+            self.assertEqual((await db.get(User, 1)).balance, 500)
+            rewards = [b for b in await bonuses.bonus_list(db, 1) if b.get("streak_days")]
+            self.assertEqual([(b["streak_days"], b["amount"]) for b in rewards], [(3, 100), (7, 250), (14, 500), (30, 1000)])
+            self.assertEqual([b["kind"] for b in rewards if b["new"] and b["done"]], ["diary_streak:3"])
+        await self.client.post("/api/bonuses/seen", json={"kinds": ["diary_streak:3"]})
+        await self.client.delete(f"/api/diary/{saved['id']}")
+        overview = (await self.client.get("/api/diary/overview", params=params)).json()
+        self.assertEqual((overview["streak"], overview["streak_today"]), (2, False))
+        with patch.object(diary, "datetime", wraps=datetime) as clock:
+            clock.utcnow.return_value = datetime(2026, 12, 17, 22)
+            await self.client.post("/api/diary", json=payload)
+        async with self.sessions() as db:
+            self.assertEqual((await db.get(User, 1)).balance, 500)
+            self.assertFalse(any(b["new"] for b in await bonuses.bonus_list(db, 1)))
+
+    async def test_concurrent_entries_credit_each_reached_streak_threshold_once(self):
+        now = datetime(2026, 12, 16, 12)
+        async with self.sessions.begin() as db:
+            for days_ago in range(1, 30):
+                db.add(DiaryEntry(user_id=1, created_at=now - timedelta(days=days_ago),
+                                  date=now.date(), event="Событие", reaction=""))
+        with patch.object(diary, "datetime", wraps=datetime) as clock:
+            clock.utcnow.return_value = now
+            payload = {"date": now.date().isoformat(), "timezone": "UTC", "text": "Сегодня"}
+            responses = await asyncio.gather(*(self.client.post("/api/diary", json=payload) for _ in range(3)))
+            self.assertTrue(all(r.status_code == 200 for r in responses))
+        async with self.sessions() as db:
+            self.assertEqual((await db.get(User, 1)).balance, 1850)
+            self.assertEqual((await db.get(User, 2)).balance, 0)
+            self.assertCountEqual(await db.scalars(select(Bonus.amount)), [100, 250, 500, 1000])
+            self.assertCountEqual(await db.scalars(select(TokenMovement.amount)), [100, 250, 500, 1000])
 
     async def test_admin_leaf_grants_are_additive_and_safe_to_retry(self):
         async with self.sessions.begin() as db:
@@ -332,6 +389,7 @@ class PostgresFlows(unittest.IsolatedAsyncioTestCase):
             available = {b["kind"]: b["amount"] for b in await bonuses.bonus_list(db, 2)}
             expected = dict.fromkeys(bonuses.BONUS_TEXTS, 500)
             expected.update({"friend_invited": 1500, "compatibility": 1000, "test:1": 500})
+            expected.update({"diary_streak:3": 100, "diary_streak:7": 250, "diary_streak:14": 500, "diary_streak:30": 1000})
             self.assertEqual(available, expected)
 
     async def test_all_report_types_share_one_bonus_even_when_created_together(self):

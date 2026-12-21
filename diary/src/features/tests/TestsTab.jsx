@@ -1,4 +1,4 @@
-import { TabTitle } from '../winter/WinterDecor';
+import { WinterBrand } from '../winter/WinterDecor';
 import { useState, useEffect, useCallback } from 'react';
 import { Check, ChevronRight, RefreshCw } from '../../components/ClayIcon';
 import ClayBanner from '../../components/ClayBanner';
@@ -6,11 +6,11 @@ import ClayText from '../../components/ClayText';
 import Page from '../../components/Page';
 import { lazyScreen } from '../../components/lazyScreen';
 import ResultContent from '../../components/ResultContent';
-import Spinner from '../../components/Spinner';
 import PortraitProgress from './PortraitProgress';
 import { categoryBanners } from './categoryBanners';
 import { readTestProgress, clearTestProgress } from './testProgress';
 import { useProfile } from '../../context/profile';
+import { useTheme } from '../../context/theme';
 import { useErrorHandler } from '../../navigation/appNav';
 import { api } from '../../utils/api';
 import { currentUser } from '../../utils/platform';
@@ -20,6 +20,7 @@ const TestRunner = lazyScreen(() => import('./TestRunner'));
 
 export default function TestsTab({ request }) {
   const { profile, refreshProfile } = useProfile();
+  const { winter } = useTheme();
   const ownerId = currentUser()?.id;
   const handleError = useErrorHandler();
   const [openCategory, setOpenCategory] = useState(null);
@@ -75,13 +76,27 @@ export default function TestsTab({ request }) {
   };
   return (
     <div className="app-screen ui-stack" lang="ru">
-      <TabTitle title="Тесты" />
-      {!profile ? <Spinner /> : categories.length === 0 ? <p className="ui-secondary py-8">Нет доступных тестов.</p> : <>
+      <header className="tests-header">
+        <div>
+          {winter && <WinterBrand />}
+          <h1 className="screen-title"><ClayText text="Тесты" /></h1>
+        </div>
+        <PortraitProgress />
+      </header>
+      {categories.length === 0 ? <p className="ui-secondary py-8">Нет доступных тестов.</p> : <>
         {!profile.passed_tests && !profile.portrait && !startedTest ? (
           <p className="text-base leading-6 text-pretty px-1">
             Выбери, что тебя сейчас волнует. Все тесты бесплатны. Уже после первого дневник сможет ответить на твою запись.
           </p>
-        ) : <PortraitProgress nextTest={nextTest} onContinue={() => openTest(nextTest)} />}
+        ) : nextTest && (
+          <button type="button" className="report-strip" onClick={() => openTest(nextTest)}>
+            <span className="flex-1 min-w-0">
+              <span className="report-strip__label">{startedTest ? 'Продолжить тест' : 'Следующий тест'}</span>
+              {nextTest.name}
+            </span>
+            <ChevronRight size={18} />
+          </button>
+        )}
         <div className="flex flex-col gap-4">
           {categories.map(cat => {
             const banner = categoryBanners[cat.name.trim()];
