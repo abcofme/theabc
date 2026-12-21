@@ -340,7 +340,7 @@
   [data-winter] .winter-question { font-size: 15px; margin-right: 0; }
 }
 
-/* Обложка дня в тестах и на экране входа. */
+/* Обложка дня на вкладках и экране входа. */
 .winter-header--tab {
   margin-bottom: -24px;
   text-align: left;
@@ -465,8 +465,23 @@
 }
 [data-winter] :is(.bonus-section__emblem, .bonus-toast__icon) .clay-icon { display: none; }
 
-/* Профиль */
-[data-winter] .profile-screen { padding-top: 16px; }
+/* В профиле высоту шапки задают логотип и заголовок. Иллюстрация целиком помещается справа. */
+.profile-screen .winter-header {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  height: auto;
+  padding-block: 12px;
+  gap: 6px;
+}
+.profile-screen .winter-header::before {
+  left: auto;
+  height: 100%;
+  aspect-ratio: 2;
+  mask-image: linear-gradient(#000 86%, transparent 100%), linear-gradient(to right, transparent, #000 45%);
+  mask-composite: intersect;
+}
+.profile-screen .winter-title { margin: 0; }
 [data-winter] :is(.portrait-document__vine, .vine-card__vine) { display: none; }
 [data-winter] .profile-header__balance { background: var(--day); color: var(--ink); }
 [data-winter] .profile-header__avatar {
