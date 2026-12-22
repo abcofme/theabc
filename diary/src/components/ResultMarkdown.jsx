@@ -48,7 +48,7 @@ export default function ResultContent({ content = '', components = noComponents,
     if (testResult) plugins.push(remarkTestProse);
     if (!reply) plugins.push([remarkResultLabels, { blocks: botanical }]);
     if (botanical) plugins.push([remarkResultLayout, { sections: true, wrapIntro: true }]);
-    if (reply && foldReply) plugins.push(remarkDiaryReply);
+    if (reply && foldReply) plugins.push([remarkDiaryReply, { cards: foldReply === 'cards' }]);
     return <ReactMarkdown remarkPlugins={plugins} components={{
       h1: heading('h1'), h2: heading('h2'), h3: heading('h3'), h4: heading('h4'), h5: heading('h5'), h6: heading('h6'),
       summary: ({ node }) => <summary><ClayText text={nodeText(node)} /></summary>,

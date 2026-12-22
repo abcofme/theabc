@@ -248,9 +248,9 @@ function replyBlock(body, heading) {
   };
 }
 
-// Показываем последний абзац «Зеркала» один раз. Остальной текст, включая цитаты
-// и подзаголовки, раскрывается в том же ряду категорий, что и предположения.
-export function remarkDiaryReply() {
+// Последний абзац «Зеркала» всегда идёт первым и встречается ровно один раз.
+// И карточки, и свёрнутый вид получают те же узлы Markdown, включая старые ответы.
+export function remarkDiaryReply({ cards = false } = {}) {
   return tree => {
     let intro = [];
     const categories = [];
@@ -283,6 +283,20 @@ export function remarkDiaryReply() {
 
     const lead = intro.find(node => node.type === 'paragraph');
     if (lead) addClass(lead, 'reply-lead');
+    if (cards) {
+      const parts = categories.filter(section => section.body.length);
+      if (intro.length) parts.unshift({ title: '', body: intro });
+      tree.children = [{
+        type: 'blockquote', data: { hName: 'article' },
+        children: parts.map(({ heading, body }) => ({
+          type: 'blockquote',
+          data: { hName: 'section', hProperties: { 'data-reply-title': heading ? headingText(heading) : '' } },
+          children: body,
+        })),
+      }];
+      return;
+    }
+
     const blocks = intro.length ? [replyBlock(intro)] : [];
     for (const { heading, body } of categories) {
       if (!body.length) continue;

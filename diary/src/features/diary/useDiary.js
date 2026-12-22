@@ -2,10 +2,10 @@ import { useState, useEffect, useCallback, useRef } from 'react';
 import { eachDayOfInterval, endOfMonth, parseISO, subDays } from 'date-fns';
 import { dayKey, replaceDiaryDays } from './utils';
 import { api } from '../../utils/api';
+import { currentUser } from '../../utils/platform';
+import { POLL_TIMEOUT, readWaiting, trackWaiting, storePlay } from './replyGame';
 
 const POLL_INTERVAL = 3000;
-// Разбор записи может занять до пары минут.
-const POLL_TIMEOUT = 150000;
 
 const localZone = () => Intl.DateTimeFormat().resolvedOptions().timeZone || 'Europe/Moscow';
 export const overviewPath = (today) => `/api/diary/overview?today=${today}&timezone=${encodeURIComponent(localZone())}`;
@@ -22,7 +22,8 @@ export default function useDiary(today, forgetMemory) {
   const [entriesById, setEntriesById] = useState({});
   const [streak, setStreak] = useState(null);
   const [overviewStatus, setOverviewStatus] = useState('loading'); // loading | ready | error
-  const [pending, setPending] = useState({}); // id записи → когда начали ждать разбор
+  const owner = currentUser()?.id;
+  const [pending, setPending] = useState(() => readWaiting(owner)); // id записи → когда начали ждать разбор
 
   // Неделя и месяц пересекаются. Запоздалый ответ не должен отменять более свежие изменения.
   const revision = useRef(0);
@@ -44,8 +45,16 @@ export default function useDiary(today, forgetMemory) {
     });
   }, []);
 
-  const startWaiting = useCallback((id) => setPending(prev => ({ ...prev, [id]: Date.now() })), []);
-  const stopWaiting = useCallback((id) => setPending(prev => withoutKey(prev, id)), []);
+  const startWaiting = useCallback((id) => {
+    const start = Date.now();
+    storePlay(owner, id, null);
+    trackWaiting(owner, id, start);
+    setPending(prev => ({ ...prev, [id]: start }));
+  }, [owner]);
+  const stopWaiting = useCallback((id) => {
+    trackWaiting(owner, id, null);
+    setPending(prev => withoutKey(prev, id));
+  }, [owner]);
   const finishAnalysis = useCallback((id) => {
     stopWaiting(id);
     window.dispatchEvent(new Event('diary:answered'));
@@ -115,12 +124,13 @@ export default function useDiary(today, forgetMemory) {
   const deleteEntry = useCallback(async (id, day) => {
     await api(`/api/diary/${id}`, { method: 'DELETE' });
     forgetMemory(id);
+    storePlay(owner, id, null);
     updatedDays.current.set(day, ++revision.current);
     setEntriesById(prev => withoutKey(prev, id));
     window.dispatchEvent(new Event('diary:changed'));
     stopWaiting(id);
     loadOverview();
-  }, [stopWaiting, loadOverview, forgetMemory]);
+  }, [stopWaiting, loadOverview, forgetMemory, owner]);
 
   // Ручной разбор записи, если у неё ещё нет ответа.
   const retryAnalysis = useCallback(async (id, day) => {
@@ -171,7 +181,7 @@ export default function useDiary(today, forgetMemory) {
     entries: Object.values(entriesById),
     streak,
     overviewStatus,
-    isPending: (id) => id in pending,
+    isPending: (id) => id in pending && entriesById[id]?.portrait_match_score == null,
     loadOverview,
     loadMonth,
     addEntry,

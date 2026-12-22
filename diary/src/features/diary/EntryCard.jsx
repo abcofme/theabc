@@ -1,7 +1,7 @@
 import ClayText from '../../components/ClayText';
 import { useState, useEffect, useLayoutEffect, useRef, useId } from 'react';
 import { Trash2, Activity, PenLine, Leaf, Plus } from '../../components/ClayIcon';
-import { scoreColor } from './utils';
+import EntryGame from './EntryGame';
 import { readTextDraft, saveTextDraft } from './drafts';
 import DictationField from './DictationField';
 import { appendDictated, useDictation } from './useDictation';
@@ -14,42 +14,12 @@ const Label = ({ children }) => (
   <span className="entry-label"><ClayText text={children} /></span>
 );
 
-// Шкала типичности реакции заполняется один раз при появлении
-function MatchScale({ score }) {
-  const [shown, setShown] = useState(() => window.matchMedia('(prefers-reduced-motion: reduce)').matches ? score : 0);
-
-  useEffect(() => {
-    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-    let frame;
-    let start = null;
-    const duration = 1500;
-    const step = (timestamp) => {
-      if (start === null) start = timestamp;
-      const progress = Math.min((timestamp - start) / duration, 1);
-      const easeOut = progress === 1 ? 1 : 1 - Math.pow(2, -10 * progress);
-      setShown(score * easeOut);
-      if (progress < 1) frame = window.requestAnimationFrame(step);
-    };
-    frame = window.requestAnimationFrame(step);
-    return () => window.cancelAnimationFrame(frame);
-  }, [score]);
-
-  return (
-    <div className="flex items-center gap-3">
-      <div className="clay-pressed h-1.5 flex-1 bg-rose-950 rounded-full overflow-hidden relative">
-        <div className={`absolute inset-y-0 left-0 ${scoreColor(score)}`} style={{ width: `${shown}%` }} />
-      </div>
-      <span className="text-sm font-bold text-[var(--ui-text)] min-w-[4ch] text-right">{Math.round(shown)}%</span>
-    </div>
-  );
-}
-
 // Уточняющие вопросы и кризисные ответы всегда показываем полностью.
-function Reply({ text, fold = false }) {
+function Reply({ text }) {
   return (
     <div className="diary-reply">
       <p className="diary-reply__head"><Leaf size={22} className="text-[var(--ui-sage)]" aria-hidden="true" /><ClayText text="Ответ дневника" /></p>
-      <ResultContent content={text} contents={false} compact variant="reply" foldReply={fold} />
+      <ResultContent content={text} contents={false} compact variant="reply" />
     </div>
   );
 }
@@ -123,8 +93,7 @@ function AdditionForm({ entryId, canAnswer, onSubmit, onClose }) {
 }
 
 // analysis: pending | done | ask | idle | locked (см. analysisState)
-export default function EntryCard({ entry, analysis, onDelete, onRetry, onEdit, onAddition }) {
-  const score = entry.portrait_match_score;
+export default function EntryCard({ entry, history, analysis, onDelete, onRetry, onEdit, onAddition }) {
   const [adding, setAdding] = useState(false);
   // В «ask» запись переписывают целиком через «Дописать», пока идёт разбор — ждём его
   const canAdd = onAddition && ['done', 'idle', 'locked'].includes(analysis);
@@ -155,19 +124,8 @@ export default function EntryCard({ entry, analysis, onDelete, onRetry, onEdit, 
         </div>
       )}
 
-      {analysis === 'pending' && (
-        <div className="mt-4 flex items-center gap-2 text-sm text-[var(--ui-secondary)]">
-          <span className="w-2 h-2 rounded-full bg-emerald-600 animate-pulse" />
-          Дневник читает запись…
-        </div>
-      )}
-
-      {analysis === 'done' && (
-        <div className="mt-5">
-          <Label>Насколько реакция для тебя типична</Label>
-          <MatchScale score={score} />
-          {entry.portrait_match_explanation && <Reply text={entry.portrait_match_explanation} fold />}
-        </div>
+      {(analysis === 'pending' || analysis === 'done') && (
+        <EntryGame entry={entry} history={history} pending={analysis === 'pending'} />
       )}
 
       {/* Дневник не стал делать разбор: попросил дописать запись или дал кризисный ответ — шкалу не показываем */}

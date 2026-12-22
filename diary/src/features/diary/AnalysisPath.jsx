@@ -241,9 +241,6 @@ export default function AnalysisPath({ diary, memory, today, day = today, reques
         </>
       );
     }
-    if (diary.entries.some(e => e.date === day && diary.isPending(e.id))) return (
-      <Scene type={type} title="Записано"><p role="status">Дневник готовит ответ. Скоро можно будет сыграть.</p></Scene>
-    );
     if (marks.some(m => m.date < from && !lookup(m))) return (
       <>
         <p>Загружаем отмеченную запись…</p>
@@ -301,6 +298,11 @@ export default function AnalysisPath({ diary, memory, today, day = today, reques
         </div>
       </>
     );
+  }
+
+  // Пока готовится ответ, игра уже есть в самой записи. Не показываем второй экран ожидания.
+  if (normal && !menu && diary.entries.some(e => e.date === day && diary.isPending(e.id))) {
+    return <div ref={root} className="memory-actions">{showReports}</div>;
   }
 
   return (

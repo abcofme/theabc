@@ -64,13 +64,6 @@ export function analysisState(entry, isPending, lock) {
   return lock ? 'locked' : 'idle';
 }
 
-export function scoreColor(score) {
-  if (score <= 25) return 'bg-[#A36E6B]';
-  if (score <= 50) return 'bg-[#B88A4E]';
-  if (score <= 75) return 'bg-[#D6AE68]';
-  return 'bg-[#7BA887]';
-}
-
 // Сервер возвращает все записи запрошенных дней, в том числе пустой список после удаления.
 export function replaceDiaryDays(previous, entries, days) {
   const next = Object.fromEntries(Object.entries(previous).filter(([, entry]) => !days.has(entry.date)));
