@@ -45,6 +45,7 @@ test('Подсказка в одном поле объединяет событ�
     const [event, reaction] = entryExamples[index];
     assert.ok(event.trim() && reaction.trim());
     assert.equal(entryPlaceholder(index), `Что сегодня произошло?\n\n«${event} ${reaction}»`);
+    assert.equal(entryPlaceholder(index, true), `«${event} ${reaction}»`);
     events.add(event);
     reactions.add(reaction);
     rememberNextExample(index);

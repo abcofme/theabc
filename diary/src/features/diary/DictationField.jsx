@@ -9,7 +9,7 @@ const clock = (s) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 const WARN_SECONDS = 30;
 
 // Панель внизу поля ввода: «Надиктовать» → идет запись → «Распознаю…»
-function DictationBar({ dictation, disabled, onLocked }) {
+function DictationBar({ dictation, disabled, onLocked, compact }) {
   const { access, state, seconds, meterRef, start, stop, cancel } = dictation;
   const left = MAX_SECONDS - seconds;
   return (
@@ -35,9 +35,9 @@ function DictationBar({ dictation, disabled, onLocked }) {
           onClick={access === 'locked' ? onLocked : start}
           disabled={disabled || state === 'starting'}
           className="dictation-button"
-          aria-label={access === 'locked' ? 'Надиктовать — доступно с Premium' : undefined}
+          aria-label={access === 'locked' ? 'Надиктовать — доступно с Premium' : 'Надиктовать'}
         >
-          <Mic size={20} />Надиктовать{access === 'locked' && <Lock size={14} className="dictation-button__lock" />}
+          <Mic size={20} />{compact ? 'Голосом' : 'Надиктовать'}{access === 'locked' && <Lock size={14} className="dictation-button__lock" />}
         </button>
       )}
     </div>
@@ -67,15 +67,18 @@ function PremiumOffer({ onClose }) {
 }
 
 // Поле ввода с панелью диктовки. Где записывать нельзя (нет микрофона в WebView), остается обычное поле
-export default function DictationField({ dictation, disabled, children }) {
+export default function DictationField({ dictation, disabled, action, children }) {
   const [offerOpen, setOfferOpen] = useState(false);
-  if (!dictation.supported) return children;
+  if (!dictation.supported) return <>{children}{action}</>;
   const { access, state, error } = dictation;
   return (
     <>
       <div className="dictation-field">
         {children}
-        <DictationBar dictation={dictation} disabled={disabled} onLocked={() => setOfferOpen(true)} />
+        <div className={action ? 'quick-entry__actions' : undefined}>
+          <DictationBar dictation={dictation} disabled={disabled} compact={!!action} onLocked={() => setOfferOpen(true)} />
+          {state === 'idle' && action}
+        </div>
       </div>
       {error && <p className="ui-secondary" role="alert">{error}</p>}
       {!error && access === 'trial' && state === 'idle' && (

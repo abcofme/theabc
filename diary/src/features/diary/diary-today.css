@@ -1,0 +1,22 @@
+.diary-today .winter-header { min-height: calc(var(--scene-height) - 24px); padding-bottom: 12px; }
+[data-winter='pine'] .diary-today .winter-header { min-height: var(--scene-height); }
+.diary-today .calendar-week { margin-bottom: 14px; }
+.diary-today .ui-card.winter-composer:has(.quick-entry) { padding-block: 15px 17px; }
+.quick-entry, .quick-entry .dictation-field { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; }
+.quick-entry .entry-input .ui-input { padding-block: 10px; }
+.quick-entry__actions { display: flex; gap: 10px; align-items: stretch; }
+.quick-entry__actions .dictation-bar { position: static; padding: 0; background: none; flex: 1 1 auto; }
+.quick-entry__actions .dictation-button:not(.dictation-button--recording) {
+  justify-content: center;
+  width: 100%;
+  min-height: 46px;
+  padding-inline: 8px;
+  gap: 4px;
+}
+.quick-entry__actions .ui-button.ui-button--primary {
+  min-height: 46px;
+  flex: 1.4 1 auto;
+  width: auto;
+  padding: 8px 10px;
+  border-radius: 24px;
+}

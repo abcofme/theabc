@@ -16,6 +16,7 @@ import ClayText from '../../components/ClayText';
 import AnalysisPath from './AnalysisPath';
 import DiaryStreak from './DiaryStreak';
 import { dayKey, analysisLock, newestEntryFirst } from './utils';
+import './diary-today.css';
 
 // Дневник открывается на сегодняшнем дне: что произошло сегодня, ответ дневника и неделя вокруг.
 export default function DiaryTab({ today, winter, isMonthOpen, setIsMonthOpen, request }) {
@@ -89,7 +90,7 @@ export default function DiaryTab({ today, winter, isMonthOpen, setIsMonthOpen, r
 
   return (
     <>
-      <div className="app-screen flex flex-col flex-1" style={winter && isMonthOpen ? { display: 'none' } : undefined}>
+      <div className="app-screen diary-today flex flex-col flex-1" style={winter && isMonthOpen ? { display: 'none' } : undefined}>
         {winter ? <WinterHeader today={today} onClick={() => setIsMonthOpen(true)} /> : (
           <div className="flex items-start justify-between gap-3 mb-5">
             <div className="min-w-0">
@@ -113,7 +114,7 @@ export default function DiaryTab({ today, winter, isMonthOpen, setIsMonthOpen, r
         ) : overviewStatus === 'error' ? (
           <ScreenState error title="Не удалось загрузить дневник" onRetry={() => setReloadTick(t => t + 1)} />
         ) : (
-          <div className="flex flex-col gap-4">
+          <div className="flex flex-col gap-3.5">
             <DiaryStreak streak={streak} bonuses={profile.bonuses} />
             {!showComposer && (
               <button type="button" onClick={() => setIsComposerOpen(true)} className="ui-button ui-button--primary">
@@ -124,6 +125,7 @@ export default function DiaryTab({ today, winter, isMonthOpen, setIsMonthOpen, r
               <div className="ui-card winter-composer">
                 <EntryForm
                   key={today}
+                  quick={!question && !todayEntries.length}
                   rows={winter ? 4 : 6}
                   draftKey={`new:${today}`}
                   question={question}

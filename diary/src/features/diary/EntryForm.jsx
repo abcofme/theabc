@@ -8,11 +8,11 @@ import { currentUser } from '../../utils/platform';
 
 const WebApp = window.Telegram.WebApp;
 
-export default function EntryForm({ initial, draftKey, question, rows = 6, submitLabel = 'Сохранить', onSubmit, onCancel }) {
+export default function EntryForm({ initial, draftKey, question, rows = 6, quick = false, submitLabel = 'Сохранить', onSubmit, onCancel }) {
   const owner = currentUser()?.id || 'current';
   const [text, setText] = useState(() => readDraft(owner, draftKey, initial));
   const [exampleIndex] = useState(readExampleIndex);
-  const placeholder = question || entryPlaceholder(exampleIndex);
+  const placeholder = question || entryPlaceholder(exampleIndex, quick);
   const [draftSaved, setDraftSaved] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const submittingRef = useRef(false);
@@ -64,16 +64,21 @@ export default function EntryForm({ initial, draftKey, question, rows = 6, submi
     }
   };
 
+  const save = (
+    <button type="button" disabled={!canSubmit} onClick={handleSubmit} className="ui-button ui-button--primary flex-1">
+      {isSubmitting ? 'Сохраняю…' : submitLabel}
+    </button>
+  );
   return (
-    <div className="flex flex-col gap-4">
-      <ClayText as="label" htmlFor={fieldId} text="Дневник, который отвечает" className="text-lg text-balance" />
-      <DictationField dictation={dictation} disabled={isSubmitting}>
+    <div className={quick ? 'quick-entry' : 'flex flex-col gap-4'}>
+      <ClayText as="label" htmlFor={fieldId} text={quick ? 'Что сегодня произошло?' : 'Дневник, который отвечает'} className="text-lg text-balance" />
+      <DictationField dictation={dictation} disabled={isSubmitting} action={quick ? save : null}>
         <div className="entry-input">
           <textarea
             id={fieldId}
             name="text"
             ref={fieldRef}
-            rows={rows}
+            rows={quick ? 2 : rows}
             value={text}
             required
             disabled={isSubmitting}
@@ -86,12 +91,10 @@ export default function EntryForm({ initial, draftKey, question, rows = 6, submi
           {!text && <span aria-hidden="true" className="ui-input invisible whitespace-pre-wrap">{placeholder}</span>}
         </div>
       </DictationField>
-      <div className="flex gap-3">
+      {!quick && <div className="flex gap-3">
         {onCancel && <button type="button" onClick={onCancel} disabled={locked} className="ui-button ui-button--outline w-auto!">Позже</button>}
-        <button type="button" disabled={!canSubmit} onClick={handleSubmit} className="ui-button ui-button--primary flex-1">
-          {isSubmitting ? 'Сохраняю…' : submitLabel}
-        </button>
-      </div>
+        {save}
+      </div>}
       {draftSaved && text && <p className="ui-muted">Черновик сохранён на этом устройстве</p>}
     </div>
   );
