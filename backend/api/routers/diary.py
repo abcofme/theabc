@@ -9,7 +9,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from backend.analysis_results import TestResult, format_test_results, load_analysis_test_results
-from backend.api.ai_jobs import check_prompt_size, start_ai_job
+from backend.api.ai_jobs import check_prompt_size, has_active_ai_job, start_ai_job
 from backend.api.common import AI_MODEL, GENDER_NEUTRAL_RULE, ai_endpoint, get_session, run_in_background
 from backend.api.security import validate_twa_data
 from backend.billing import can_use, refund, refund_charge
@@ -286,6 +286,43 @@ async def update_diary_entry(
     analysis_started = await _start_reaction_analysis(user_id, entry.id, session)
     return {"status": "success", "analysis_started": analysis_started}
 
+async def _entry_for_addition(session: AsyncSession, user_id: int, entry_id: int) -> DiaryEntry:
+    entry = (await session.execute(
+        select(DiaryEntry).where(DiaryEntry.id == entry_id, DiaryEntry.user_id == user_id).with_for_update()
+    )).scalars().first()
+    if not entry:
+        raise HTTPException(status_code=404, detail="Entry not found")
+    return entry
+
+
+def _append_text(earlier_addition: str | None, text: str) -> str:
+    addition = f"{earlier_addition}\n\n{text}" if earlier_addition else text
+    if len(addition) > MAX_DIARY_ADDITIONS:
+        raise HTTPException(413, f"В дополнениях может быть не больше {MAX_DIARY_ADDITIONS} символов.")
+    return addition
+
+
+@router.post("/api/diary/{entry_id}/memory")
+async def add_diary_memory(
+    entry_id: int,
+    data: dict,
+    user_data: dict = Depends(validate_twa_data),
+    session: AsyncSession = Depends(get_session),
+):
+    """Подтверждённый итог из «А помнишь?» попадает в отчёты без повторного разбора и списаний."""
+    user_id = user_data["id"]
+    entry = await _entry_for_addition(session, user_id, entry_id)
+    text = _diary_text(data.get("text"), "Напиши итог наблюдения.")
+    # При повторе запроса после обрыва связи не дописываем тот же итог дважды.
+    if entry.addition != text and not (entry.addition or "").endswith(f"\n\n{text}"):
+        # Изменение текста во время генерации сделало бы уже оплаченный ответ неактуальным.
+        if has_active_ai_job(user_id):
+            raise HTTPException(409, "Дождись завершения текущего разбора и сохрани итог ещё раз.")
+        entry.addition = _append_text(entry.addition, text)
+        await session.commit()
+    return {"status": "success", "addition": entry.addition, "analysis_started": False}
+
+
 # Эндпоинт 3.2: Дополнить запись — текст дописывается к записи, не меняя её, и дневник читает её заново.
 # Если новый разбор не запустить (нет результатов тестов или не хватает баланса), сохраняем прежний ответ
 @router.post("/api/diary/{entry_id}/addition")
@@ -296,18 +333,10 @@ async def add_diary_addition(
     session: AsyncSession = Depends(get_session)
 ):
     user_id = user_data.get("id")
-    entry = (await session.execute(
-        select(DiaryEntry).where(DiaryEntry.id == entry_id, DiaryEntry.user_id == user_id).with_for_update()
-    )).scalars().first()
-    if not entry:
-        raise HTTPException(status_code=404, detail="Entry not found")
-
+    entry = await _entry_for_addition(session, user_id, entry_id)
     text = _diary_text(data.get("text"), "Напишите, что хотите добавить")
-
     earlier_addition = entry.addition
-    addition = f"{earlier_addition}\n\n{text}" if earlier_addition else text
-    if len(addition) > MAX_DIARY_ADDITIONS:
-        raise HTTPException(413, f"В дополнениях может быть не больше {MAX_DIARY_ADDITIONS} символов.")
+    addition = _append_text(earlier_addition, text)
     previous = entry.portrait_match_score, entry.portrait_match_explanation
     # Дневник продолжает разговор о записи: видит свой прежний разбор и отвечает на дополнение к нему
     follow_up = {
@@ -466,7 +495,8 @@ async def _run_reaction_analysis(
 
         query = select(DiaryEntry).where(DiaryEntry.id == entry_id, DiaryEntry.user_id == user_id)
         async with async_session() as db:
-            entry = (await db.execute(query)).scalars().first()
+            # Если сохранение итога началось раньше разбора, читаем уже зафиксированную версию.
+            entry = (await db.execute(query.with_for_update())).scalars().first()
             if entry is None:
                 return None
             entry_text = entry.event, entry.reaction, entry.addition

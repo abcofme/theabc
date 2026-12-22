@@ -10,13 +10,17 @@ MAX_AI_PROMPT_CHARS = 120_000
 _active_users: set[int] = set()
 
 
+def has_active_ai_job(user_id: int) -> bool:
+    return user_id in _active_users
+
+
 def check_prompt_size(*parts: str):
     if sum(map(len, parts)) > MAX_AI_PROMPT_CHARS:
         raise HTTPException(413, "Слишком много текста для одного запроса к ИИ. Попробуй сократить объём.")
 
 
 async def start_ai_job(session, user_id, feature, job, *, prepare=None):
-    if user_id in _active_users:
+    if has_active_ai_job(user_id):
         raise HTTPException(429, "У тебя уже выполняется запрос к ИИ. Дождись его завершения.")
     if len(_active_users) >= MAX_ACTIVE_AI_JOBS:
         raise HTTPException(503, "Сейчас ИИ занят. Попробуй чуть позже.", headers={"Retry-After": "10"})

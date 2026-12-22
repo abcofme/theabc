@@ -337,6 +337,49 @@ class AnalysisResultsTest(unittest.IsolatedAsyncioTestCase):
         self.assertIsNotNone(movement.refunded_at)
         self.assertIsNone(movement.completed_at)
 
+    async def test_diary_memory_appends_once_without_charging_or_replacing_reply(self):
+        entry = self.db.get(DiaryEntry, 1)
+        entry.addition = "Сначала уточняю срок."
+        entry.portrait_match_score = 60
+        entry.portrait_match_explanation = "Первый ответ"
+        self.db.commit()
+        payload = {"text": "  Удалось уйти вовремя.  "}
+        expected = "Сначала уточняю срок.\n\nУдалось уйти вовремя."
+        with patch.object(diary, "start_ai_job") as start, patch.object(ai_jobs, "charge") as charge:
+            for _ in range(2):
+                result = await diary.add_diary_memory(1, payload, {"id": 1}, self.session)
+                self.assertEqual(result, {"status": "success", "addition": expected, "analysis_started": False})
+            start.assert_not_called()
+            charge.assert_not_called()
+        self.db.refresh(entry)
+        self.assertEqual(entry.addition, expected)
+        self.assertEqual(entry.portrait_match_score, 60)
+        self.assertEqual(entry.portrait_match_explanation, "Первый ответ")
+        self.assertEqual(self.db.query(DiaryEntry).count(), 4)
+
+    async def test_diary_memory_checks_owner_text_and_total_size(self):
+        for owner, text, status in [(2, "Итог", 404), (1, " ", 400), (1, "x" * (diary.MAX_DIARY_TEXT + 1), 413)]:
+            with self.assertRaises(HTTPException) as error:
+                await diary.add_diary_memory(1, {"text": text}, {"id": owner}, self.session)
+            self.assertEqual(error.exception.status_code, status)
+        entry = self.db.get(DiaryEntry, 1)
+        self.assertIsNone(entry.addition)
+        entry.addition = "я" * (diary.MAX_DIARY_ADDITIONS - 2)
+        self.db.commit()
+        with self.assertRaises(HTTPException) as error:
+            await diary.add_diary_memory(1, {"text": "Х"}, {"id": 1}, self.session)
+        self.assertEqual(error.exception.status_code, 413)
+
+    async def test_diary_memory_waits_for_current_analysis_but_not_for_other_users(self):
+        with patch.object(ai_jobs, "_active_users", {1, 2}) as active:
+            with self.assertRaises(HTTPException) as error:
+                await diary.add_diary_memory(1, {"text": "Итог"}, {"id": 1}, self.session)
+            self.assertEqual(error.exception.status_code, 409)
+            self.assertIsNone(self.db.get(DiaryEntry, 1).addition)
+            active.remove(1)
+            result = await diary.add_diary_memory(1, {"text": "Итог"}, {"id": 1}, self.session)
+            self.assertEqual(result["addition"], "Итог")
+
     async def test_diary_addition_reloads_results_and_keeps_earlier_reply_as_context(self):
         entry = self.db.get(DiaryEntry, 1)
         entry.portrait_match_score = 50
