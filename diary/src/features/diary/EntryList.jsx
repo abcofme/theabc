@@ -67,7 +67,6 @@ export default function EntryList({ entries, diary, lock, savedEntryId }) {
         <EntryCard
           key={entry.id}
           entry={entry}
-          history={diary.entries}
           analysis={analysisState(entry, diary.isPending(entry.id), lock)}
           onDelete={() => confirmDelete(entry)}
           onRetry={() => retry(entry)}

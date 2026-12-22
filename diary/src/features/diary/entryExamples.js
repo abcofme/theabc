@@ -82,9 +82,8 @@ export const entryExamples = [
   ['Над домами появилась двойная радуга.', 'От восторга я даже забываю, что спешу домой.'],
 ];
 
-export function entryPlaceholder(index, questionInLabel = false) {
-  const example = `«${entryExamples[index].join(' ')}»`;
-  return questionInLabel ? example : `Что сегодня произошло?\n\n${example}`;
+export function entryPlaceholder(index) {
+  return `«${entryExamples[index].join(' ')}»`;
 }
 
 // Случайная первая пара, дальше — по кругу без повторов в пределах вкладки.

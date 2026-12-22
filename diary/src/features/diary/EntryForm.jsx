@@ -12,7 +12,7 @@ export default function EntryForm({ initial, draftKey, question, rows = 6, quick
   const owner = currentUser()?.id || 'current';
   const [text, setText] = useState(() => readDraft(owner, draftKey, initial));
   const [exampleIndex] = useState(readExampleIndex);
-  const placeholder = question || entryPlaceholder(exampleIndex, quick);
+  const placeholder = question || entryPlaceholder(exampleIndex);
   const [draftSaved, setDraftSaved] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const submittingRef = useRef(false);
@@ -71,7 +71,7 @@ export default function EntryForm({ initial, draftKey, question, rows = 6, quick
   );
   return (
     <div className={quick ? 'quick-entry' : 'flex flex-col gap-4'}>
-      <ClayText as="label" htmlFor={fieldId} text={quick ? 'Что сегодня произошло?' : 'Дневник, который отвечает'} className="text-lg text-balance" />
+      <ClayText as="label" htmlFor={fieldId} text="Дневник, который отвечает" className="text-lg text-balance" />
       <DictationField dictation={dictation} disabled={isSubmitting} action={quick ? save : null}>
         <div className="entry-input">
           <textarea

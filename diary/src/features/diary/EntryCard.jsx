@@ -93,7 +93,7 @@ function AdditionForm({ entryId, canAnswer, onSubmit, onClose }) {
 }
 
 // analysis: pending | done | ask | idle | locked (см. analysisState)
-export default function EntryCard({ entry, history, analysis, onDelete, onRetry, onEdit, onAddition }) {
+export default function EntryCard({ entry, analysis, onDelete, onRetry, onEdit, onAddition }) {
   const [adding, setAdding] = useState(false);
   // В «ask» запись переписывают целиком через «Дописать», пока идёт разбор — ждём его
   const canAdd = onAddition && ['done', 'idle', 'locked'].includes(analysis);
@@ -125,7 +125,7 @@ export default function EntryCard({ entry, history, analysis, onDelete, onRetry,
       )}
 
       {(analysis === 'pending' || analysis === 'done') && (
-        <EntryGame entry={entry} history={history} pending={analysis === 'pending'} />
+        <EntryGame entry={entry} pending={analysis === 'pending'} />
       )}
 
       {/* Дневник не стал делать разбор: попросил дописать запись или дал кризисный ответ — шкалу не показываем */}

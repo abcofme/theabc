@@ -6,7 +6,7 @@ import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import { formatResultText, remarkDiaryReply } from '../src/components/resultFormatting.js';
 import {
-  earlierRounds, POLL_TIMEOUT, readPlay, readWaiting, replyVersion, storePlay, trackWaiting,
+  POLL_TIMEOUT, readWaiting, trackWaiting,
 } from '../src/features/diary/replyGame.js';
 
 const render = (text, cards) => renderToStaticMarkup(createElement(ReactMarkdown, {
@@ -36,29 +36,10 @@ test('Карточки сохраняют текст, порядок и разм
   }
 });
 
-test('Для игры берутся до трёх предыдущих разборов, без уточнений и записей в обработке', () => {
-  const records = [-1, null, 33, 100, 0, 60, 75, 120].map((score, i) => ({
-    id: i + 1, portrait_match_score: score, event: 'Текст', date: i === 6 ? '2026-12-23' : '2026-12-22',
-  }));
-  assert.deepEqual(earlierRounds(records, { date: '2026-12-23' }).map(e => e.id), [6, 5, 4]);
-  assert.deepEqual(earlierRounds(records, { date: '2026-12-22' }), []);
-});
-
-test('Прогноз и номера карточек разделены по владельцам, текст ответа не копируется', t => {
+test('После возврата опрос продолжается только для своих записей до истечения таймаута', t => {
   const storage = new Map();
   globalThis.localStorage = { getItem: k => storage.get(k), setItem: (k, v) => storage.set(k, v), removeItem: k => storage.delete(k) };
   t.after(() => { delete globalThis.localStorage; });
-  const reply = 'Моя запись';
-  const play = { guess: 0, saved: [0, 2], version: replyVersion(reply) };
-  assert.notEqual(play.version, replyVersion('Мой ответ'));
-  assert.ok(storePlay(1, 42, { ...play, text: reply }));
-  assert.deepEqual(readPlay(1, 42), play);
-  assert.equal(readPlay(2, 42).guess, null);
-  assert.deepEqual(readPlay(1, 43).saved, []);
-  assert.ok(![...storage.values()].join('').includes(reply));
-  storePlay(1, 42, null);
-  assert.equal(storage.size, 0);
-
   const start = Date.now();
   trackWaiting(1, 42, start);
   trackWaiting(1, 43, start);
@@ -71,9 +52,7 @@ test('Прогноз и номера карточек разделены по в
   assert.equal(storage.size, 0);
 });
 
-test('Без доступа к хранилищу разбор и игра остаются доступны', () => {
+test('При недоступном хранилище опрос продолжается в открытой вкладке', () => {
   assert.deepEqual(readWaiting(2), {});
-  assert.equal(readPlay(1, 42).guess, null);
-  assert.equal(storePlay(1, 42, { guess: 10, saved: [] }), false);
   assert.doesNotThrow(() => trackWaiting(1, 42, Date.now()));
 });

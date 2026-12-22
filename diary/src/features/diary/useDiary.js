@@ -3,7 +3,7 @@ import { eachDayOfInterval, endOfMonth, parseISO, subDays } from 'date-fns';
 import { dayKey, replaceDiaryDays } from './utils';
 import { api } from '../../utils/api';
 import { currentUser } from '../../utils/platform';
-import { POLL_TIMEOUT, readWaiting, trackWaiting, storePlay } from './replyGame';
+import { POLL_TIMEOUT, readWaiting, trackWaiting } from './replyGame';
 
 const POLL_INTERVAL = 3000;
 
@@ -47,7 +47,6 @@ export default function useDiary(today, forgetMemory) {
 
   const startWaiting = useCallback((id) => {
     const start = Date.now();
-    storePlay(owner, id, null);
     trackWaiting(owner, id, start);
     setPending(prev => ({ ...prev, [id]: start }));
   }, [owner]);
@@ -124,13 +123,12 @@ export default function useDiary(today, forgetMemory) {
   const deleteEntry = useCallback(async (id, day) => {
     await api(`/api/diary/${id}`, { method: 'DELETE' });
     forgetMemory(id);
-    storePlay(owner, id, null);
     updatedDays.current.set(day, ++revision.current);
     setEntriesById(prev => withoutKey(prev, id));
     window.dispatchEvent(new Event('diary:changed'));
     stopWaiting(id);
     loadOverview();
-  }, [stopWaiting, loadOverview, forgetMemory, owner]);
+  }, [stopWaiting, loadOverview, forgetMemory]);
 
   // Ручной разбор записи, если у неё ещё нет ответа.
   const retryAnalysis = useCallback(async (id, day) => {
