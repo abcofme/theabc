@@ -8,7 +8,7 @@ import EntryForm from './EntryForm';
 import AnalysisPath from './AnalysisPath';
 
 // Прошлый день: его записи и возможность дописать то, что не успел
-export default function DaySheet({ day, today, memory, entries, diary, lock, onNavigate, onClose }) {
+export default function DaySheet({ day, entries, diary, lock, onNavigate, onClose }) {
   const date = parseISO(day);
   const [composing, setComposing] = useState(false);
   const [savedEntryId, setSavedEntryId] = useState(null);
@@ -30,7 +30,7 @@ export default function DaySheet({ day, today, memory, entries, diary, lock, onN
         <section className="flex flex-col gap-4">
           <EntryList entries={entries} diary={diary} lock={lock} savedEntryId={savedEntryId} />
           <AnalysisHint lock={lock} onNavigate={onNavigate} />
-          <AnalysisPath diary={diary} memory={memory} day={day} today={today} onNavigate={onNavigate} />
+          <AnalysisPath onNavigate={onNavigate} />
         </section>
       ) : (
         <p className="text-[var(--ui-secondary)] text-center py-6">В этот день записей нет</p>

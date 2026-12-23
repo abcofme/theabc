@@ -30,12 +30,6 @@ export function reportExcerpt(content = '', limit = 180) {
   return plain.length > limit ? `${plain.slice(0, limit).replace(/\s+\S*$/, '')}…` : plain;
 }
 
-// В карточку передаём только явный вывод открытого отчёта, без сохранения в браузере.
-export function reportConclusion(content) {
-  const section = String(content || '').split(/^\s*(?:#{1,4}\s*|\d+[.)]\s*)?\**Краткий вывод\**:?\s*$/im)[1];
-  return section ? reportExcerpt(section.trim(), 240) : '';
-}
-
 // Почему новый отчёт пока недоступен и куда вести пользователя. null — доступен.
 export function reportLock(profile) {
   if (!profile) return null;

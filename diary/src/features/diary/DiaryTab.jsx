@@ -4,7 +4,6 @@ import { ru } from 'date-fns/locale';
 import { CalendarDays, Plus, MessageCircle, ChevronRight } from '../../components/ClayIcon';
 import { useProfile } from '../../context/profile';
 import useDiary from './useDiary';
-import useMemory from './useMemory';
 import { WinterHeader, WinterQuestion } from '../winter/WinterDecor';
 import WeekStrip from './WeekStrip';
 import EntryList, { AnalysisHint } from './EntryList';
@@ -22,8 +21,7 @@ import './diary-today.css';
 export default function DiaryTab({ today, winter, isMonthOpen, setIsMonthOpen, request }) {
   const { profile } = useProfile();
   const [reloadTick, setReloadTick] = useState(0);
-  const memory = useMemory(today, reloadTick);
-  const diary = useDiary(today, memory.forget);
+  const diary = useDiary(today);
   const { entries, streak, overviewStatus, loadOverview, loadMonth } = diary;
 
   const [openDay, setOpenDay] = useState(null);
@@ -138,7 +136,7 @@ export default function DiaryTab({ today, winter, isMonthOpen, setIsMonthOpen, r
               <EntryList entries={todayEntries} diary={diary} lock={lock} savedEntryId={savedEntryId} />
             )}
             <AnalysisHint lock={lock} />
-            <AnalysisPath diary={diary} memory={memory} today={today} request={request} />
+            <AnalysisPath />
             {winter && !question && <WinterQuestion question={winter.question} />}
           </div>
         )}
@@ -187,8 +185,6 @@ export default function DiaryTab({ today, winter, isMonthOpen, setIsMonthOpen, r
       {openDay && (
         <DaySheet
           key={openDay}
-          today={today}
-          memory={memory}
           day={openDay}
           entries={entriesByDay.get(openDay) || []}
           diary={diary}

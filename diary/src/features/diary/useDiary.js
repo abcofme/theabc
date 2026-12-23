@@ -18,7 +18,7 @@ const withoutKey = (obj, key) => {
 
 // Все записи дневника, загруженные в этой сессии, и действия с ними.
 // Разбор новой записи запускает бэкенд; здесь мы только ждём его, опрашивая запись
-export default function useDiary(today, forgetMemory) {
+export default function useDiary(today) {
   const [entriesById, setEntriesById] = useState({});
   const [streak, setStreak] = useState(null);
   const [overviewStatus, setOverviewStatus] = useState('loading'); // loading | ready | error
@@ -96,21 +96,10 @@ export default function useDiary(today, forgetMemory) {
 
   const updateEntry = useCallback(async (entry, text) => {
     const res = await api(`/api/diary/${entry.id}`, { method: 'PATCH', body: { text } });
-    forgetMemory(entry.id);
     upsert([{ ...entry, event: text, reaction: '', portrait_match_score: null, portrait_match_explanation: null }]);
     window.dispatchEvent(new Event('diary:changed'));
     if (res.analysis_started) startWaiting(entry.id);
-  }, [upsert, startWaiting, forgetMemory]);
-
-  // Отдельное подтверждение итога игры. Обычное дополнение может запустить платный разбор.
-  const saveMemory = useCallback(async (entry, text) => {
-    const res = await api(`/api/diary/${entry.id}/memory`, { method: 'POST', body: { text } });
-    updatedDays.current.set(entry.date, ++revision.current);
-    setEntriesById(prev => prev[entry.id]
-      ? { ...prev, [entry.id]: { ...prev[entry.id], addition: res.addition } }
-      : prev);
-    window.dispatchEvent(new Event('diary:changed'));
-  }, []);
+  }, [upsert, startWaiting]);
 
   // Дополнение не меняет запись: дописывается к ней, и дневник отвечает заново, если может
   const addAddition = useCallback(async (entry, text) => {
@@ -124,13 +113,12 @@ export default function useDiary(today, forgetMemory) {
 
   const deleteEntry = useCallback(async (id, day) => {
     await api(`/api/diary/${id}`, { method: 'DELETE' });
-    forgetMemory(id);
     updatedDays.current.set(day, ++revision.current);
     setEntriesById(prev => withoutKey(prev, id));
     window.dispatchEvent(new Event('diary:changed'));
     stopWaiting(id);
     loadOverview();
-  }, [stopWaiting, loadOverview, forgetMemory]);
+  }, [stopWaiting, loadOverview]);
 
   // Ручной разбор записи, если у неё ещё нет ответа.
   const retryAnalysis = useCallback(async (id, day) => {
@@ -188,7 +176,6 @@ export default function useDiary(today, forgetMemory) {
     addEntry,
     updateEntry,
     addAddition,
-    saveMemory,
     deleteEntry,
     retryAnalysis,
   };
