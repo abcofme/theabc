@@ -68,6 +68,7 @@ export default function EntryList({ entries, diary, lock, savedEntryId }) {
           key={entry.id}
           entry={entry}
           analysis={analysisState(entry, diary.isPending(entry.id), lock)}
+          scene={diary.pauseScene(entry.id)}
           onDelete={() => confirmDelete(entry)}
           onRetry={() => retry(entry)}
           onEdit={() => setEditingId(entry.id)}

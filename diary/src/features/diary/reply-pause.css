@@ -1,56 +1,138 @@
 .reply-pause {
-  --sky: #9e9ddd;
-  --haze: #f9b9ae;
-  --horizon: #ffd297;
-  --glow: #ffe599;
-  --light: #fffce5;
-  --ridge: #aa86ad;
-  --shore: #595689;
-  --ripple: #ecb5b4;
-  --lake: #8e92d1;
   margin-inline: 7px;
   color: var(--ui-secondary);
   font-size: 14px;
   text-align: center;
   text-wrap: balance;
 }
-[data-theme="dark"] .reply-pause {
-  --sky: #192b56;
-  --haze: #686eac;
-  --horizon: #dfabbb;
-  --glow: #ffc9ad;
-  --light: #fff7dd;
-  --ridge: #50527e;
-  --shore: #252f53;
-  --ripple: #8884b7;
-  --lake: #3a548a;
-}
-.reply-pause svg {
-  display: block;
-  width: 100%;
-  height: clamp(94px, 33cqi, 156px);
+
+/* У декораций и подвижных слоёв одна система координат 3:1. */
+.pause-scene {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  aspect-ratio: 3;
+  max-width: 504px;
+  margin: 0 auto 11px;
   border-radius: 16px;
-  margin: 0 0 11px;
+  background-color: var(--ui-line);
+  background-size: 100% 100%;
+  pointer-events: none;
 }
-.pause-stars { opacity: .35; }
-[data-theme="dark"] .pause-stars { opacity: .9; }
-.pause-glints { opacity: .82; }
-.pause-glints--far { opacity: .5; }
+[data-theme="dark"] .pause-scene { filter: brightness(.84); }
+.pause-scene::before, .pause-scene::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background-size: 100% 100%;
+  background-repeat: no-repeat;
+}
+
+.pause-sail { background-image: url("../../assets/diary-pause/sail-lake.webp"); }
+.pause-sail::before {
+  background-image: url("../../assets/diary-pause/sail-boat.webp");
+  transform-origin: 50% 77%;
+  filter: drop-shadow(0 3px 2px #17486540);
+}
+.pause-sail::after {
+  inset-inline: -7%;
+  background-image: url("../../assets/diary-pause/sail-tide.webp");
+  filter: drop-shadow(0 -1px 2px #18426930);
+}
+
+.pause-mill { background-image: url("../../assets/diary-pause/mill-meadow.webp"); }
+.pause-mill::before { background-image: url("../../assets/diary-pause/mill-clouds.webp"); }
+.pause-mill::after {
+  background-image: url("../../assets/diary-pause/mill-wheel.webp");
+  transform-origin: 50% 44%;
+  filter: drop-shadow(0 2px 2px #5d260649);
+}
+
+.pause-balloon { background-image: url("../../assets/diary-pause/balloon-alps.webp"); }
+.pause-balloon::before { background-image: url("../../assets/diary-pause/balloon-mist.webp"); }
+.pause-balloon::after {
+  background-image: url("../../assets/diary-pause/balloon-airship.webp");
+  filter: drop-shadow(0 3px 3px #4e256c41);
+}
+.pause-mill::before, .pause-balloon::before {
+  filter: drop-shadow(1px 2px 2px #5e355b33);
+}
+
+.pause-cabin { background-image: url("../../assets/diary-pause/cabin-forest.webp"); }
+.pause-cabin::before {
+  top: -100%;
+  background: url("../../assets/diary-pause/cabin-snow.webp") 0 0 / 100% 50% repeat-y;
+}
+
+.pause-orbit { background-image: url("../../assets/diary-pause/orbit-stars.webp"); }
+.pause-orbit::before {
+  background-image: url("../../assets/diary-pause/orbit-planet.webp");
+  filter: drop-shadow(1px 3px 4px #130a4d75);
+}
+.pause-orbit::after {
+  background-image: url("../../assets/diary-pause/orbit-moon.webp");
+  transform: translate(27%, -12%);
+}
+
 @media (prefers-reduced-motion: no-preference) {
-  .pause-glow {
-    transform-origin: 50% 46%;
-    animation: lake-glow 6s ease-in-out infinite alternate;
+  .pause-sail::before { animation: pause-sailing 8s ease-in-out infinite; }
+  .pause-sail::after { animation: pause-waves 4s ease-in-out infinite alternate; }
+  @keyframes pause-sailing {
+    0%, 100% { transform: translate(-5%, 1%) rotate(-3deg); }
+    25% { transform: translate(0, -2%) rotate(2deg); }
+    50% { transform: translate(5%, 1%) rotate(-2deg); }
+    75% { transform: translate(0, -2%) rotate(3deg); }
   }
-  .pause-clouds { animation: lake-clouds 24s ease-in-out infinite alternate; }
-  .pause-glints { animation: lake-glints 4s ease-in-out infinite alternate; }
-  .pause-glints--far { animation-duration: 5.5s; animation-direction: alternate-reverse; }
-  @keyframes lake-glow {
-    from { transform: scale(.85); opacity: .72; }
-    to { transform: scale(1.05); opacity: 1; }
+  @keyframes pause-waves {
+    from { transform: translateX(5%); }
+    to { transform: translateX(-5%); }
   }
-  @keyframes lake-clouds { from { transform: translateX(-10px); } to { transform: translateX(24px); } }
-  @keyframes lake-glints {
-    from { transform: translate(-7px, -1px); opacity: .32; }
-    to { transform: translate(7px, 1px); opacity: .95; }
+
+  .pause-mill::after { animation: pause-turn 16s linear infinite; }
+  .pause-mill::before, .pause-balloon::before {
+    animation: pause-drift 8s ease-in-out -3s infinite alternate;
+  }
+  .pause-balloon::after { animation: pause-float 4s ease-in-out infinite alternate; }
+  @keyframes pause-turn { to { transform: rotate(1turn); } }
+  @keyframes pause-drift {
+    from { transform: translateX(5%); }
+    to { transform: translateX(-5%); }
+  }
+  @keyframes pause-float {
+    from { transform: translate(-4%, 4%) rotate(-3deg); }
+    to { transform: translate(4%, -5%) rotate(3deg); }
+  }
+
+  .pause-cabin::before { animation: pause-snow 8s linear infinite; }
+  .pause-smoke::before, .pause-smoke::after {
+    content: "";
+    position: absolute;
+    top: 17%;
+    left: 42%;
+    width: 2.2%;
+    aspect-ratio: 1;
+    border-radius: 50%;
+    background: radial-gradient(circle at 34% 26%, #fffcf4, #c0c6e0);
+    animation: pause-smoke 4s ease-out infinite;
+  }
+  .pause-smoke::after { animation-delay: -2s; }
+  @keyframes pause-snow { to { transform: translateY(50%); } }
+  @keyframes pause-smoke {
+    from { transform: translate(0, 40%) scale(.25); opacity: 0; }
+    22% { opacity: .8; }
+    to { transform: translate(-230%, -245%) scale(1.65); opacity: 0; }
+  }
+
+  .pause-orbit::after {
+    animation: pause-orbit 16s linear -1s infinite, pause-depth 16s step-end -1s infinite;
+  }
+  /* Сжимаем окружность в эллипс, затем возвращаем луне исходные пропорции. */
+  @keyframes pause-orbit {
+    from { transform: rotate(-9deg) scaleY(.34) rotate(0turn) translateX(28%) rotate(0turn) scaleY(2.9412) rotate(9deg); }
+    to { transform: rotate(-9deg) scaleY(.34) rotate(1turn) translateX(28%) rotate(-1turn) scaleY(2.9412) rotate(9deg); }
+  }
+  @keyframes pause-depth {
+    0%, 100% { z-index: 1; }
+    50% { z-index: -1; }
   }
 }

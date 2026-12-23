@@ -6,7 +6,7 @@ import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import { formatResultText, remarkDiaryReply } from '../src/components/resultFormatting.js';
 import {
-  POLL_TIMEOUT, readWaiting, trackWaiting,
+  POLL_TIMEOUT, readWaiting, trackWaiting, readSceneOrder, rememberScene, sceneFor,
 } from '../src/features/diary/replyGame.js';
 
 const render = (text, cards) => renderToStaticMarkup(createElement(ReactMarkdown, {
@@ -36,10 +36,55 @@ test('Карточки сохраняют текст, порядок и разм
   }
 });
 
-test('После возврата опрос продолжается только для своих записей до истечения таймаута', t => {
+function mockStorage(t) {
   const storage = new Map();
   globalThis.localStorage = { getItem: k => storage.get(k), setItem: (k, v) => storage.set(k, v), removeItem: k => storage.delete(k) };
   t.after(() => { delete globalThis.localStorage; });
+  return storage;
+}
+
+test('Сцены меняются по кругу на каждом аккаунте независимо от пропусков в ID', t => {
+  const storage = mockStorage(t);
+  const ids = [5, 800, 35, 40, 1000, 1005];
+  const expected = ['sail', 'mill', 'balloon', 'cabin', 'orbit', 'sail'];
+  sceneFor(readSceneOrder(1), 42);
+  assert.equal(storage.size, 0);
+  for (const [i, id] of ids.entries()) {
+    assert.equal(sceneFor(rememberScene(1, id), id), expected[i]);
+    assert.equal(sceneFor(readSceneOrder(1), id), expected[i]);
+    assert.equal(sceneFor(rememberScene(1, 5), 5), 'sail');
+  }
+  assert.deepEqual(readSceneOrder(1), ids);
+  assert.equal(sceneFor(rememberScene(2, 800), 800), 'sail');
+  assert.equal(sceneFor(rememberScene(1, 800), 800), 'mill');
+  assert.deepEqual(rememberScene(1, 'Текст записи'), ids);
+});
+
+test('Сокращение очереди сохраняет сцены недавних записей и порядок следующего круга', t => {
+  mockStorage(t);
+  const scenes = ['sail', 'mill', 'balloon', 'cabin', 'orbit'];
+  for (let id = 1; id <= 207; id++) {
+    const ids = rememberScene(1, id);
+    assert.ok(ids.length <= 100);
+    assert.equal(sceneFor(ids, id), scenes[(id - 1) % scenes.length]);
+  }
+  assert.equal(sceneFor(rememberScene(1, 199), 199), 'cabin');
+  assert.equal(sceneFor(rememberScene(1, 208), 208), 'balloon');
+});
+
+test('При запрете записи в хранилище сцены продолжают меняться в открытой вкладке', t => {
+  mockStorage(t);
+  const first = rememberScene(9, 6);
+  globalThis.localStorage.setItem = () => { throw new Error('Storage blocked'); };
+  assert.equal(sceneFor(rememberScene(9, 432), 432), 'mill');
+  assert.equal(sceneFor(rememberScene(9, 51), 51), 'balloon');
+  assert.equal(sceneFor(rememberScene(9, 432), 432), 'mill');
+  assert.deepEqual(first, [6]);
+  assert.deepEqual(readSceneOrder(9), [6, 432, 51]);
+});
+
+test('После возврата опрос продолжается только для своих записей до истечения таймаута', t => {
+  const storage = mockStorage(t);
   const start = Date.now();
   trackWaiting(1, 42, start);
   trackWaiting(1, 43, start);

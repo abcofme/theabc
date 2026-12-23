@@ -95,7 +95,7 @@ function ReplyCards({ children }) {
 
 const components = { article: ReplyCards };
 
-export default function EntryGame({ entry, pending }) {
+export default function EntryGame({ entry, pending, scene }) {
   const root = useRef(null);
   const wasPending = useRef(pending);
   useLayoutEffect(() => {
@@ -108,7 +108,7 @@ export default function EntryGame({ entry, pending }) {
 
   return (
     <div ref={root} className="diary-reply entry-game">
-      {pending ? <ReplyPause /> : <>
+      {pending ? <ReplyPause scene={scene} /> : <>
         <div className="comparison" role="status">
           <div className="comparison-value">
             <span>Насколько реакция для тебя типична</span><strong>{entry.portrait_match_score}%</strong>
