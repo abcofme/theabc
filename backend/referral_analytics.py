@@ -164,11 +164,15 @@ async def referral_report(session, bounds, partner_id, source_id, page, branch_i
                                      .order_by(network.c.level, network.c.created_at.desc(), network.c.id))).all()
     metrics = await _activity(session, network, bounds, partner_id)
     children = Counter(row.inviter_id for row in members if row.in_period and row.inviter_id is not None)
-    sources = {row.id: row for row in (await session.execute(select(TrackingLink).where(
-        TrackingLink.id.in_({row.source_id for row in members if row.source_id is not None})
-    ))).scalars()}
+    # Сохраняем историю закрытых ссылок. В общем отчёте новые ссылки видны ещё до первого приглашения.
+    visible = TrackingLink.id.in_({row.source_id for row in members if row.source_id is not None})
+    if branch_id is None:
+        owner = TrackingLink.partner_id
+        scope = owner.is_not(None) if partner_id is None else owner == partner_id
+        visible = visible | (scope & TrackingLink.archived.is_(False))
+    sources = dict((await session.execute(select(TrackingLink.id, TrackingLink.name).where(visible))).all())
 
-    grouped = defaultdict(Counter)
+    grouped = defaultdict(Counter, {key: Counter() for key in sources})
     totals = Counter()
     rows = []
     for row in members:
@@ -188,7 +192,7 @@ async def referral_report(session, bounds, partner_id, source_id, page, branch_i
         "branch": branch,
         "sources": [{
             "id": key,
-            "name": sources[key].name if key in sources else "Без рекламного источника",
+            "name": sources.get(key, "Без рекламного источника"),
             "stats": _present(counts, payouts),
         } for key, counts in sorted(grouped.items(), key=lambda item: (-item[1]["invited"], item[0]))],
         "members": [{**_member(row, partner_id), "invited_count": children[row.user_id],

@@ -20,7 +20,7 @@ from backend.api.routers import admin, diary, payments, profile, referral, repor
 from backend.database.base import Base
 from backend.database.models import (
     Answer, Bonus, Category, DiaryEntry, PartnerAccount, PartnerEarning, PartnerWithdrawal, Payment,
-    Progress, ProgressLog, Question, ReferralAttribution, Test, TokenMovement, User,
+    Progress, ProgressLog, Question, ReferralAttribution, Test, TokenMovement, TrackingLink, User,
 )
 from backend.database.patterns.dao import DataAccessObject
 from backend.diary_text import format_diary_entry
@@ -437,6 +437,33 @@ class PostgresFlows(unittest.IsolatedAsyncioTestCase):
             self.assertFalse(any(b["new"] for b in await bonuses.bonus_list(db, 1)))
             self.assertEqual(await db.scalar(select(func.count()).select_from(Bonus)), 4)
             self.assertEqual(await db.scalar(select(func.count()).select_from(TokenMovement)), 0)
+
+    async def test_partner_source_visible_before_first_invitation(self):
+        async with self.sessions.begin() as db:
+            (await db.get(User, 2)).admin = True
+            db.add_all([PartnerAccount(user_id=1, enabled=True), PartnerAccount(user_id=2, enabled=True), User(id=3)])
+            old = TrackingLink(name="Прежняя", code="old", partner_id=1, archived=True)
+            db.add_all([old, TrackingLink(name="Закрытая", code="unused", partner_id=1, archived=True)])
+            await db.flush()
+            db.add(ReferralAttribution(user_id=3, inviter_id=1, partner_id=1, source_id=old.id, kind="partner"))
+
+        link = (await self.client.post("/api/referral/links", json={"name": "Новая площадка"})).json()
+        owner = (await self.client.get("/api/referral")).json()
+        self.assertCountEqual([s["id"] for s in owner["sources"]], [old.id, link["id"]])
+
+        self.user_id = 2
+        self.assertEqual((await self.client.get("/api/referral")).json()["sources"], [])
+        report = (await self.client.get("/api/referral?admin=true")).json()
+        self.assertEqual([s["id"] for s in report["sources"]], [old.id, link["id"]])
+        self.assertEqual(report["summary"]["members"], 1)
+        source = report["sources"][1]
+        self.assertEqual(source["name"], link["name"])
+        self.assertEqual(source["stats"]["invited"], 0)
+        filtered = (await self.client.get(f"/api/referral?admin=true&source_id={link['id']}")).json()
+        self.assertEqual(filtered["summary"], source["stats"])
+        self.assertEqual(filtered["members"], [])
+        branch = (await self.client.get(f"/api/referral?admin=true&branch_id={report['members'][0]['id']}")).json()
+        self.assertEqual(branch["sources"], [])
 
     async def test_partner_links_and_metrics_without_finance_or_commission(self):
         async with self.sessions.begin() as db:

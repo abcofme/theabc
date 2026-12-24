@@ -12,11 +12,11 @@ const KINDS = { friend: 'Обычная ссылка', legacy: 'Прежняя �
 function SourceCards({ sources, sourceId, onSource }) {
   return (
     <AdminSection title="Сравнение источников">
-      {sources.length === 0 && <p className="ui-muted">Источники появятся после первых приглашений.</p>}
+      {sources.length === 0 && <p className="ui-muted">В этой выборке пока нет источников.</p>}
       {sources.map(source => (
         <details key={source.id} className="admin-breakdown group">
           <summary className="admin-row">
-            <span>{source.name}<small>Пополнения {rubles(source.stats.topup_rubles)}</small></span>
+            <span>{source.name}<small>{source.id ? `№${source.id} · ` : ''}Пополнения {rubles(source.stats.topup_rubles)}</small></span>
             <b className="flex items-center gap-2">{number(source.stats.invited)} пригл.
               <ChevronDown size={16} aria-hidden="true" className="group-open:rotate-180" />
             </b>
