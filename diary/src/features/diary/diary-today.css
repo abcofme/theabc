@@ -5,8 +5,9 @@
 .quick-entry, .quick-entry .dictation-field { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; }
 .quick-entry .entry-input .ui-input { padding-block: 10px; }
 .quick-entry__actions { display: flex; gap: 10px; align-items: stretch; }
-.quick-entry__actions .dictation-bar { position: static; padding: 0; background: none; flex: 1 1 auto; }
+.quick-entry__actions .dictation-bar { position: static; padding: 0; background: none; flex: 1 0 auto; }
 .quick-entry__actions .dictation-button:not(.dictation-button--recording) {
+  align-self: stretch;
   justify-content: center;
   width: 100%;
   min-height: 46px;
@@ -18,5 +19,7 @@
   flex: 1.4 1 auto;
   width: auto;
   padding: 8px 10px;
+  font-size: 16px;
+  line-height: 20px;
   border-radius: 24px;
 }

@@ -8,7 +8,7 @@ import { currentUser } from '../../utils/platform';
 
 const WebApp = window.Telegram.WebApp;
 
-export default function EntryForm({ initial, draftKey, question, rows = 6, quick = false, submitLabel = 'Сохранить', onSubmit, onCancel }) {
+export default function EntryForm({ initial, draftKey, question, rows = 6, quick = false, submitLabel = 'Спросить у дневника', onSubmit, onCancel }) {
   const owner = currentUser()?.id || 'current';
   const [text, setText] = useState(() => readDraft(owner, draftKey, initial));
   const [exampleIndex] = useState(readExampleIndex);
@@ -65,7 +65,7 @@ export default function EntryForm({ initial, draftKey, question, rows = 6, quick
   };
 
   const save = (
-    <button type="button" disabled={!canSubmit} onClick={handleSubmit} className="ui-button ui-button--primary flex-1">
+    <button type="button" disabled={!canSubmit} onClick={handleSubmit} className="ui-button ui-button--primary flex-1 text-balance">
       {isSubmitting ? 'Сохраняю…' : submitLabel}
     </button>
   );
