@@ -101,6 +101,9 @@ async def capture_referral(session, user, payload, *, now):
                 user.invited_id = code
             kind = "campaign"
         source_id = link.id
+        # Только первый прямой переход. У приглашённых друзьями свои настройки.
+        if link.diary_reminders_off_by_default:
+            user.diary_reminders = False
 
     session.add(ReferralAttribution(
         user_id=user.id, inviter_id=inviter_id, partner_id=partner_id,

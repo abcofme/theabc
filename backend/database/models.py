@@ -372,6 +372,7 @@ class TrackingLink(BaseModel):
         ForeignKey("users.id", name="fk_tracking_links_partner", use_alter=True, ondelete="CASCADE"), index=True
     )
     archived: Mapped[bool] = mapped_column(Boolean, default=False, server_default="false", nullable=False)
+    diary_reminders_off_by_default: Mapped[bool] = mapped_column(Boolean, default=False, server_default="false", nullable=False)
 
 
 class PartnerAccount(Base):

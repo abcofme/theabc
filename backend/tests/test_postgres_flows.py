@@ -26,6 +26,7 @@ from backend.database.patterns.dao import DataAccessObject
 from backend.diary_text import format_diary_entry
 from backend.integrations.payment import yoo
 from backend.pricing import AUTORENEW_TERMS_VERSION, BONUSES, PREMIUM_PERIOD_DAYS, PREMIUM_PRICE, TOKENS_PER_RUBLE
+from backend.referrals import capture_referral
 from backend.scheduler import diary_reminders, subscriptions
 from backend.telegram.middlewares.user import UserMiddleware
 from deploy.backfill_bot_chats import backfill
@@ -127,6 +128,35 @@ class PostgresFlows(unittest.IsolatedAsyncioTestCase):
         self.assertCountEqual([call.args[0] for call in send.await_args_list], [1, 3, 7, 8])
         for call in send.await_args_list:
             self.assertEqual(call.kwargs["query"], "tab=diary")
+
+    async def test_link_disables_diary_reminders_only_on_first_direct_referral(self):
+        now = datetime(2026, 12, 25, 12)
+        async with self.sessions.begin() as db:
+            (await db.get(User, 1)).created_at = now - timedelta(days=1)
+            db.add_all([
+                PartnerAccount(user_id=1, enabled=True),
+                TrackingLink(name="Канал", code="normal", partner_id=1),
+                TrackingLink(name="Акция", code="promo", partner_id=1, diary_reminders_off_by_default=True),
+                User(id=3, created_at=now), User(id=4, created_at=now),
+                User(id=5, created_at=now + timedelta(minutes=1)),
+            ])
+            await db.flush()
+            await capture_referral(db, await db.get(User, 3), "partner_promo", now=now)
+            await capture_referral(db, await db.get(User, 4), "partner_normal", now=now)
+            await capture_referral(db, await db.get(User, 5), "friend_3", now=now + timedelta(minutes=1))
+
+        async with self.sessions() as db:
+            self.assertFalse((await db.get(User, 3)).diary_reminders)
+            self.assertTrue((await db.get(User, 4)).diary_reminders)
+            self.assertTrue((await db.get(User, 5)).diary_reminders)
+
+        self.user_id = 3
+        response = await self.client.patch("/api/settings", json={"diary_reminders": True})
+        self.assertEqual(response.status_code, 200)
+        async with self.sessions.begin() as db:
+            user = await db.get(User, 3)
+            await capture_referral(db, user, "partner_promo", now=now + timedelta(hours=1))
+            self.assertTrue(user.diary_reminders)
 
     async def test_bot_chat_backfill_uses_history_and_preserves_opt_out(self):
         redis = AsyncMock()
