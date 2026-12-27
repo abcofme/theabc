@@ -22,7 +22,10 @@ from backend.database.models import (
 from backend.diary_streak import diary_streaks
 from backend.friends import befriend, inviter_from_payload
 from backend.portrait_content import read_portrait_metadata
-from backend.pricing import AI_PRICES, AUTORENEW_TERMS_VERSION, MAX_TOPUP, MIN_TOPUP, PREMIUM_PERIOD_DAYS, PREMIUM_PRICE, TOKENS_PER_RUBLE
+from backend.pricing import (
+    AI_PRICES, AUTORENEW_TERMS_VERSION, MAX_TOPUP_LEAVES, MIN_TOPUP_LEAVES, PREMIUM_PERIOD_DAYS,
+    PREMIUM_PRICE, RUBLES_PER_LEAF,
+)
 from backend.referrals import capture_referral
 from settings import settings
 
@@ -264,11 +267,12 @@ async def get_profile(
         "autorenew_method_label": renewal_method_label,
         "autorenew_not_before": renewal_not_before.isoformat() + "Z" if renewal_not_before else None,
         "balance": (db_user.balance or 0) if db_user else 0,
+        "balance_before_exchange": db_user.balance_before_exchange if db_user else None,
         "prices": {
             "premium": PREMIUM_PRICE,
-            "min_topup": MIN_TOPUP,
-            "max_topup": MAX_TOPUP,
-            "tokens_per_ruble": TOKENS_PER_RUBLE,
+            "min_topup_leaves": MIN_TOPUP_LEAVES,
+            "max_topup_leaves": MAX_TOPUP_LEAVES,
+            "rubles_per_leaf": RUBLES_PER_LEAF,
             **AI_PRICES,
         },
         "diary_reminders": db_user.diary_reminders if db_user else True,

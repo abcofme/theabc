@@ -6,6 +6,7 @@ import { clearTestProgress, discardLegacyTestProgress, nextTestStep, readTestPro
 import { parseScales, scaleValue } from '../src/features/profile/portraitScales.js';
 import { analysisLock, analysisState, newestEntryFirst, replaceDiaryDays, streakProgress } from '../src/features/diary/utils.js';
 import { formatResultText, remarkResultLabels } from '../src/components/resultFormatting.js';
+import { availableLeaves, leavesForAnswers } from '../src/features/bonuses/testRewards.js';
 
 class MemoryStorage {
   entries = new Map();
@@ -20,19 +21,31 @@ globalThis.localStorage = storage;
 globalThis.window = { dispatchEvent() {} };
 
 test('Прогресс серии показывает ближайший неполученный бонус, в том числе после пропуска', () => {
-  const first = { streak_days: 3, amount: 100, done: false };
-  const week = { streak_days: 7, amount: 250, done: false };
+  const first = { streak_days: 3, amount: 3, done: false };
+  const week = { streak_days: 7, amount: 8, done: false };
   const bonuses = [{ kind: 'diary_answer' }, week, first];
   assert.equal(streakProgress(0, []).hint, '');
   assert.deepEqual(streakProgress(0, bonuses), { rewards: [first, week], next: first, hint: 'За 3 дня подряд' });
   assert.equal(streakProgress(2, bonuses).hint, 'До бонуса ещё 1 день');
   assert.equal(streakProgress(3, bonuses).hint, 'Бонус за новую запись');
   first.done = true;
-  assert.equal(streakProgress(3, bonuses).next.amount, 250);
+  assert.equal(streakProgress(3, bonuses).next.amount, 8);
   assert.equal(streakProgress(0, bonuses).hint, 'За 7 дней подряд');
   week.done = true;
   assert.equal(streakProgress(8, bonuses).hint, 'Все бонусы получены');
   assert.equal(streakProgress(1, bonuses).next, undefined);
+});
+
+test('Бонус за ответы растёт только при полной тройке, остаток в общей сумме учитывается один раз', () => {
+  const first = { first_test: true, test_id: 1, amount: 17 };
+  const next = { test_id: 2, amount: 7, question_count: 20, carried_answers: 2, answers_per_leaf: 3 };
+  assert.equal(leavesForAnswers(first, 20), 0);
+  assert.equal(leavesForAnswers(null, 20), 0);
+  assert.deepEqual([0, 1, 2, 3, 4, 20].map(n => leavesForAnswers(next, n)), [0, 1, 1, 1, 2, 7]);
+  assert.equal(availableLeaves([first, { ...first, test_id: 2 }]), null);
+  assert.equal(availableLeaves([next, { ...next, test_id: 3 }, { ...next, test_id: 4 }, { amount: 17 }]), 37);
+  assert.equal(availableLeaves([{ amount: 17 }, { amount: 33 }]), 50);
+  assert.equal(availableLeaves([]), 0);
 });
 
 test('Подсказка в одном поле объединяет событие и реакцию без повторов до конца списка', () => {
@@ -198,7 +211,7 @@ test('Новая запись остается первой после сохр�
 });
 
 test('Дневник отвечает после первого результата в любой категории и показывает сохранённые ответы', () => {
-  const profile = { balance: 470, prices: { diary_answer: 470 }, passed_tests: 0, portrait: null };
+  const profile = { balance: 16, prices: { diary_answer: 16 }, passed_tests: 0, portrait: null };
   const withoutResults = {
     ...profile,
     categories: [
@@ -218,7 +231,7 @@ test('Дневник отвечает после первого результа
       : category),
   };
   assert.equal(analysisLock(ready), null);
-  assert.equal(analysisLock({ ...ready, balance: 469 }).action, 'billing');
+  assert.equal(analysisLock({ ...ready, balance: 15 }).action, 'billing');
   assert.equal(analysisLock({ ...ready, balance: 0 }).action, 'billing');
   assert.equal(analysisLock({ ...ready, balance: 0, payments_enabled: false }).action, 'bonuses');
   assert.equal(analysisLock({ ...ready, balance: 0, access_level: 'Premium' }), null);

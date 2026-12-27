@@ -34,8 +34,10 @@ class User(BaseModel):
     invited_id: Mapped[str] = mapped_column(String(64), nullable=True)
     discount_pct: Mapped[int] = mapped_column(Integer(), nullable=True, default=0)
 
-    # Токены на функции с ИИ для тех, у кого нет Premium (цены и курс к рублю — backend/pricing.py)
+    # Листики на функции с ИИ для тех, у кого нет Premium.
     balance: Mapped[int] = mapped_column(Integer(), default=0, server_default="0", nullable=False)
+    balance_before_exchange: Mapped[Optional[int]] = mapped_column(Integer)
+    test_answer_remainder: Mapped[int] = mapped_column(Integer, default=0, server_default="0", nullable=False)
     # Пол для анализа совместимости: спрашиваем один раз
     gender: Mapped[Optional[str]] = mapped_column(String(20), nullable=True)
     diary_reminders: Mapped[bool] = mapped_column(Boolean, default=True, server_default="true", nullable=False)
@@ -204,9 +206,10 @@ class Payment(BaseModel):
     
     is_premium_subscription: Mapped[bool] = mapped_column(Boolean, default=False)
     is_recurring: Mapped[bool] = mapped_column(Boolean, default=False)
-    # Пополнение баланса: сумма в рублях, после подтверждения оплаты зачисляется в токенах
+    # В заказе фиксируем и сумму в рублях, и количество листиков на момент покупки.
     is_topup: Mapped[bool] = mapped_column(Boolean, default=False, server_default="false", nullable=False)
     amount: Mapped[Optional[int]] = mapped_column(Integer(), nullable=True)
+    topup_leaves: Mapped[Optional[int]] = mapped_column(Integer)
     paid_at: Mapped[Optional[datetime]] = mapped_column(DateTime)
     autorenew_consent_at: Mapped[Optional[datetime]] = mapped_column(DateTime)
     autorenew_terms_version: Mapped[Optional[str]] = mapped_column(String(32))
@@ -357,8 +360,9 @@ class Bonus(BaseModel):
 
     user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
     kind: Mapped[str] = mapped_column(String(50), nullable=False)
-    # Начисленные токены. 0 — шаг сделан до появления бонусов: отмечен, но не оплачен
+    # 0 — старый шаг без выплаты или тест, ответы которого перешли на следующий.
     amount: Mapped[int] = mapped_column(Integer(), nullable=False, default=0)
+    amount_before_exchange: Mapped[Optional[int]] = mapped_column(Integer)
     # Приложение уже показало, что бонус начислен
     seen: Mapped[bool] = mapped_column(Boolean, default=False, server_default="false", nullable=False)
 
@@ -432,6 +436,7 @@ class TokenMovement(BaseModel):
     kind: Mapped[str] = mapped_column(String(16), nullable=False)
     feature: Mapped[Optional[str]] = mapped_column(String(32))
     amount: Mapped[int] = mapped_column(Integer, nullable=False)
+    amount_before_exchange: Mapped[Optional[int]] = mapped_column(Integer)
     grant_id: Mapped[Optional[UUID]] = mapped_column()
     granted_by: Mapped[Optional[int]] = mapped_column(BigInteger)
     created_at: Mapped[datetime] = mapped_column(DateTime, nullable=False, default=datetime.utcnow)

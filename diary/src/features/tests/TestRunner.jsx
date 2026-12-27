@@ -16,6 +16,7 @@ import { useAppNav, useErrorHandler } from '../../navigation/appNav';
 import { useProfile, portraitState } from '../../context/profile';
 import { api } from '../../utils/api';
 import { formatLeaves } from '../diary/utils';
+import { leavesForAnswers } from '../bonuses/testRewards';
 import DiaryTopicBanner from './DiaryTopicBanner';
 import './test-runner.css';
 
@@ -219,15 +220,14 @@ export default function TestRunner({ ownerId, test, resume = false, categoryName
   const isAnswering = isStarted && !invalid && questions.length > 0 && !result && !isSubmitting && !submitError;
   const bonus = details?.bonus;
   const bonusTitle = bonus?.first_test ? 'За самый первый тест' : 'Бонус за первое прохождение';
-  const answerBonusTotal = bonus ? bonus.amount - bonus.completion : 0;
-  const answerBonusGain = swipingOut ? (bonus?.per_question ?? 0) : 0;
-  const answerBonusEarned = bonus ? answers.length * bonus.per_question + answerBonusGain : 0;
+  const answerBonusEarned = leavesForAnswers(bonus, answers.length + (swipingOut ? 1 : 0));
+  const answerBonusGain = swipingOut ? answerBonusEarned - leavesForAnswers(bonus, answers.length) : 0;
   const bonusNote = bonus && (
     <p className="mt-3 text-center text-sm ui-secondary">
-      {bonusTitle} · <strong className="text-[var(--ui-gold)]">+{formatLeaves(bonus.amount)}</strong>
-      {bonus.per_question > 0 && <span className="block">
-        {bonus.completion > 0 && `${formatLeaves(bonus.completion)} за завершение и `}
-        {formatLeaves(bonus.per_question)} за каждый ответ · на баланс после завершения
+      {bonus.amount > 0 && <>{bonusTitle} · <strong className="text-[var(--ui-gold)]">+{formatLeaves(bonus.amount)}</strong></>}
+      {!bonus.first_test && <span className="block">
+        После завершения теста начислим 1 листик за каждые {bonus.answers_per_leaf} ответа. Оставшиеся ответы перейдут в следующий тест.
+        {bonus.carried_answers > 0 && ` Уже учтено ответов — ${bonus.carried_answers} из ${bonus.answers_per_leaf}.`}
       </span>}
     </p>
   );
@@ -414,16 +414,13 @@ export default function TestRunner({ ownerId, test, resume = false, categoryName
           {bonus && (
             <div className="mt-2 text-center">
               <p className="ui-secondary" role="status">
-                {answerBonusTotal > 0 ? 'Бонус за ответы' : bonusTitle} ·{' '}
-                <strong className="tabular-nums text-[var(--ui-gold)]">
-                  {answerBonusTotal > 0
-                    ? `${answerBonusEarned.toLocaleString('ru-RU')}/${formatLeaves(answerBonusTotal)}`
-                    : `+${formatLeaves(bonus.amount)}`}
-                </strong>
+                {bonus.amount === 0 ? 'Ответы учтём в следующем тесте' : <>
+                  {bonus.first_test ? bonusTitle : 'Бонус за ответы'} ·{' '}
+                  <strong className="tabular-nums text-[var(--ui-gold)]">
+                    {bonus.first_test ? `+${formatLeaves(bonus.amount)}` : `${answerBonusEarned}/${formatLeaves(bonus.amount)}`}
+                  </strong>
+                </>}
               </p>
-              {answerBonusTotal > 0 && bonus.completion > 0 && (
-                <p className="ui-muted">+{formatLeaves(bonus.completion)} за завершение</p>
-              )}
             </div>
           )}
         </div>

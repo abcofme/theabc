@@ -2,6 +2,7 @@ import { useState } from 'react';
 import ClayText from '../../components/ClayText';
 import { Check, ChevronDown, ChevronRight, ChevronUp, FileText, Leaf, Sparkles } from '../../components/ClayIcon';
 import { formatLeaves } from '../diary/utils';
+import { availableLeaves } from './testRewards';
 import './bonuses.css';
 
 const stepArt = import.meta.glob('../../assets/bonuses/*.webp', { eager: true, query: '?url&no-inline', import: 'default' });
@@ -90,8 +91,8 @@ export default function BonusesSection({ bonuses, categories = [], onGo }) {
   const pending = bonuses.filter(bonus => !bonus.done);
   const done = bonuses.length - pending.length;
   // Пока пользователь выбирает первый тест, итог зависит от его выбора.
-  const firstTest = pending.find(bonus => bonus.first_test);
-  const available = firstTest ? null : pending.reduce((sum, bonus) => sum + bonus.amount, 0);
+  const nextTest = pending.find(bonus => bonus.test_id);
+  const available = availableLeaves(pending);
   const groups = expanded ? groupSteps(bonuses, categories) : [{ key: 'next', steps: pending.slice(0, 1) }];
 
   return (
@@ -101,8 +102,8 @@ export default function BonusesSection({ bonuses, categories = [], onGo }) {
         <div>
           <h2 id="profile-bonuses-title"><ClayText text="Твои достижения" /></h2>
           <p className="ui-secondary">
-            {firstTest
-              ? `Начни с любого теста. В следующих тестах получай по ${formatLeaves(firstTest.next_per_question)} за каждый ответ.`
+            {nextTest
+              ? <>{nextTest.first_test && 'Начни с любого теста. '}В следующих тестах — 1 листик за каждые {nextTest.answers_per_leaf} ответа. Оставшиеся ответы переходят в следующий тест.</>
               : 'Выполняй задания и получай листики на баланс.'}
           </p>
         </div>
@@ -111,7 +112,7 @@ export default function BonusesSection({ bonuses, categories = [], onGo }) {
       <div className="bonus-section__progress">
         <div className="bonus-section__numbers">
           <span>{pending.length ? `Выполнено ${done} из ${bonuses.length}` : 'Все шаги выполнены'}</span>
-          {firstTest && <span className="bonus-section__available">За первый тест +{formatLeaves(firstTest.amount)}</span>}
+          {nextTest?.first_test && <span className="bonus-section__available">За первый тест +{formatLeaves(nextTest.amount)}</span>}
           {available > 0 && <span className="bonus-section__available">Впереди +{formatLeaves(available)}</span>}
         </div>
         <div className="bonus-progress" data-complete={pending.length === 0 || undefined} role="progressbar" aria-label="Выполнено шагов" aria-valuemin={0} aria-valuemax={bonuses.length} aria-valuenow={done}>
@@ -129,6 +130,12 @@ export default function BonusesSection({ bonuses, categories = [], onGo }) {
         </button>
       </div>
       <div id="profile-bonus-steps">
+        {nextTest && !nextTest.first_test && expanded && (
+          <p className="ui-muted mb-3">
+            У каждого теста указан бонус, если пройти его следующим.
+            {nextTest.carried_answers > 0 && ` Уже учтено ответов — ${nextTest.carried_answers} из ${nextTest.answers_per_leaf}.`}
+          </p>
+        )}
         <div className="space-y-3">
           {groups.map(({ key, title, steps, collapsible }) => {
             if (steps.length === 0) return null;

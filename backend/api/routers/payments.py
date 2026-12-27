@@ -4,7 +4,7 @@ from urllib.parse import urlsplit
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response, Security
 from loguru import logger
-from pydantic import BaseModel, UUID4
+from pydantic import BaseModel, StrictInt, UUID4
 from redis.exceptions import RedisError
 from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -15,7 +15,10 @@ from backend.api.security import header_scheme, validate_twa_data
 from backend.billing import disable_autorenew, handle_canceled_payment, settle_payment
 from backend.database.models import Payment, User
 from backend.integrations.payment.yoo import _check_payment, _create_payment, _return_url
-from backend.pricing import AUTORENEW_TERMS_VERSION, MAX_TOPUP, MIN_TOPUP, PREMIUM_PERIOD_DAYS, PREMIUM_PRICE, TOKENS_PER_RUBLE, tokens
+from backend.pricing import (
+    AUTORENEW_TERMS_VERSION, MAX_TOPUP_LEAVES, MIN_TOPUP_LEAVES, PREMIUM_PERIOD_DAYS, PREMIUM_PRICE,
+    RUBLES_PER_LEAF, tokens,
+)
 from backend.redis_db import async_redis
 from settings import settings
 
@@ -135,7 +138,8 @@ async def buy_subscription(
 
 
 class TopUpRequest(BaseModel):
-    amount: int
+    amount: StrictInt  # Сумма в рублях, которую видит пользователь.
+    leaves: StrictInt | None = None
 
 
 @router.post("/api/balance/topup", dependencies=[Depends(require_checkout)])
@@ -148,19 +152,22 @@ async def buy_balance_topup(
     checkout_id: UUID4 | None = None,
     method: Literal["sbp"] | None = None,
 ):
-    if not MIN_TOPUP <= req.amount <= MAX_TOPUP:
-        raise HTTPException(status_code=400, detail=f"Сумма пополнения — от {MIN_TOPUP} до {MAX_TOPUP} ₽")
+    if req.leaves is None or req.amount != req.leaves * RUBLES_PER_LEAF:
+        raise HTTPException(409, "Курс листиков изменился. Обнови страницу перед оплатой.")
+    if not MIN_TOPUP_LEAVES <= req.leaves <= MAX_TOPUP_LEAVES:
+        raise HTTPException(400, f"Можно купить от {MIN_TOPUP_LEAVES} до {MAX_TOPUP_LEAVES} листиков.")
     user_id = user_data.get("id")
 
     url, payment_id = await _start_payment(
         request, auth_header,
         amount=req.amount,
         chat_id=str(user_id),
-        description=f"Пополнение баланса «Азбука Я»: {tokens(req.amount * TOKENS_PER_RUBLE)}",
+        description=f"Пополнение баланса «Азбука Я»: {tokens(req.leaves)}",
         method=method,
     )
 
-    session.add(Payment(user_id=user_id, uuid=payment_id, url=url, is_topup=True, amount=req.amount))
+    session.add(Payment(user_id=user_id, uuid=payment_id, url=url, is_topup=True,
+                        amount=req.amount, topup_leaves=req.leaves))
     await session.commit()
 
     return await _checkout_response(url, payment_id, checkout_id)

@@ -1,44 +1,40 @@
 # Цены. Приложение получает их через /api/profile, оплата, списания и автопродление берут отсюда.
-# Платежи — в рублях, баланс — в токенах
+# Платежи — в рублях, баланс — в целых листиках.
 # Premium за месяц, в рублях: и первая оплата, и каждое автопродление
 PREMIUM_PRICE = 299
 PREMIUM_PERIOD_DAYS = 30
 AUTORENEW_TERMS_VERSION = "2026-11-07"
 
-# Сколько токенов начисляется на баланс за рубль пополнения
-TOKENS_PER_RUBLE = 10
+# Покупаем целое число листиков в пределах прежних лимитов 100–50 000 ₽.
+RUBLES_PER_LEAF = 3
+MIN_TOPUP_LEAVES = (100 + RUBLES_PER_LEAF - 1) // RUBLES_PER_LEAF
+MAX_TOPUP_LEAVES = 50_000 // RUBLES_PER_LEAF
 
-# Без Premium функции с ИИ оплачиваются с баланса: столько токенов стоит одно использование
+# Без Premium функции с ИИ оплачиваются с баланса.
 AI_PRICES = {
-    "diary_answer": 470,
-    "report": 1830,
-    "portrait": 2870,
-    "compatibility": 2630,
+    "diary_answer": 16,
+    "report": 61,
+    "portrait": 96,
+    "compatibility": 88,
 }
 
-# Пополнение, в рублях
-MIN_TOPUP = 100
-MAX_TOPUP = 50000
-
-# За самый первый тест начисляется только фиксированная сумма.
-FIRST_TEST_BONUS = 500
-# Каждый следующий новый тест оплачивается за завершение и за вопросы.
-TEST_COMPLETION_BONUS = 0
-TEST_QUESTION_BONUS = 10
+# Первый тест даёт фиксированный бонус. Дальше ответы копятся между новыми тестами.
+FIRST_TEST_BONUS = 17
+ANSWERS_PER_LEAF = 3
 
 # Дни подряд с новыми записями → листики. Каждая награда доступна один раз.
-DIARY_STREAK_BONUSES = {3: 100, 7: 250, 14: 500, 30: 1000}
+DIARY_STREAK_BONUSES = {3: 3, 7: 8, 14: 17, 30: 33}
 STREAK_DAYS = {f"diary_streak:{days}": days for days in DIARY_STREAK_BONUSES}
 
-# Разовые бонусы, в токенах (backend/bonuses.py)
+# Разовые бонусы в листиках (backend/bonuses.py)
 BONUSES = {
-    "portrait": 500,
-    "diary_answer": 500,
-    "report": 500,
-    "friend_invited": 1500,
-    "compatibility": 1000,
-    "install_app": 500,
-    "light_theme": 500,
+    "portrait": 17,
+    "diary_answer": 17,
+    "report": 17,
+    "friend_invited": 50,
+    "compatibility": 33,
+    "install_app": 17,
+    "light_theme": 17,
     **{kind: DIARY_STREAK_BONUSES[days] for kind, days in STREAK_DAYS.items()},
 }
 

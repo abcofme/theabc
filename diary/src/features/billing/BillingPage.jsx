@@ -12,7 +12,8 @@ import { formatLeaves } from '../diary/utils';
 import { DeliveryInformation, ContactInformation } from '../legal/ServiceInformation';
 
 const WebApp = window.Telegram.WebApp;
-const QUICK_AMOUNTS = [100, 300, 500, 1000];
+const LEAF_PACKS = [50, 100, 200, 300, 500, 1000];
+const rubles = value => `${value.toLocaleString('ru-RU')} ₽`;
 const FEATURE_PRICES = [['diary_answer', 'Ответ дневника на запись'], ['report', 'Отчет'], ['portrait', 'Портрет личности'], ['compatibility', 'Анализ совместимости']];
 const PREMIUM_BENEFITS = ['Ответы дневника на каждую запись', 'Отчеты о повторяющихся событиях, реакциях, энергии и компетентности', 'Портрет личности и его обновления', 'Анализ совместимости с друзьями'];
 // После перехода в ЮKassa ждем подтверждения: так баланс и Premium обновятся, даже если вебхук задержится
@@ -44,7 +45,8 @@ export default function BillingPage({ onBack }) {
   });
   const mode = isPremium ? 'premium' : selectedMode;
   const title = isPremium ? 'Подписка' : 'Подписка и баланс';
-  const [amount, setAmount] = useState(() => pending?.amount?.toString() ?? '300');
+  // В старой сохранённой форме amount означал рубли. Не подставляем их как листики.
+  const [quantity, setQuantity] = useState(() => pending?.leaves?.toString() ?? '100');
   const [offerAccepted, setOfferAccepted] = useState(false);
   const [autorenewAccepted, setAutorenewAccepted] = useState(false);
   const [isOfferOpen, setIsOfferOpen] = useState(false);
@@ -120,8 +122,9 @@ export default function BillingPage({ onBack }) {
       period_days: premiumDays,
     },
   } : undefined;
-  const sum = Number(amount);
-  const isAmountValid = Number.isInteger(sum) && sum >= prices.min_topup && sum <= prices.max_topup;
+  const leaves = Number(quantity);
+  const isAmountValid = /^\d+$/.test(quantity) && leaves >= prices.min_topup_leaves && leaves <= prices.max_topup_leaves;
+  const amount = leaves * prices.rubles_per_leaf;
   const pay = async (kind, path, body, method) => {
     if (!paymentsEnabled || activePayment.current || !offerAccepted || requestLock.current) return;
     requestLock.current = true;
@@ -139,7 +142,7 @@ export default function BillingPage({ onBack }) {
         catch { /* Ссылка ЮKassa появится в блоке ожидающего платежа. */ }
       }
       const { url, payment_id } = await request;
-      updatePending({ id: payment_id, kind, since: Date.now(), url, amount: body?.amount });
+      updatePending({ id: payment_id, kind, since: Date.now(), url, leaves: body?.leaves });
       if (!isTelegram) window.location.assign(url);
       else if (!checkoutId) WebApp.openLink(url);
     } catch (err) { WebApp.showAlert(err.message || 'Не удалось создать платеж'); }
@@ -186,6 +189,11 @@ export default function BillingPage({ onBack }) {
           </> : <>
             <h3 className="text-lg font-semibold flex items-center gap-2 mb-2"><BalanceLeaf size={20} /><ClayText text={`Баланс: ${formatLeaves(balance)}`} /></h3>
             <p className="ui-secondary">Оплачивай функции листиками по мере использования{paymentsEnabled ? ' или подключи Premium' : ''}. Если функция не сработала, листики возвращаются.</p>
+            {profile.balance_before_exchange > 0 && <details className="mt-3 ui-secondary">
+              <summary className="font-semibold cursor-pointer">Как изменился баланс</summary>
+              <p className="mt-2">При смене курса каждые 30 прежних листиков заменили одним новым и округлили остаток вверх.</p>
+              <p>До пересчёта — {formatLeaves(profile.balance_before_exchange)}, сразу после — {formatLeaves(Math.ceil(profile.balance_before_exchange / 30))}.</p>
+            </details>}
           </>}
         </section>
         {profile.has_active_subscription && <section className="ui-card">
@@ -212,16 +220,30 @@ export default function BillingPage({ onBack }) {
             <div className="mb-6">{FEATURE_PRICES.map(([key, label]) => <div key={key} className="mb-3"><Row label={label} value={formatLeaves(prices[key])} /><p className="ui-secondary text-sm">{SERVICE_DESCRIPTIONS[key]}</p></div>)}</div>
             {paymentsEnabled && <>
               <h4 className="font-semibold"><ClayText text="Пополнить баланс" /></h4>
-              <p className="ui-secondary mb-3">1 ₽ = {formatLeaves(prices.tokens_per_ruble)}</p>
-              <div className="grid grid-cols-2 min-[360px]:grid-cols-4 gap-2 mb-4">{QUICK_AMOUNTS.map(value => <button key={value} type="button" aria-pressed={sum === value} onClick={() => setAmount(String(value))} className={`clay-raised-sm min-h-11 rounded-xl text-sm font-semibold ${sum === value ? 'bg-[var(--ui-text)] text-rose-950' : 'bg-rose-950 text-[var(--ui-text)]'}`}>{value} ₽</button>)}</div>
-              <label className="ui-secondary block" htmlFor={`${id}-amount`}>Своя сумма, от {prices.min_topup} до {prices.max_topup} ₽</label>
-              <input id={`${id}-amount`} type="number" inputMode="numeric" min={prices.min_topup} max={prices.max_topup} value={amount} onChange={event => setAmount(event.target.value.replace(/\D/g, ''))} className="ui-input mt-2" />
-              {consent}
-              <p className="ui-secondary mb-3">
-                {isAmountValid ? `${formatLeaves(sum * prices.tokens_per_ruble)} за ${sum.toLocaleString('ru-RU')} ₽` : `Сумма от ${prices.min_topup} до ${prices.max_topup} ₽`}
+              <p className="ui-secondary mb-3">1 листик = {rubles(prices.rubles_per_leaf)}</p>
+              <div className="grid grid-cols-3 gap-2 mb-4">
+                {LEAF_PACKS.map(count => {
+                  const selected = isAmountValid && leaves === count;
+                  const cost = rubles(count * prices.rubles_per_leaf);
+                  return <button key={count} type="button" aria-pressed={selected} aria-label={`${formatLeaves(count)} за ${cost}`}
+                    onClick={() => setQuantity(String(count))} disabled={!!busy}
+                    className={`clay-raised-sm rounded-xl py-2 text-sm ${selected ? 'bg-[var(--ui-text)] text-rose-950' : 'bg-rose-950 text-[var(--ui-text)]'}`}>
+                    <span className="flex items-center justify-center gap-1 font-bold"><BalanceLeaf size={16} />{count.toLocaleString('ru-RU')}</span>
+                    <span className="text-xs">{cost}</span>
+                  </button>;
+                })}
+              </div>
+              <label className="ui-secondary block" htmlFor={`${id}-leaves`}>Количество листиков</label>
+              <input id={`${id}-leaves`} inputMode="numeric" pattern="[0-9]+" disabled={!!busy} value={quantity}
+                aria-invalid={!isAmountValid} aria-describedby={`${id}-total`}
+                onChange={event => setQuantity(event.target.value)} className="ui-input mt-2" />
+              <p id={`${id}-total`} className="mt-2 font-semibold" role="status">
+                {isAmountValid ? `${formatLeaves(leaves)} за ${rubles(amount)}`
+                  : `Введи целое число от ${prices.min_topup_leaves} до ${prices.max_topup_leaves.toLocaleString('ru-RU')}.`}
               </p>
+              {consent}
               <CheckoutActions
-                onPay={method => pay('topup', '/api/balance/topup', { amount: sum }, method)}
+                onPay={method => pay('topup', '/api/balance/topup', { leaves, amount }, method)}
                 disabled={!isAmountValid || !offerAccepted || !!busy || !!pending}
                 creating={busy === 'topup'}
               />

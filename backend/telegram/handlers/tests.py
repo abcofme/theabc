@@ -167,9 +167,12 @@ async def TestChoose_callback(
         text = f"<b>{escape(test.name, quote=False)}</b>\n\n{test.description or ''}"
         async with dao.session.begin():
             bonus = await available_test_bonus(dao.session, user.id, test.id, len(test.questions))
-        if bonus:
+        if bonus and bonus["amount"]:
             title = "За самый первый тест" if bonus["first_test"] else "Бонус за первое прохождение"
             text += f"\n\n<b>{title}</b> · +{tokens(bonus['amount'])}"
+        if bonus and not bonus["first_test"]:
+            text += (f"\n\nЗа каждые {bonus['answers_per_leaf']} ответа в новых тестах — 1 листик. "
+                     "Оставшиеся ответы переходят в следующий тест.")
         kb = test_accept_choose_kb(test.id)
 
     if len(text) < 1024:

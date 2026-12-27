@@ -93,7 +93,9 @@ async def admin_grant_leaves(req: GrantLeavesRequest, user_data: dict = Depends(
     )
     if movement_id is None:
         previous = await session.scalar(select(TokenMovement).where(TokenMovement.grant_id == req.grant_id))
-        if (previous.granted_by, previous.user_id, previous.amount) != (admin.id, user.id, req.amount):
+        # Повтор запроса, отправленного до пересчёта, содержит прежнее количество листиков.
+        original_amount = previous.amount_before_exchange if previous.amount_before_exchange is not None else previous.amount
+        if (previous.granted_by, previous.user_id, original_amount) != (admin.id, user.id, req.amount):
             raise HTTPException(409, "Этот номер начисления уже используется")
         return {"target": target_info(user), "credited": False}
     if user.balance + req.amount >= 2**31:

@@ -9,7 +9,7 @@ from settings import settings
 from backend.database import async_session
 from backend.database.models import Payment, TokenMovement, User
 from backend.integrations.payment.yoo import PaymentInfo
-from backend.pricing import AI_PRICES, PREMIUM_PERIOD_DAYS, TOKENS_PER_RUBLE, tokens
+from backend.pricing import AI_PRICES, PREMIUM_PERIOD_DAYS, RUBLES_PER_LEAF, tokens
 
 from backend.referrals import accrue_commission
 from backend.token_usage import credit_tokens
@@ -88,11 +88,10 @@ async def reconcile_ai_charges(session: AsyncSession, now: datetime) -> int:
     return len(pending)
 
 
-async def top_up(session: AsyncSession, user_id: int, rubles: int):
-    """Зачисляет токены за оплаченное пополнение."""
-    amount = rubles * TOKENS_PER_RUBLE
-    await session.execute(update(User).where(User.id == user_id).values(balance=User.balance + amount))
-    credit_tokens(session, user_id, amount, "topup")
+async def top_up(session: AsyncSession, user_id: int, leaves: int):
+    """Зачисляет количество листиков, зафиксированное в оплаченном заказе."""
+    await session.execute(update(User).where(User.id == user_id).values(balance=User.balance + leaves))
+    credit_tokens(session, user_id, leaves, "topup")
 
 
 def disable_autorenew(user: User):
@@ -148,8 +147,10 @@ async def settle_payment(session: AsyncSession, payment: Payment, info: PaymentI
     if payment.is_premium_subscription:
         await _extend_premium(session, user, payment, info)
     elif payment.is_topup:
-        # Зачисляем сумму, которую подтвердила ЮKassa, а не ту, что пришла с запросом
-        await top_up(session, user.id, rubles)
+        # У старого заказа без сохранённой суммы она известна только после ответа ЮKassa.
+        if payment.topup_leaves is None:
+            payment.topup_leaves = (rubles + RUBLES_PER_LEAF - 1) // RUBLES_PER_LEAF
+        await top_up(session, user.id, payment.topup_leaves)
     else:
         # Платежи за бывший блок «Профориентация», начатые до его отмены
         user.has_career_access = True
@@ -166,7 +167,7 @@ async def settle_payment(session: AsyncSession, payment: Payment, info: PaymentI
     elif payment.is_topup:
         await session.refresh(user)
         await notify(user.id, "<b>Баланс пополнен</b>\n\n"
-                              f"Зачислено — <b>{tokens(rubles * TOKENS_PER_RUBLE)}</b>\n"
+                              f"Зачислено — <b>{tokens(payment.topup_leaves)}</b>\n"
                               f"На балансе — <b>{tokens(user.balance)}</b>",
                      "page=billing", "Открыть баланс")
 

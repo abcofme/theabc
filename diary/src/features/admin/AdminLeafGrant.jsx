@@ -91,7 +91,7 @@ export default function AdminLeafGrant() {
           </label>
           <label className="flex flex-col gap-1 text-sm font-medium">
             Количество листиков
-            <input className="ui-input" inputMode="numeric" placeholder="Например, 500" value={amount}
+            <input className="ui-input" inputMode="numeric" placeholder="Например, 50" value={amount}
               onChange={event => setAmount(event.target.value)} disabled={busy} required />
             {amount && !valid && <span role="alert">{count >= 2 ** 31
               ? 'Слишком много листиков.' : 'Введите целое число больше нуля.'}</span>}

@@ -37,7 +37,7 @@ class BrowserPaymentTest(unittest.IsolatedAsyncioTestCase):
                     "Origin": "https://test", "X-ABC-CSRF": "1", "X-ABC-Account": "123",
                 },
             ) as client:
-                for route, payload in (("/api/subscription/buy", {}), ("/api/balance/topup", {"amount": payments.MIN_TOPUP})):
+                for route, payload in (("/api/subscription/buy", {}), ("/api/balance/topup", {"leaves": 34, "amount": 102})):
                     with self.subTest(route=route):
                         response = await client.post(route, json=payload)
                         self.assertEqual(response.status_code, 200)

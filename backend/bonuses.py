@@ -8,7 +8,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from backend.database import async_session
 from backend.database.models import Bonus, Question, Test, User
-from backend.pricing import BONUSES, FIRST_TEST_BONUS, STREAK_DAYS, TEST_COMPLETION_BONUS, TEST_QUESTION_BONUS
+from backend.pricing import ANSWERS_PER_LEAF, BONUSES, FIRST_TEST_BONUS, STREAK_DAYS
 from backend.progress import completed_tests
 from backend.token_usage import credit_tokens
 
@@ -33,7 +33,9 @@ BONUS_TEXTS = {
 }
 
 
-async def _credit_bonus(session: AsyncSession, user_id: int, kind: str, amount: int, *, seen: bool = False) -> int:
+async def _credit_bonus(
+    session: AsyncSession, user_id: int, kind: str, amount: int, *, seen: bool = False, remainder: int | None = None,
+) -> int:
     if kind == "report":
         previous = select(Bonus.id).where(Bonus.user_id == user_id, Bonus.kind.in_(LEGACY_REPORT_KINDS))
         if await session.scalar(select(previous.exists())):
@@ -45,8 +47,13 @@ async def _credit_bonus(session: AsyncSession, user_id: int, kind: str, amount: 
     )
     if inserted_id is None:
         return 0
-    await session.execute(update(User).where(User.id == user_id).values(balance=User.balance + amount))
-    credit_tokens(session, user_id, amount, "bonus")
+    # Даже короткий тест с нулевой выплатой переносит ответы и помечается пройденным.
+    changes = {"balance": User.balance + amount}
+    if remainder is not None:
+        changes["test_answer_remainder"] = remainder
+    await session.execute(update(User).where(User.id == user_id).values(**changes))
+    if amount:
+        credit_tokens(session, user_id, amount, "bonus")
     return amount
 
 
@@ -77,13 +84,20 @@ async def test_history(session: AsyncSession, user_id: int, earned: Iterable[str
     return history
 
 
-def _test_bonus(question_count: int, *, first_test: bool) -> dict | None:
-    completion = FIRST_TEST_BONUS if first_test else TEST_COMPLETION_BONUS
-    per_question = 0 if first_test else TEST_QUESTION_BONUS
-    amount = completion + question_count * per_question
-    if question_count <= 0 or amount <= 0:
+def _test_bonus(question_count: int, *, first_test: bool, carried: int) -> dict | None:
+    if question_count <= 0:
         return None
-    return {"amount": amount, "completion": completion, "per_question": per_question, "first_test": first_test}
+    return {
+        "amount": FIRST_TEST_BONUS if first_test else (question_count + carried) // ANSWERS_PER_LEAF,
+        "first_test": first_test,
+        "answers_per_leaf": ANSWERS_PER_LEAF,
+        "carried_answers": carried,
+    }
+
+
+async def _carried_answers(session: AsyncSession, user_id: int) -> int:
+    # Читаем актуальное значение после блокировки, даже если бот уже загрузил User.
+    return await session.scalar(select(User.test_answer_remainder).where(User.id == user_id)) or 0
 
 
 async def available_test_bonus(
@@ -93,7 +107,8 @@ async def available_test_bonus(
         history = await test_history(session, user_id)
     if f"test:{test_id}" in history:
         return None
-    return _test_bonus(question_count, first_test=not history)
+    carried = await _carried_answers(session, user_id) if history else 0
+    return _test_bonus(question_count, first_test=not history, carried=carried)
 
 
 async def award_test_bonus(
@@ -103,7 +118,8 @@ async def award_test_bonus(
     bonus = await available_test_bonus(session, user_id, test_id, question_count, history=history)
     if bonus is None:
         return 0
-    return await _credit_bonus(session, user_id, f"test:{test_id}", bonus["amount"], seen=True)
+    remainder = 0 if bonus["first_test"] else (bonus["carried_answers"] + question_count) % ANSWERS_PER_LEAF
+    return await _credit_bonus(session, user_id, f"test:{test_id}", bonus["amount"], seen=True, remainder=remainder)
 
 
 async def bonus_list(session: AsyncSession, user_id: int) -> list[dict]:
@@ -115,6 +131,7 @@ async def bonus_list(session: AsyncSession, user_id: int) -> list[dict]:
         # Показываем первое реальное начисление, если оно было.
         got["report"] = min(old_reports, key=lambda b: (b.amount == 0, b.id))
     history = await test_history(session, user_id, got)
+    carried = await _carried_answers(session, user_id) if history else 0
     tests = await session.execute(
         select(Test.id, Test.name, func.count(Question.id))
         .outerjoin(Question)
@@ -125,21 +142,23 @@ async def bonus_list(session: AsyncSession, user_id: int) -> list[dict]:
     for test_id, name, question_count in tests:
         kind = f"test:{test_id}"
         earned = got.get(kind)
-        bonus = _test_bonus(question_count, first_test=not history)
-        if bonus is None and earned is None:
-            continue
         done = kind in history
-        amount = earned.amount if earned is not None else (0 if done else bonus["amount"])
+        if done:
+            reward = {"amount": earned.amount if earned is not None else 0}
+        else:
+            reward = _test_bonus(question_count, first_test=not history, carried=carried)
+            if reward is None:
+                continue
+            # Варианты следующего теста. Для общей суммы остаток учитывается один раз.
+            reward["question_count"] = question_count
         test_bonuses.append({
             "kind": kind,
             "test_id": test_id,
             "title": f"Пройти тест «{name}»",
             "reason": f"за первое прохождение теста «{name}»",
-            "amount": amount,
             "done": done,
             "new": earned is not None and not earned.seen,
-            # Пока первый тест не выбран, это варианты одного бонуса.
-            **({"first_test": True, "next_per_question": TEST_QUESTION_BONUS} if not history else {}),
+            **reward,
         })
     return test_bonuses + [{
         "kind": kind,
