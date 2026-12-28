@@ -8,7 +8,7 @@ const source = readFileSync(new URL('../src/utils/api.js', import.meta.url), 'ut
   .replaceAll('import.meta.env.VITE_DIRECT_API_URL', '"https://direct.abcofme.ru"')
   .replace(/^export /gm, '');
 
-function fixture({ origin = 'https://abcofme.ru', base = '/', telegram = true, fetcher = () => new Response('{"ok":true}') } = {}) {
+function fixture({ origin = 'https://abcofme.ru', telegram = true, fetcher = () => new Response('{"ok":true}') } = {}) {
   const calls = [];
   const context = vm.createContext({
     window: { location: { origin } }, isTelegram: telegram,
@@ -20,7 +20,7 @@ function fixture({ origin = 'https://abcofme.ru', base = '/', telegram = true, f
       return fetcher(path, init);
     },
   });
-  vm.runInContext(`${source.replaceAll('import.meta.env.BASE_URL', JSON.stringify(base))}\nglobalThis.client = { api, apiStream, apiBlob };`, context);
+  vm.runInContext(`${source}\nglobalThis.client = { api, apiStream, apiBlob };`, context);
   return { client: context.client, calls };
 }
 
@@ -45,18 +45,6 @@ test('API, потоковые ответы и аватарки сохраняю�
       assert.ok(calls.every(call => call.init.headers.Authorization === 'test-session'));
     }
   }
-});
-
-test('Тестовый стенд отправляет все типы запросов только в собственный API', async () => {
-  const { client, calls } = fixture({ base: '/test/', telegram: false });
-  await client.api('/api/auth/session');
-  await client.api('/api/diary', { method: 'POST', body: { text: 'Пример' } });
-  await client.apiStream('/api/reports/generate', {});
-  await client.apiBlob('/api/avatar/1');
-  assert.deepEqual(calls.map(call => call.url), [
-    'https://abcofme.ru/test/api/auth/session', 'https://abcofme.ru/test/api/diary',
-    'https://abcofme.ru/test/api/reports/generate', 'https://abcofme.ru/test/api/avatar/1',
-  ]);
 });
 
 test('Сетевая ошибка не отправляет запрос на другой маршрут и не повторяет POST', async () => {

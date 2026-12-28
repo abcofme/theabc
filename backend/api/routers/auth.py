@@ -58,13 +58,7 @@ async def _open_session(request: Request, response: Response, user: User, *, ttl
 
 @browser_auth.post("/password")
 async def password_login(req: PasswordLogin, request: Request, response: Response, session: AsyncSession = Depends(get_session)):
-    return await password_session(req, request, response, session, login=settings.BROWSER_LOGIN_NAME,
-                                  password_hash=settings.BROWSER_PASSWORD_HASH, user_id=BROWSER_USER_ID)
-
-
-async def password_session(req: PasswordLogin, request: Request, response: Response, session: AsyncSession,
-                           *, login: str, password_hash: str, user_id: int):
-    if not login or not password_hash:
+    if not settings.BROWSER_LOGIN_NAME or not settings.BROWSER_PASSWORD_HASH:
         raise HTTPException(status_code=401, detail="Неверный логин или пароль")
     address = request.client.host if request.client else "unknown"
     key = "password-login:" + hashlib.sha256(address.encode()).hexdigest()
@@ -74,17 +68,17 @@ async def password_session(req: PasswordLogin, request: Request, response: Respo
         attempts, _ = await pipe.execute()
     if attempts > 10:
         raise HTTPException(status_code=429, detail="Слишком много попыток. Попробуй через 5 минут.", headers={"Retry-After": "300"})
-    password_valid = await asyncio.to_thread(verify_password, req.password.get_secret_value(), password_hash)
-    username_valid = hmac.compare_digest(req.username.encode(), login.encode())
+    password_valid = await asyncio.to_thread(verify_password, req.password.get_secret_value(), settings.BROWSER_PASSWORD_HASH)
+    username_valid = hmac.compare_digest(req.username.encode(), settings.BROWSER_LOGIN_NAME.encode())
     if not (password_valid and username_valid):
         raise HTTPException(status_code=401, detail="Неверный логин или пароль")
     # Первый вход создаёт независимую учётную запись; последующие не сбрасывают её данные.
     await session.execute(insert(User).values(
-        id=user_id, tg_first_name=BROWSER_USER_NAME,
+        id=BROWSER_USER_ID, tg_first_name=BROWSER_USER_NAME,
         username=None, photo_url=None, admin=False, diary_reminders=False,
     ).on_conflict_do_nothing(index_elements=[User.id]))
     await session.commit()
-    result = await _open_session(request, response, await _active_user(session, user_id))
+    result = await _open_session(request, response, await _active_user(session, BROWSER_USER_ID))
     await async_redis.delete(key)
     return result
 

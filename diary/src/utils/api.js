@@ -9,9 +9,6 @@ const PREFETCH_TTL_MS = 15000;
 const prefetched = new Map();
 onSessionChange(() => prefetched.clear());
 
-// Отдельную сборку под /test/ всегда обслуживает её собственный API.
-const endpoint = path => import.meta.env.BASE_URL.slice(0, -1) + path;
-
 // Сессия браузера закончилась или её отозвали — приложение вернётся на экран входа
 function checkSession(res, session) {
   if (res.status === 401 && session && session === getSession()) clearSession({ announce: false });
@@ -29,7 +26,7 @@ export async function api(path, { method = 'GET', body, headers: extraHeaders } 
   const headers = { ...apiHeaders(), ...extraHeaders };
   if (body !== undefined) headers['Content-Type'] = raw ? body.type || 'application/octet-stream' : 'application/json';
 
-  const res = await fetch(endpoint(path), {
+  const res = await fetch(path, {
     method,
     headers,
     cache: 'no-store',
@@ -62,7 +59,7 @@ function takePrefetched(path) {
 // Ошибка приходит либо статусом (например, 402 — не хватает баланса), либо полем detail
 export async function apiStream(path, body) {
   const session = getSession();
-  const res = await fetch(endpoint(path), {
+  const res = await fetch(path, {
     method: 'POST',
     headers: { ...apiHeaders(), 'Content-Type': 'application/json' },
     body: JSON.stringify(body),
@@ -81,7 +78,7 @@ export async function apiStream(path, body) {
 
 export async function apiBlob(path, { signal } = {}) {
   const session = getSession();
-  const res = await fetch(endpoint(path), { method: 'GET', headers: apiHeaders(), cache: 'no-store', signal });
+  const res = await fetch(path, { method: 'GET', headers: apiHeaders(), cache: 'no-store', signal });
   checkSession(res, session);
   if (!res.ok) throw new Error(`Ошибка сервера (${res.status})`);
   return res.blob();

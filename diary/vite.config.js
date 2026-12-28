@@ -3,21 +3,6 @@ import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
 import winterStartup from './src/features/winter/startup.js'
 
-function testSite() {
-  let enabled = false
-  return {
-    name: 'test-site',
-    configResolved(config) {
-      enabled = config.base === '/test/'
-    },
-    transformIndexHtml(html) {
-      if (!enabled) return html
-      return html.replace(/<link rel="manifest"[^>]+>/, '')
-        .replace('<title>Личный дневник Азбука Я</title>', '<title>Азбука Я · Тестовая версия</title>')
-    },
-  }
-}
-
 // https://vite.dev/config/
 export default defineConfig({
   // Указываем базовый путь
@@ -29,6 +14,5 @@ export default defineConfig({
     react(),
     tailwindcss(),
     winterStartup,
-    testSite(),
   ],
 })

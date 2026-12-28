@@ -6,7 +6,7 @@ import { useTheme } from '../../context/theme';
 import { WinterHeader } from '../winter/WinterDecor';
 import DiaryTagline from '../diary/DiaryTagline';
 import { api } from '../../utils/api';
-import { isTestSite, saveSession } from '../../utils/platform';
+import { saveSession } from '../../utils/platform';
 import { PUBLIC_OFFER_TEXT } from '../legal/offer';
 
 const POLL_INTERVAL = 2000;
@@ -17,7 +17,7 @@ const CODE_REFRESH_MARGIN = 60 * 1000;
 // (backend/web_auth.py). Код берем заранее, чтобы кнопка была обычной ссылкой — ее не блокирует браузер
 export default function LoginScreen({ notice }) {
   const { winter, logo } = useTheme();
-  const [mode, setMode] = useState(isTestSite ? 'password' : 'telegram');
+  const [mode, setMode] = useState('telegram');
   const [login, setLogin] = useState(null); // { code, secret, url, expiresAt }
   const [isWaiting, setIsWaiting] = useState(false);
   const [message, setMessage] = useState(notice || null);
@@ -29,7 +29,7 @@ export default function LoginScreen({ notice }) {
       setMessage('Не удалось подготовить вход. Проверь интернет и попробуй еще раз.');
     }), []);
 
-  useEffect(() => { if (!isTestSite) requestCode(); }, [requestCode]);
+  useEffect(() => { requestCode(); }, [requestCode]);
 
   useEffect(() => {
     if (!login || isWaiting) return;
@@ -77,13 +77,10 @@ export default function LoginScreen({ notice }) {
           <DiaryTagline />
         </div>
 
-        {isTestSite ? <div>
-          <h2 className="text-xl"><ClayText text="Тестовая версия" /></h2>
-          <p className="ui-secondary mt-2">Войди с тестовыми данными. Записи хранятся отдельно. Ответы ИИ демонстрационные, реальные списания отключены.</p>
-        </div> : <div className="ui-segmented w-full" aria-label="Способ входа">
+        <div className="ui-segmented w-full" aria-label="Способ входа">
           <button type="button" aria-pressed={mode === 'telegram'} onClick={() => setMode('telegram')}>Telegram</button>
           <button type="button" aria-pressed={mode === 'password'} onClick={() => setMode('password')}>Логин и пароль</button>
-        </div>}
+        </div>
         {mode === 'password' ? <PasswordLogin /> : <section className="ui-card w-full text-left">
           <h2 className="text-lg font-semibold mb-2"><ClayText text="Вход через Telegram" /></h2>
           <p className="ui-secondary mb-5">
@@ -107,12 +104,12 @@ export default function LoginScreen({ notice }) {
           )}
           {message && <p className="ui-secondary text-center mt-4" role="alert">{message}</p>}
         </section>}
-        {!isTestSite && <details className="w-full text-left ui-secondary">
+        <details className="w-full text-left ui-secondary">
           <summary className="font-semibold text-center py-2"><ClayText text="Оферта, тарифы и контакты" /></summary>
           <section className="ui-card mt-3">
             <ResultContent content={PUBLIC_OFFER_TEXT} />
           </section>
-        </details>}
+        </details>
       </div>
     </div>
   );
