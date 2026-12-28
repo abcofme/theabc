@@ -90,8 +90,7 @@ export default function useDiary(today) {
   }, [replaceDays]);
 
   const addEntry = useCallback(async (date, text, options) => {
-    const body = options ? { event: text, ...options } : { text };
-    const res = await api('/api/diary', { method: 'POST', body: { date, ...body, timezone: localZone() } });
+    const res = await api('/api/diary', { method: 'POST', body: { date, text, ...options, timezone: localZone() } });
     guide?.entryAdded(res.id, res.analysis_started || !!res.trainingEntry?.observations);
     upsert([res.trainingEntry ?? res.entry ?? { id: res.id, date, event: text, reaction: '', addition: null, rating: null, portrait_match_score: null, portrait_match_explanation: null }]);
     window.dispatchEvent(new Event('diary:changed'));

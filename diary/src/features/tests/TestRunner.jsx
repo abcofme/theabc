@@ -40,7 +40,7 @@ function storage(action) {
 // Прохождение теста отдельной страницей: старт, карточки-свайпы «да/нет», результат
 export default function TestRunner({ ownerId, test, resume = false, categoryName, categoryStyle, onClose }) {
   const guide = useGuide();
-  const { theme, winter, today } = useTheme();
+  const { theme, winter } = useTheme();
   preload(symbolSprite(theme), { as: 'image' });
   const image = categoryStyle?.image;
   const { profile, refreshProfile, generatePortrait, isGeneratingPortrait } = useProfile();
@@ -209,11 +209,6 @@ export default function TestRunner({ ownerId, test, resume = false, categoryName
     }
   };
 
-  const openDiary = (question) => {
-    onClose();
-    navigate({ tab: 'diary', question, date: today, focus: { test_id: test.id, question } });
-  };
-
   const questions = details?.questions || [];
   const illustration = questionIllustration(details || test, questions[index], categoryStyle?.theme);
   const nextIllustration = questionIllustration(details || test, questions[index + 1], categoryStyle?.theme);
@@ -287,7 +282,7 @@ export default function TestRunner({ ownerId, test, resume = false, categoryName
             )}
             {guide && !isDemo && <div className="mb-5"><GuideStep resultId={test.id} onLeave={onClose} /></div>}
             {submission.saved && !guide && (
-              <DiaryTopicBanner testId={test.id} questions={submission.diary_questions} onOpen={openDiary} unlock={submission.first_test} />
+              <DiaryTopicBanner testId={test.id} questions={submission.diary_questions} onClose={onClose} unlock={submission.first_test} />
             )}
             <ResultContent content={result} titles={[test.name, 'Результат']} contents={false} variant="document" clayHeadings testResult />
             {isDemo && guide && <div className="mt-5"><GuideStep resultId={test.id} onLeave={onClose} /></div>}

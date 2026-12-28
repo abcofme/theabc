@@ -10,7 +10,7 @@ const feedback = ['Похоже', 'В этот раз иначе', 'Пока н�
 const energy = ['Меньше', 'Столько же', 'Больше'];
 const outcomes = ['Стало легче', 'Без перемен', 'Стало труднее'];
 
-export function Chips({ label, options, value, onChange, disabled }) {
+function Chips({ label, options, value, onChange, disabled }) {
   return <div className="journey-field" role="group" aria-label={label}>
     <ClayText text={label} />
     <div className="journey-chips">

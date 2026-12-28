@@ -12,7 +12,7 @@ import { categoryBanners } from './categoryBanners';
 import { readTestProgress, clearTestProgress, nextTestStep } from './testProgress';
 import { useProfile } from '../../context/profile';
 import { useTheme } from '../../context/theme';
-import { useAppNav, useErrorHandler } from '../../navigation/appNav';
+import { useErrorHandler } from '../../navigation/appNav';
 import DiaryTopicBanner from './DiaryTopicBanner';
 import { api } from '../../utils/api';
 import { currentUser } from '../../utils/platform';
@@ -25,8 +25,7 @@ const TestRunner = lazyScreen(() => import('./TestRunner'));
 export default function TestsTab({ request }) {
   const { profile, refreshProfile } = useProfile();
   const guide = useGuide();
-  const { winter, today } = useTheme();
-  const { navigate } = useAppNav();
+  const { winter } = useTheme();
   const ownerId = currentUser()?.id;
   const handleError = useErrorHandler();
   const [openCategory, setOpenCategory] = useState(null);
@@ -141,10 +140,8 @@ export default function TestsTab({ request }) {
         </div>
       </>}
       {selectedResult && <Page title={selectedResult.name} onBack={() => setSelectedResult(null)}>
-        {!guide && <DiaryTopicBanner testId={selectedResult.id} questions={selectedResult.diary_questions} onOpen={question => {
-          setSelectedResult(null);
-          navigate({ tab: 'diary', date: today, question, focus: { test_id: selectedResult.id, question } });
-        }} />}
+        {!guide && <DiaryTopicBanner testId={selectedResult.id} questions={selectedResult.diary_questions}
+          onClose={() => setSelectedResult(null)} />}
         {guide && <div className="mb-5"><GuideStep resultId={selectedResult.id} onLeave={() => setSelectedResult(null)} /></div>}
         <ResultContent content={selectedResult.result_text || 'Нет детального описания результата.'} titles={[selectedResult.name, 'Результат']} contents={false} variant="document" clayHeadings testResult />
         {!guide && <div className="flex flex-col gap-3 mt-6">

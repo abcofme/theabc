@@ -37,7 +37,7 @@ def _diary_text(value, empty_message, limit=MAX_DIARY_TEXT):
 
 
 def _entry_fields(data: dict) -> tuple[str, str]:
-    # Свободная запись хранится целиком в event. По вопросу теста сохраняем событие и реакцию отдельно.
+    # Единое поле хранится в event. Для старых версий приложения принимаем и два отдельных поля.
     if "text" in data:
         limit = 2 * MAX_DIARY_TEXT + len("Событие: \n\nРеакция: ")
         return _diary_text(data["text"], "Напиши, что произошло и какой была твоя реакция.", limit), ""

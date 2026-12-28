@@ -210,7 +210,7 @@ class PostgresFlows(unittest.IsolatedAsyncioTestCase):
         profile = (await self.client.get("/api/profile")).json()
         self.assertEqual(profile["categories"][0]["tests"][0]["diary_questions"], prompts)
         focus = {"test_id": 6, "question": prompts[0]}
-        payload = {"date": "2026-12-01", "event": "Встреча", "reaction": "Досада", "focus": focus}
+        payload = {"date": "2026-12-01", "text": "Встреча затянулась. Мне было досадно.", "focus": focus}
         forged = payload | {"focus": focus | {"question": "Свой текст"}}
         self.assertEqual((await self.client.post("/api/diary", json=forged)).status_code, 409)
         self.user_id = 2
@@ -220,6 +220,8 @@ class PostgresFlows(unittest.IsolatedAsyncioTestCase):
             free = (await self.client.post("/api/diary", json=payload | {"analyze": False})).json()
             ai.assert_not_awaited()
             self.assertEqual(free["entry"]["journey"], focus)
+            self.assertEqual(free["entry"]["event"], payload["text"])
+            self.assertEqual(free["entry"]["reaction"], "")
             await self.client.delete(f"/api/diary/{free['id']}")
 
         async def answer(user_id, entry_id, session):

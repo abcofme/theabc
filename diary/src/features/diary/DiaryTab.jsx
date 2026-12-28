@@ -3,11 +3,13 @@ import { format, parseISO, subDays } from 'date-fns';
 import { ru } from 'date-fns/locale';
 import { CalendarDays, Plus, MessageCircle, ChevronRight } from '../../components/ClayIcon';
 import { useProfile } from '../../context/profile';
+import { useAppNav } from '../../navigation/appNav';
 import useDiary from './useDiary';
 import { WinterBrand, WinterHeader, WinterQuestion } from '../winter/WinterDecor';
 import WeekStrip from './WeekStrip';
 import EntryList, { AnalysisHint } from './EntryList';
 import EntryForm from './EntryForm';
+import { entryDraftKey } from './drafts';
 import MonthSheet from './MonthSheet';
 import DaySheet from './DaySheet';
 import ScreenState from '../../components/ScreenState';
@@ -24,11 +26,11 @@ import './diary-today.css';
 import './journey.css';
 
 const TestPicker = lazyScreen(() => import('./TestPicker'));
-const GuidedEntry = lazyScreen(() => import('./GuidedEntry'));
 
 // Дневник открывается на сегодняшнем дне: что произошло сегодня, ответ дневника и неделя вокруг.
 export default function DiaryTab({ today, winter, isMonthOpen, setIsMonthOpen, request }) {
   const { profile } = useProfile();
+  const { navigate } = useAppNav();
   const guide = useGuide();
   const [reloadTick, setReloadTick] = useState(0);
   const diary = useDiary(today);
@@ -39,8 +41,9 @@ export default function DiaryTab({ today, winter, isMonthOpen, setIsMonthOpen, r
   const [dismissedQuestion, setDismissedQuestion] = useState(null);
   const [picking, setPicking] = useState(false);
   const activeRequest = request?.date === today && request.id !== dismissedQuestion ? request : null;
-  const focus = !guide && activeRequest?.focus;
-  const question = !focus && activeRequest?.question;
+  const focus = guide ? undefined : activeRequest?.focus;
+  const question = focus?.question || activeRequest?.question;
+  const draftKey = entryDraftKey(today, focus);
   const [savedEntryId, setSavedEntryId] = useState(null);
 
   const lock = analysisLock(profile);
@@ -95,16 +98,15 @@ export default function DiaryTab({ today, winter, isMonthOpen, setIsMonthOpen, r
     setIsMonthOpen(false);
   };
 
-  const closeComposer = () => {
-    setIsComposerOpen(false);
-    if (question || focus) setDismissedQuestion(request.id);
+  const closeComposer = (saved = false) => {
+    if (question) setDismissedQuestion(request.id);
+    if (saved || !focus) setIsComposerOpen(false);
   };
 
   const addToday = async (text, options) => {
     const id = await diary.addEntry(today, text, options);
     setSavedEntryId(id);
-    setPicking(false);
-    closeComposer();
+    closeComposer(true);
   };
 
   return (
@@ -145,13 +147,15 @@ export default function DiaryTab({ today, winter, isMonthOpen, setIsMonthOpen, r
             {showComposer && (
               <div className="ui-card winter-composer">
                 <EntryForm
-                  key={guide ? `${today}:${guide.route.step}` : today}
-                  quick={!question && !todayEntries.length}
+                  key={guide ? `${today}:${guide.route.step}` : focus ? request.id : today}
+                  quick={!!focus || (!question && !todayEntries.length)}
                   rows={winter ? 4 : 6}
-                  draftKey={`new:${today}`}
+                  draftKey={draftKey}
                   question={question}
+                  focus={focus}
+                  onOtherQuestion={focus ? () => navigate({ tab: 'tests', testId: focus.test_id }) : undefined}
                   onSubmit={addToday}
-                  onCancel={!guide && (todayEntries.length > 0 || question) ? closeComposer : undefined}
+                  onCancel={!guide && (todayEntries.length > 0 || question) ? () => closeComposer() : undefined}
                 />
               </div>
             )}
@@ -195,8 +199,7 @@ export default function DiaryTab({ today, winter, isMonthOpen, setIsMonthOpen, r
         )}
       </div>
 
-      {picking && <TestPicker diary={diary} today={today} onClose={() => setPicking(false)} />}
-      {focus && <GuidedEntry key={request.id} focus={focus} today={today} fromPicker={picking} onSave={addToday} onClose={closeComposer} />}
+      {picking && <TestPicker diary={diary} onClose={() => setPicking(false)} />}
       {isMonthOpen && (
         <MonthSheet
           winter={winter}

@@ -24,7 +24,7 @@ const illustrations = [
   { image: compass, cover: 'career', caption: 'Интерес к делу и роль в команде' },
 ];
 
-export default function TestPicker({ diary, today, onClose }) {
+export default function TestPicker({ diary, onClose }) {
   const { profile } = useProfile();
   const { navigate } = useAppNav();
   const [topic, setTopic] = useState(null);
@@ -111,8 +111,7 @@ export default function TestPicker({ diary, today, onClose }) {
               <span><ClayText text={subjects[id][0]} /><small>{subjects[id][1]}{test.passed && ' · Тест пройден'}</small></span><ChevronRight size={17} />
             </button>)}
           </> : showQuestions ? <>
-            <DiaryTopicBanner testId={best.id} questions={best.test.diary_questions} caption="Тест уже пройден"
-              onOpen={question => navigate({ tab: 'diary', date: today, focus: { test_id: best.id, question } })} />
+            <DiaryTopicBanner testId={best.id} questions={best.test.diary_questions} caption="Тест уже пройден" onClose={onClose} />
             {!selectedId && explanation}
           </> : <>
             <section className="ui-card journey-match">

@@ -1,6 +1,8 @@
 import { useId } from 'react';
 import { ChevronRight } from '../../components/ClayIcon';
 import ClayText from '../../components/ClayText';
+import { useTheme } from '../../context/theme';
+import { useAppNav } from '../../navigation/appNav';
 import { diaryTopic } from './diaryTopics';
 import diaryAnswers from '../../assets/tests/diary-answers.webp';
 import '../diary/journey.css';
@@ -17,9 +19,15 @@ export function DiaryTopicArt({ testId }) {
   }} />;
 }
 
-export default function DiaryTopicBanner({ questions, testId, onOpen, unlock = false, caption = 'По результату теста' }) {
+export default function DiaryTopicBanner({ questions, testId, onClose, unlock = false, caption = 'По результату теста' }) {
   const titleId = useId();
+  const { today } = useTheme();
+  const { navigate } = useAppNav();
   if (!questions?.length) return null;
+  const openDiary = question => {
+    onClose();
+    navigate({ tab: 'diary', date: today, focus: { test_id: testId, question } });
+  };
   return (
     <section className="ui-card journey-topics" aria-labelledby={titleId}>
       <div className="journey-say">
@@ -30,7 +38,7 @@ export default function DiaryTopicBanner({ questions, testId, onOpen, unlock = f
         <DiaryTopicArt testId={unlock ? null : testId} />
       </div>
       {questions.map(question => (
-        <button key={question} type="button" className="ui-row" onClick={() => onOpen(question)}>
+        <button key={question} type="button" className="ui-row" onClick={() => openDiary(question)}>
           <span className="flex-1">{question}</span><ChevronRight className="profile-tile__arrow" size={16} />
         </button>
       ))}
