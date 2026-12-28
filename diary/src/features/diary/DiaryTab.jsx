@@ -15,11 +15,14 @@ import ClayText from '../../components/ClayText';
 import AnalysisPath from './AnalysisPath';
 import DiaryStreak from './DiaryStreak';
 import { dayKey, analysisLock, newestEntryFirst } from './utils';
+import { GuideStep } from '../guide/Guide';
+import { useGuide } from '../guide/context';
 import './diary-today.css';
 
 // Дневник открывается на сегодняшнем дне: что произошло сегодня, ответ дневника и неделя вокруг.
 export default function DiaryTab({ today, winter, isMonthOpen, setIsMonthOpen, request }) {
   const { profile } = useProfile();
+  const guide = useGuide();
   const [reloadTick, setReloadTick] = useState(0);
   const diary = useDiary(today);
   const { entries, streak, overviewStatus, loadOverview, loadMonth } = diary;
@@ -56,6 +59,7 @@ export default function DiaryTab({ today, winter, isMonthOpen, setIsMonthOpen, r
 
   const todayEntries = entriesByDay.get(today) || [];
   const showComposer = todayEntries.length === 0 || isComposerOpen || !!question;
+  const guideAfterReply = !showComposer && guide?.route.lastId === todayEntries[0]?.id;
   const recentDays = Array.from({ length: 6 }, (_, i) => dayKey(subDays(parseISO(today), i + 1)))
     .filter(key => entriesByDay.has(key))
     .slice(0, 3);
@@ -113,6 +117,7 @@ export default function DiaryTab({ today, winter, isMonthOpen, setIsMonthOpen, r
           <ScreenState error title="Не удалось загрузить дневник" onRetry={() => setReloadTick(t => t + 1)} />
         ) : (
           <div className="flex flex-col gap-3.5">
+            {!guideAfterReply && <GuideStep composing={showComposer} />}
             <DiaryStreak streak={streak} bonuses={profile.bonuses} />
             {!showComposer && (
               <button type="button" onClick={() => setIsComposerOpen(true)} className="ui-button ui-button--primary">
@@ -133,7 +138,7 @@ export default function DiaryTab({ today, winter, isMonthOpen, setIsMonthOpen, r
               </div>
             )}
             {todayEntries.length > 0 && (
-              <EntryList entries={todayEntries} diary={diary} lock={lock} savedEntryId={savedEntryId} />
+              <EntryList entries={todayEntries} diary={diary} lock={lock} savedEntryId={savedEntryId} guideAfterReply={guideAfterReply} />
             )}
             <AnalysisHint lock={lock} />
             <AnalysisPath />

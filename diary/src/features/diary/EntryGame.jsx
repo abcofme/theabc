@@ -2,6 +2,8 @@ import { Children, isValidElement, useLayoutEffect, useRef, useState } from 'rea
 import { ArrowLeft, ArrowRight } from '../../components/ClayIcon';
 import ResultContent from '../../components/ResultContent';
 import ReplyPause from './ReplyPause';
+import { useGuide } from '../guide/context';
+import { Mascot } from '../guide/GuideArt';
 import './entry-game.css';
 
 const faces = {
@@ -32,6 +34,8 @@ function fitCard(root, justArrived) {
 }
 
 function ReplyCards({ children }) {
+  const guide = useGuide();
+  const guided = guide && !guide.collapsed;
   const [{ index, direction }, setPage] = useState({ index: 0, direction: 0 });
   const root = useRef(null);
   const touch = useRef(null);
@@ -78,6 +82,10 @@ function ReplyCards({ children }) {
               <span>{index + 1} из {cards.length}</span>
             </div>
             {card}
+            {guided && face === 'mirror' && <div className="guide-tip">
+              <Mascot pose="mirror" />
+              <p>Что в этом описании похоже на тебя? Если я упустил важную деталь, нажми «Дополнить запись» под карточкой.</p>
+            </div>}
           </div>
         </div>
         <div className="reply-buttons">
@@ -85,7 +93,7 @@ function ReplyCards({ children }) {
             <ArrowLeft size={16} /> Назад
           </button>
           <button type="button" className="reply-next" disabled={index === cards.length - 1} onClick={() => move(1)}>
-            Дальше <ArrowRight size={16} />
+            {guided && cards[index + 1]?.props['data-reply-title'] === 'Зеркало' ? 'К «Зеркалу»' : 'Дальше'} <ArrowRight size={16} />
           </button>
         </div>
       </div>

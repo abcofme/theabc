@@ -7,6 +7,7 @@ import DictationField from './DictationField';
 import { appendDictated, useDictation } from './useDictation';
 import ResultContent from '../../components/ResultContent';
 import { currentUser } from '../../utils/platform';
+import { GuidePrice } from '../guide/Guide';
 
 const WebApp = window.Telegram.WebApp;
 
@@ -82,6 +83,7 @@ function AdditionForm({ entryId, canAnswer, onSubmit, onClose }) {
         />
       </DictationField>
       {canAnswer && <p className="ui-muted">Дневник перечитает запись вместе с дополнением и ответит заново</p>}
+      {canAnswer && <GuidePrice />}
       <div className="flex gap-3">
         <button type="button" onClick={onClose} disabled={isSubmitting} className="ui-button ui-button--outline w-auto!">Позже</button>
         <button type="button" onClick={submit} disabled={!text.trim() || isSubmitting || dictation.busy} className="ui-button ui-button--primary flex-1">
@@ -142,6 +144,7 @@ export default function EntryCard({ entry, analysis, scene, onDelete, onRetry, o
         </>
       )}
 
+      {analysis === 'idle' && !adding && <GuidePrice />}
       {analysis === 'idle' && !adding && (
         <button
           onClick={onRetry}

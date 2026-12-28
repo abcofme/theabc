@@ -3,6 +3,7 @@ import { eachDayOfInterval, endOfMonth, parseISO, subDays } from 'date-fns';
 import { dayKey, replaceDiaryDays } from './utils';
 import { api } from '../../utils/api';
 import { currentUser } from '../../utils/platform';
+import { useGuide } from '../guide/context';
 import { POLL_TIMEOUT, readWaiting, trackWaiting, readSceneOrder, rememberScene, sceneFor } from './replyGame';
 
 const POLL_INTERVAL = 3000;
@@ -19,6 +20,7 @@ const withoutKey = (obj, key) => {
 // Все записи дневника, загруженные в этой сессии, и действия с ними.
 // Разбор новой записи запускает бэкенд; здесь мы только ждём его, опрашивая запись
 export default function useDiary(today) {
+  const guide = useGuide();
   const [entriesById, setEntriesById] = useState({});
   const [streak, setStreak] = useState(null);
   const [overviewStatus, setOverviewStatus] = useState('loading'); // loading | ready | error
@@ -87,12 +89,13 @@ export default function useDiary(today) {
 
   const addEntry = useCallback(async (date, text) => {
     const res = await api('/api/diary', { method: 'POST', body: { date, text, timezone: localZone() } });
+    guide?.entryAdded(res.id);
     upsert([{ id: res.id, date, event: text, reaction: '', addition: null, rating: null, portrait_match_score: null, portrait_match_explanation: null }]);
     window.dispatchEvent(new Event('diary:changed'));
     if (res.analysis_started) startWaiting(res.id);
     loadOverview(); // серия дней могла вырасти
     return res.id;
-  }, [upsert, startWaiting, loadOverview]);
+  }, [upsert, startWaiting, loadOverview, guide]);
 
   const updateEntry = useCallback(async (entry, text) => {
     const res = await api(`/api/diary/${entry.id}`, { method: 'PATCH', body: { text } });
@@ -113,12 +116,13 @@ export default function useDiary(today) {
 
   const deleteEntry = useCallback(async (id, day) => {
     await api(`/api/diary/${id}`, { method: 'DELETE' });
+    guide?.entryDeleted(id);
     updatedDays.current.set(day, ++revision.current);
     setEntriesById(prev => withoutKey(prev, id));
     window.dispatchEvent(new Event('diary:changed'));
     stopWaiting(id);
     loadOverview();
-  }, [stopWaiting, loadOverview]);
+  }, [stopWaiting, loadOverview, guide]);
 
   // Ручной разбор записи, если у неё ещё нет ответа.
   const retryAnalysis = useCallback(async (id, day) => {

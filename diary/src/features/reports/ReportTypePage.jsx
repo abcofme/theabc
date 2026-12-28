@@ -10,6 +10,7 @@ import { dayKey, plural } from '../diary/utils';
 import { useProfile } from '../../context/profile';
 import { useAppNav, useErrorHandler } from '../../navigation/appNav';
 import { api, apiStream } from '../../utils/api';
+import { GuidePrice, GuideReport } from '../guide/Guide';
 
 const WebApp = window.Telegram.WebApp;
 
@@ -104,6 +105,7 @@ function NewReportForm({ type, onBack, onCreated, isGenerating, onGeneratingChan
         )
       )}
       {count !== null && count > 0 && count < FEW_ENTRIES && <p className="ui-secondary flex gap-2"><AlertTriangle size={16} className="shrink-0 mt-0.5 text-orange-400" />Записей мало — отчет может получиться неточным.</p>}
+      <GuidePrice report />
       <button type="button" onClick={generate} disabled={!!incomplete || !!invalidRange || count === null || count === 0 || countError === countKey} className="ui-button ui-button--primary">
         {canAfford ? 'Сформировать отчет' : bonusesOnly ? 'Посмотреть бонусы' : 'Пополнить баланс'}
       </button>
@@ -129,6 +131,7 @@ export default function ReportTypePage({ type, reports, onOpenReport, onCreated,
           <ReportCover id={`report-hero-${type.id}`} type={type} />
         </div>
 
+        {!lock && !isGenerating && <GuideReport onLeave={onBack} />}
         {latest && (
           <button type="button" onClick={() => onOpenReport(latest)} className="ui-card report-preview">
             <span className="flex items-center justify-between gap-3">

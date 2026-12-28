@@ -11,6 +11,7 @@ import BonusesSection from '../bonuses/BonusesSection';
 import { ContactInformation } from '../legal/ServiceInformation';
 import ProfileArt from './ProfileArt';
 import ReportsSection from '../reports/ReportsSection';
+import { GuideStep } from '../guide/Guide';
 import CompatibilitySection from '../reports/compat/CompatibilitySection';
 import { profileSection } from '../../navigation/routes';
 import { useProfile, portraitState } from '../../context/profile';
@@ -242,6 +243,7 @@ export default function ProfileTab({ request, active }) {
     <div className="app-screen profile-screen ui-stack" lang="ru">
       <div className="profile-home" inert={!!section || page === 'bonuses' || page === 'portrait'}>
         <ProfileHeader onBonuses={() => openPage('bonuses')} />
+        <GuideStep />
         <div className="profile-menu" role="group" aria-label="Разделы вкладки «Я»">
           <ProfileTile title="Отчёты" caption="Портрет личности и анализ записей"
             art="reports" onClick={() => setRoute({ section: 'reports' })} />

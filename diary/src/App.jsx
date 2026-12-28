@@ -13,6 +13,7 @@ import DepthMotion from './components/DepthMotion';
 import { useProfile } from './context/profile';
 import { useTheme } from './context/theme';
 import LoginScreen from './features/auth/LoginScreen';
+import GuideProvider from './features/guide/GuideProvider';
 import InstallOffer from './features/install/InstallOffer';
 import BonusToast from './features/bonuses/BonusToast';
 import { markInstallOffered, shouldOfferInstall } from './features/install/offerTiming';
@@ -31,6 +32,7 @@ const loadDiary = () => import('./features/diary/DiaryTab');
 const loadProfile = () => import('./features/profile/ProfileTab');
 
 const initialHandoff = readBrowserHandoff();
+const guided = new URLSearchParams(window.location.search).get('guide') === '1';
 
 const TABS = [
   { id: 'tests', label: 'Тесты', icon: testsIcon, Screen: TestsTab },
@@ -62,13 +64,13 @@ export default function App() {
   const browserAuth = useBrowserSession();
   if (browserAuth.isRestoring) return <div className="login-screen"><ScreenState loading title="Проверяем вход…" /></div>;
   if (browserAuth.handoff) return <HandoffScreen {...browserAuth.handoff} />;
-  if (!browserAuth.isSignedIn) return <LoginScreen notice={browserAuth.notice} />;
+  if (!browserAuth.isSignedIn) return <LoginScreen notice={browserAuth.notice} guided={guided} />;
 
   return (
     <ProfileProvider key={browserAuth.session?.user.id ?? 'telegram'}>
       <BackStackProvider>
         <DepthMotion />
-        <Shell />
+        {guided ? <GuideProvider><Shell /></GuideProvider> : <Shell />}
       </BackStackProvider>
     </ProfileProvider>
   );
@@ -243,8 +245,8 @@ function Shell() {
   const [mountedTabs, setMountedTabs] = useState(() => [request.tab]);
   const [isBillingOpen, setIsBillingOpen] = useState(request.page === 'billing');
   // Пришли по ссылке на установку из Telegram — страница установки и так откроется, окно не нужно
-  const [isInstallOfferOpen, setIsInstallOfferOpen] = useState(() => shouldOfferInstall() && request.page !== 'install');
-  useEffect(() => { if (shouldOfferInstall()) markInstallOffered(); }, []);
+  const [isInstallOfferOpen, setIsInstallOfferOpen] = useState(() => !guided && shouldOfferInstall() && request.page !== 'install');
+  useEffect(() => { if (!guided && shouldOfferInstall()) markInstallOffered(); }, []);
   const depth = useBackDepth();
   const isKeyboardOpen = useKeyboardOpen();
   // В праздники календарь остаётся частью вкладки дневника, со своим шагом «Назад».
@@ -302,7 +304,7 @@ function Shell() {
   }, [activeTab, winterMonth]);
 
   const navigate = useCallback((target) => {
-    if (target.section) scrollTops.current[target.tab] = 0;
+    if (target.section || target.guide) scrollTops.current[target.tab] = 0;
     selectTab(target.tab);
     setRequest(previous => ({
       ...target,

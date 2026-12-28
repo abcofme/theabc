@@ -5,6 +5,8 @@ import DictationField from './DictationField';
 import { entryPlaceholder, readExampleIndex, rememberNextExample } from './entryExamples';
 import { appendDictated, useDictation } from './useDictation';
 import { currentUser } from '../../utils/platform';
+import { GuidePrice } from '../guide/Guide';
+import { useGuide } from '../guide/context';
 
 const WebApp = window.Telegram.WebApp;
 
@@ -17,6 +19,8 @@ export default function EntryForm({ initial, draftKey, question, rows = 6, quick
   const [isSubmitting, setIsSubmitting] = useState(false);
   const submittingRef = useRef(false);
   const fieldRef = useRef(null);
+  const formRef = useRef(null);
+  const guided = Boolean(useGuide());
   const fieldId = useId();
 
   useEffect(() => {
@@ -24,8 +28,12 @@ export default function EntryForm({ initial, draftKey, question, rows = 6, quick
   }, [initial, question, exampleIndex]);
 
   useEffect(() => {
-    if (question) fieldRef.current?.scrollIntoView({ block: 'nearest' });
-  }, [question]);
+    if (!question) return;
+    if (!guided) return fieldRef.current?.scrollIntoView({ block: 'nearest' });
+    // После закрытия теста вернётся нижнее меню. Показываем форму вместе с ценой и кнопкой.
+    const frame = requestAnimationFrame(() => formRef.current?.scrollIntoView({ block: 'nearest' }));
+    return () => cancelAnimationFrame(frame);
+  }, [question, guided]);
 
   const change = value => {
     setText(value);
@@ -70,8 +78,10 @@ export default function EntryForm({ initial, draftKey, question, rows = 6, quick
     </button>
   );
   return (
-    <div className={quick ? 'quick-entry' : 'flex flex-col gap-4'}>
+    <div ref={formRef} className={quick ? 'quick-entry' : 'flex flex-col gap-4'}
+      style={guided ? { scrollMarginBottom: 'calc(104px + var(--app-bottom-inset))' } : undefined}>
       <ClayText as="label" htmlFor={fieldId} text="Дневник, который отвечает" className="text-lg text-balance" />
+      {quick && <GuidePrice />}
       <DictationField dictation={dictation} disabled={isSubmitting} action={quick ? save : null}>
         <div className="entry-input">
           <textarea
@@ -91,6 +101,7 @@ export default function EntryForm({ initial, draftKey, question, rows = 6, quick
           {!text && <span aria-hidden="true" className="ui-input invisible whitespace-pre-wrap">{placeholder}</span>}
         </div>
       </DictationField>
+      {!quick && <GuidePrice />}
       {!quick && <div className="flex gap-3">
         {onCancel && <button type="button" onClick={onCancel} disabled={locked} className="ui-button ui-button--outline w-auto!">Позже</button>}
         {save}

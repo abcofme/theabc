@@ -18,6 +18,8 @@ import { api } from '../../utils/api';
 import { formatLeaves } from '../diary/utils';
 import { leavesForAnswers } from '../bonuses/testRewards';
 import DiaryTopicBanner from './DiaryTopicBanner';
+import { useGuide } from '../guide/context';
+import { GuideIntro, GuideStep } from '../guide/Guide';
 import './test-runner.css';
 
 const WebApp = window.Telegram.WebApp;
@@ -36,6 +38,7 @@ function storage(action) {
 
 // Прохождение теста отдельной страницей: старт, карточки-свайпы «да/нет», результат
 export default function TestRunner({ ownerId, test, resume = false, categoryName, categoryStyle, onClose }) {
+  const guide = useGuide();
   const { theme, winter, today } = useTheme();
   preload(symbolSprite(theme), { as: 'image' });
   const image = categoryStyle?.image;
@@ -116,6 +119,7 @@ export default function TestRunner({ ownerId, test, resume = false, categoryName
     try {
       const data = await api(`/api/tests/${details.id}/submit`, { method: 'POST', body: { answer_ids: submittedAnswers } });
       setSubmission(data);
+      if (data.saved) guide?.testSaved(test.id);
       clearTestProgress(ownerId, test.id);
       WebApp.HapticFeedback?.notificationOccurred('success');
       refreshProfile();
@@ -273,7 +277,8 @@ export default function TestRunner({ ownerId, test, resume = false, categoryName
                 {submission.first_test ? 'за первый тест' : 'за прохождение теста'}
               </p>
             )}
-            {submission.saved && (
+            {guide && <div className="mb-5"><GuideStep resultId={test.id} onLeave={onClose} /></div>}
+            {submission.saved && (!guide || guide.collapsed) && (
               <DiaryTopicBanner testId={test.id} bonusAmount={submission.bonus_amount} onOpen={openDiary} unlock={submission.first_test} />
             )}
             <ResultContent content={result} titles={[test.name, 'Результат']} contents={false} variant="document" clayHeadings testResult />
@@ -306,6 +311,7 @@ export default function TestRunner({ ownerId, test, resume = false, categoryName
           <div className="flex-1 flex flex-col max-w-md mx-auto w-full">
             {/* Обложка категории: тест начинается в том же пластилиновом мире, что и каталог */}
             {image && <ClayBanner id={`test-start-${test.id}`} kind="test" title={winter ? categoryName : test.name} description={details.description} image={image} />}
+            <GuideIntro resume={index > 0} />
             <div className="mt-6 px-1">
               {details.description && <p className="text-base leading-[26px] mb-3">{details.description}</p>}
               <p className="ui-secondary">Вопросов: {questions.length} · около {minutes} мин{index > 0 ? ` · отвечено ${index}` : ''}</p>

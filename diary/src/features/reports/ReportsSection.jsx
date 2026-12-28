@@ -7,12 +7,14 @@ import { api } from '../../utils/api';
 import Page from '../../components/Page';
 import ScreenState from '../../components/ScreenState';
 import { lazyScreen } from '../../components/lazyScreen';
+import { useGuide } from '../guide/context';
 
 const WebApp = window.Telegram.WebApp;
 const ReportViewPage = lazyScreen(() => import('./ReportViewPage'));
 
 // Оставляем состояние заданий и готовых отчётов при переходах в «Друзья» и «Настройки».
 export default function ReportsSection({ request, active, onBack, children }) {
+  const guide = useGuide();
   const handleError = useErrorHandler();
   const [reports, setReports] = useState(null);
   const [loadError, setLoadError] = useState(false);
@@ -64,6 +66,7 @@ export default function ReportsSection({ request, active, onBack, children }) {
       if (!confirmed) return;
       try {
         await api(`/api/reports/${report.id}`, { method: 'DELETE' });
+        guide?.reportDeleted(report.id);
         setReports(prev => prev.filter(r => r.id !== report.id));
         setViewReport(current => (current?.id === report.id ? null : current));
       } catch (err) {
@@ -79,6 +82,7 @@ export default function ReportsSection({ request, active, onBack, children }) {
   };
 
   const onCreated = (report, typeId) => {
+    guide?.reportCreated(report.id);
     const unread = { ...report, is_read: false };
     setReports(prev => [unread, ...(prev || []).filter(r => r.id !== report.id)]);
     if (activeRef.current && openTypeRef.current?.id === typeId) openReport(unread);

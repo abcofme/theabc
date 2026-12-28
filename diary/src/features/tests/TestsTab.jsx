@@ -15,12 +15,15 @@ import { useTheme } from '../../context/theme';
 import { useErrorHandler } from '../../navigation/appNav';
 import { api } from '../../utils/api';
 import { currentUser } from '../../utils/platform';
+import { useGuide } from '../guide/context';
+import { GuideStep } from '../guide/Guide';
 
 const WebApp = window.Telegram.WebApp;
 const TestRunner = lazyScreen(() => import('./TestRunner'));
 
 export default function TestsTab({ request }) {
   const { profile, refreshProfile } = useProfile();
+  const guide = useGuide();
   const { winter } = useTheme();
   const ownerId = currentUser()?.id;
   const handleError = useErrorHandler();
@@ -44,7 +47,7 @@ export default function TestsTab({ request }) {
       if (test) {
         setOpenCategory(category.id);
         setSelectedResult(test.passed ? test : null);
-        setRunner(test.passed ? null : { test });
+        setRunner(test.passed ? null : { test, resume: request.resume });
       }
     } else if (request.category) {
       setOpenCategory(categories.find(c => c.name === request.category || c.id === request.category)?.id || null);
@@ -84,7 +87,8 @@ export default function TestsTab({ request }) {
         <PortraitProgress />
       </header>
       {categories.length === 0 ? <p className="ui-secondary py-8">Нет доступных тестов.</p> : <>
-        {!profile.passed_tests && !profile.portrait && !progress ? (
+        {guide && !runningTest && !selectedResult && <GuideStep />}
+        {guide && !guide.collapsed ? null : !profile.passed_tests && !profile.portrait && !progress ? (
           <p className="text-base leading-6 text-pretty px-1">
             Выбери, что тебя сейчас волнует. Все тесты бесплатны. Уже после первого дневник сможет ответить на твою запись.
           </p>
@@ -135,6 +139,7 @@ export default function TestsTab({ request }) {
         </div>
       </>}
       {selectedResult && <Page title={selectedResult.name} onBack={() => setSelectedResult(null)}>
+        {guide && <div className="mb-5"><GuideStep resultId={selectedResult.id} onLeave={() => setSelectedResult(null)} /></div>}
         <ResultContent content={selectedResult.result_text || 'Нет детального описания результата.'} titles={[selectedResult.name, 'Результат']} contents={false} variant="document" clayHeadings testResult />
         <div className="flex flex-col gap-3 mt-6">
         {nextTest && <button type="button" onClick={() => { setSelectedResult(null); openTest(nextTest); }} className="ui-button ui-button--primary">Продолжить тесты</button>}
