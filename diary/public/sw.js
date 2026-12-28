@@ -17,6 +17,7 @@ self.addEventListener('activate', (event) => {
 self.addEventListener('fetch', (event) => {
   const { request } = event;
   if (request.mode !== 'navigate' || new URL(request.url).origin !== self.location.origin) return;
+  if (/^\/test(?:\/|$)/.test(new URL(request.url).pathname)) return;
   event.respondWith(
     fetch(request)
       .then((response) => {

@@ -30,6 +30,31 @@ import geo/entry.caddy
 		Alt-Svc "clear"
 	}
 
+	@test_root {
+		host {$SITE_DOMAIN}
+		path /test
+	}
+	redir @test_root /test/ 308
+	@test_site {
+		host {$SITE_DOMAIN}
+		path /test/*
+	}
+	handle @test_site {
+		header {
+			Cache-Control "no-store"
+			X-Robots-Tag "noindex, nofollow, noarchive"
+			Content-Security-Policy "connect-src https://{$SITE_DOMAIN}/test/api/; frame-ancestors 'none'; object-src 'none'; base-uri 'none'; form-action 'self'"
+		}
+		uri strip_prefix /test
+		reverse_proxy theabc-test-api:8000 {
+			# В контейнер передаётся только его собственная браузерная сессия.
+			header_up -Authorization
+			header_up Cookie "__Host-theabc-session={http.request.cookie.__Host-theabc-test}"
+			header_down Set-Cookie "^__Host-theabc-session=" "__Host-theabc-test="
+			flush_interval -1
+		}
+	}
+
 	handle /api/* {
 		header Cache-Control "no-store"
 		reverse_proxy api:8000 {
