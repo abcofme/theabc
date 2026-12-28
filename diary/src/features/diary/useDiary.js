@@ -9,7 +9,7 @@ import { POLL_TIMEOUT, readWaiting, trackWaiting, readSceneOrder, rememberScene,
 const POLL_INTERVAL = 3000;
 
 const localZone = () => Intl.DateTimeFormat().resolvedOptions().timeZone || 'Europe/Moscow';
-export const overviewPath = (today) => `/api/diary/overview?today=${today}&timezone=${encodeURIComponent(localZone())}&branch=true`;
+export const overviewPath = (today) => `/api/diary/overview?today=${today}&timezone=${encodeURIComponent(localZone())}&include_pending_step=true`;
 
 const withoutKey = (obj, key) => {
   const next = { ...obj };
@@ -23,7 +23,7 @@ export default function useDiary(today) {
   const guide = useGuide();
   const [entriesById, setEntriesById] = useState({});
   const [streak, setStreak] = useState(null);
-  const [branch, setBranch] = useState(null);
+  const [pendingStep, setPendingStep] = useState(null);
   const [overviewStatus, setOverviewStatus] = useState('loading'); // loading | ready | error
   const owner = currentUser()?.id;
   const [sceneOrder, setSceneOrder] = useState(() => readSceneOrder(owner));
@@ -73,7 +73,7 @@ export default function useDiary(today) {
       const end = parseISO(today);
       replaceDays(data.entries, subDays(end, 6), end, version);
       setStreak({ days: data.streak, best: data.best_streak, today: data.streak_today });
-      setBranch(data.branch);
+      setPendingStep(data.pending_step ?? null);
       setOverviewStatus('ready');
     } catch (err) {
       if (latestOverview.current !== version) return;
@@ -187,7 +187,7 @@ export default function useDiary(today) {
   return {
     entries: Object.values(entriesById),
     streak,
-    branch,
+    pendingStep,
     reflect,
     overviewStatus,
     isPending: (id) => id in pending && entriesById[id]?.portrait_match_score == null,

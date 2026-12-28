@@ -70,6 +70,7 @@ export default function EntryList({ entries, diary, lock, savedEntryId, guideAft
           <Fragment key={entry.id}>
             <EntryCard
               entry={entry}
+              newest={index === 0}
               diary={diary}
               onNavigate={onNavigate}
               analysis={analysis}

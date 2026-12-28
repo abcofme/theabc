@@ -15,7 +15,7 @@ from backend.api.security import validate_twa_data
 from backend.billing import can_use, refund, refund_charge
 from backend.bonuses import award
 from backend.database.models import Category, ContentLog, DiaryEntry, Test, User
-from backend.diary_journey import Reflection, apply_reflection, branch_summary, checked_focus, report_notes, suggested_step
+from backend.diary_journey import Reflection, apply_reflection, checked_focus, pending_step, report_notes, suggested_step
 from backend.diary_streak import award_diary_streak, diary_streaks
 from backend.diary_text import format_diary_entry
 from backend.token_usage import complete_charge
@@ -110,7 +110,7 @@ async def get_diary_overview(
     user_data: dict = Depends(validate_twa_data),
     session: AsyncSession = Depends(get_session),
     timezone: str | None = None,
-    branch: bool = False,
+    include_pending_step: bool = False,
 ):
     user_id = user_data.get("id")
     try:
@@ -127,7 +127,7 @@ async def get_diary_overview(
 
     return {
         "entries": [_serialize_diary_entry(e) for e in entries],
-        **({"branch": await branch_summary(session, user_id)} if branch else {}),
+        **({"pending_step": await pending_step(session, user_id)} if include_pending_step else {}),
         **await diary_streaks(session, user_id, today_date, timezone),
     }
 

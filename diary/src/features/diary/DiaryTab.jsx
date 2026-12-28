@@ -103,6 +103,7 @@ export default function DiaryTab({ today, winter, isMonthOpen, setIsMonthOpen, r
   const addToday = async (text, options) => {
     const id = await diary.addEntry(today, text, options);
     setSavedEntryId(id);
+    setPicking(false);
     closeComposer();
   };
 
@@ -119,8 +120,7 @@ export default function DiaryTab({ today, winter, isMonthOpen, setIsMonthOpen, r
                 <CalendarDays size={20} />{format(parseISO(today), 'd MMMM', { locale: ru })}<ChevronRight size={14} />
               </button>}
             </div>
-            {!guide && <ProgressBanner title={diary.branch?.pending ? 'Как прошёл шаг?' : 'О чём думаешь?'}
-              passed={diary.branch?.leaves.length ?? 0} total={5} label="Листьев на ветке"
+            {!guide && <ProgressBanner title={diary.pendingStep ? 'Как прошёл шаг?' : 'О чём думаешь?'}
               onClick={() => setPicking(true)}>
               <img src={diaryBook} alt="" draggable="false" className="progress-banner__art" />
             </ProgressBanner>}
@@ -195,8 +195,8 @@ export default function DiaryTab({ today, winter, isMonthOpen, setIsMonthOpen, r
         )}
       </div>
 
-      {picking && <TestPicker diary={diary} onClose={() => setPicking(false)} />}
-      {focus && <GuidedEntry key={request.id} focus={focus} today={today} onSave={addToday} onClose={closeComposer} />}
+      {picking && <TestPicker diary={diary} today={today} onClose={() => setPicking(false)} />}
+      {focus && <GuidedEntry key={request.id} focus={focus} today={today} fromPicker={picking} onSave={addToday} onClose={closeComposer} />}
       {isMonthOpen && (
         <MonthSheet
           winter={winter}

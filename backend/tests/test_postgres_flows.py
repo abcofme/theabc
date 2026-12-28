@@ -244,21 +244,25 @@ class PostgresFlows(unittest.IsolatedAsyncioTestCase):
         resp = await self.client.post(url + "/reflection", json=action)
         self.assertEqual(resp.status_code, 200)
         self.assertEqual((await self.client.post(url + "/reflection", json=action)).status_code, 409)
-        overview = "/api/diary/overview?today=2026-12-20&branch=true"
+        overview = "/api/diary/overview?today=2026-12-20&include_pending_step=true"
+        self.user_id = 2
+        self.assertIsNone((await self.client.get(overview)).json()["pending_step"])
+        self.user_id = 1
         data = (await self.client.get(overview)).json()
         self.assertEqual(data["entries"], [])
-        self.assertEqual(data["branch"]["pending"]["id"], entry["id"])
-        finish = {"action": "finish", "outcome": "Без перемен", "version": data["branch"]["pending"]["version"]}
+        self.assertNotIn("branch", data)
+        self.assertEqual(data["pending_step"]["id"], entry["id"])
+        self.assertEqual(data["pending_step"]["journey"], entry["suggestion"])
+        finish = {"action": "finish", "outcome": "Без перемен", "version": data["pending_step"]["version"]}
         done = (await self.client.post(url + "/reflection", json=finish)).json()
         self.assertEqual(done["journey"]["fit"], "Похоже")
         self.assertEqual(done["journey"]["outcome"], "Без перемен")
-        self.assertEqual((await self.client.get(overview)).json()["branch"], {
-            "total": 1, "flowers": 1, "leaves": [{"id": entry["id"], "flower": True}], "pending": None,
-        })
+        self.assertIsNone((await self.client.get(overview)).json()["pending_step"])
         async with self.sessions() as db:
             self.assertEqual((await db.get(User, 1)).balance, profile["balance"])
+            self.assertEqual(await db.scalar(select(func.count()).select_from(DiaryEntry)), 1)
         await self.client.delete(url)
-        self.assertEqual((await self.client.get(overview)).json()["branch"]["total"], 0)
+        self.assertEqual((await self.client.get(url)).status_code, 404)
 
     async def test_streak_tracks_saves_and_does_not_spend_the_new_reward(self):
         async with self.sessions.begin() as db:

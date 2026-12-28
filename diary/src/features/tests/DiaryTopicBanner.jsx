@@ -17,7 +17,7 @@ export function DiaryTopicArt({ testId }) {
   }} />;
 }
 
-export default function DiaryTopicBanner({ questions, testId, onOpen, unlock = false }) {
+export default function DiaryTopicBanner({ questions, testId, onOpen, unlock = false, caption = 'По результату теста' }) {
   const titleId = useId();
   if (!questions?.length) return null;
   return (
@@ -25,7 +25,7 @@ export default function DiaryTopicBanner({ questions, testId, onOpen, unlock = f
       <div className="journey-say">
         <div>
           <ClayText as="h3" id={titleId} text="Что спросить у дневника?" />
-          <p className="ui-secondary mt-1">{unlock ? 'Теперь дневник может ответить' : 'По результату теста'}</p>
+          <p className="ui-secondary mt-1">{unlock ? 'Теперь дневник может ответить' : caption}</p>
         </div>
         <DiaryTopicArt testId={unlock ? null : testId} />
       </div>

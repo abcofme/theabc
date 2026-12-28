@@ -4,13 +4,12 @@ import Page from '../../components/Page';
 import { useProfile } from '../../context/profile';
 import { useAppNav } from '../../navigation/appNav';
 import { currentUser } from '../../utils/platform';
-import { readTestProgress } from '../tests/testProgress';
+import { nextTestStep } from '../tests/testProgress';
 import ClayText from '../../components/ClayText';
 import ProfileTile from '../profile/ProfileTile';
 import ProfileArt from '../profile/ProfileArt';
 import NextTestBanner from '../tests/NextTestBanner';
-import { DiaryTopicArt } from '../tests/DiaryTopicBanner';
-import { Branch } from './Branch';
+import DiaryTopicBanner, { DiaryTopicArt } from '../tests/DiaryTopicBanner';
 import { Reflection } from './Reflection';
 import { matchTests, subjects, themes, totalQuestions } from './picker';
 import mirror from '../../assets/profile/portrait-symbols/self-esteem.webp';
@@ -25,29 +24,39 @@ const illustrations = [
   { image: compass, cover: 'career', caption: 'Интерес к делу и роль в команде' },
 ];
 
-export default function TestPicker({ diary, onClose }) {
+export default function TestPicker({ diary, today, onClose }) {
   const { profile } = useProfile();
   const { navigate } = useAppNav();
   const [topic, setTopic] = useState(null);
   const [history, setHistory] = useState([]);
   const [showAll, setShowAll] = useState(false);
-  const [checking, setChecking] = useState(Boolean(diary.branch?.pending));
+  const [selectedId, setSelectedId] = useState(null);
+  const [checking, setChecking] = useState(Boolean(diary.pendingStep));
   const [finished, setFinished] = useState('');
   const top = useRef(null);
   const theme = themes[topic];
-  const pending = checking && diary.branch?.pending;
+  const pending = checking && diary.pendingStep;
   const catalog = profile.categories.flatMap(c => c.tests);
   const { question, ranked, unclear } = theme ? matchTests(theme, history, catalog) : {};
-  const best = ranked?.[0];
-  const saved = best && readTestProgress(currentUser()?.id, best.id);
+  const best = ranked?.find(item => item.id === selectedId) ?? ranked?.[0];
+  const choosing = !selectedId && (showAll || unclear);
+  const showQuestions = best?.test.passed && !choosing;
+  const progress = best && nextTestStep(currentUser()?.id, [best.test]).progress;
   const reasons = best?.reasons.filter(text => text !== subjects[best.id][1]);
+  const explanation = reasons?.length > 0 && (
+    <div>
+      <ClayText text="Что повлияло на выбор" />
+      {reasons.slice(0, 2).map(text => <p className="ui-secondary mt-1" key={text}>«{text}»</p>)}
+    </div>
+  );
 
   useLayoutEffect(() => {
     top.current?.closest('.overflow-y-auto')?.scrollTo({ top: 0 });
-  }, [history, topic, checking, showAll]);
+  }, [history, topic, checking, showAll, selectedId]);
 
   const back = () => {
     if (pending) setChecking(false);
+    else if (selectedId) setSelectedId(null);
     else if (showAll) setShowAll(false);
     else if (history.length) setHistory(history.slice(0, -1));
     else if (theme) setTopic(null);
@@ -62,7 +71,8 @@ export default function TestPicker({ diary, onClose }) {
     setHistory([...history, { question, index }]);
   };
 
-  return <Page title={pending ? 'Мой шаг' : theme?.name ?? 'О чём думаешь?'} onBack={back}>
+  const title = showQuestions ? subjects[best.id][0] : theme?.name ?? 'О чём думаешь?';
+  return <Page title={pending ? 'Мой шаг' : title} onBack={back}>
     <div className="journey-picker" ref={top}>
       {pending ? <>
         <ClayText as="h3" text="Как всё прошло?" />
@@ -70,13 +80,12 @@ export default function TestPicker({ diary, onClose }) {
           onFinished={action => { setFinished(action); setChecking(false); }} />
         <button type="button" className="ui-button ui-button--quiet" onClick={() => setChecking(false)}>Подобрать тест</button>
       </> : !theme ? <>
-        {finished === 'finish' && <p className="journey-step" role="status">На ветке цветок! Результат шага добавлен к записи.</p>}
+        {finished === 'finish' && <p className="journey-step" role="status">Результат шага добавлен к записи.</p>}
         <p className="leading-6 text-pretty px-1">Выбери тему. Я задам пять коротких вопросов и подберу тест.</p>
         {themes.map((item, i) => <ProfileTile key={item.name} title={item.name} art={illustrations[i]}
           caption={illustrations[i].caption} onClick={() => setTopic(i)} />)}
-        {diary.branch?.pending && <button type="button" className="ui-button ui-button--secondary"
+        {diary.pendingStep && <button type="button" className="ui-button ui-button--secondary"
           onClick={() => setChecking(true)}>Вернуться к шагу</button>}
-        <Branch branch={diary.branch} onNavigate={onClose} />
         <button type="button" className="ui-button ui-button--quiet" onClick={onClose}>В дневник</button>
       </> : question ? <>
         <div className="flex items-center gap-3">
@@ -95,36 +104,32 @@ export default function TestPicker({ diary, onClose }) {
       </> : <>
         {!best ? <><p>В этой теме пока нет доступных тестов.</p>
           <button type="button" className="ui-button ui-button--secondary" onClick={() => { onClose(); navigate({ tab: 'tests' }); }}>Все тесты</button></>
-          : showAll || unclear ? <>
+          : choosing ? <>
             <ClayText as="h3" text={unclear ? 'Какая тема тебе ближе?' : 'Другие тесты по теме'} />
             {unclear && <p className="ui-secondary">Одного явного варианта нет. Выбери, с чего хочется начать.</p>}
-            {ranked.map(({ id, test }) => <button key={id} type="button" className="journey-row clay-raised-sm" onClick={() => open(id)}>
-              <span><ClayText text={subjects[id][0]} /><small>{subjects[id][1]}{test.passed && ' · Есть результат'}</small></span><ChevronRight size={17} />
+            {ranked.map(({ id, test }) => <button key={id} type="button" className="journey-row clay-raised-sm" onClick={() => setSelectedId(id)}>
+              <span><ClayText text={subjects[id][0]} /><small>{subjects[id][1]}{test.passed && ' · Тест пройден'}</small></span><ChevronRight size={17} />
             </button>)}
+          </> : showQuestions ? <>
+            <DiaryTopicBanner testId={best.id} questions={best.test.diary_questions} caption="Тест уже пройден"
+              onOpen={question => navigate({ tab: 'diary', date: today, focus: { test_id: best.id, question } })} />
+            {!selectedId && explanation}
           </> : <>
             <section className="ui-card journey-match">
               <div className="journey-say">
                 <DiaryTopicArt testId={best.id} />
                 <div>
-                  <p className="ui-secondary">{best.test.passed ? 'У тебя уже есть результат' : 'Тебе может подойти'}</p>
+                  <p className="ui-secondary">{selectedId ? 'Твой выбор' : 'Тебе может подойти'}</p>
                   <ClayText as="h3" text={subjects[best.id][0]} />
                 </div>
               </div>
               <p>{subjects[best.id][1]}</p>
-              {reasons.length > 0 && <div>
-                <ClayText text="Что повлияло на выбор" />
-                {reasons.slice(0, 2).map(text => <p className="ui-secondary mt-1" key={text}>«{text}»</p>)}
-              </div>}
+              {!selectedId && explanation}
             </section>
-            {best.test.passed
-              ? <button type="button" className="ui-button ui-button--primary" onClick={() => open(best.id)}>
-                  К вопросам дневника <ChevronRight size={17} />
-                </button>
-              : <NextTestBanner name={best.test.name} label="Открыть тест"
-                  progress={saved.index && saved.total ? { question: saved.index + 1, total: saved.total } : null}
-                  onOpen={() => open(best.id)} />}
-            {ranked.length > 1 && <button type="button" className="ui-button ui-button--quiet" onClick={() => setShowAll(true)}>Выбрать другой тест</button>}
+            <NextTestBanner name={best.test.name} label="Пройти тест" progress={progress} onOpen={() => open(best.id)} />
           </>}
+        {!choosing && ranked.length > 1 && <button type="button" className="ui-button ui-button--quiet"
+          onClick={() => { setSelectedId(null); setShowAll(!unclear); }}>Выбрать другой тест</button>}
       </>}
     </div>
   </Page>;

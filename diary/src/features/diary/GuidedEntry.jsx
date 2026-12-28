@@ -13,7 +13,7 @@ import Page from '../../components/Page';
 
 const feelings = ['Досада', 'Радость', 'Тревога', 'Злость', 'Облегчение', 'Усталость'];
 
-export default function GuidedEntry({ focus, today, onSave, onClose }) {
+export default function GuidedEntry({ focus, today, onSave, onClose, fromPicker }) {
   const { profile, isPremium } = useProfile();
   const { navigate } = useAppNav();
   const owner = currentUser()?.id;
@@ -74,7 +74,10 @@ export default function GuidedEntry({ focus, today, onSave, onClose }) {
       <button type="button" className={`ui-button ui-button--${canAsk ? 'secondary' : 'primary'}`} disabled={!ready}
         onClick={() => submit(false)}>Просто сохранить</button>
       <button type="button" className="ui-button ui-button--quiet" disabled={locked}
-        onClick={() => { onClose(); navigate({ tab: 'tests', testId: focus.test_id }); }}>К другим вопросам</button>
+        onClick={() => {
+          onClose();
+          if (!fromPicker) navigate({ tab: 'tests', testId: focus.test_id });
+        }}>К другим вопросам</button>
     </div>
   </Page>;
 }

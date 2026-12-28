@@ -10,13 +10,13 @@ export default function ProgressBanner({ title, label, passed, total, onClick, d
     <button type="button" disabled={disabled} className="progress-banner"
       onClick={onClick}>
       <span className="progress-banner__progress" aria-hidden="true">
-        <svg className="progress-banner__ring" viewBox="0 0 120 120">
+        {total > 0 && <svg className="progress-banner__ring" viewBox="0 0 120 120">
           <circle cx="60" cy="60" r="57" />
           {passed > 0 && (
             <circle cx="60" cy="60" r="57" pathLength="100"
               strokeDasharray={passed < total ? `${arc * passed / total} 100` : undefined} />
           )}
-        </svg>
+        </svg>}
         {children}
         {total > 0 && (
           <span className="progress-banner__score">

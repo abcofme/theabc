@@ -5,7 +5,7 @@ from typing import Literal
 
 from fastapi import HTTPException
 from pydantic import BaseModel, ConfigDict, Field
-from sqlalchemy import func, select
+from sqlalchemy import select
 
 from backend.analysis_results import has_test_result
 from backend.database.models import DiaryEntry, Progress
@@ -103,28 +103,20 @@ def report_notes(journey: dict | None) -> str:
     return "".join(f"\n{label}: {value}" for label, value in fields if value)
 
 
-async def branch_summary(session, user_id: int) -> dict:
-    own = DiaryEntry.user_id == user_id
+async def pending_step(session, user_id: int) -> dict | None:
+    """Напоминаем о последнем открытом шаге, даже если его запись старше недели."""
     journey = DiaryEntry.journey
-    outcome = journey["outcome"].as_string()
-    total, flowers = (await session.execute(select(func.count(), func.count(outcome)).where(own))).one()
-    if not total:
-        return {"total": 0, "flowers": 0, "leaves": [], "pending": None}
-    # Порядок создания не меняется, если записать вчерашнее событие или дополнить старую запись.
-    size = (total - 1) % 5 + 1
-    leaves = (await session.execute(
-        select(DiaryEntry.id, outcome).where(own).order_by(DiaryEntry.id.desc()).limit(size)
-    )).all()
     pending = (await session.execute(
         select(DiaryEntry.id, DiaryEntry.date, DiaryEntry.updated_at, journey)
-        .where(own, DiaryEntry.portrait_match_score >= 0, journey["step"].as_string().is_not(None), outcome.is_(None))
+        .where(
+            DiaryEntry.user_id == user_id, DiaryEntry.portrait_match_score >= 0,
+            journey["step"].as_string().is_not(None), journey["outcome"].as_string().is_(None),
+        )
         .order_by(DiaryEntry.id.desc()).limit(1)
     )).first()
+    if pending is None:
+        return None
     return {
-        "total": total, "flowers": flowers,
-        "leaves": [{"id": row.id, "flower": bool(row[1])} for row in reversed(leaves)],
-        "pending": None if pending is None else {
-            "id": pending.id, "date": pending.date.isoformat(), "version": pending.updated_at.isoformat(),
-            "journey": {"step": pending.journey["step"], "check": pending.journey["check"]},
-        },
+        "id": pending.id, "date": pending.date.isoformat(), "version": pending.updated_at.isoformat(),
+        "journey": {"step": pending.journey["step"], "check": pending.journey["check"]},
     }

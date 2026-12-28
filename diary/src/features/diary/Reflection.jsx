@@ -3,7 +3,6 @@ import { useAppNav } from '../../navigation/appNav';
 import ClayText from '../../components/ClayText';
 import { Check } from '../../components/ClayIcon';
 import { DiaryTopicArt } from '../tests/DiaryTopicBanner';
-import { Branch } from './Branch';
 import { subjects } from './picker';
 
 const fallback = ['Сделать паузу', 'Поговорить', 'Что-то изменить'];
@@ -70,7 +69,7 @@ export function Reflection({ entry, diary, onNavigate, onFinished, newest }) {
 
   return <section className="journey-reflection" ref={panel} aria-label="Мои наблюдения">
     {saved.reviewed && <div>
-      <ClayText text={saved.outcome ? 'На ветке цветок!' : 'Наблюдение сохранено'} />
+      <ClayText text={saved.outcome ? 'Результат шага сохранён' : 'Наблюдение сохранено'} />
       {summary.map((line, i) => <p key={i} className="ui-secondary">{line}</p>)}
     </div>}
 
@@ -110,12 +109,11 @@ export function Reflection({ entry, diary, onNavigate, onFinished, newest }) {
         onClick={() => save('save')}>Сохранить и закончить</button>
     </>)}
     {error && <p role="alert" className="ui-secondary">{error}</p>}
-    {saved.reviewed && newest && <>
-      <Branch branch={diary.branch} onNavigate={onNavigate} />
-      {saved.test_id && <button type="button" className="ui-button ui-button--secondary" onClick={() => {
+    {saved.reviewed && newest && saved.test_id && (
+      <button type="button" className="ui-button ui-button--secondary" onClick={() => {
         onNavigate?.();
         navigate({ tab: 'tests', testId: saved.test_id });
-      }}>К другим вопросам теста</button>}
-    </>}
+      }}>К другим вопросам теста</button>
+    )}
   </section>;
 }
