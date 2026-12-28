@@ -27,7 +27,7 @@ test('«Я» открывается на главном экране, туда �
   }
 });
 
-test('Три кнопки в «Я» ведут в свои разделы', () => {
+test('Вкладка «Я» распознаёт разделы отчётов, друзей и настроек', () => {
   for (const section of ['reports', 'compatibility', 'settings']) {
     assert.equal(profileSection({ section }), section);
   }

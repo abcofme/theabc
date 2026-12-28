@@ -8,11 +8,9 @@ import Page from '../../components/Page';
 import { lazyScreen } from '../../components/lazyScreen';
 import InstallPage from '../install/InstallPage';
 import BonusesSection from '../bonuses/BonusesSection';
-import giftArt from '../../assets/bonuses/friend_invited.webp';
 import { giftOffers } from '../billing/giftPricing';
 import { ContactInformation } from '../legal/ServiceInformation';
 import ProfileTile from './ProfileTile';
-import ProfileArt from './ProfileArt';
 import ReportsSection from '../reports/ReportsSection';
 import CompatibilitySection from '../reports/compat/CompatibilitySection';
 import { profileSection } from '../../navigation/routes';
@@ -54,17 +52,12 @@ function MenuRow({ icon: Icon, label, hint, onClick, children }) {
   );
 }
 
-function ProfileHeader({ onBonuses }) {
+function ProfileHeader() {
   const { logo, winter } = useTheme();
   const { profile, isPremium } = useProfile();
   const { openBilling } = useAppNav();
   const user = currentUser() || { first_name: 'Пользователь' };
-  const bonuses = profile.bonuses ?? [];
-  const completed = bonuses.filter(b => b.done).length;
-  const bonusStatus = !bonuses.length ? 'Пока нет заданий' : completed === bonuses.length ? 'Всё выполнено' : `${completed} из ${bonuses.length} заданий`;
   const balance = formatLeaves(profile.balance);
-  const maxDiscount = Math.max(0, ...giftOffers(profile).map(offer => offer.discount));
-  const giftHint = profile.payments_enabled && maxDiscount ? `Скидка до ${maxDiscount}%` : undefined;
 
   const Header = winter ? WinterHeader : Fragment;
 
@@ -93,24 +86,6 @@ function ProfileHeader({ onBonuses }) {
           </button>
         </div>
       </Header>
-      <div className={winter ? 'ui-card profile-header__actions' : 'profile-header__actions'}>
-        <button type="button" className="profile-header__action" onClick={onBonuses}
-          aria-label="Бонусы" aria-description={bonusStatus}>
-          <ProfileArt name="bonuses" className="profile-header__icon" />
-          <ClayText text="Бонусы" />
-          <span className="ui-secondary ml-auto tabular-nums">{bonusStatus}</span>
-          <ChevronRight className="profile-tile__arrow" size={16} />
-        </button>
-        <button type="button" className="profile-header__action" onClick={() => openBilling('gifts')}
-          aria-label="Подарить Premium" aria-description={giftHint}>
-          <img src={giftArt} className="profile-header__icon" alt="" />
-          <span className="flex-1 min-w-0 text-left py-1.5">
-            <ClayText text="Подарить Premium" />
-            {giftHint && <span className="ui-secondary block">{giftHint}</span>}
-          </span>
-          <ChevronRight className="profile-tile__arrow" size={16} />
-        </button>
-      </div>
     </div>
   );
 }
@@ -202,9 +177,15 @@ function SettingsSection({ onOpen }) {
 export default function ProfileTab({ request, active }) {
   const { preference, toggleTheme } = useTheme();
   const { profile, isGeneratingPortrait } = useProfile();
-  const { navigate } = useAppNav();
+  const { navigate, openBilling } = useAppNav();
   const [route, setRoute] = useState(null);
   const [handledRequest, setHandledRequest] = useState(null);
+
+  const bonuses = profile.bonuses ?? [];
+  const completed = bonuses.filter(b => b.done).length;
+  const bonusStatus = !bonuses.length ? 'Пока нет заданий' : completed === bonuses.length ? 'Всё выполнено' : `${completed} из ${bonuses.length} заданий`;
+  const maxDiscount = Math.max(0, ...giftOffers(profile).map(offer => offer.discount));
+  const giftHint = profile.payments_enabled && maxDiscount ? `Скидка до ${maxDiscount}%` : 'Отправить подарок по ссылке';
 
   // Вкладки остаются смонтированными. При уходе из «Я» закрываем её страницы и их обработчики «Назад».
   if (!active && route) setRoute(null);
@@ -233,8 +214,12 @@ export default function ProfileTab({ request, active }) {
   return (
     <div className="app-screen profile-screen ui-stack" lang="ru">
       <div className="profile-home" inert={!!section || page === 'bonuses' || page === 'portrait'}>
-        <ProfileHeader onBonuses={() => openPage('bonuses')} />
+        <ProfileHeader />
         <div className="profile-menu" role="group" aria-label="Разделы вкладки «Я»">
+          <ProfileTile title="Подарить Premium" caption={giftHint}
+            art="gift" onClick={() => openBilling('gifts')} />
+          <ProfileTile title="Бонусы" caption={bonusStatus}
+            art="bonuses" onClick={() => openPage('bonuses')} />
           <ProfileTile title="Отчёты" caption="Портрет личности и анализ записей"
             art="reports" onClick={() => setRoute({ section: 'reports' })} />
           <ProfileTile title="Друзья" caption="Приглашения и совместимость"
