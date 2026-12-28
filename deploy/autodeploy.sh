@@ -21,8 +21,25 @@ reload_web_config() {
     docker compose exec -T web caddy reload --config /etc/caddy/Caddyfile --adapter caddyfile
 }
 
+build_images() {
+    case "$1" in
+        --no-build) return 0 ;;
+        --build) ;;
+        *) echo "Unexpected build option: $1" >&2; return 1 ;;
+    esac
+
+    # На сервере 4 ГиБ ОЗУ. Сборку Vite не совмещаем с другими сборками.
+    # migrate, api и bot используют один и тот же образ theabc-backend.
+    local service
+    for service in web stt migrate; do
+        docker compose build "$service" || return 1
+    done
+}
+
 build_option=$(python3 deploy/approved_release.py "$target")
-if docker compose up "$build_option" --remove-orphans --wait --wait-timeout 600 && reload_web_config; then
+if build_images "$build_option" &&
+    docker compose up --no-build --remove-orphans --wait --wait-timeout 600 &&
+    reload_web_config; then
     echo "$target" > .deployed-commit
     rm -f .failed-commit
     docker image prune -f >/dev/null
