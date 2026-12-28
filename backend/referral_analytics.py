@@ -49,6 +49,7 @@ def _activity_query(network, bounds, partner_id):
 
     payment_kind = case(
         (Payment.is_topup.is_(True), "topup"),
+        (Payment.is_premium_gift.is_(True), "gift"),
         (Payment.is_premium_subscription.is_(True), "premium"),
         else_="career",
     )
@@ -94,7 +95,7 @@ def _present(counts, payouts):
         "active": counts["active"],
         "topups": counts["payment:topup"],
         "topup_rubles": counts["amount:payment:topup"],
-        "paid_rubles": sum(counts[f"amount:payment:{kind}"] for kind in ("topup", "premium", "career")),
+        "paid_rubles": sum(counts[f"amount:payment:{kind}"] for kind in ("topup", "premium", "gift", "career")),
         "unknown_payments": counts["payment_unknown"],
         "commission": counts["amount:commission"] if payouts else None,
         "tokens": {key: counts[f"amount:token:{key}"] for key in ("topup", "bonus", "demo", "spent", "refunded", "pending")},
@@ -111,7 +112,7 @@ async def _activity(session, network, bounds, partner_id):
         user[f"amount:{metric}"] += amount
         if metric.startswith("purchase:"):
             user["amount:token:spent"] += amount
-        elif metric in ("payment:premium", "payment:career"):
+        elif metric in ("payment:premium", "payment:gift", "payment:career"):
             user[metric.replace("payment:", "purchase:", 1)] += amount_count
     for user in counts.values():
         user["active"] = int(user["use:app_open"] > 0)
@@ -222,6 +223,7 @@ async def referral_member(session, member_id, bounds, partner_id, page, *, payou
 
     money_kind = case(
         (Payment.is_topup.is_(True), "topup"),
+        (Payment.is_premium_gift.is_(True), "gift"),
         (Payment.is_premium_subscription.is_(True) & Payment.is_recurring.is_(True), "renewal"),
         (Payment.is_premium_subscription.is_(True), "premium"),
         else_="career",

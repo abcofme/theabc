@@ -1,12 +1,16 @@
 """Integration tests in an isolated PostgreSQL schema. Only external services are mocked."""
 import asyncio
+import hmac
+import json
 import os
+import time
 import unittest
 from datetime import datetime, timedelta
 from decimal import Decimal
 from importlib import import_module
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, patch
+from urllib.parse import urlencode
 from uuid import uuid4
 
 from aiogram.types import Update
@@ -19,16 +23,16 @@ from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 from sqlalchemy.schema import CreateSchema, DropSchema
 
 from backend import billing, bonuses
-from backend.api.routers import admin, diary, payments, profile, referral, reports, tests
+from backend.api.routers import admin, diary, gifts, payments, profile, referral, reports, tests
 from backend.database.base import Base
 from backend.database.models import (
-    Answer, Bonus, Category, DiaryEntry, PartnerAccount, PartnerEarning, PartnerWithdrawal, Payment,
+    Answer, Bonus, Category, DiaryEntry, PartnerAccount, PartnerEarning, PartnerWithdrawal, Payment, PremiumGift,
     Progress, ProgressLog, Question, ReferralAttribution, Result, Test, TokenMovement, TrackingLink, User,
 )
 from backend.database.patterns.dao import DataAccessObject
 from backend.diary_text import format_diary_entry
 from backend.integrations.payment import yoo
-from backend.pricing import AUTORENEW_TERMS_VERSION, BONUSES, PREMIUM_PERIOD_DAYS, PREMIUM_PRICE
+from backend.pricing import AUTORENEW_TERMS_VERSION, BONUSES, PREMIUM_GIFT_PRICES, PREMIUM_PERIOD_DAYS, PREMIUM_PRICE
 from backend.referrals import capture_referral
 from backend.scheduler import diary_reminders, subscriptions
 from backend.telegram.middlewares.user import UserMiddleware
@@ -60,8 +64,8 @@ class PostgresFlows(unittest.IsolatedAsyncioTestCase):
                 yield db
 
         self.user_id = 1
-        app = FastAPI()
-        for module in (admin, diary, payments, profile, referral, tests):
+        self.app = app = FastAPI()
+        for module in (admin, diary, gifts, payments, profile, referral, tests):
             app.include_router(module.router)
         app.dependency_overrides[payments.get_session] = session
         app.dependency_overrides[payments.validate_twa_data] = lambda: {"id": self.user_id}
@@ -713,6 +717,10 @@ class PostgresFlows(unittest.IsolatedAsyncioTestCase):
         account = (await self.client.get("/api/profile")).json()
         self.assertEqual(account["prices"], {
             "premium": 299, "rubles_per_leaf": 3, "min_topup_leaves": 34, "max_topup_leaves": 16666,
+            "premium_gifts": [
+                {"days": 30, "amount": 299}, {"days": 90, "amount": 897},
+                {"days": 180, "amount": 1794}, {"days": 360, "amount": 3588},
+            ],
             "diary_answer": 16, "report": 61, "portrait": 96, "compatibility": 88,
         })
         self.assertEqual(account["premium_period_days"], 30)
@@ -790,6 +798,119 @@ class PostgresFlows(unittest.IsolatedAsyncioTestCase):
             self.assertEqual((await db.get(User, 1)).balance, 100)
             self.assertEqual((await db.scalars(select(TokenMovement.amount))).all(), [100])
             self.assertEqual((await db.scalars(select(PartnerEarning.amount_kopecks))).all(), [15000])
+
+    async def test_gift_requires_confirmed_order_and_leaves_buyers_subscription_alone(self):
+        until = datetime.utcnow() + timedelta(days=10)
+        async with self.sessions.begin() as db:
+            buyer = await db.get(User, 1)
+            buyer.premium_until = until
+            buyer.yookassa_payment_method_id = "original"
+            buyer.autorenew_consent_payment_id = 42
+        settings.YOOKASSA_AUTORENEW = True
+        offers = (await self.client.get("/api/profile")).json()["prices"]["premium_gifts"]
+        self.assertEqual({o["days"]: o["amount"] for o in offers}, PREMIUM_GIFT_PRICES)
+        url = "/api/gifts/buy"
+        for bad in ({"days": 0, "amount": 0}, {"days": 90, "amount": 299}, {"days": True, "amount": 299},
+                    {"days": 30, "amount": 299, "autorenew": True}):
+            self.assertIn((await self.client.post(url, json=bad)).status_code, (409, 422))
+        self.create.assert_not_awaited()
+        order = await self.client.post(url + "?method=sbp", json={"days": 90, "amount": 897},
+                                       headers={"Origin": "https://app.example.org"})
+        self.assertEqual(order.json()["payment_id"], "order")
+        payload = self.create.await_args.args[0]
+        self.assertEqual(payload["confirmation"]["return_url"], "https://app.example.org/?page=gifts")
+        self.assertEqual(payload["amount"], {"value": "897.00", "currency": "RUB"})
+        self.assertEqual(payload["payment_method_data"], {"type": "sbp"})
+        self.assertFalse(payload["save_payment_method"])
+        status = "/api/subscription/status/order"
+        self.check.return_value = yoo.PaymentInfo("succeeded", Decimal(299), "RUB", "ignored", None)
+        self.assertEqual((await self.client.get(status)).status_code, 502)
+        self.assertEqual((await self.client.get("/api/gifts")).json()["gifts"], [])
+        self.check.return_value.amount = Decimal(897)
+        self.check.return_value.captured_at = datetime(2026, 12, 28, 12, 35)
+        hook = {"event": "payment.succeeded", "object": {"id": "order"}}
+        responses = await asyncio.gather(self.client.get(status), *(self.client.post("/api/webhook/yookassa", json=hook) for _ in range(4)))
+        self.assertTrue(all(r.status_code == 200 for r in responses))
+        self.notify.assert_awaited_once()
+        items = (await self.client.get("/api/gifts")).json()["gifts"]
+        self.assertEqual(len(items), 1)
+        self.assertEqual(items[0]["days"], 90)
+        self.assertEqual(items[0]["created_at"], "2026-12-28T12:35:00Z")
+        self.assertRegex(items[0]["link"], r"\?startapp=gift_[A-Za-z0-9_-]{32}$")
+        self.user_id = 2
+        self.assertEqual((await self.client.get("/api/gifts")).json()["gifts"], [])
+        async with self.sessions() as db:
+            buyer = await db.get(User, 1)
+            self.assertEqual(buyer.premium_until, until)
+            self.assertFalse(buyer.has_career_access)
+            self.assertEqual(buyer.yookassa_payment_method_id, "original")
+            self.assertEqual(buyer.autorenew_consent_payment_id, 42)
+
+    @staticmethod
+    def gift_headers(user_id, payload):
+        data = {"auth_date": str(int(time.time())), "start_param": payload,
+                "user": json.dumps({"id": user_id, "first_name": "Test"})}
+        key = hmac.digest(b"WebAppData", settings.BOT_TOKEN.encode(), "sha256")
+        message = "\n".join(f"{k}={v}" for k, v in sorted(data.items()))
+        data["hash"] = hmac.digest(key, message.encode(), "sha256").hex()
+        return {"Authorization": "Bearer " + urlencode(data)}
+
+    async def test_gift_link_for_first_telegram_opening_can_only_be_accepted_once(self):
+        await self.client.post("/api/gifts/buy", json={"days": 30, "amount": 299},
+                               headers={"Authorization": "Bearer telegram"})
+        self.assertEqual(self.create.await_args.args[0]["confirmation"]["return_url"],
+                         settings.BOT_LINK.rstrip("/") + "?startapp=gifts")
+        self.check.return_value = yoo.PaymentInfo("succeeded", Decimal(299), "RUB", None, None)
+        await self.client.get("/api/subscription/status/order")
+        payload = (await self.client.get("/api/gifts")).json()["gifts"][0]["link"].split("?startapp=")[1]
+        self.app.dependency_overrides.pop(payments.validate_twa_data)
+        sender = self.gift_headers(1, payload)
+        claim = "/api/gifts/claim"
+        self.assertEqual((await self.client.post(claim, headers=sender)).status_code, 409)
+        self.assertEqual((await self.client.post(claim, headers=self.gift_headers(2, "gift_invalid"))).status_code, 404)
+        candidates = [self.gift_headers(i, payload) for i in (3, 4)]
+        for headers in candidates:
+            preview = await self.client.get("/api/gifts/preview", headers=headers)
+            self.assertEqual(preview.json(), {"days": 30, "claimed": False})
+        async with self.sessions() as db:
+            self.assertIsNone((await db.get(User, 3)).premium_until)
+            self.assertFalse((await db.get(User, 3)).has_started_bot)
+        start = datetime.utcnow()
+        responses = await asyncio.gather(*(self.client.post(claim, headers=h) for h in candidates))
+        self.assertCountEqual([r.status_code for r in responses], [200, 409])
+        winner = 3 if responses[0].status_code == 200 else 4
+        retry = await self.client.post(claim, headers=self.gift_headers(winner, payload))
+        self.assertTrue(retry.json()["claimed"])
+        gift = (await self.client.get("/api/gifts", headers=sender)).json()["gifts"][0]
+        self.assertIsNone(gift["link"])
+        self.assertIsNotNone(gift["claimed_at"])
+        async with self.sessions() as db:
+            user = await db.get(User, winner)
+            self.assertTrue(start <= user.premium_until - timedelta(days=30) <= datetime.utcnow())
+            self.assertIsNone(user.yookassa_payment_method_id)
+            self.assertIsNone((await db.get(User, 7 - winner)).premium_until)
+            self.assertIsNone((await db.get(User, 1)).premium_until)
+
+    async def test_concurrent_gifts_extend_existing_access_without_changing_autorenewal(self):
+        until = datetime.utcnow() + timedelta(days=5)
+        async with self.sessions.begin() as db:
+            user = await db.get(User, 2)
+            user.premium_until = until
+            user.yookassa_payment_method_id = "recipient"
+            for days in (180, 360):
+                payment = Payment(user_id=1, success=True, is_premium_gift=True, premium_period_days=days)
+                db.add(payment)
+                await db.flush()
+                db.add(PremiumGift(payment_id=payment.id))
+        items = (await self.client.get("/api/gifts")).json()["gifts"]
+        self.app.dependency_overrides.pop(payments.validate_twa_data)
+        headers = [self.gift_headers(2, g["link"].split("?startapp=")[1]) for g in items]
+        responses = await asyncio.gather(*(self.client.post("/api/gifts/claim", headers=h) for h in headers * 2))
+        self.assertTrue(all(r.status_code == 200 for r in responses))
+        async with self.sessions() as db:
+            user = await db.get(User, 2)
+            self.assertEqual(user.premium_until, until + timedelta(days=540))
+            self.assertEqual(user.yookassa_payment_method_id, "recipient")
 
     async def test_premium_once_without_consent(self):
         await self.client.post("/api/subscription/buy", headers={"Authorization": "Bearer telegram"})
@@ -878,7 +999,7 @@ class PostgresFlows(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(checkout_response.headers["cache-control"], "no-store")
             settings.SECRET_KEY = ""
             self.assertIsNone((await self.client.get(endpoint)).json()["url"])
-            for path in ("/api/balance/topup", "/api/subscription/buy"):
+            for path in ("/api/balance/topup", "/api/subscription/buy", "/api/gifts/buy"):
                 response = await self.client.post(path, json={"amount": 100})
                 self.assertEqual(response.status_code, 503)
             self.create.assert_awaited_once()

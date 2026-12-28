@@ -1,15 +1,17 @@
 import ClayText from '../../components/ClayText';
 import { SERVICE_DESCRIPTIONS } from '../legal/serviceDescriptions';
 import { useCallback, useEffect, useRef, useState, useId } from 'react';
-import { Check, Sparkles, BalanceLeaf } from '../../components/ClayIcon';
+import { Check, Sparkles, BalanceLeaf, ChevronRight } from '../../components/ClayIcon';
 import Page from '../../components/Page';
 import Spinner from '../../components/Spinner';
 import OfferPage from '../legal/OfferPage';
 import { useProfile } from '../../context/profile';
 import { api } from '../../utils/api';
 import { currentUser, isTelegram } from '../../utils/platform';
-import { formatLeaves } from '../diary/utils';
+import { daysLabel, formatLeaves } from '../diary/utils';
 import { DeliveryInformation, ContactInformation } from '../legal/ServiceInformation';
+import giftArt from '../../assets/bonuses/friend_invited.webp';
+import GiftHistory from './GiftHistory';
 
 const WebApp = window.Telegram.WebApp;
 const LEAF_PACKS = [50, 100, 200, 300, 500, 1000];
@@ -31,12 +33,15 @@ function readPending(key) {
   return null;
 }
 
-export default function BillingPage({ onBack }) {
+export default function BillingPage({ onBack, gifts = false }) {
   const { profile, isPremium, refreshProfile } = useProfile();
   const storageKey = `azbuka-payment:${currentUser()?.id}`;
   const [pending, setPending] = useState(() => readPending(storageKey));
   const activePayment = useRef(pending);
   const restoredPayment = useRef(pending);
+  const [showGifts, setShowGifts] = useState(gifts || pending?.kind === 'gift');
+  const [giftDays, setGiftDays] = useState(pending?.days);
+  const [paidGift, setPaidGift] = useState(null);
   const [selectedMode, setMode] = useState(() => {
     if (pending) return pending.kind === 'premium' ? 'premium' : 'balance';
     const requested = new URLSearchParams(window.location.search).get('billing');
@@ -82,6 +87,13 @@ export default function BillingPage({ onBack }) {
       if (activePayment.current !== payment) return;
       if (status === 'success') {
         updatePending(null);
+        if (payment.kind === 'gift') {
+          setShowGifts(true);
+          setOfferAccepted(false);
+          setPaidGift(payment.id);
+          WebApp.HapticFeedback?.notificationOccurred('success');
+          return;
+        }
         await refreshProfile();
         WebApp.HapticFeedback?.notificationOccurred('success');
         WebApp.showAlert(PAID_TEXT[payment.kind]);
@@ -142,7 +154,7 @@ export default function BillingPage({ onBack }) {
         catch { /* Ссылка ЮKassa появится в блоке ожидающего платежа. */ }
       }
       const { url, payment_id } = await request;
-      updatePending({ id: payment_id, kind, since: Date.now(), url, leaves: body?.leaves });
+      updatePending({ id: payment_id, kind, since: Date.now(), url, leaves: body?.leaves, days: body?.days });
       if (!isTelegram) window.location.assign(url);
       else if (!checkoutId) WebApp.openLink(url);
     } catch (err) { WebApp.showAlert(err.message || 'Не удалось создать платеж'); }
@@ -152,7 +164,7 @@ export default function BillingPage({ onBack }) {
     const payment = activePayment.current;
     if (!payment) return;
     updatePending(null);
-    setMode(payment.kind === 'topup' ? 'balance' : 'premium');
+    if (payment.kind !== 'gift') setMode(payment.kind === 'topup' ? 'balance' : 'premium');
   };
   const paymentMethod = profile.autorenew_method_label || 'Сохранённый способ оплаты';
   const cancelSubscription = () => WebApp.showPopup({
@@ -178,6 +190,56 @@ export default function BillingPage({ onBack }) {
     <input type="checkbox" checked={offerAccepted} onChange={event => setOfferAccepted(event.target.checked)} disabled={!!busy} className="ui-checkbox mt-px" />
     <span>Принимаю условия <button type="button" onClick={event => { event.preventDefault(); setIsOfferOpen(true); }} className="underline underline-offset-4 text-[var(--ui-text)]">публичной оферты</button> и правил предоставления услуг</span>
   </label>;
+  const pendingNote = paymentsEnabled && pending && <PendingNote
+    url={pending.url}
+    onClose={closeCheckout}
+    canChangeAmount={!isPremium && pending.kind === 'topup'}
+  />;
+  if (showGifts) {
+    const offers = prices.premium_gifts ?? [];
+    const selected = offers.find(offer => offer.days === giftDays) ?? offers[0];
+    const back = () => {
+      if (gifts) return onBack();
+      setOfferAccepted(false);
+      setShowGifts(false);
+    };
+    return <Page key={paidGift ?? 'gifts'} title="Подарить Premium" onBack={back}>
+      <div className="ui-stack">
+        {pendingNote}
+        <GiftHistory paidGift={paidGift} />
+        {paymentsEnabled && selected ? <section className="ui-card billing-premium">
+          <div className="flex items-center gap-3 mb-3">
+            <img src={giftArt} alt="" width="68" height="68" className="shrink-0" />
+            <h3 className="font-semibold text-xl text-balance"><ClayText text="Все функции с ИИ без ограничений" /></h3>
+          </div>
+          <p className="ui-secondary">После оплаты появится одноразовая ссылка. Отправь её в личном сообщении в Telegram. Получателю не нужно заранее запускать бота.</p>
+          <fieldset className="my-5" disabled={!!busy || !!pending}>
+            <legend className="font-semibold mb-3">На какой срок?</legend>
+            <div className="grid grid-cols-2 gap-3">
+              {offers.map(offer => {
+                const active = selected.days === offer.days;
+                return <button key={offer.days} type="button" aria-pressed={active}
+                  className={`clay-raised-sm rounded-2xl py-3 px-1 ${active ? 'bg-[var(--ui-text)] text-rose-950' : 'bg-rose-950 text-[var(--ui-text)]'}`}
+                  onClick={() => { if (!active) { setGiftDays(offer.days); setOfferAccepted(false); } }}>
+                  <span className="block font-bold">{daysLabel(offer.days)}</span>
+                  <span className="text-sm">{rubles(offer.amount)}</span>
+                </button>;
+              })}
+            </div>
+          </fieldset>
+          <p className="font-semibold" role="status">{daysLabel(selected.days)} за {rubles(selected.amount)}</p>
+          <p className="ui-secondary mt-1">Разовая оплата без автопродления. Срок начнётся при получении подарка или добавится к действующему Premium.</p>
+          {consent}
+          <CheckoutActions
+            onPay={method => pay('gift', '/api/gifts/buy', selected, method)}
+            disabled={!offerAccepted || !!busy || !!pending}
+            creating={busy === 'gift'}
+          />
+        </section> : <p className="ui-card ui-secondary" role="status">Покупка подарков сейчас недоступна.</p>}
+      </div>
+      {isOfferOpen && <OfferPage onBack={() => setIsOfferOpen(false)} />}
+    </Page>;
+  }
   return (
     <Page title={title} onBack={onBack}>
       <div className="ui-stack">
@@ -205,11 +267,13 @@ export default function BillingPage({ onBack }) {
             {busy === 'cancel' ? 'Отмена…' : 'Отменить подписку'}
           </button>
         </section>}
-        {paymentsEnabled && pending && <PendingNote
-          url={pending.url}
-          onClose={closeCheckout}
-          canChangeAmount={!isPremium && pending.kind === 'topup'}
-        />}
+        {pendingNote}
+        <button type="button" className="ui-card flex items-center gap-3 text-left" disabled={!!busy}
+          onClick={() => { setOfferAccepted(false); setShowGifts(true); }}>
+          <img src={giftArt} alt="" width="44" height="44" />
+          <span className="flex-1 font-semibold"><ClayText text="Подарить Premium" /></span>
+          <ChevronRight size={18} />
+        </button>
         {!paymentsEnabled && !isPremium && <p className="ui-card ui-secondary" role="status">Пополнение баланса и покупка Premium сейчас недоступны.</p>}
         {!isPremium && <div className="ui-segmented" role="tablist" aria-label="Способ оплаты">
           {['balance', 'premium'].map(value => <button key={value} id={`${id}-${value}`} type="button" role="tab" aria-controls={`${id}-panel-${value}`} aria-selected={mode === value} onClick={() => setMode(value)} disabled={!!busy}>{value === 'balance' ? <><BalanceLeaf size={16} aria-hidden="true" /> С баланса</> : <><Sparkles size={16} aria-hidden="true" /> Premium</>}</button>)}

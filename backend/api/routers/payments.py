@@ -1,6 +1,6 @@
 from datetime import datetime
 from typing import Literal
-from urllib.parse import urlsplit
+from urllib.parse import parse_qsl, urlencode, urlsplit
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response, Security
 from loguru import logger
@@ -17,7 +17,7 @@ from backend.database.models import Payment, User
 from backend.integrations.payment.yoo import _check_payment, _create_payment, _return_url
 from backend.pricing import (
     AUTORENEW_TERMS_VERSION, MAX_TOPUP_LEAVES, MIN_TOPUP_LEAVES, PREMIUM_PERIOD_DAYS, PREMIUM_PRICE,
-    RUBLES_PER_LEAF, tokens,
+    PREMIUM_GIFT_PRICES, RUBLES_PER_LEAF, tokens,
 )
 from backend.redis_db import async_redis
 from settings import settings
@@ -30,23 +30,25 @@ def require_checkout():
         raise HTTPException(status_code=503, detail="Приём платежей сейчас недоступен.")
 
 
-def _checkout_return_url(request: Request, auth_header: str | None) -> str | None:
+def _checkout_return_url(request: Request, auth_header: str | None, *, gift: bool = False) -> str | None:
     if auth_header and auth_header.startswith("Bearer "):
-        return f"{settings.BOT_LINK.rstrip('/')}?startapp=billing"
+        return f"{settings.BOT_LINK.rstrip('/')}?startapp={'gifts' if gift else 'billing'}"
     # На каждом конечном домене свои cookie и sessionStorage. Второй выбор по IP
     # после оплаты может вернуть браузер на сайт без сессии и ожидающего платежа.
     target = urlsplit(_return_url())
     site = urlsplit(settings.WEB_APP_URL)
+    if gift:
+        target = target._replace(query=urlencode(dict(parse_qsl(target.query), page="gifts")))
     if target.scheme == site.scheme == "https" and target.netloc == site.netloc:
         for prefix in ("my", "app", "direct"):
             host = f"{prefix}.{site.netloc}"
             if request.headers.get("origin") == f"https://{host}":
                 return target._replace(netloc=host).geturl()
-    return None
+    return target.geturl() if gift else None
 
 
-async def _start_payment(request: Request, auth_header: str | None, **kwargs):
-    return_url = _checkout_return_url(request, auth_header)
+async def _start_payment(request: Request, auth_header: str | None, *, gift: bool = False, **kwargs):
+    return_url = _checkout_return_url(request, auth_header, gift=gift)
     try:
         return await _create_payment(return_url=return_url, **kwargs)
     except ForbiddenError as e:
@@ -134,6 +136,35 @@ async def buy_subscription(
     session.add(payment)
     await session.commit()
 
+    return await _checkout_response(url, payment_id, checkout_id)
+
+
+class GiftPurchase(BaseModel, extra="forbid"):
+    days: StrictInt
+    amount: StrictInt
+
+
+@router.post("/api/gifts/buy", dependencies=[Depends(require_checkout)])
+async def buy_gift(
+    request: Request,
+    req: GiftPurchase,
+    user_data: dict = Depends(validate_twa_data),
+    session: AsyncSession = Depends(get_session),
+    auth_header: str | None = Security(header_scheme),
+    checkout_id: UUID4 | None = None,
+    method: Literal["sbp"] | None = None,
+):
+    amount = PREMIUM_GIFT_PRICES.get(req.days)
+    if not amount or req.amount != amount:
+        raise HTTPException(409, "Срок или цена подарка изменились. Обнови страницу перед оплатой.")
+    user_id = user_data["id"]
+    url, payment_id = await _start_payment(
+        request, auth_header, gift=True, amount=amount, chat_id=str(user_id),
+        description=f"Premium «Азбука Я» в подарок на {req.days} дней", method=method,
+    )
+    session.add(Payment(user_id=user_id, uuid=payment_id, url=url, is_premium_gift=True,
+                        amount=amount, premium_period_days=req.days))
+    await session.commit()
     return await _checkout_response(url, payment_id, checkout_id)
 
 

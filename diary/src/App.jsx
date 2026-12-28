@@ -27,6 +27,7 @@ import './components/clay-navigation.css';
 
 const WebApp = window.Telegram.WebApp;
 const BillingPage = lazyScreen(() => import('./features/billing/BillingPage'));
+const ReceiveGift = lazyScreen(() => import('./features/billing/ReceiveGift'));
 const loadDiary = () => import('./features/diary/DiaryTab');
 const loadProfile = () => import('./features/profile/ProfileTab');
 
@@ -241,7 +242,7 @@ function Shell() {
   const [activeTab, setActiveTab] = useState(request.tab);
   // Вкладка загружается при открытии и остаётся смонтированной, чтобы сохранить её состояние.
   const [mountedTabs, setMountedTabs] = useState(() => [request.tab]);
-  const [isBillingOpen, setIsBillingOpen] = useState(request.page === 'billing');
+  const [billingPage, setBillingPage] = useState(['billing', 'gifts', 'gift'].includes(request.page) ? request.page : null);
   // Пришли по ссылке на установку из Telegram — страница установки и так откроется, окно не нужно
   const [isInstallOfferOpen, setIsInstallOfferOpen] = useState(() => shouldOfferInstall() && request.page !== 'install');
   useEffect(() => { if (shouldOfferInstall()) markInstallOffered(); }, []);
@@ -310,7 +311,7 @@ function Shell() {
       id: previous.id + 1,
     }));
   }, [selectTab, activeTab]);
-  const openBilling = useCallback(() => setIsBillingOpen(true), []);
+  const openBilling = useCallback(page => setBillingPage(page === 'gifts' ? 'gifts' : 'billing'), []);
   const nav = useMemo(() => ({ navigate, openBilling }), [navigate, openBilling]);
 
   const requestFor = (tab) => (request.tab === tab ? request : null);
@@ -358,8 +359,10 @@ function Shell() {
           </nav>
         )}
 
-        {isBillingOpen && profile && <BillingPage onBack={() => setIsBillingOpen(false)} />}
-        {isInstallOfferOpen && profile && !isBillingOpen && <InstallOffer onClose={() => setIsInstallOfferOpen(false)} />}
+        {billingPage && profile && (billingPage === 'gift'
+          ? <ReceiveGift onBack={() => setBillingPage(null)} />
+          : <BillingPage gifts={billingPage === 'gifts'} onBack={() => setBillingPage(null)} />)}
+        {isInstallOfferOpen && profile && !billingPage && <InstallOffer onClose={() => setIsInstallOfferOpen(false)} />}
         <BonusToast />
       </div>
     </AppNavContext.Provider>

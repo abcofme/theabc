@@ -16,6 +16,7 @@ export const displayDate = (value, time = false) => {
 
 export const LABELS = {
   premium: 'Подписка Premium',
+  gift: 'Premium в подарок',
   career: 'Доступ к профориентации',
   topup: 'Пополнение баланса',
   renewal: 'Продление Premium',

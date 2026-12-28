@@ -1,7 +1,7 @@
 import ClayText from '../../components/ClayText';
 import { Fragment, useRef, useState } from 'react';
 import { WinterHeader } from '../winter/WinterDecor';
-import { User, Sparkles, BalanceLeaf, Bell, FileText, Shield, ChevronRight, Users, Leaf, Download, ArrowRight } from '../../components/ClayIcon';
+import { User, Sparkles, BalanceLeaf, Bell, FileText, Shield, ChevronRight, Users, Leaf, Download, ArrowRight, Heart } from '../../components/ClayIcon';
 import Avatar from '../../components/Avatar';
 import Switch from '../../components/Switch';
 import Page from '../../components/Page';
@@ -152,6 +152,7 @@ function SettingsSection({ onOpen }) {
           hint={isPremium ? 'Premium активен' : 'Баланс расходуется по мере использования'}
           onClick={openBilling}
         />
+        <MenuRow icon={Heart} label="Подарить Premium" hint="Одноразовая ссылка для получателя" onClick={() => openBilling('gifts')} />
         <MenuRow icon={Leaf} label="Светлая тема" hint={themeHint}>
           <Switch checked={preference === 'light'} label="Светлая тема" onClick={toggleTheme} />
         </MenuRow>

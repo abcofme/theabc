@@ -11,6 +11,14 @@ test('Обычный запуск открывает тесты, напомин�
   assert.equal(readDeepLink('?page=billing').page, 'billing');
 });
 
+test('Возврат после покупки и ссылка получателя открывают разные экраны подарков', () => {
+  assert.equal(readDeepLink('', 'gifts').page, 'gifts');
+  assert.equal(readDeepLink('?page=gifts').page, 'gifts');
+  assert.equal(readDeepLink('', 'gift_a-b_C').page, 'gift');
+  assert.equal(readDeepLink('?startapp=gift_fake').page, null);
+  assert.equal(readDeepLink('', 'friend_5').page, null);
+});
+
 test('«Я» открывается на главном экране, туда же возвращаемся из баланса и бонусов', () => {
   for (const search of ['?tab=profile', '?tab=profile&page=bonuses', '?tab=profile&page=billing', '?tab=profile&section=unknown']) {
     const link = readDeepLink(search);

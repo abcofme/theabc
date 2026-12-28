@@ -3,9 +3,10 @@ export function readDeepLink(search, startParam) {
   const params = new URLSearchParams(search);
   const requested = params.get('tab');
   const tab = requested === 'reports' ? 'profile' : requested;
+  const paymentPage = ['billing', 'gifts'].includes(startParam) ? startParam : null;
   const link = {
     tab: tab === 'profile' || tab === 'diary' ? tab : 'tests',
-    page: params.get('page') ?? (startParam === 'billing' ? 'billing' : null),
+    page: startParam?.startsWith('gift_') ? 'gift' : (params.get('page') ?? paymentPage),
     section: params.get('section') ?? (requested === 'reports' ? 'reports' : null),
     report: params.get('report'),
     id: 0,
@@ -17,7 +18,7 @@ export function readDeepLink(search, startParam) {
 }
 
 export function profileSection({ page, section, report, type }) {
-  if (page === 'bonuses' || page === 'billing') return null;
+  if (['bonuses', 'billing', 'gifts', 'gift'].includes(page)) return null;
   if (page === 'portrait' || report || type) return 'reports';
   if (['install', 'contacts', 'referral', 'offer', 'admin'].includes(page)) return 'settings';
   if (section === 'compatibility' || section === 'friends') return 'compatibility';

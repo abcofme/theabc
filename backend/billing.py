@@ -7,14 +7,13 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from settings import settings
 from backend.database import async_session
-from backend.database.models import Payment, TokenMovement, User
+from backend.database.models import Payment, PremiumGift, TokenMovement, User
 from backend.integrations.payment.yoo import PaymentInfo
 from backend.pricing import AI_PRICES, PREMIUM_PERIOD_DAYS, RUBLES_PER_LEAF, tokens
 
 from backend.referrals import accrue_commission
 from backend.token_usage import credit_tokens
 
-PREMIUM_PERIOD = timedelta(days=PREMIUM_PERIOD_DAYS)
 # Отказы, после которых сохранённым способом больше не списать: автопродление выключаем
 FINAL_CANCEL_REASONS = {"permission_revoked", "card_expired"}
 
@@ -100,10 +99,12 @@ def disable_autorenew(user: User):
     user.autorenew_disabled_at = datetime.utcnow()
 
 
+def add_premium_days(user: User, days: int, now: datetime):
+    user.premium_until = max(user.premium_until or now, now) + timedelta(days=days)
+
+
 async def _extend_premium(session: AsyncSession, user: User, payment: Payment, info: PaymentInfo):
-    now = datetime.utcnow()
-    period = timedelta(days=payment.premium_period_days) if payment.premium_period_days else PREMIUM_PERIOD
-    user.premium_until = max(user.premium_until or now, now) + period
+    add_premium_days(user, payment.premium_period_days or PREMIUM_PERIOD_DAYS, datetime.utcnow())
     if not payment.autorenew_consent_at or not info.payment_method_id:
         return
     if user.autorenew_disabled_at and payment.autorenew_consent_at <= user.autorenew_disabled_at:
@@ -118,7 +119,7 @@ async def _extend_premium(session: AsyncSession, user: User, payment: Payment, i
 
 
 async def settle_payment(session: AsyncSession, payment: Payment, info: PaymentInfo):
-    """Оплата подтверждена ЮKassa: продлевает Premium или зачисляет пополнение на баланс и коммитит.
+    """Оплата подтверждена ЮKassa: продлевает Premium, выпускает подарок или пополняет баланс.
     Подтверждение приходит тремя путями — вебхук, проверка статуса из приложения, автопродление, —
     поэтому платёж сначала помечается оплаченным условным UPDATE: зачислит только первый"""
     if (
@@ -144,7 +145,9 @@ async def settle_payment(session: AsyncSession, payment: Payment, info: PaymentI
     if not user:
         await session.commit()
         return
-    if payment.is_premium_subscription:
+    if payment.is_premium_gift:
+        session.add(PremiumGift(payment_id=payment.id, created_at=paid_at))
+    elif payment.is_premium_subscription:
         await _extend_premium(session, user, payment, info)
     elif payment.is_topup:
         # У старого заказа без сохранённой суммы она известна только после ответа ЮKassa.
@@ -158,7 +161,11 @@ async def settle_payment(session: AsyncSession, payment: Payment, info: PaymentI
     await session.commit()
 
     from backend.telegram.notify import notify
-    if payment.is_premium_subscription:
+    if payment.is_premium_gift:
+        await notify(user.id, f"<b>Подарок готов</b>\n\nPremium на {payment.premium_period_days} дней. "
+                              "Отправь одноразовую ссылку получателю в личном сообщении.",
+                     "page=gifts", "Открыть подарок")
+    elif payment.is_premium_subscription:
         until = user.premium_until.strftime("%d.%m.%Y")
         title = "Подписка Premium продлена" if payment.is_recurring else "Premium подключён"
         await notify(user.id, f"<b>{title}</b>\n\n"

@@ -25,7 +25,7 @@ from backend.friends import befriend, inviter_from_payload
 from backend.portrait_content import read_portrait_metadata
 from backend.pricing import (
     AI_PRICES, AUTORENEW_TERMS_VERSION, MAX_TOPUP_LEAVES, MIN_TOPUP_LEAVES, PREMIUM_PERIOD_DAYS,
-    PREMIUM_PRICE, RUBLES_PER_LEAF,
+    PREMIUM_GIFT_PRICES, PREMIUM_PRICE, RUBLES_PER_LEAF,
 )
 from backend.referrals import capture_referral
 from settings import settings
@@ -261,7 +261,7 @@ async def get_profile(
         "passed_tests": passed_tests,
         "portrait": portrait_data,
         "access_level": "Premium" if premium else "Free",
-        "access_expires_at": db_user.premium_until.isoformat() if premium else None,
+        "access_expires_at": db_user.premium_until.isoformat() + "Z" if premium else None,
         "payments_enabled": settings.yookassa_configured,
         "has_active_subscription": settings.yookassa_configured and bool(db_user and db_user.yookassa_payment_method_id),
         "premium_autorenew": settings.yookassa_configured and settings.YOOKASSA_AUTORENEW and user_id > 0,
@@ -274,6 +274,7 @@ async def get_profile(
         "balance_before_exchange": db_user.balance_before_exchange if db_user else None,
         "prices": {
             "premium": PREMIUM_PRICE,
+            "premium_gifts": [{"days": days, "amount": amount} for days, amount in PREMIUM_GIFT_PRICES.items()],
             "min_topup_leaves": MIN_TOPUP_LEAVES,
             "max_topup_leaves": MAX_TOPUP_LEAVES,
             "rubles_per_leaf": RUBLES_PER_LEAF,

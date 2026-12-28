@@ -1,4 +1,5 @@
 from datetime import datetime, date
+from secrets import token_urlsafe
 from typing import List, Optional
 from uuid import UUID
 
@@ -205,6 +206,7 @@ class Payment(BaseModel):
     uuid: Mapped[str] = mapped_column(Text(), nullable=True)
     
     is_premium_subscription: Mapped[bool] = mapped_column(Boolean, default=False)
+    is_premium_gift: Mapped[bool] = mapped_column(Boolean, default=False, server_default="false")
     is_recurring: Mapped[bool] = mapped_column(Boolean, default=False)
     # В заказе фиксируем и сумму в рублях, и количество листиков на момент покупки.
     is_topup: Mapped[bool] = mapped_column(Boolean, default=False, server_default="false", nullable=False)
@@ -232,6 +234,16 @@ class Payment(BaseModel):
         "User", back_populates="payments",
         # lazy="joined"
     )
+
+
+class PremiumGift(BaseModel):
+    """Ссылка появляется только после подтверждения платежа."""
+    __tablename__ = "premium_gifts"
+
+    payment_id: Mapped[int] = mapped_column(ForeignKey("payments.id"), unique=True)
+    code: Mapped[str] = mapped_column(String(32), default=lambda: token_urlsafe(24), unique=True)
+    claimed_by: Mapped[Optional[int]] = mapped_column(ForeignKey("users.id"))
+    claimed_at: Mapped[Optional[datetime]] = mapped_column(DateTime)
 
 
 class Mailing(BaseModel):
