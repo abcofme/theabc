@@ -6,7 +6,7 @@ from typing import Optional
 from fastapi import APIRouter, Depends, HTTPException
 from loguru import logger
 from pydantic import BaseModel
-from sqlalchemy import select, func
+from sqlalchemy import select, func, cast, Text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from backend.analysis_results import format_test_results, load_analysis_test_results
@@ -18,6 +18,7 @@ from backend.billing import refund
 from backend.bonuses import award
 from backend.database.models import BehavioralReport, ContentLog, DiaryEntry
 from backend.diary_text import format_diary_entry
+from backend.diary_journey import report_notes
 from backend.token_usage import complete_charge
 
 router = APIRouter()
@@ -249,6 +250,7 @@ async def generate_report(
     text_size = (
         func.length(DiaryEntry.event) + func.length(DiaryEntry.reaction)
         + func.coalesce(func.length(DiaryEntry.addition), 0)
+        + func.coalesce(func.length(cast(DiaryEntry.journey, Text)), 0)
     ).label("chars")
     selection = _period_entries(select(DiaryEntry.id, text_size), user_id, start_d, end_d).order_by(
         DiaryEntry.date, DiaryEntry.id,
@@ -257,7 +259,7 @@ async def generate_report(
     # LEFT JOIN возвращает итог и для слишком большого или пустого периода, без самих записей.
     diary_query = select(
         volume.c.count, volume.c.chars, DiaryEntry.date, DiaryEntry.rating,
-        DiaryEntry.event, DiaryEntry.reaction, DiaryEntry.addition,
+        DiaryEntry.event, DiaryEntry.reaction, DiaryEntry.addition, DiaryEntry.journey,
     ).select_from(volume).outerjoin(
         selection, (volume.c.count <= MAX_REPORT_ENTRIES) & (volume.c.chars <= MAX_AI_PROMPT_CHARS),
     ).outerjoin(DiaryEntry, DiaryEntry.id == selection.c.id).order_by(DiaryEntry.date, DiaryEntry.id)
@@ -273,6 +275,7 @@ async def generate_report(
     chars = 0
     for e in entries:
         addition = f"\nДополнение: {e.addition}" if e.addition else ""
+        addition += report_notes(e.journey)
         text = f"- Дата: {e.date}\n{format_diary_entry(e.event, e.reaction)}{addition}\nОценка дня: {e.rating if e.rating else 'Не указана'}\n\n"
         chars += len(text)
         if chars > MAX_AI_PROMPT_CHARS:

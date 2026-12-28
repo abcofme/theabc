@@ -3,7 +3,7 @@ from typing import List, Optional
 from uuid import UUID
 
 from sqlalchemy import (
-    String, BigInteger, DateTime, func, Date,
+    String, BigInteger, DateTime, func, Date, JSON,
     Boolean, Text, ForeignKey, Integer, UniqueConstraint, Float, CheckConstraint, Index,
 )
 from sqlalchemy.dialects.postgresql import ARRAY, JSONB
@@ -284,6 +284,7 @@ class DiaryEntry(BaseModel):
     rating: Mapped[int] = mapped_column(Integer(), nullable=True)
     portrait_match_score: Mapped[int] = mapped_column(Integer(), nullable=True)
     portrait_match_explanation: Mapped[str] = mapped_column(Text(), nullable=True)
+    journey: Mapped[dict | None] = mapped_column(JSON(none_as_null=True), nullable=True)
 
 class PersonalityPortrait(BaseModel):
     __tablename__ = "personality_portraits"

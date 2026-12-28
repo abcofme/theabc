@@ -2,6 +2,8 @@ import ClayText from '../../components/ClayText';
 import { useState, useEffect, useLayoutEffect, useRef, useId } from 'react';
 import { Trash2, Activity, PenLine, Leaf, Plus } from '../../components/ClayIcon';
 import EntryGame from './EntryGame';
+import { Reflection } from './Reflection';
+import { Branch } from './Branch';
 import { readTextDraft, saveTextDraft } from './drafts';
 import DictationField from './DictationField';
 import { appendDictated, useDictation } from './useDictation';
@@ -96,9 +98,11 @@ function AdditionForm({ entryId, canAnswer, onSubmit, onClose }) {
 }
 
 // analysis: pending | done | ask | idle | locked (см. analysisState)
-export default function EntryCard({ entry, analysis, scene, onDelete, onRetry, onEdit, onAddition }) {
+export default function EntryCard({ entry, analysis, scene, onDelete, onRetry, onEdit, onAddition, diary, onNavigate }) {
   const guide = useGuide();
   const [adding, setAdding] = useState(false);
+  const [reflecting, setReflecting] = useState(false);
+  const newest = diary.branch?.leaves.at(-1)?.id === entry.id;
   // В «ask» запись переписывают целиком через «Дописать», пока идёт разбор — ждём его
   const canAdd = !guide && onAddition && ['done', 'idle', 'locked'].includes(analysis);
 
@@ -111,6 +115,7 @@ export default function EntryCard({ entry, analysis, scene, onDelete, onRetry, o
       >
         <Trash2 size={16} />
       </button>}
+      {entry.journey?.question && <p className="journey-context">{entry.journey.question}</p>}
       <div>
         <Label>{entry.reaction ? 'Событие' : 'Запись'}</Label>
         <div className={entry.reaction ? 'entry-event' : undefined}>
@@ -131,6 +136,14 @@ export default function EntryCard({ entry, analysis, scene, onDelete, onRetry, o
       {(analysis === 'pending' || analysis === 'done') && (
         <EntryGame entry={entry} pending={analysis === 'pending'} scene={scene} />
       )}
+      {!guide && analysis === 'done' && entry.portrait_match_score >= 0 && entry.version && (
+        reflecting || entry.journey?.reviewed || (newest && entry.journey?.question)
+          ? <Reflection entry={entry} diary={diary} onNavigate={onNavigate} newest={newest} />
+          : <button type="button" className="ui-button ui-button--secondary mt-4"
+              onClick={() => setReflecting(true)}>Что откликается?</button>
+      )}
+      {!guide && newest && (analysis === 'locked' || analysis === 'idle') && entry.journey?.question &&
+        <Branch branch={diary.branch} onNavigate={onNavigate} />}
 
       {/* Дневник не стал делать разбор: попросил дописать запись или дал кризисный ответ — шкалу не показываем */}
       {analysis === 'ask' && (

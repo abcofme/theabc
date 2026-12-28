@@ -48,6 +48,9 @@ class SQLiteSession:
     async def commit(self):
         self.session.commit()
 
+    async def refresh(self, instance):
+        self.session.refresh(instance)
+
 
 class AnalysisResultsTest(unittest.IsolatedAsyncioTestCase):
     def setUp(self):
@@ -158,6 +161,8 @@ class AnalysisResultsTest(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(await load_analysis_test_results(self.session, 4), [])
 
     async def test_diary_sends_all_results_without_holding_database_session(self):
+        self.db.get(DiaryEntry, 1).journey = {"test_id": 11, "question": "Когда я чувствую усталость?"}
+        self.db.commit()
         open_sessions = 0
 
         @asynccontextmanager
@@ -198,6 +203,7 @@ class AnalysisResultsTest(unittest.IsolatedAsyncioTestCase):
         ))
         self.assertNotIn("Результат другого пользователя", system_message["content"])
         prompt = user_message["content"]
+        self.assertIn("Вопрос к дневнику: Когда я чувствую усталость?", prompt)
         for text in ("Новый результат", "Вторая шкала", "Сильная мотивация", "Шкала самооценки", "Реакция дневника"):
             self.assertIn(text, prompt)
         self.assertNotIn("Результат другого пользователя", prompt)
@@ -457,6 +463,11 @@ class AnalysisResultsTest(unittest.IsolatedAsyncioTestCase):
             self.assertIn("Сильная мотивация", results[0].text)
 
     async def test_all_report_types_send_all_results_without_a_portrait(self):
+        self.db.get(DiaryEntry, 1).journey = {
+            "question": "Вопрос из результата", "energy": "Меньше", "step": "Сделай передышку.",
+            "outcome": "Без перемен",
+        }
+        self.db.commit()
         with (
             patch.object(reports, "ai_endpoint", return_value=("https://ai.example", "test")),
             patch.object(ai_jobs, "charge", new_callable=AsyncMock, return_value=None),
@@ -469,6 +480,9 @@ class AnalysisResultsTest(unittest.IsolatedAsyncioTestCase):
                     await asyncio.sleep(0)
                     self.assertEqual(response.status_code, 200)
                     prompt = generate.call_args.args[3]
+                    self.assertIn("Сколько сил стало после события: Меньше", prompt)
+                    self.assertIn("Как прошло: Без перемен", prompt)
+                    self.assertNotIn("Вопрос из результата", prompt)
                     for text in ("Новый результат", "Вторая шкала", "Сильная мотивация", "Шкала самооценки", "Событие дневника"):
                         self.assertIn(text, prompt)
                     self.assertNotIn("Результат другого пользователя", prompt)

@@ -1,0 +1,44 @@
+.profile-tile {
+  container-type: inline-size;
+  display: flex;
+  align-items: center;
+  gap: clamp(10px, 4vw, 22px);
+  padding: 12px 14px;
+  text-align: left;
+}
+
+.profile-tile:active { box-shadow: var(--clay-pressed); }
+.profile-tile:focus-visible { outline: 2px solid var(--ui-gold); outline-offset: 4px; }
+
+.profile-tile .profile-tile__art {
+  width: clamp(66px, 24cqi, 100px);
+  aspect-ratio: 1;
+  object-fit: contain;
+  flex: none;
+}
+
+.profile-tile__title.clay-text { display: block; font-size: clamp(17px, 5.7cqi, 23px); text-wrap: balance; }
+.profile-tile__caption {
+  display: block;
+  margin-top: 4px;
+  text-wrap: balance;
+  color: var(--ui-secondary);
+  font-size: clamp(13px, 4cqi, 15px);
+  line-height: 1.35;
+  font-variant-numeric: tabular-nums;
+}
+.profile-tile__progress {
+  display: block;
+  height: 7px;
+  margin-top: 9px;
+  background: var(--color-rose-950);
+  border-radius: 12px;
+  box-shadow: var(--clay-pressed);
+  overflow: hidden;
+}
+.profile-tile__progress > span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--ui-sage);
+}

@@ -15,6 +15,7 @@ from backend.api.security import validate_twa_data
 from backend.billing import can_use, refund, refund_charge
 from backend.bonuses import award
 from backend.database.models import Category, ContentLog, DiaryEntry, Test, User
+from backend.diary_journey import Reflection, apply_reflection, branch_summary, checked_focus, report_notes, suggested_step
 from backend.diary_streak import award_diary_streak, diary_streaks
 from backend.diary_text import format_diary_entry
 from backend.token_usage import complete_charge
@@ -36,7 +37,7 @@ def _diary_text(value, empty_message, limit=MAX_DIARY_TEXT):
 
 
 def _entry_fields(data: dict) -> tuple[str, str]:
-    # Одна запись хранится целиком в event. Старые клиенты присылают два поля.
+    # Свободная запись хранится целиком в event. По вопросу теста сохраняем событие и реакцию отдельно.
     if "text" in data:
         limit = 2 * MAX_DIARY_TEXT + len("Событие: \n\nРеакция: ")
         return _diary_text(data["text"], "Напиши, что произошло и какой была твоя реакция.", limit), ""
@@ -54,6 +55,9 @@ def _serialize_diary_entry(e: DiaryEntry) -> dict:
         "reaction": e.reaction,
         "addition": e.addition,
         "rating": e.rating,
+        "version": e.updated_at.isoformat(),
+        "journey": e.journey,
+        "suggestion": suggested_step(e) if not (e.journey or {}).get("step") else None,
         "portrait_match_score": e.portrait_match_score,
         "portrait_match_explanation": e.portrait_match_explanation
     }
@@ -106,6 +110,7 @@ async def get_diary_overview(
     user_data: dict = Depends(validate_twa_data),
     session: AsyncSession = Depends(get_session),
     timezone: str | None = None,
+    branch: bool = False,
 ):
     user_id = user_data.get("id")
     try:
@@ -122,6 +127,7 @@ async def get_diary_overview(
 
     return {
         "entries": [_serialize_diary_entry(e) for e in entries],
+        **({"branch": await branch_summary(session, user_id)} if branch else {}),
         **await diary_streaks(session, user_id, today_date, timezone),
     }
 
@@ -158,7 +164,8 @@ async def create_diary_entry(
         raise HTTPException(400, "Оценка должна быть целым числом.")
 
     # Не тратим награду за эту запись на автоматический ответ, если до неё листиков не хватало.
-    can_answer = can_use(await session.get(User, user_id), "diary_answer")
+    focus = await checked_focus(session, user_id, data.get("focus"))
+    can_answer = data.get("analyze", True) is True and can_use(await session.get(User, user_id), "diary_answer")
     created_at = datetime.utcnow()
     new_entry = DiaryEntry(
         user_id=user_id,
@@ -166,6 +173,7 @@ async def create_diary_entry(
         date=entry_date,
         event=event,
         reaction=reaction,
+        journey=focus,
         rating=rating,
     )
     session.add_all([new_entry, ContentLog(user_id=user_id, kind="diary_entry", created_at=created_at)])
@@ -175,9 +183,10 @@ async def create_diary_entry(
     await session.refresh(new_entry)
 
     # Разбор запускается только здесь: фронт его не дублирует, а ждёт, опрашивая запись
-    analysis_started = can_answer and await _start_reaction_analysis(user_id, new_entry.id, session)
+    saved = _serialize_diary_entry(new_entry)
+    analysis_started = can_answer and await _start_reaction_analysis(user_id, saved["id"], session)
 
-    return {"id": new_entry.id, "status": "success", "analysis_started": analysis_started}
+    return {"id": saved["id"], "status": "success", "analysis_started": analysis_started, "entry": saved}
 
 # Диктовка: аудио из формы записи → текст. Распознаёт свой сервис stt (stt/app.py), без ИИ-агента.
 # Доступ — Premium или одна пробная диктовка (backend/dictation.py)
@@ -302,6 +311,22 @@ def _append_text(earlier_addition: str | None, text: str) -> str:
     return addition
 
 
+@router.post("/api/diary/{entry_id}/reflection")
+async def reflect_on_entry(
+    entry_id: int,
+    data: Reflection,
+    user_data: dict = Depends(validate_twa_data),
+    session: AsyncSession = Depends(get_session),
+):
+    entry = await _entry_for_addition(session, user_data["id"], entry_id)
+    if has_active_ai_job(user_data["id"]):
+        raise HTTPException(409, "Дождись завершения текущего разбора и сохрани отметки ещё раз.")
+    apply_reflection(entry, data)
+    await session.commit()
+    await session.refresh(entry)
+    return _serialize_diary_entry(entry)
+
+
 @router.post("/api/diary/{entry_id}/memory")
 async def add_diary_memory(
     entry_id: int,
@@ -359,7 +384,9 @@ async def add_diary_addition(
         entry.portrait_match_score, entry.portrait_match_explanation = previous
         await session.commit()
 
-    return {"status": "success", "addition": entry.addition, "analysis_started": analysis_started}
+    await session.refresh(entry)
+    return {"status": "success", "addition": entry.addition, "analysis_started": analysis_started,
+            "entry": _serialize_diary_entry(entry)}
 
 # Эндпоинт 4: Удаление записи из дневника
 @router.delete("/api/diary/{entry_id}")
@@ -427,6 +454,8 @@ DIARY_ANALYSIS_OUTPUT_FORMAT = """ТЕХНИЧЕСКИЙ ФОРМАТ ВЫВОД
 В первом абзаце «Зеркала» выдели **жирным** короткую ключевую фразу о связи события и реакции. Уточнения вынеси в следующие абзацы. Если важны именно слова человека, приведи короткую дословную цитату из записи отдельной строкой с префиксом > и пробелом. Не придумывай цитаты.
 В «Моих предположениях» каждую гипотезу начни с новой строки маркированного списка. Короткую подпись с уровнем уверенности выдели жирным, например «- **Вероятная:** …». Пояснение продолжай в той же строке обычным текстом.
 В «Что можно дополнить» оставь одно наблюдение отдельным абзацем. В «Могу предложить попробовать» выдели **само действие**. Нумерованный список используй, только если у этого действия есть последовательные шаги.
+Если действие уместно, оно должно занимать около минуты. Если подходящего шага нет, напиши «Действие не предлагается».
+Если перед записью есть вопрос к дневнику, учти его при выборе акцента в «Зеркале» и действии. Сам вопрос не считается описанием события, реакции или других фактов о человеке.
 В «Что проверить после» напиши один вопрос *курсивом* в отдельном абзаце. Завершающую фразу оставь обычным текстом.
 Не выделяй жирным целые абзацы. Не используй таблицы, декоративные символы и дополнительные вводные фразы. Не добавляй текст ради заполнения формата и не повторяй один вывод в нескольких частях.
 
@@ -500,6 +529,7 @@ async def _run_reaction_analysis(
             if entry is None:
                 return None
             entry_text = entry.event, entry.reaction, entry.addition
+            journey = entry.journey or {}
             if follow_up and entry_text != follow_up["entry_text"]:
                 return None
             completed_ids = [result.test_id for result in test_results]
@@ -530,8 +560,10 @@ async def _run_reaction_analysis(
             addition = follow_up["earlier_addition"]
         user_message = (
             f"Результаты всех пройденных тестов пользователя:\n{format_test_results(test_results)}"
-            f"\n\n{format_diary_entry(event, reaction)}"
+            + (f"\n\nВопрос к дневнику: {journey['question']}" if journey.get("question") else "")
+            + f"\n\n{format_diary_entry(event, reaction)}"
             + (f"\nДополнение (дописано позже): {addition}" if addition else "")
+            + report_notes(journey)
         )
         system_prompt = "\n\n".join((
             DIARY_ANALYSIS_PROMPT,

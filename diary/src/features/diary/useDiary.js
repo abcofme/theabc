@@ -9,7 +9,7 @@ import { POLL_TIMEOUT, readWaiting, trackWaiting, readSceneOrder, rememberScene,
 const POLL_INTERVAL = 3000;
 
 const localZone = () => Intl.DateTimeFormat().resolvedOptions().timeZone || 'Europe/Moscow';
-export const overviewPath = (today) => `/api/diary/overview?today=${today}&timezone=${encodeURIComponent(localZone())}`;
+export const overviewPath = (today) => `/api/diary/overview?today=${today}&timezone=${encodeURIComponent(localZone())}&branch=true`;
 
 const withoutKey = (obj, key) => {
   const next = { ...obj };
@@ -23,6 +23,7 @@ export default function useDiary(today) {
   const guide = useGuide();
   const [entriesById, setEntriesById] = useState({});
   const [streak, setStreak] = useState(null);
+  const [branch, setBranch] = useState(null);
   const [overviewStatus, setOverviewStatus] = useState('loading'); // loading | ready | error
   const owner = currentUser()?.id;
   const [sceneOrder, setSceneOrder] = useState(() => readSceneOrder(owner));
@@ -72,6 +73,7 @@ export default function useDiary(today) {
       const end = parseISO(today);
       replaceDays(data.entries, subDays(end, 6), end, version);
       setStreak({ days: data.streak, best: data.best_streak, today: data.streak_today });
+      setBranch(data.branch);
       setOverviewStatus('ready');
     } catch (err) {
       if (latestOverview.current !== version) return;
@@ -87,15 +89,30 @@ export default function useDiary(today) {
     replaceDays(entries, start, endOfMonth(start), version);
   }, [replaceDays]);
 
-  const addEntry = useCallback(async (date, text) => {
-    const res = await api('/api/diary', { method: 'POST', body: { date, text, timezone: localZone() } });
+  const addEntry = useCallback(async (date, text, options) => {
+    const body = options ? { event: text, ...options } : { text };
+    const res = await api('/api/diary', { method: 'POST', body: { date, ...body, timezone: localZone() } });
     guide?.entryAdded(res.id, res.analysis_started || !!res.trainingEntry?.observations);
-    upsert([res.trainingEntry ?? { id: res.id, date, event: text, reaction: '', addition: null, rating: null, portrait_match_score: null, portrait_match_explanation: null }]);
+    upsert([res.trainingEntry ?? res.entry ?? { id: res.id, date, event: text, reaction: '', addition: null, rating: null, portrait_match_score: null, portrait_match_explanation: null }]);
     window.dispatchEvent(new Event('diary:changed'));
     if (res.analysis_started) startWaiting(res.id);
     loadOverview(); // серия дней могла вырасти
     return res.id;
   }, [upsert, startWaiting, loadOverview, guide]);
+
+  const reflect = useCallback(async (entry, values) => {
+    try {
+      const saved = await api(`/api/diary/${entry.id}/reflection`, {
+        method: 'POST', body: { ...values, version: entry.version },
+      });
+      upsert([saved]);
+      window.dispatchEvent(new Event('diary:changed'));
+      await loadOverview();
+    } catch (error) {
+      if (error.status === 409 || error.status === 404) await loadOverview();
+      throw error;
+    }
+  }, [loadOverview, upsert]);
 
   const updateEntry = useCallback(async (entry, text) => {
     const res = await api(`/api/diary/${entry.id}`, { method: 'PATCH', body: { text } });
@@ -107,7 +124,7 @@ export default function useDiary(today) {
   // Дополнение не меняет запись: дописывается к ней, и дневник отвечает заново, если может
   const addAddition = useCallback(async (entry, text) => {
     const res = await api(`/api/diary/${entry.id}/addition`, { method: 'POST', body: { text } });
-    upsert([res.trainingEntry ?? (res.analysis_started
+    upsert([res.trainingEntry ?? res.entry ?? (res.analysis_started
       ? { ...entry, addition: res.addition, portrait_match_score: null, portrait_match_explanation: null }
       : { ...entry, addition: res.addition })]);
     window.dispatchEvent(new Event('diary:changed'));
@@ -125,18 +142,16 @@ export default function useDiary(today) {
   }, [stopWaiting, loadOverview, guide]);
 
   // Ручной разбор записи, если у неё ещё нет ответа.
-  const retryAnalysis = useCallback(async (id, day) => {
+  const retryAnalysis = useCallback(async (id) => {
     startWaiting(id);
     try {
       const res = await api(`/api/analyze-reaction/${id}`, { method: 'POST' });
-      updatedDays.current.set(day, ++revision.current);
-      setEntriesById(prev => prev[id]
-        ? { ...prev, [id]: res.trainingEntry ?? { ...prev[id], portrait_match_score: res.score, portrait_match_explanation: res.explanation } }
-        : prev);
+      const entry = res.trainingEntry ?? await api(`/api/diary/${id}`);
+      upsert([entry]);
     } finally {
       finishAnalysis(id);
     }
-  }, [startWaiting, finishAnalysis]);
+  }, [startWaiting, finishAnalysis, upsert]);
 
   // Опрос записей, по которым идёт разбор
   const pendingRef = useRef(pending);
@@ -172,6 +187,8 @@ export default function useDiary(today) {
   return {
     entries: Object.values(entriesById),
     streak,
+    branch,
+    reflect,
     overviewStatus,
     isPending: (id) => id in pending && entriesById[id]?.portrait_match_score == null,
     pauseScene: id => sceneFor(sceneOrder, id),

@@ -8,6 +8,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import joinedload
 
 from backend.analysis_results import has_test_result
+from backend.diary_questions import diary_questions
 from backend.api.common import get_session, is_admin, run_in_background
 from backend.api.security import validate_twa_data
 from backend.app_activity import record_app_opening
@@ -164,6 +165,7 @@ async def get_profile(
 
     # Собираем словарь прогресса: test_id -> результат
     user_results = {}
+    matched_results = {}
 
     # Сначала соберем все test_id, по которым есть валидные value
     valid_progresses = [p for p in progresses if not p.hardcode_value and p.value is not None]
@@ -192,6 +194,7 @@ async def get_profile(
             for r in results_for_test:
                 if r.range_from <= p.value and (r.range_to is None or r.range_to >= p.value):
                     matched_name = r.name
+                    matched_results[p.test_id] = r
                     break
 
             user_results[p.test_id] = matched_name if matched_name else f"Балл: {p.value}"
@@ -218,7 +221,8 @@ async def get_profile(
                 "id": t.id,
                 "name": t.name,
                 "passed": passed,
-                "result_text": user_results.get(t.id) if passed else None
+                "result_text": user_results.get(t.id) if passed else None,
+                "diary_questions": diary_questions(t.id, matched_results.get(t.id)) if passed else [],
             })
         result_data.append(cat_data)
 

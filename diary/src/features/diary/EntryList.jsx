@@ -46,7 +46,7 @@ export default function EntryList({ entries, diary, lock, savedEntryId, guideAft
   };
 
   const retry = (entry) => {
-    diary.retryAnalysis(entry.id, entry.date).catch(err => handleError(err, 'Дневник сейчас не смог ответить. Попробуйте чуть позже.'));
+    diary.retryAnalysis(entry.id).catch(err => handleError(err, 'Дневник сейчас не смог ответить. Попробуйте чуть позже.'));
   };
 
   return (
@@ -70,6 +70,8 @@ export default function EntryList({ entries, diary, lock, savedEntryId, guideAft
           <Fragment key={entry.id}>
             <EntryCard
               entry={entry}
+              diary={diary}
+              onNavigate={onNavigate}
               analysis={analysis}
               scene={diary.pauseScene(entry.id)}
               onDelete={() => confirmDelete(entry)}

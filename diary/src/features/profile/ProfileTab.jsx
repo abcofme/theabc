@@ -1,5 +1,5 @@
 import ClayText from '../../components/ClayText';
-import { Fragment, useId, useRef, useState } from 'react';
+import { Fragment, useRef, useState } from 'react';
 import { WinterHeader } from '../winter/WinterDecor';
 import { User, Sparkles, BalanceLeaf, Bell, FileText, Shield, ChevronRight, Users, Leaf, Download, ArrowRight } from '../../components/ClayIcon';
 import Avatar from '../../components/Avatar';
@@ -9,6 +9,7 @@ import { lazyScreen } from '../../components/lazyScreen';
 import InstallPage from '../install/InstallPage';
 import BonusesSection from '../bonuses/BonusesSection';
 import { ContactInformation } from '../legal/ServiceInformation';
+import ProfileTile from './ProfileTile';
 import ProfileArt from './ProfileArt';
 import ReportsSection from '../reports/ReportsSection';
 import { useGuide } from '../guide/context';
@@ -39,25 +40,6 @@ const PORTRAIT_CAPTIONS = {
   outdated: () => 'Можно обновить',
   done: () => 'Читать разбор',
 };
-
-function ProfileTile({ title, caption, art, onClick, completed, total }) {
-  const captionId = useId();
-  return (
-    <button type="button" className="ui-card profile-tile" aria-label={title} aria-describedby={captionId} onClick={onClick}>
-      <ProfileArt name={art} className="profile-tile__art" />
-      <span className="flex-1 min-w-0">
-        <ClayText className="profile-tile__title" text={title} />
-        <span id={captionId} className="profile-tile__caption">{caption}</span>
-        {total > 0 && completed != null && (
-          <span className="profile-tile__progress" aria-hidden="true">
-            <span style={{ width: `${Math.min(completed, total) / total * 100}%` }} />
-          </span>
-        )}
-      </span>
-      <ChevronRight className="profile-tile__arrow" size={16} />
-    </button>
-  );
-}
 
 function MenuRow({ icon: Icon, label, hint, onClick, children }) {
   const Tag = onClick ? 'button' : 'div';

@@ -12,6 +12,7 @@ from backend.api.security import validate_twa_data
 from backend.bonuses import available_test_bonus, award_test_bonus, test_history
 from backend.database.models import Test, Question, Answer, Progress, ProgressLog
 from backend.database.patterns.result import result_for_points
+from backend.diary_questions import diary_questions
 from backend.telegram.views.hardcoded_tests import get_hardcoded_test_result
 from backend.progress import lock_user_progress, save_test_progress
 
@@ -100,6 +101,7 @@ async def submit_test(
         ):
             raise HTTPException(status_code=422, detail="Нужен один ответ на каждый вопрос теста")
         
+        result_obj = None
         if test.hardcode_test:
             if any(answer.hardcode_value is None for answer in answers):
                 raise HTTPException(409, "Для этого теста не настроены ключи подсчёта")
@@ -126,7 +128,10 @@ async def submit_test(
         save_test_progress(session, progress)
         await session.commit()
 
-        return {"result": result_text, "bonus_amount": bonus_amount, "saved": True, "first_test": not history}
+        return {
+            "result": result_text, "bonus_amount": bonus_amount, "saved": True, "first_test": not history,
+            "diary_questions": diary_questions(test_id, result_obj),
+        }
     except HTTPException:
         raise
     except Exception as error:

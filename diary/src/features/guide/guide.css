@@ -42,7 +42,7 @@ svg.guide-book { aspect-ratio: 544/584; background: none; }
 .guide-preview .guide-row { grid-template-columns: 35% 1fr; min-height: 186px; }
 .guide-preview .guide-book { width: 114%; margin-left: -10px; }
 /* Сохраняем ориентиры основного интерфейса, пока доступен только текущий шаг. */
-.guide-locked, .portrait-banner:disabled { filter: saturate(.5); opacity: .43; pointer-events: none; }
+.guide-locked, .progress-banner:disabled { filter: saturate(.5); opacity: .43; pointer-events: none; }
 .clay-navigation__item:disabled { position: relative; cursor: default; pointer-events: none; }
 .clay-navigation__item:disabled:not([aria-current]) { opacity: .68; filter: saturate(.6); }
 .guide-nav-lock { position: absolute; top: 5px; left: calc(50% + 13px); }

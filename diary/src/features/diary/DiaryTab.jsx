@@ -4,7 +4,7 @@ import { ru } from 'date-fns/locale';
 import { CalendarDays, Plus, MessageCircle, ChevronRight } from '../../components/ClayIcon';
 import { useProfile } from '../../context/profile';
 import useDiary from './useDiary';
-import { WinterHeader, WinterQuestion } from '../winter/WinterDecor';
+import { WinterBrand, WinterHeader, WinterQuestion } from '../winter/WinterDecor';
 import WeekStrip from './WeekStrip';
 import EntryList, { AnalysisHint } from './EntryList';
 import EntryForm from './EntryForm';
@@ -16,8 +16,15 @@ import AnalysisPath from './AnalysisPath';
 import DiaryStreak from './DiaryStreak';
 import { dayKey, analysisLock, newestEntryFirst } from './utils';
 import { GuideStep } from '../guide/Guide';
+import ProgressBanner from '../../components/ProgressBanner';
+import diaryBook from '../../assets/tests/diary-answers.webp';
+import { lazyScreen } from '../../components/lazyScreen';
 import { useGuide } from '../guide/context';
 import './diary-today.css';
+import './journey.css';
+
+const TestPicker = lazyScreen(() => import('./TestPicker'));
+const GuidedEntry = lazyScreen(() => import('./GuidedEntry'));
 
 // Дневник открывается на сегодняшнем дне: что произошло сегодня, ответ дневника и неделя вокруг.
 export default function DiaryTab({ today, winter, isMonthOpen, setIsMonthOpen, request }) {
@@ -30,7 +37,10 @@ export default function DiaryTab({ today, winter, isMonthOpen, setIsMonthOpen, r
   const [openDay, setOpenDay] = useState(null);
   const [isComposerOpen, setIsComposerOpen] = useState(false);
   const [dismissedQuestion, setDismissedQuestion] = useState(null);
-  const question = request?.date === today && request.id !== dismissedQuestion ? request.question : null;
+  const [picking, setPicking] = useState(false);
+  const activeRequest = request?.date === today && request.id !== dismissedQuestion ? request : null;
+  const focus = !guide && activeRequest?.focus;
+  const question = !focus && activeRequest?.question;
   const [savedEntryId, setSavedEntryId] = useState(null);
 
   const lock = analysisLock(profile);
@@ -87,11 +97,11 @@ export default function DiaryTab({ today, winter, isMonthOpen, setIsMonthOpen, r
 
   const closeComposer = () => {
     setIsComposerOpen(false);
-    if (question) setDismissedQuestion(request.id);
+    if (question || focus) setDismissedQuestion(request.id);
   };
 
-  const addToday = async (text) => {
-    const id = await diary.addEntry(today, text);
+  const addToday = async (text, options) => {
+    const id = await diary.addEntry(today, text, options);
     setSavedEntryId(id);
     closeComposer();
   };
@@ -99,21 +109,22 @@ export default function DiaryTab({ today, winter, isMonthOpen, setIsMonthOpen, r
   return (
     <>
       <div className="app-screen diary-today flex flex-col flex-1" style={winter && isMonthOpen ? { display: 'none' } : undefined}>
-        {winter ? <WinterHeader today={today} onClick={guide ? undefined : () => setIsMonthOpen(true)} /> : (
-          <div className="flex items-start justify-between gap-3 mb-5">
-            <div className="min-w-0">
+        {guide && winter ? <WinterHeader today={today} /> : (
+          <header className="progress-header diary-header">
+            <div>
+              {winter && <WinterBrand />}
               <h1 className="screen-title"><ClayText text="Сегодня" /></h1>
-              <p className="text-sm text-[var(--ui-secondary)] mt-0.5"><ClayText text={format(parseISO(today), 'EEEE, d MMMM', { locale: ru })} /></p>
+              {!guide && <button type="button" onClick={() => setIsMonthOpen(true)} aria-label="Открыть календарь"
+                className="winter-date mt-2">
+                <CalendarDays size={20} />{format(parseISO(today), 'd MMMM', { locale: ru })}<ChevronRight size={14} />
+              </button>}
             </div>
-            <button
-              disabled={!!guide}
-              onClick={() => setIsMonthOpen(true)}
-              aria-label="Открыть календарь"
-              className="ui-icon-button clay-raised-sm bg-rose-900 shrink-0"
-            >
-              <CalendarDays size={24} />
-            </button>
-          </div>
+            {!guide && <ProgressBanner title={diary.branch?.pending ? 'Как прошёл шаг?' : 'О чём думаешь?'}
+              passed={diary.branch?.leaves.length ?? 0} total={5} label="Листьев на ветке"
+              onClick={() => setPicking(true)}>
+              <img src={diaryBook} alt="" draggable="false" className="progress-banner__art" />
+            </ProgressBanner>}
+          </header>
         )}
 
         {!guide && <WeekStrip today={today} daysWithEntries={daysWithEntries} onSelect={selectDay} />}
@@ -184,6 +195,8 @@ export default function DiaryTab({ today, winter, isMonthOpen, setIsMonthOpen, r
         )}
       </div>
 
+      {picking && <TestPicker diary={diary} onClose={() => setPicking(false)} />}
+      {focus && <GuidedEntry key={request.id} focus={focus} today={today} onSave={addToday} onClose={closeComposer} />}
       {isMonthOpen && (
         <MonthSheet
           winter={winter}

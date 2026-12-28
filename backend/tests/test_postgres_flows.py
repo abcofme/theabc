@@ -23,7 +23,7 @@ from backend.api.routers import admin, diary, payments, profile, referral, repor
 from backend.database.base import Base
 from backend.database.models import (
     Answer, Bonus, Category, DiaryEntry, PartnerAccount, PartnerEarning, PartnerWithdrawal, Payment,
-    Progress, ProgressLog, Question, ReferralAttribution, Test, TokenMovement, TrackingLink, User,
+    Progress, ProgressLog, Question, ReferralAttribution, Result, Test, TokenMovement, TrackingLink, User,
 )
 from backend.database.patterns.dao import DataAccessObject
 from backend.diary_text import format_diary_entry
@@ -194,6 +194,71 @@ class PostgresFlows(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(len(entries), 2)
         for entry in entries:
             self.assertEqual(format_diary_entry(entry["event"], entry["reaction"]), f"Запись: {text}")
+
+    async def test_diary_test_focus_and_step_survive_the_week_without_extra_entries_or_debits(self):
+        async with self.sessions.begin() as db:
+            db.add(Category(id=1, name="Привычки", price=0, description=""))
+            await db.flush()
+            db.add(Test(id=6, category_id=1, name="Запас сил"))
+            await db.flush()
+            db.add(Question(id=1, test_id=6, name="Вопрос", answers=[Answer(id=1, name="Да", value=0)]))
+            db.add(Result(test_id=6, range_from=0, range_to=5, name="Результат"))
+            (await db.get(User, 1)).balance = 100
+        result = await self.client.post("/api/tests/6/submit", json={"answer_ids": [1]})
+        prompts = result.json()["diary_questions"]
+        self.assertEqual(len(set(prompts)), 4)
+        profile = (await self.client.get("/api/profile")).json()
+        self.assertEqual(profile["categories"][0]["tests"][0]["diary_questions"], prompts)
+        focus = {"test_id": 6, "question": prompts[0]}
+        payload = {"date": "2026-12-01", "event": "Встреча", "reaction": "Досада", "focus": focus}
+        forged = payload | {"focus": focus | {"question": "Свой текст"}}
+        self.assertEqual((await self.client.post("/api/diary", json=forged)).status_code, 409)
+        self.user_id = 2
+        self.assertEqual((await self.client.post("/api/diary", json=payload)).status_code, 409)
+        self.user_id = 1
+        with patch.object(diary, "_start_reaction_analysis") as ai:
+            free = (await self.client.post("/api/diary", json=payload | {"analyze": False})).json()
+            ai.assert_not_awaited()
+            self.assertEqual(free["entry"]["journey"], focus)
+            await self.client.delete(f"/api/diary/{free['id']}")
+
+        async def answer(user_id, entry_id, session):
+            entry = await session.get(DiaryEntry, entry_id)
+            entry.portrait_match_score = 80
+            entry.portrait_match_explanation = (
+                "## Могу предложить попробовать\n**Сделай паузу.**\n\n"
+                "## Что проверить после\n*Что изменилось?*\n\nДо завтра."
+            )
+            await session.commit()
+            return True
+
+        with patch.object(diary, "_start_reaction_analysis", answer):
+            created = (await self.client.post("/api/diary", json=payload)).json()
+        url = f"/api/diary/{created['id']}"
+        entry = (await self.client.get(url)).json()
+        self.assertEqual(entry["suggestion"], {"step": "Сделай паузу.", "check": "Что изменилось?"})
+        action = {"action": "take", "fit": "Похоже", "energy": "Меньше", "version": entry["version"]}
+        self.user_id = 2
+        self.assertEqual((await self.client.post(url + "/reflection", json=action)).status_code, 404)
+        self.user_id = 1
+        resp = await self.client.post(url + "/reflection", json=action)
+        self.assertEqual(resp.status_code, 200)
+        self.assertEqual((await self.client.post(url + "/reflection", json=action)).status_code, 409)
+        overview = "/api/diary/overview?today=2026-12-20&branch=true"
+        data = (await self.client.get(overview)).json()
+        self.assertEqual(data["entries"], [])
+        self.assertEqual(data["branch"]["pending"]["id"], entry["id"])
+        finish = {"action": "finish", "outcome": "Без перемен", "version": data["branch"]["pending"]["version"]}
+        done = (await self.client.post(url + "/reflection", json=finish)).json()
+        self.assertEqual(done["journey"]["fit"], "Похоже")
+        self.assertEqual(done["journey"]["outcome"], "Без перемен")
+        self.assertEqual((await self.client.get(overview)).json()["branch"], {
+            "total": 1, "flowers": 1, "leaves": [{"id": entry["id"], "flower": True}], "pending": None,
+        })
+        async with self.sessions() as db:
+            self.assertEqual((await db.get(User, 1)).balance, profile["balance"])
+        await self.client.delete(url)
+        self.assertEqual((await self.client.get(overview)).json()["branch"]["total"], 0)
 
     async def test_streak_tracks_saves_and_does_not_spend_the_new_reward(self):
         async with self.sessions.begin() as db:

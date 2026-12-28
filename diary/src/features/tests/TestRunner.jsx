@@ -211,7 +211,7 @@ export default function TestRunner({ ownerId, test, resume = false, categoryName
 
   const openDiary = (question) => {
     onClose();
-    navigate({ tab: 'diary', question, date: today });
+    navigate({ tab: 'diary', question, date: today, focus: { test_id: test.id, question } });
   };
 
   const questions = details?.questions || [];
@@ -287,15 +287,10 @@ export default function TestRunner({ ownerId, test, resume = false, categoryName
             )}
             {guide && !isDemo && <div className="mb-5"><GuideStep resultId={test.id} onLeave={onClose} /></div>}
             {submission.saved && !guide && (
-              <DiaryTopicBanner testId={test.id} bonusAmount={submission.bonus_amount} onOpen={openDiary} unlock={submission.first_test} />
+              <DiaryTopicBanner testId={test.id} questions={submission.diary_questions} onOpen={openDiary} unlock={submission.first_test} />
             )}
             <ResultContent content={result} titles={[test.name, 'Результат']} contents={false} variant="document" clayHeadings testResult />
             {isDemo && guide && <div className="mt-5"><GuideStep resultId={test.id} onLeave={onClose} /></div>}
-            {submission.first_test && !guide && !isDemo && (
-              <div className="mt-6">
-                <DiaryTopicBanner testId={test.id} bonusAmount={submission.bonus_amount} onOpen={openDiary} />
-              </div>
-            )}
               {!guide && portraitState(profile) === 'ready' ? (
                 <div className="mt-6 border-t border-[var(--ui-text)]/10 pt-6">
                   <p className="text-sm text-[var(--ui-secondary)] mt-2">Все тесты пройдены — можно сформировать портрет личности.</p>

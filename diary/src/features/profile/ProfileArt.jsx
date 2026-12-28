@@ -17,7 +17,7 @@ const illustrations = {
 
 export default function ProfileArt({ name, className }) {
   const { winter } = useTheme();
-  const { image, cover } = illustrations[name];
+  const { image, cover } = typeof name === 'string' ? illustrations[name] : name;
   return winter
     ? <span className={`${className} winter-figure`} data-cover={cover} aria-hidden="true" />
     : <img className={className} src={image} alt="" draggable="false" />;
