@@ -89,8 +89,8 @@ export default function useDiary(today) {
 
   const addEntry = useCallback(async (date, text) => {
     const res = await api('/api/diary', { method: 'POST', body: { date, text, timezone: localZone() } });
-    guide?.entryAdded(res.id, res.analysis_started);
-    upsert([{ id: res.id, date, event: text, reaction: '', addition: null, rating: null, portrait_match_score: null, portrait_match_explanation: null }]);
+    guide?.entryAdded(res.id, res.analysis_started || !!res.trainingEntry?.observations);
+    upsert([res.trainingEntry ?? { id: res.id, date, event: text, reaction: '', addition: null, rating: null, portrait_match_score: null, portrait_match_explanation: null }]);
     window.dispatchEvent(new Event('diary:changed'));
     if (res.analysis_started) startWaiting(res.id);
     loadOverview(); // серия дней могла вырасти
@@ -99,7 +99,7 @@ export default function useDiary(today) {
 
   const updateEntry = useCallback(async (entry, text) => {
     const res = await api(`/api/diary/${entry.id}`, { method: 'PATCH', body: { text } });
-    upsert([{ ...entry, event: text, reaction: '', portrait_match_score: null, portrait_match_explanation: null }]);
+    upsert([res.trainingEntry ?? { ...entry, event: text, reaction: '', portrait_match_score: null, portrait_match_explanation: null }]);
     window.dispatchEvent(new Event('diary:changed'));
     if (res.analysis_started) startWaiting(entry.id);
   }, [upsert, startWaiting]);
@@ -107,9 +107,9 @@ export default function useDiary(today) {
   // Дополнение не меняет запись: дописывается к ней, и дневник отвечает заново, если может
   const addAddition = useCallback(async (entry, text) => {
     const res = await api(`/api/diary/${entry.id}/addition`, { method: 'POST', body: { text } });
-    upsert([res.analysis_started
+    upsert([res.trainingEntry ?? (res.analysis_started
       ? { ...entry, addition: res.addition, portrait_match_score: null, portrait_match_explanation: null }
-      : { ...entry, addition: res.addition }]);
+      : { ...entry, addition: res.addition })]);
     window.dispatchEvent(new Event('diary:changed'));
     if (res.analysis_started) startWaiting(entry.id);
   }, [upsert, startWaiting]);
@@ -131,7 +131,7 @@ export default function useDiary(today) {
       const res = await api(`/api/analyze-reaction/${id}`, { method: 'POST' });
       updatedDays.current.set(day, ++revision.current);
       setEntriesById(prev => prev[id]
-        ? { ...prev, [id]: { ...prev[id], portrait_match_score: res.score, portrait_match_explanation: res.explanation } }
+        ? { ...prev, [id]: res.trainingEntry ?? { ...prev[id], portrait_match_score: res.score, portrait_match_explanation: res.explanation } }
         : prev);
     } finally {
       finishAnalysis(id);

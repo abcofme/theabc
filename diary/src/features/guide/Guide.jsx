@@ -12,7 +12,13 @@ const entries = ['Первая запись', 'Вторая запись', 'Тр
 const prompts = [
   'Опиши один момент дня и свою реакцию. Я сопоставлю их с твоими ответами в тесте.',
   'Вспомни другой случай. Какие мысли пришли в голову? Что тебе захотелось сделать?',
-  'Добавь ещё один пример из жизни. Расскажи, как ты отреагировал и чем всё закончилось.',
+  'Вспомни ещё один момент дня. Какой была твоя реакция и чем всё закончилось?',
+];
+
+const trainingPrompts = [
+  'Опиши, что случилось и какой была твоя реакция. Хватит пары фраз. Потом нажми «Спросить у дневника».',
+  'Вспомни другой случай. Что хотелось сделать в тот момент? Как всё вышло на деле?',
+  'Это последняя запись перед отчётом. Расскажи, с чего всё началось и что помогло тебе принять решение.',
 ];
 
 function GuideFrame({ pose, title, children, action, onAction, compact }) {
@@ -21,7 +27,7 @@ function GuideFrame({ pose, title, children, action, onAction, compact }) {
     <div className="guide-row">
       <Mascot key={pose} pose={pose} />
       <div>
-        <div className="guide-eyebrow">{isDemo && 'Демо · '}{route.kind === 'done' ? 'Все 7 шагов пройдены' : `Шаг ${route.step} из 7`}</div>
+        <div className="guide-eyebrow">{isDemo && 'Обучение · '}{route.kind === 'done' ? 'Все 7 шагов пройдены' : `Шаг ${route.step} из 7`}</div>
         <h2>{title}</h2>
         {children}
       </div>
@@ -65,16 +71,16 @@ export function GuideStep({ onLeave, analysis, resultId, composing = false }) {
   const topic = diaryTopic(resultId ?? route.result?.id);
   if (kind === 'entry') {
     if (composing) return <GuideFrame compact pose="write" title={entries[count]}>
-      <p>{isDemo ? 'Я подставил запись Анны. Нажми «Спросить у дневника», чтобы увидеть ответ и открыть «Зеркало».' : prompts[count]}</p>
+      <p>{isDemo ? trainingPrompts[count] : prompts[count]}</p>
     </GuideFrame>;
     return <GuideFrame pose="write" title={entries[count]} action="Открыть дневник" onAction={go}>
-      <p>{isDemo ? 'В дневнике уже есть пример. Поговорим' : resultId ? 'Прочитай результат теста. Давай поговорим' : 'У тебя уже есть результаты тестов. Давай поговорим'} {topic.topic}.</p>
-      <p className="guide-question">{topic.question}</p>
+      <p>{isDemo ? 'Теперь вспомни, как было у тебя.' : `${resultId ? 'Прочитай результат теста.' : 'У тебя уже есть результаты тестов.'} Давай поговорим ${topic.topic}.`}</p>
+      <p className="guide-question">{route.result?.guidePrompt ?? topic.question}</p>
     </GuideFrame>;
   }
 
   if (kind === 'report') return <GuideFrame compact={analysis === 'done'} pose="star" title="Три записи есть!" action="К отчёту «Мои реакции»" onAction={go}>
-    <p>Что повторяется в этих историях? Выбери период и собери отчёт в разделе «Я».</p>
+    <p>Соберём всё вместе? Выбери период для отчёта «Мои реакции» в разделе «Я».</p>
   </GuideFrame>;
 
   const { test, progress } = nextTestStep(currentUser()?.id, route.candidates);
@@ -82,27 +88,28 @@ export function GuideStep({ onLeave, analysis, resultId, composing = false }) {
   const category = profile.categories.find(c => c.tests.some(t => t.id === test.id));
   const first = !covered && !count;
   const next = remaining === 1 ? 'один тест' : `${remaining} ${plural(remaining, ['тест', 'теста', 'тестов'])}`;
+  const feedback = isDemo ? 'Твоя отметка войдёт в отчёт.' : 'Так «Зеркало» связывает запись с тестами.';
   const title = !count ? 'Начнём с теста?' : count === 3 ? 'Вернёмся к тестам' : `Ещё ${next} до записи`;
   return <GuideFrame compact={analysis === 'done'} pose={analysis === 'done' ? 'mirror' : first ? 'book' : 'test'} title={title}
     action={progress ? 'Продолжить тест' : `К тесту · ${category.name.trim()}`} onAction={go}>
     {first ? <>
-      <p>{isDemo ? 'Привет! Я дневник Анны. Я подготовил её ответы и записи. Давай пройдём путь от первого теста до отчёта.' : 'Привет! Я твой дневник. Покажу, как связать тесты с событиями твоего дня.'}</p>
+      <p>Привет! Я твой дневник. Давай поговорим {diaryTopic(test.id).topic}. Я помогу связать твои ответы в тестах с событиями дня.</p>
       <p className="guide-question">Остальные разделы откроются после обучения.</p>
     </> : <>
       {analysis === 'locked' && <p>Запись сохранена без разбора. К ней можно вернуться после обучения.</p>}
-      <p>{analysis === 'done' ? 'Так «Зеркало» связывает запись с тестами.' : `Пройдено категорий — ${covered} из ${total}.`} Дальше пройдём тест {diaryTopic(test.id).topic}.</p>
+      <p>{analysis === 'done' ? feedback : `Пройдено категорий — ${covered} из ${total}.`} Дальше пройдём тест {diaryTopic(test.id).topic}.</p>
     </>}
   </GuideFrame>;
 }
 
-export function GuideIntro({ resume }) {
+export function GuideIntro({ resume, quick }) {
   const guide = useGuide();
   if (guide?.route.kind === 'report' && guide.route.bonus) return <div className="guide-tip"><Mascot pose="test" />
     <p>За прохождение этого теста ты получишь листики для отчёта. Потом вернёмся к «Моим реакциям».</p>
   </div>;
   if (guide?.route.kind !== 'tests') return null;
   return <div className="guide-tip"><Mascot pose="test" />
-    <p>{isDemo ? 'Выбери готовые ответы Анны, чтобы сразу увидеть результат. Можно и полистать все вопросы самостоятельно.' : resume ? 'Я сохранил твои ответы. Продолжим с того места, где остановились.' : 'Выбирай то, что обычно бывает у тебя. Если прервёшься, к тесту можно вернуться.'}</p>
+    <p>{quick ? 'Для знакомства хватит одного вопроса. Выбери «Да» или «Нет» — как обычно бывает у тебя.' : resume ? 'Я сохранил твои ответы. Продолжим с того места, где остановились.' : 'Выбирай то, что обычно бывает у тебя. Если прервёшься, к тесту можно вернуться.'}</p>
   </div>;
 }
 
@@ -111,7 +118,7 @@ export function GuidePrice({ report = false }) {
   const { profile, isPremium } = useProfile();
   if (!guide || isPremium) return null;
   const price = report ? profile.prices.report : profile.prices.diary_answer;
-  if (isDemo) return <p className="ui-secondary">В демо {report ? 'отчёт' : 'разбор'} стоит {formatLeaves(price)}. Листики тестовые, реальных списаний нет.</p>;
+  if (isDemo) return <p className="ui-secondary">Всё останется в этой вкладке до обновления страницы. С личного баланса ничего не спишется.</p>;
   if (!report && !guide.route.covered) return <p className="ui-secondary">Запись сохранится бесплатно. Для разбора нужен хотя бы один тест.</p>;
   const cost = report ? `Отчёт стоит ${formatLeaves(price)}.` : `Запись бесплатна. Разбор стоит ${formatLeaves(price)}.`;
   return <p className="ui-secondary">{cost} На балансе {formatLeaves(profile.balance)}.
@@ -124,9 +131,9 @@ export function GuideReport({ reportId, onLeave }) {
   const { profile, isPremium } = useProfile();
   const { followGuide } = useAppNav();
   if (!guide) return null;
-  if (reportId) return guide.route.reportId === reportId && <GuideFrame pose="star" title={isDemo ? 'Отчёт Анны готов!' : 'Вот твой отчёт!'} compact
+  if (reportId) return guide.route.reportId === reportId && <GuideFrame pose="star" title="Вот твой отчёт!" compact
     action="Завершить обучение" onAction={() => { guide.finish(); onLeave(); }}>
-    <p>{isDemo ? 'Теперь можно исследовать все разделы на данных Анны. При обновлении страницы демо начнётся заново.' : 'Теперь тебе доступны все разделы. Отчёт останется во вкладке «Я».'}</p>
+    <p>{isDemo ? 'Теперь можно открыть любой раздел. Если обновить страницу, обучение начнётся заново.' : 'Теперь тебе доступны все разделы. Отчёт останется во вкладке «Я».'}</p>
   </GuideFrame>;
   if (guide.route.kind !== 'report') return null;
   const shortage = isPremium ? 0 : profile.prices.report - profile.balance;

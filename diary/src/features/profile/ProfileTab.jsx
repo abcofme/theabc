@@ -205,7 +205,7 @@ function SettingsSection({ onOpen }) {
           rel="noopener noreferrer"
           onClick={isTelegram ? (event) => { event.preventDefault(); WebApp.openLink(SITE_URL); } : undefined}
           className="font-semibold text-[var(--ui-text)] underline underline-offset-4"
-        >{SITE_HOST}</a>. {isDemo ? 'Изменения в демо действуют до перезагрузки страницы.' : tgUser.auth_provider === 'password' ? 'Этот профиль не связан с Telegram.' : 'Вход через Telegram.'}
+        >{SITE_HOST}</a>. {isDemo ? 'Учебные данные хранятся в этой вкладке до обновления страницы.' : tgUser.auth_provider === 'password' ? 'Этот профиль не связан с Telegram.' : 'Вход через Telegram.'}
       </p>
     </div>
   );

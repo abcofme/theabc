@@ -3,7 +3,7 @@ import { dayKey } from '../diary/utils.js';
 import { diaryTopic } from '../tests/diaryTopics.js';
 import { questionCatalog } from '../tests/questionCatalog.js';
 import { isDemo } from './mode.js';
-import { sampleReply, sampleReport, sampleResults, stories } from './demoStories.js';
+import { describeAnswers, diaryReflection, focusQuestion, reflectionReport, reflections } from './reflection.js';
 
 const groups = [
   ['Темперамент', [6, 27]],
@@ -18,19 +18,6 @@ const tests = new Map(questionCatalog.map(({ testId, testName, questions }) => [
     id, name: question, answers: [{ id: id * 2, name: 'Да' }, { id: id * 2 + 1, name: 'Нет' }],
   })),
 }]));
-
-// Наборы отмеченных «Да» в истории Анны. Это примеры заполнения, без ключей тестов.
-const exampleYes = {
-  6: [4, 6, 7, 8, 16, 18],
-  12: [1, 4, 6, 7, 9, 11, 12, 14, 16, 18, 19, 20],
-  8: [1, 2, 3, 4, 6, 7, 9, 13, 17, 18, 20],
-  16: [4, 6, 8, 12, 14, 16, 17, 18, 20],
-  5: [1, 2, 3, 5, 6, 7, 8, 9, 10, 11, 15],
-};
-function answersFor(test) {
-  const yes = exampleYes[test.id] ?? [1, 2, 5, 6, 8, 10, 11, 14, 16, 17, 19];
-  return test.questions.map((q, i) => q.answers[yes.includes(i + 1) ? 0 : 1].id);
-}
 
 const prices = {
   diary_answer: 16, report: 61, portrait: 96, compatibility: 88,
@@ -56,8 +43,6 @@ export function createDemoApi(today = dayKey(new Date())) {
   let nextReport = 1;
   let balance = 300;
   let portrait = null;
-  let friend = { id: 1, first_name: 'Лена', has_portrait: true, has_compatibility: false };
-  const compatibility = '## Как вам договариваться\n\nАнна любит заранее согласовать срок, а Лене проще уточнять детали по ходу дела. В начале совместной работы договоритесь о времени короткой сверки.';
 
   function bonus(test) {
     const first = !completed.size;
@@ -67,31 +52,28 @@ export function createDemoApi(today = dayKey(new Date())) {
       first_test: first, answers_per_leaf: 3, carried_answers: first ? 0 : carried, question_count: test.questions.length,
     };
   }
-  function submit(test, answers) {
-    if (results.has(test.id)) return { saved: false, result: results.get(test.id), bonus_amount: 0 };
-    if (answers?.length !== test.questions.length || !test.questions.every((q, i) => q.answers.some(a => a.id === answers[i]))) {
+  function submit(test, answers, quick) {
+    if (results.has(test.id)) return { saved: false, result: results.get(test.id).result, bonus_amount: 0 };
+    const focus = focusQuestion(test);
+    const questions = quick && focus ? [focus] : test.questions;
+    if (answers?.length !== questions.length || !questions.every((q, i) => q.answers.some(a => a.id === answers[i]))) {
       throw Object.assign(new Error('Нужен ответ на каждый вопрос.'), { status: 422 });
     }
-    const { first_test, amount } = bonus(test);
-    const example = answersFor(test).every((id, i) => answers[i] === id);
-    const yes = test.questions.filter((q, i) => answers[i] === q.answers[0].id).length;
-    const result = example
-      ? `## Результат Анны\n\n${sampleResults[test.id]}`
-      : `## Ответы в демо\n\n«Да» — ${yes}, «Нет» — ${answers.length - yes}. В личном профиле ты получишь свой результат.\n\n## Пример Анны\n\n${sampleResults[test.id]}`;
-    results.set(test.id, result);
+    const { first_test, amount } = quick ? { first_test: false, amount: 0 } : bonus(test);
+    const response = describeAnswers(test, questions, answers);
+    results.set(test.id, response);
     completed.add(test.id);
     balance += amount;
-    return { result, saved: true, bonus_amount: amount, first_test };
+    return { result: response.result, saved: true, bonus_amount: amount, first_test };
   }
   function profile() {
     const categories = groups.map(([name, ids], i) => ({
       name, id: i + 1, has_test_result: ids.some(id => results.has(id)),
-      tests: ids.map(id => ({ id, name: tests.get(id).name, passed: results.has(id), result_text: results.get(id) })),
+      tests: ids.map(id => ({ id, name: tests.get(id).name, passed: results.has(id), result_text: results.get(id)?.result, guidePrompt: results.get(id)?.prompt })),
     }));
     return {
       categories, total_tests: tests.size, passed_tests: results.size, prices, balance,
       portrait, access_level: 'Free', payments_enabled: false, has_active_subscription: false,
-      demoEntries: stories.map(s => s.text),
       bonuses: [...tests.values()].map(test => ({
         kind: `test:${test.id}`, title: test.name, test_id: test.id, done: completed.has(test.id), ...bonus(test),
       })),
@@ -100,9 +82,10 @@ export function createDemoApi(today = dayKey(new Date())) {
   function saveEntry(date, text, id = nextEntry++, addition = null) {
     const canAnswer = results.size > 0 && balance >= prices.diary_answer;
     if (canAnswer) balance -= prices.diary_answer;
-    const reply = canAnswer ? sampleReply(text) : { portrait_match_score: null, portrait_match_explanation: null };
-    entries.set(id, { id, event: text, date, reaction: '', rating: null, addition, ...reply });
-    return { id, addition, analysis_started: canAnswer };
+    const reply = canAnswer ? diaryReflection([...results.values()]) : { portrait_match_score: null, portrait_match_explanation: null };
+    const entry = { id, event: text, date, reaction: '', rating: null, addition, ...reply };
+    entries.set(id, entry);
+    return { id, addition, analysis_started: false, trainingEntry: entry };
   }
   function inPeriod(params) {
     const { start, end } = reportPeriod({ today, ...params });
@@ -115,7 +98,7 @@ export function createDemoApi(today = dayKey(new Date())) {
     const { start, end } = reportPeriod({ today, ...params });
     const report = {
       id: nextReport++, created_at: new Date().toISOString(), is_read: false,
-      period_start: start, period_end: end, ...sampleReport(params.report_type, selected),
+      period_start: start, period_end: end, ...reflectionReport(params.report_type, selected),
     };
     reports.set(report.id, report);
     balance -= prices.report;
@@ -130,10 +113,10 @@ export function createDemoApi(today = dayKey(new Date())) {
     if (testRoute) {
       const test = tests.get(Number(testRoute[1]));
       if (test && method === 'GET') return {
-        ...test, bonus: bonus(test), passed: results.has(test.id), demoAnswers: answersFor(test),
+        ...test, bonus: bonus(test), passed: results.has(test.id), guideQuestion: focusQuestion(test),
         description: `Поговорим ${diaryTopic(test.id).topic}.`,
       };
-      if (test && method === 'POST' && testRoute[2] === 'submit') return submit(test, body.answer_ids);
+      if (test && method === 'POST' && testRoute[2] === 'submit') return submit(test, body.answer_ids, body.quick);
       if (test && method === 'DELETE' && testRoute[2] === 'progress') return results.delete(test.id);
     }
     if (url === '/api/diary/overview') {
@@ -148,6 +131,13 @@ export function createDemoApi(today = dayKey(new Date())) {
       if (method === 'POST') return saveEntry(body.date, body.text);
       return [...entries.values()].filter(e => e.date.startsWith(`${params.year}-${params.month.padStart(2, '0')}`));
     }
+    const reflection = /^\/api\/diary\/(\d+)\/reflection$/.exec(url);
+    if (reflection && method === 'POST') {
+      const entry = entries.get(Number(reflection[1]));
+      if (!entry?.observations || !reflections.includes(body.choice)) throw new Error('Не удалось сохранить отметку.');
+      entries.set(entry.id, { ...entry, reflection: body.choice });
+      return { choice: body.choice };
+    }
     const diaryRoute = /^\/api\/(diary|analyze-reaction)\/(\d+)(\/addition)?$/.exec(url);
     if (diaryRoute) {
       const entry = entries.get(Number(diaryRoute[2]));
@@ -158,7 +148,7 @@ export function createDemoApi(today = dayKey(new Date())) {
       if (diaryRoute[1] === 'analyze-reaction') {
         saveEntry(entry.date, entry.event, entry.id, entry.addition);
         const updated = entries.get(entry.id);
-        return { score: updated.portrait_match_score, explanation: updated.portrait_match_explanation };
+        return { trainingEntry: updated };
       }
       return entry;
     }
@@ -174,21 +164,14 @@ export function createDemoApi(today = dayKey(new Date())) {
     }
     if (url === '/api/portrait/generate') {
       portrait = { tests_count: results.size, updated_at: new Date().toISOString(),
-        content: '## Портрет Анны\n\nТы часто берёшь инициативу в команде. Лучше всего тебе работается, когда есть время сосредоточиться на одной задаче.\n\n## На что опереться\n\nПеред новой задачей попробуй договориться о сроке и распределить роли.' };
+        content: [...results.values()].map(item => `## ${item.title}\n\n${item.statement}`).join('\n\n') };
       balance -= prices.portrait;
       return {};
     }
     if (url === '/api/portrait/clear') { portrait = null; return {}; }
     if (url === '/api/friends') return {
-      current_user_has_portrait: !!portrait, incoming_requests: [], outgoing_requests: [], friends: friend ? [friend] : [],
+      current_user_has_portrait: !!portrait, incoming_requests: [], outgoing_requests: [], friends: [],
     };
-    if (url === '/api/friends/1' && method === 'DELETE') { friend = null; return {}; }
-    if (url === '/api/friends/compatibility' && friend) {
-      friend = { ...friend, has_compatibility: true };
-      balance -= prices.compatibility;
-      return { content: compatibility };
-    }
-    if (url === '/api/friends/compatibility/1') return { content: compatibility };
     throw new Error('Это действие доступно в личном профиле.');
   };
 }

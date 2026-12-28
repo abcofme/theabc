@@ -8,18 +8,15 @@ import { currentUser } from '../../utils/platform';
 import { GuidePrice } from '../guide/Guide';
 import { useGuide } from '../guide/context';
 import { isDemo } from '../guide/mode';
-import { useProfile } from '../../context/profile';
 
 const WebApp = window.Telegram.WebApp;
 
 export default function EntryForm({ initial, draftKey, question, rows = 6, quick = false, submitLabel = 'Спросить у дневника', onSubmit, onCancel }) {
   const owner = currentUser()?.id || 'current';
   const guide = useGuide();
-  const { profile } = useProfile();
-  const example = isDemo && !initial && guide?.route.kind === 'entry' ? profile.demoEntries[guide.route.count] : '';
-  const [text, setText] = useState(() => readDraft(owner, draftKey, initial) || example);
+  const [text, setText] = useState(() => readDraft(owner, draftKey, initial));
   const [exampleIndex] = useState(readExampleIndex);
-  const placeholder = question || entryPlaceholder(exampleIndex);
+  const placeholder = question || (isDemo ? 'Что произошло? Как ты отреагировал?' : entryPlaceholder(exampleIndex));
   const [draftSaved, setDraftSaved] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const submittingRef = useRef(false);

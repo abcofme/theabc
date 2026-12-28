@@ -90,6 +90,10 @@ svg.guide-book { aspect-ratio: 544/584; background: none; }
 .guide-tip { display: flex; align-items: center; gap: 9px; color: var(--ui-secondary); font-size: 14px; line-height: 1.35; }
 .guide-tip .guide-book { width: 60px; flex-shrink: 0; }
 .guide-tip { margin-top: 12px; }
+.guide-reflection { display: grid; gap: 9px; }
+.guide-reflection .guide-tip { margin-bottom: 3px; color: var(--ui-text); }
+.guide-reflection .guide-tip strong { font-size: 15px; line-height: 1.35; }
+.guide-reflection .ui-button { padding-block: 9px; }
 .guide-compact .guide-row { grid-template-columns: 21% 1fr; }
 .guide-compact .guide-book { max-width: 96px; }
 .guide-compact .guide-go { margin-top: 12px; }

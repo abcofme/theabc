@@ -33,7 +33,7 @@ test('Демо обрабатывает запросы локально даже
     return { path, method, body };
   };
   assert.equal((await client.api('/api/profile')).method, 'GET');
-  assert.equal((await client.api('/api/diary', { method: 'POST', body: { text: 'Анна' } })).body.text, 'Анна');
+  assert.equal((await client.api('/api/diary', { method: 'POST', body: { text: 'Запись' } })).body.text, 'Запись');
   assert.equal((await client.apiStream('/api/reports/generate', {})).method, 'POST');
   await assert.rejects(client.api('/api/auth/session'), /нет сессии/);
   await assert.rejects(client.apiBlob('/api/avatar/1'), /демо/);

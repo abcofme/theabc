@@ -118,7 +118,9 @@ export default function TestRunner({ ownerId, test, resume = false, categoryName
     setIsSubmitting(true);
     setSubmitError(null);
     try {
-      const data = await api(`/api/tests/${details.id}/submit`, { method: 'POST', body: { answer_ids: submittedAnswers } });
+      const body = { answer_ids: submittedAnswers };
+      if (isDemo && details.quick) body.quick = true;
+      const data = await api(`/api/tests/${details.id}/submit`, { method: 'POST', body });
       setSubmission(data);
       if (data.saved) guide?.testSaved(test.id);
       clearTestProgress(ownerId, test.id);
@@ -223,7 +225,11 @@ export default function TestRunner({ ownerId, test, resume = false, categoryName
   const swipe = swipeOptions(questions[index]);
   const invalid = questions.some(q => !q.answers || q.answers.length < 2);
   const isAnswering = isStarted && !invalid && questions.length > 0 && !result && !isSubmitting && !submitError;
-  const demoAnswers = isDemo ? details?.demoAnswers : null;
+  const quickQuestion = isDemo && guide && !index && details?.guideQuestion;
+  const startQuick = () => {
+    setDetails({ ...details, quick: true, questions: [quickQuestion], bonus: null });
+    setIsStarted(true);
+  };
   const bonus = details?.bonus;
   const bonusTitle = bonus?.first_test ? 'За самый первый тест' : 'Бонус за первое прохождение';
   const answerBonusEarned = leavesForAnswers(bonus, answers.length + (swipingOut ? 1 : 0));
@@ -249,8 +255,6 @@ export default function TestRunner({ ownerId, test, resume = false, categoryName
             <div className="flex-1 h-2 bg-rose-900/50 rounded-full overflow-hidden">
               <div className="h-full bg-[var(--ui-sage)] transition-all duration-500 ease-out" style={{ width: `${((index + 1) / questions.length) * 100}%` }} />
             </div>
-            {demoAnswers && <button type="button" className="text-sm font-semibold min-h-11" disabled={!isAnswering || !!swipingOut}
-              onClick={() => submitAnswers(demoAnswers)}>Ответы Анны</button>}
             <button
               onClick={handleGoBack}
               disabled={index === 0 || !isAnswering || !!swipingOut}
@@ -316,22 +320,22 @@ export default function TestRunner({ ownerId, test, resume = false, categoryName
           <div className="flex-1 flex flex-col max-w-md mx-auto w-full">
             {/* Обложка категории: тест начинается в том же пластилиновом мире, что и каталог */}
             {image && <ClayBanner id={`test-start-${test.id}`} kind="test" title={winter ? categoryName : test.name} description={details.description} image={image} />}
-            <GuideIntro resume={index > 0} />
+            <GuideIntro resume={index > 0} quick={!!quickQuestion} />
             <div className="mt-6 px-1">
               {details.description && <p className="text-base leading-[26px] mb-3">{details.description}</p>}
-              <p className="ui-secondary">Вопросов: {questions.length} · около {minutes} мин{index > 0 ? ` · отвечено ${index}` : ''}</p>
+              {!quickQuestion && <p className="ui-secondary">Вопросов: {questions.length} · около {minutes} мин{index > 0 ? ` · отвечено ${index}` : ''}</p>}
               <p className="ui-muted mt-3">{questions.every(swipeOptions) ? 'Смахни карточку или нажми кнопку под ней.' : 'Выбери один вариант ответа под каждым вопросом.'}</p>
             </div>
             <div className="flex-1 min-h-6" />
-            {demoAnswers && <button type="button" className="ui-button ui-button--primary mb-3"
-              onClick={() => submitAnswers(demoAnswers)}>Пройти с ответами Анны</button>}
+            {quickQuestion && <button type="button" className="ui-button ui-button--primary mb-3"
+              onClick={startQuick}>Ответить на один вопрос</button>}
             <button
               onClick={() => setIsStarted(true)}
-              className={`ui-button ${demoAnswers ? 'ui-button--secondary' : 'ui-button--primary'}`}
+              className={`ui-button ${quickQuestion ? 'ui-button--secondary' : 'ui-button--primary'}`}
             >
-              {index > 0 ? 'Продолжить тест' : demoAnswers ? 'Ответить самостоятельно' : 'Пройти тест'}
+              {index > 0 ? 'Продолжить тест' : quickQuestion ? `Пройти весь тест · ${questions.length} вопросов` : 'Пройти тест'}
             </button>
-            {bonusNote}
+            {!quickQuestion && bonusNote}
           </div>
         ) : (
           <div className="flex-1 flex flex-col max-w-md mx-auto w-full relative">

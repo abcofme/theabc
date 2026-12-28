@@ -72,7 +72,7 @@ export function guideTarget(route, ownerId, today, action) {
       return test ? { tab: 'tests', testId: test.id, resume: Boolean(progress) } : null;
     }
     case 'entry':
-      return { tab: 'diary', question: diaryTopic(route.result?.id).question, date: today };
+      return { tab: 'diary', question: route.result?.guidePrompt ?? diaryTopic(route.result?.id).question, date: today };
     case 'review':
       return { tab: 'diary' };
     case 'report':

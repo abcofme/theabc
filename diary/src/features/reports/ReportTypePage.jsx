@@ -11,6 +11,7 @@ import { useProfile } from '../../context/profile';
 import { useAppNav, useErrorHandler } from '../../navigation/appNav';
 import { api, apiStream } from '../../utils/api';
 import { useGuide } from '../guide/context';
+import { isDemo } from '../guide/mode';
 import { GuidePrice, GuideReport } from '../guide/Guide';
 
 const WebApp = window.Telegram.WebApp;
@@ -116,7 +117,7 @@ function NewReportForm({ type, onBack, onCreated, isGenerating, onGeneratingChan
           {canAfford ? 'Сформировать отчет' : bonusesOnly ? 'Посмотреть бонусы' : 'Пополнить баланс'}
         </button>
         {!canAfford ? <p className="ui-secondary text-center">На отчет не хватает листиков. {bonusesOnly ? 'Их можно получить за тесты и бонусы.' : 'Пополни баланс или подключи Premium.'}</p>
-          : !isPremium && <p className="ui-muted text-center">Оплачивается с баланса</p>}
+          : !isPremium && !isDemo && <p className="ui-muted text-center">Оплачивается с баланса</p>}
       </>}
     </section>
   );
