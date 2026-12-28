@@ -1,10 +1,9 @@
-import { Children, isValidElement, useLayoutEffect, useRef, useState } from 'react';
+import { Children, isValidElement, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { ArrowLeft, ArrowRight } from '../../components/ClayIcon';
 import ResultContent from '../../components/ResultContent';
 import ReplyPause from './ReplyPause';
 import { useGuide } from '../guide/context';
 import { Mascot } from '../guide/GuideArt';
-import { demoStep } from '../guide/mode';
 import './entry-game.css';
 
 const faces = {
@@ -36,18 +35,28 @@ function fitCard(root, justArrived) {
 
 function ReplyCards({ children }) {
   const guide = useGuide();
-  const guided = guide && !guide.collapsed;
-  const cards = Children.toArray(children).filter(isValidElement);
-  const [{ index, direction }, setPage] = useState(() => ({
-    index: [3, 5].includes(demoStep) ? Math.max(0, cards.findIndex(c => c.props['data-reply-title'] === 'Зеркало')) : 0,
-    direction: 0,
-  }));
+  const allCards = Children.toArray(children).filter(isValidElement);
+  const [{ index, direction }, setPage] = useState({ index: 0, direction: 0 });
+  const reviewing = guide?.route.kind === 'review';
+  const mirror = allCards.findIndex(c => /^зеркало$/iu.test(c.props['data-reply-title']?.trim()));
+  const guidedReply = !!guide && mirror >= 0;
+  const cards = guidedReply ? allCards.slice(0, mirror + 1) : allCards;
+  const atMirror = guidedReply && index === mirror;
+  // Срабатывает и при свайпе. В старом ответе весь текст «Зеркала» может быть на первой карточке.
+  useEffect(() => {
+    if (reviewing && (mirror < 0 || index === mirror)) guide.reviewed(guide.route.lastId);
+  }, [reviewing, mirror, index, guide]);
+
   const root = useRef(null);
   const touch = useRef(null);
 
   useLayoutEffect(() => {
-    if (root.current && direction) fitCard(root.current, false);
-  }, [index, direction]);
+    if (!root.current) return;
+    if (atMirror && !reviewing) {
+      // Показываем «Зеркало» вместе с появившейся под ним кнопкой следующего шага.
+      root.current.scrollIntoView({ block: 'start' });
+    } else if (direction) fitCard(root.current, false);
+  }, [index, direction, atMirror, reviewing]);
 
   const card = cards[index];
   if (!card) return null;
@@ -57,7 +66,7 @@ function ReplyCards({ children }) {
 
   const move = step => {
     const next = index + step;
-    if (next < 0 || next >= cards.length) return;
+    if (atMirror || next < 0 || next >= cards.length) return;
     setPage({ index: next, direction: step });
   };
   const swipe = event => {
@@ -86,20 +95,20 @@ function ReplyCards({ children }) {
               <span>{index + 1} из {cards.length}</span>
             </div>
             {card}
-            {guided && face === 'mirror' && <div className="guide-tip">
+            {reviewing && index < mirror && <div className="guide-tip">
               <Mascot pose="mirror" />
-              <p>{demoStep ? 'Здесь видно, что совпало с ответами Анны в тестах. Листай дальше или переходи к следующему шагу под записью.' : 'Что в этом описании похоже на тебя? Если я упустил важную деталь, нажми «Дополнить запись» под карточкой.'}</p>
+              <p>Открой «Зеркало», чтобы увидеть связь с тестами и перейти к следующему шагу.</p>
             </div>}
           </div>
         </div>
-        <div className="reply-buttons">
+        {!atMirror && <div className="reply-buttons">
           <button type="button" disabled={index === 0} onClick={() => move(-1)}>
             <ArrowLeft size={16} /> Назад
           </button>
           <button type="button" className="reply-next" disabled={index === cards.length - 1} onClick={() => move(1)}>
-            {guided && cards[index + 1]?.props['data-reply-title'] === 'Зеркало' ? 'К «Зеркалу»' : 'Дальше'} <ArrowRight size={16} />
+            {guide && index + 1 === mirror ? 'К «Зеркалу»' : 'Дальше'} <ArrowRight size={16} />
           </button>
-        </div>
+        </div>}
       </div>
     </div>
   );

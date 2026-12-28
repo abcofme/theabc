@@ -2,7 +2,7 @@ import { parseISO, subDays, subMonths, subYears } from 'date-fns';
 import { dayKey } from '../diary/utils.js';
 import { diaryTopic } from '../tests/diaryTopics.js';
 import { questionCatalog } from '../tests/questionCatalog.js';
-import { demoPlan, demoStep } from './mode.js';
+import { isDemo } from './mode.js';
 import { sampleReply, sampleReport, sampleResults, stories } from './demoStories.js';
 
 const groups = [
@@ -47,8 +47,7 @@ function reportPeriod({ period, start_date, end_date, today }) {
 }
 
 // Один экземпляр на документ. Обработчики не обращаются к сети, cookie и хранилищу аккаунта.
-export function createDemoApi(step, today = dayKey(new Date())) {
-  const plan = demoPlan(step);
+export function createDemoApi(today = dayKey(new Date())) {
   const results = new Map();
   const completed = new Set();
   const entries = new Map();
@@ -123,16 +122,6 @@ export function createDemoApi(step, today = dayKey(new Date())) {
     return report;
   }
 
-  for (const id of plan.tests) {
-    const test = tests.get(id);
-    submit(test, answersFor(test));
-  }
-  for (const { id } of plan.entries) {
-    const date = dayKey(subDays(parseISO(today), plan.entries.length - id));
-    saveEntry(date, stories[id - 1].text);
-  }
-  if (plan.reportId) generate({ report_type: 'effective_reactions', period: 'all' });
-
   return (path, method = 'GET', body = {}) => {
     const [url, query] = path.split('?');
     const params = Object.fromEntries(new URLSearchParams(query));
@@ -204,4 +193,4 @@ export function createDemoApi(step, today = dayKey(new Date())) {
   };
 }
 
-export const demoApi = demoStep ? createDemoApi(demoStep) : null;
+export const demoApi = isDemo ? createDemoApi() : null;

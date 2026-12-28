@@ -95,7 +95,14 @@ export default function ReportsSection({ request, active, onBack, children }) {
   }
   return (
     <>
-      <Page title="Отчёты" onBack={onBack}>
+      {guide && !viewReport && !openType && (
+        <Page title="Мои реакции" onBack={onBack}>
+          {loadError ? <ScreenState error title="Не удалось загрузить отчёт" onRetry={loadReports} />
+            : reports ? <ScreenState error title="Отчёт больше недоступен" onRetry={() => { guide.reportDeleted(request.report); onBack(); }} />
+              : <ScreenState loading />}
+        </Page>
+      )}
+      {!guide && <Page title="Отчёты" onBack={onBack}>
         <div className="app-screen ui-stack">
           {children}
           {loadError ? (
@@ -110,23 +117,23 @@ export default function ReportsSection({ request, active, onBack, children }) {
             />
           )}
         </div>
-      </Page>
+      </Page>}
 
-      {openType && (
+      {openType && (!guide || (!viewReport && guide.route.kind === 'report')) && (
         <ReportTypePage
           type={openType}
-          reports={(reports || []).filter(r => reportTypeOf(r)?.id === openType.id)}
+          reports={guide ? [] : (reports || []).filter(r => reportTypeOf(r)?.id === openType.id)}
           onOpenReport={openReport}
           isGenerating={!!jobs[openType.id]}
           onGeneratingChange={(generating) => setJobs(prev => ({ ...prev, [openType.id]: generating }))}
           onCreated={(report) => onCreated(report, openType.id)}
-          onBack={() => setOpenType(null)}
+          onBack={guide ? onBack : () => setOpenType(null)}
         />
       )}
       {viewReport && (
         <ReportViewPage
           report={viewReport}
-          onBack={() => setViewReport(null)}
+          onBack={guide ? onBack : () => setViewReport(null)}
           onUpdate={() => updateReport(viewReport)}
           onDelete={() => deleteReport(viewReport)}
         />

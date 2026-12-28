@@ -1,4 +1,4 @@
-import { appStorage, demoStep } from '../guide/mode.js';
+import { appStorage, isDemo } from '../guide/mode.js';
 import { useState, useEffect, useRef } from 'react';
 import { createPortal, preload } from 'react-dom';
 import { ArrowLeft, ArrowRight, Undo2, Wand2, LoaderCircle, BalanceLeaf } from '../../components/ClayIcon';
@@ -223,7 +223,7 @@ export default function TestRunner({ ownerId, test, resume = false, categoryName
   const swipe = swipeOptions(questions[index]);
   const invalid = questions.some(q => !q.answers || q.answers.length < 2);
   const isAnswering = isStarted && !invalid && questions.length > 0 && !result && !isSubmitting && !submitError;
-  const demoAnswers = demoStep ? details?.demoAnswers : null;
+  const demoAnswers = isDemo ? details?.demoAnswers : null;
   const bonus = details?.bonus;
   const bonusTitle = bonus?.first_test ? 'За самый первый тест' : 'Бонус за первое прохождение';
   const answerBonusEarned = leavesForAnswers(bonus, answers.length + (swipingOut ? 1 : 0));
@@ -281,18 +281,18 @@ export default function TestRunner({ ownerId, test, resume = false, categoryName
                 {submission.first_test ? 'за первый тест' : 'за прохождение теста'}
               </p>
             )}
-            {guide && !demoStep && <div className="mb-5"><GuideStep resultId={test.id} onLeave={onClose} /></div>}
-            {submission.saved && (!guide || guide.collapsed) && (
+            {guide && !isDemo && <div className="mb-5"><GuideStep resultId={test.id} onLeave={onClose} /></div>}
+            {submission.saved && !guide && (
               <DiaryTopicBanner testId={test.id} bonusAmount={submission.bonus_amount} onOpen={openDiary} unlock={submission.first_test} />
             )}
             <ResultContent content={result} titles={[test.name, 'Результат']} contents={false} variant="document" clayHeadings testResult />
-            {demoStep > 0 && <div className="mt-5"><GuideStep resultId={test.id} onLeave={onClose} /></div>}
-            {submission.first_test && !demoStep && (
+            {isDemo && guide && <div className="mt-5"><GuideStep resultId={test.id} onLeave={onClose} /></div>}
+            {submission.first_test && !guide && !isDemo && (
               <div className="mt-6">
                 <DiaryTopicBanner testId={test.id} bonusAmount={submission.bonus_amount} onOpen={openDiary} />
               </div>
             )}
-              {portraitState(profile) === 'ready' ? (
+              {!guide && portraitState(profile) === 'ready' ? (
                 <div className="mt-6 border-t border-[var(--ui-text)]/10 pt-6">
                   <p className="text-sm text-[var(--ui-secondary)] mt-2">Все тесты пройдены — можно сформировать портрет личности.</p>
                   <button onClick={makePortrait} disabled={isGeneratingPortrait} className="ui-button ui-button--primary mt-4">

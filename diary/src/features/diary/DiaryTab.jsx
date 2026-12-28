@@ -17,7 +17,6 @@ import DiaryStreak from './DiaryStreak';
 import { dayKey, analysisLock, newestEntryFirst } from './utils';
 import { GuideStep } from '../guide/Guide';
 import { useGuide } from '../guide/context';
-import { demoStep } from '../guide/mode';
 import './diary-today.css';
 
 // Дневник открывается на сегодняшнем дне: что произошло сегодня, ответ дневника и неделя вокруг.
@@ -32,7 +31,7 @@ export default function DiaryTab({ today, winter, isMonthOpen, setIsMonthOpen, r
   const [isComposerOpen, setIsComposerOpen] = useState(false);
   const [dismissedQuestion, setDismissedQuestion] = useState(null);
   const question = request?.date === today && request.id !== dismissedQuestion ? request.question : null;
-  const [savedEntryId, setSavedEntryId] = useState(() => [3, 5].includes(demoStep) ? guide?.route.lastId : null);
+  const [savedEntryId, setSavedEntryId] = useState(null);
 
   const lock = analysisLock(profile);
 
@@ -59,8 +58,14 @@ export default function DiaryTab({ today, winter, isMonthOpen, setIsMonthOpen, r
   const daysWithEntries = useMemo(() => new Set(entriesByDay.keys()), [entriesByDay]);
 
   const todayEntries = entriesByDay.get(today) || [];
-  const showComposer = todayEntries.length === 0 || isComposerOpen || !!question;
-  const guideAfterReply = !showComposer && guide?.route.lastId === todayEntries[0]?.id;
+  const showComposer = guide
+    ? guide.route.kind === 'entry' && !!question
+    : todayEntries.length === 0 || isComposerOpen || !!question;
+  // Повторно открытая подсказка привязана к конкретной записи, даже если с тех пор наступил новый день.
+  const visibleEntries = guide
+    ? showComposer ? [] : entries.filter(e => e.id === guide.route.lastId)
+    : todayEntries;
+  const guideAfterReply = !!guide && visibleEntries.length > 0;
   const recentDays = Array.from({ length: 6 }, (_, i) => dayKey(subDays(parseISO(today), i + 1)))
     .filter(key => entriesByDay.has(key))
     .slice(0, 3);
@@ -94,13 +99,14 @@ export default function DiaryTab({ today, winter, isMonthOpen, setIsMonthOpen, r
   return (
     <>
       <div className="app-screen diary-today flex flex-col flex-1" style={winter && isMonthOpen ? { display: 'none' } : undefined}>
-        {winter ? <WinterHeader today={today} onClick={() => setIsMonthOpen(true)} /> : (
+        {winter ? <WinterHeader today={today} onClick={guide ? undefined : () => setIsMonthOpen(true)} /> : (
           <div className="flex items-start justify-between gap-3 mb-5">
             <div className="min-w-0">
               <h1 className="screen-title"><ClayText text="Сегодня" /></h1>
               <p className="text-sm text-[var(--ui-secondary)] mt-0.5"><ClayText text={format(parseISO(today), 'EEEE, d MMMM', { locale: ru })} /></p>
             </div>
             <button
+              disabled={!!guide}
               onClick={() => setIsMonthOpen(true)}
               aria-label="Открыть календарь"
               className="ui-icon-button clay-raised-sm bg-rose-900 shrink-0"
@@ -110,7 +116,7 @@ export default function DiaryTab({ today, winter, isMonthOpen, setIsMonthOpen, r
           </div>
         )}
 
-        <WeekStrip today={today} daysWithEntries={daysWithEntries} onSelect={selectDay} />
+        {!guide && <WeekStrip today={today} daysWithEntries={daysWithEntries} onSelect={selectDay} />}
 
         {overviewStatus === 'loading' ? (
           <ScreenState loading title="Загружаем записи…" />
@@ -118,9 +124,9 @@ export default function DiaryTab({ today, winter, isMonthOpen, setIsMonthOpen, r
           <ScreenState error title="Не удалось загрузить дневник" onRetry={() => setReloadTick(t => t + 1)} />
         ) : (
           <div className="flex flex-col gap-3.5">
-            {!guideAfterReply && <GuideStep composing={showComposer} />}
-            <DiaryStreak streak={streak} bonuses={profile.bonuses} />
-            {!showComposer && (
+            {!guideAfterReply && <GuideStep composing={showComposer} analysis={guide?.route.kind === 'review' ? 'missing' : undefined} />}
+            {!guide && <DiaryStreak streak={streak} bonuses={profile.bonuses} />}
+            {!guide && !showComposer && (
               <button type="button" onClick={() => setIsComposerOpen(true)} className="ui-button ui-button--primary">
                 <Plus size={20} /> Записать событие
               </button>
@@ -128,27 +134,29 @@ export default function DiaryTab({ today, winter, isMonthOpen, setIsMonthOpen, r
             {showComposer && (
               <div className="ui-card winter-composer">
                 <EntryForm
-                  key={demoStep ? `${today}:${guide.route.step}` : today}
+                  key={guide ? `${today}:${guide.route.step}` : today}
                   quick={!question && !todayEntries.length}
                   rows={winter ? 4 : 6}
                   draftKey={`new:${today}`}
                   question={question}
                   onSubmit={addToday}
-                  onCancel={todayEntries.length > 0 || question ? closeComposer : undefined}
+                  onCancel={!guide && (todayEntries.length > 0 || question) ? closeComposer : undefined}
                 />
               </div>
             )}
-            {todayEntries.length > 0 && (
-              <EntryList entries={todayEntries} diary={diary} lock={lock} savedEntryId={savedEntryId} guideAfterReply={guideAfterReply} />
+            {visibleEntries.length > 0 && (
+              <EntryList entries={visibleEntries} diary={diary} lock={lock} savedEntryId={savedEntryId} guideAfterReply={guideAfterReply} />
             )}
-            <AnalysisHint lock={lock} />
-            <AnalysisPath />
-            {winter && !question && <WinterQuestion question={winter.question} />}
+            {!guide && <>
+              <AnalysisHint lock={lock} />
+              <AnalysisPath />
+              {winter && !question && <WinterQuestion question={winter.question} />}
+            </>}
           </div>
         )}
 
         {/* НЕДАВНИЕ ДНИ */}
-        {recentDays.length > 0 && (
+        {!guide && recentDays.length > 0 && (
           <section className="mt-6">
             <h3 className="ui-section-label mb-3"><ClayText text="Недавние" /></h3>
             <div className="flex flex-col gap-2">

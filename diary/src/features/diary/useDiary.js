@@ -89,7 +89,7 @@ export default function useDiary(today) {
 
   const addEntry = useCallback(async (date, text) => {
     const res = await api('/api/diary', { method: 'POST', body: { date, text, timezone: localZone() } });
-    guide?.entryAdded(res.id);
+    guide?.entryAdded(res.id, res.analysis_started);
     upsert([{ id: res.id, date, event: text, reaction: '', addition: null, rating: null, portrait_match_score: null, portrait_match_explanation: null }]);
     window.dispatchEvent(new Event('diary:changed'));
     if (res.analysis_started) startWaiting(res.id);

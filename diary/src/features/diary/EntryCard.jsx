@@ -7,6 +7,7 @@ import DictationField from './DictationField';
 import { appendDictated, useDictation } from './useDictation';
 import ResultContent from '../../components/ResultContent';
 import { currentUser } from '../../utils/platform';
+import { useGuide } from '../guide/context';
 import { GuidePrice } from '../guide/Guide';
 
 const WebApp = window.Telegram.WebApp;
@@ -96,19 +97,20 @@ function AdditionForm({ entryId, canAnswer, onSubmit, onClose }) {
 
 // analysis: pending | done | ask | idle | locked (см. analysisState)
 export default function EntryCard({ entry, analysis, scene, onDelete, onRetry, onEdit, onAddition }) {
+  const guide = useGuide();
   const [adding, setAdding] = useState(false);
   // В «ask» запись переписывают целиком через «Дописать», пока идёт разбор — ждём его
-  const canAdd = onAddition && ['done', 'idle', 'locked'].includes(analysis);
+  const canAdd = !guide && onAddition && ['done', 'idle', 'locked'].includes(analysis);
 
   return (
     <article id={`diary-entry-${entry.id}`} className="ui-card diary-entry relative">
-      <button
+      {!guide && <button
         onClick={onDelete}
         aria-label="Удалить запись"
         className="ui-icon-button absolute top-2 right-2"
       >
         <Trash2 size={16} />
-      </button>
+      </button>}
       <div>
         <Label>{entry.reaction ? 'Событие' : 'Запись'}</Label>
         <div className={entry.reaction ? 'entry-event' : undefined}>
@@ -135,17 +137,17 @@ export default function EntryCard({ entry, analysis, scene, onDelete, onRetry, o
         <>
           <Reply text={entry.portrait_match_explanation} />
           <p className="ui-muted mt-2">Листики за этот ответ не списаны.</p>
-          <button
+          {!guide && <button
             onClick={onEdit}
             className="ui-button ui-button--secondary mt-4"
           >
             <PenLine size={16} /> Дописать
-          </button>
+          </button>}
         </>
       )}
 
-      {analysis === 'idle' && !adding && <GuidePrice />}
-      {analysis === 'idle' && !adding && (
+      {!guide && analysis === 'idle' && !adding && <GuidePrice />}
+      {!guide && analysis === 'idle' && !adding && (
         <button
           onClick={onRetry}
           className="ui-button ui-button--secondary mt-4"

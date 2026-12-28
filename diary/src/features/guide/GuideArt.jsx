@@ -1,4 +1,4 @@
-import { useId, useState } from 'react';
+import { useId } from 'react';
 import ClayText from '../../components/ClayText';
 import book from '../../assets/guide/book.webp';
 import testsIcon from '../../assets/navigation/tests-clay.webp';
@@ -7,13 +7,13 @@ import reportIcon from '../../assets/navigation/reports-clay.webp';
 import './guide.css';
 
 const chapters = [
-  ['Первый тест', 'book', testsIcon, 'Привет! Я твой дневник. Начнём с одного бесплатного теста. Так я смогу учитывать твои ответы, когда мы обсудим твой день.'],
-  ['Первая запись', 'write', diaryIcon, 'Вспомни один момент дня. Что случилось и как ты отреагировал? Я предложу вопрос по теме твоего теста.'],
-  ['Ещё два теста', 'mirror', testsIcon, 'В ответе открой «Зеркало». Что ты узнаёшь в описании своей реакции? Дальше я предложу две новые темы для тестов.'],
-  ['Вторая запись', 'write', diaryIcon, 'Опиши другой случай. Например, разговор, который всё ещё крутится в голове. Что ты хотел сказать? А что сказал?'],
-  ['Последние два теста', 'test', testsIcon, 'Для отчёта нужен результат в каждой из пяти категорий. Я найду две оставшиеся и помогу выбрать тесты.'],
-  ['Третья запись', 'write', diaryIcon, 'А теперь вспомни, когда всё получилось. Как ты поступил? Рассмотрим эту ситуацию в «Зеркале».'],
-  ['Мои реакции', 'star', reportIcon, 'Выбери период для отчёта. По твоим записям «Азбука Я» покажет, где твои реакции помогали, а где стоит попробовать другой подход.'],
+  ['Первый тест', testsIcon],
+  ['Первая запись', diaryIcon],
+  ['Ещё два теста', testsIcon],
+  ['Вторая запись', diaryIcon],
+  ['Последние два теста', testsIcon],
+  ['Третья запись', diaryIcon],
+  ['Мои реакции', reportIcon],
 ];
 
 export function Mascot({ pose = 'book' }) {
@@ -30,42 +30,32 @@ export function Mascot({ pose = 'book' }) {
   </svg>;
 }
 
-export function GuidePath({ step, onChoose }) {
+export function GuidePath({ step }) {
   return <ol className="guide-path" aria-label="Семь шагов до отчёта">
-    {chapters.map(([name, , icon], index) => {
+    {chapters.map(([name, icon], index) => {
       const number = index + 1;
       const label = `${number}. ${name}`;
       const art = <img src={icon} width="28" height="28" alt="" draggable="false" />;
       return <li key={name} data-current={step === number || undefined} data-past={step > number || undefined}>
-        {onChoose
-          ? <button type="button" aria-label={label} aria-pressed={step === number} onClick={() => onChoose(number)}>{art}</button>
-          : <span aria-current={step === number ? 'step' : undefined} title={label}>{art}<span className="sr-only">{label}</span></span>}
+        <span aria-current={step === number ? 'step' : undefined} title={label}>{art}<span className="sr-only">{label}</span></span>
       </li>;
     })}
   </ol>;
 }
 
 export function GuideWelcome() {
-  const [step, setStep] = useState(1);
-  const [name, pose, , message] = chapters[step - 1];
   return <>
     <h1 className="screen-title"><ClayText text="Азбука Я" /></h1>
     <section className="guide-panel guide-preview" aria-label="Знакомство с приложением">
       <div className="guide-row" aria-live="polite">
-        <Mascot key={pose} pose={pose} />
+        <Mascot />
         <div>
-          <div className="guide-eyebrow">Шаг {step} из 7</div>
-          <h2>{name}</h2>
-          <p>{message}</p>
+          <div className="guide-eyebrow">Шаг 1 из 7</div>
+          <h2>Первый тест</h2>
+          <p>Привет! Я твой дневник. Проведу тебя от первого теста до отчёта. Остальные разделы откроются после обучения.</p>
         </div>
       </div>
-      <GuidePath step={step} onChoose={setStep} />
-      <div className="guide-preview__controls">
-        <button type="button" disabled={step === 1} onClick={() => setStep(step - 1)}>← Назад</button>
-        <button type="button" onClick={() => setStep(step < 7 ? step + 1 : 1)}>
-          {step < 7 ? `${chapters[step][0]} →` : 'К началу ↺'}
-        </button>
-      </div>
+      <GuidePath step={1} />
     </section>
     <p className="ui-secondary">Войди, чтобы пройти этот путь на своих данных.</p>
   </>;

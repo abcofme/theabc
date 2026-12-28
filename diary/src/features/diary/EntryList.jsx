@@ -77,7 +77,8 @@ export default function EntryList({ entries, diary, lock, savedEntryId, guideAft
               onEdit={() => setEditingId(entry.id)}
               onAddition={(text) => diary.addAddition(entry, text)}
             />
-            {index === 0 && guideAfterReply && <GuideStep onLeave={onNavigate} analysis={analysis} />}
+            {index === 0 && guideAfterReply && <GuideStep onLeave={onNavigate}
+              analysis={analysis === 'done' && !entry.portrait_match_explanation ? 'missing' : analysis} />}
           </Fragment>
         );
       })}

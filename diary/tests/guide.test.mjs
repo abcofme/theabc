@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { addGuideEntry, guideRoute, removeGuideEntry, withTestResult } from '../src/features/guide/route.js';
+import { addGuideEntry, guideRoute, guideTarget, removeGuideEntry, withTestResult } from '../src/features/guide/route.js';
 import { reportLock } from '../src/features/reports/reportHelpers.js';
 
 function profileWith(...passed) {
@@ -57,26 +57,28 @@ test('Два теста из одной категории не заменяют
   const progress = { entries: [{ id: 21, passed: 1 }] };
   const route = guideRoute(profileWith(1, 11, 3), progress);
   assert.equal(route.remaining, 1);
-  assert.equal(route.canSkip, false);
+  assert.equal(addGuideEntry(progress, route, 22), progress);
   assert.equal(route.candidates.some(t => [1, 11, 3, 13].includes(t.id)), false);
   assert.equal(guideRoute(profileWith(1, 11, 3, 4), progress).kind, 'entry');
 });
 
-test('Можно использовать прежние результаты, не сбрасывая ни одного теста', () => {
+test('С готовыми результатами пропустить предложенные тесты нельзя, пересдавать пройденные не нужно', () => {
   const profile = profileWith(1, 2, 3, 4, 5);
   let progress = { entries: [] };
+  const initial = guideRoute(profile, progress);
+  assert.equal(initial.kind, 'tests');
+  assert.equal(addGuideEntry(progress, initial, 1), progress);
+  const complete = profileWith(1, 2, 3, 4, 5, 11, 12, 13, 14, 15);
   for (const id of [1, 2, 3]) {
-    const route = guideRoute(profile, progress);
-    assert.equal(route.canSkip, true);
-    assert.equal(route.remaining, id === 1 ? 1 : 2);
+    const route = guideRoute(complete, progress);
+    assert.equal(route.kind, 'entry');
     progress = addGuideEntry(progress, route, id);
   }
-  assert.equal(guideRoute(profile, progress).kind, 'report');
-  assert.equal(guideRoute(profileWith(1, 2, 3, 4, 5, 11, 12, 13, 14, 15), { entries: [] }).kind, 'entry');
+  assert.equal(guideRoute(complete, progress).kind, 'report');
 });
 
 test('Удаление записи и пересдача учитываются до заказа отчёта, повторный ответ не удваивает шаг', () => {
-  const profile = profileWith(1, 2, 3, 4, 5);
+  const profile = profileWith(1, 2, 3, 4, 5, 11, 12, 13, 14, 15);
   const progress = { entries: [{ id: 8, passed: 1 }, { id: 9, passed: 3 }] };
   const route = guideRoute(profile, progress);
   assert.equal(addGuideEntry(progress, route, 8), progress);
@@ -92,4 +94,20 @@ test('Сохранённый тест отображается сразу, ис�
   const after = withTestResult(profile, 5);
   assert.equal(guideRoute(after, { entries: [], lastTestId: 5 }).step, 2);
   assert.deepEqual(profile, profileWith());
+});
+
+test('На шаге отчёта доступен только предложенный бонусный тест и только при нехватке листиков', () => {
+  const profile = {
+    ...profileWith(1, 2, 3, 4, 5), balance: 12, prices: { report: 61 },
+    bonuses: [{ test_id: 1, amount: 5 }, { test_id: 11, done: true, amount: 6 }, { test_id: 12, amount: 7 }],
+  };
+  const progress = { entries: [{ id: 8, passed: 1 }, { id: 9, passed: 3 }, { id: 10, passed: 5 }] };
+  const earn = () => guideTarget(guideRoute(profile, progress), null, null, 'earn');
+  assert.deepEqual(earn(), { tab: 'tests', testId: 12, resume: true });
+  assert.equal(guideTarget(guideRoute(profile, progress)).type, 'effective_reactions');
+  profile.balance = 61;
+  assert.equal(earn(), null);
+  profile.balance = 10;
+  profile.access_level = 'Premium';
+  assert.equal(earn(), null);
 });

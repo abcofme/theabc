@@ -1,5 +1,5 @@
 import { showBrowserDialog } from './browserDialog';
-import { demoStep, demoUser } from '../features/guide/mode';
+import { isDemo, demoUser } from '../features/guide/mode';
 
 const WebApp = window.Telegram.WebApp;
 
@@ -31,7 +31,7 @@ if (isIOS && isStandalone) {
 
 const LEGACY_SESSION_KEY = 'azbuka-session';
 const listeners = new Set();
-const sessionChannel = !demoStep && !isTelegram && typeof BroadcastChannel === 'function' ? new BroadcastChannel('azbuka-session') : null;
+const sessionChannel = !isDemo && !isTelegram && typeof BroadcastChannel === 'function' ? new BroadcastChannel('azbuka-session') : null;
 
 export function legacySessionToken() {
   try {
@@ -79,7 +79,7 @@ export function apiHeaders() {
   return headers;
 }
 // Пользователь Telegram: имя, ник и фото для шапки профиля, id — для черновиков записей
-export const currentUser = () => demoStep ? demoUser : (isTelegram ? WebApp.initDataUnsafe?.user : session?.user) || null;
+export const currentUser = () => isDemo ? demoUser : (isTelegram ? WebApp.initDataUnsafe?.user : session?.user) || null;
 
 // Ссылка в новой вкладке. Если браузер заблокировал окно (открываем после запроса к серверу) — в этой же вкладке
 export function openExternal(url) {

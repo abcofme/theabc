@@ -13,7 +13,7 @@ function fixture({ origin = 'https://abcofme.ru', telegram = true, fetcher = () 
   const calls = [];
   const context = vm.createContext({
     window: { location: { origin } }, isTelegram: telegram,
-    Blob, AbortController, setTimeout, clearTimeout, demoStep: 0,
+    Blob, AbortController, setTimeout, clearTimeout, isDemo: false,
     apiHeaders: () => ({ Authorization: 'test-session' }),
     getSession: () => null, clearSession() {}, onSessionChange() {},
     fetch: async (path, init) => {
@@ -27,7 +27,7 @@ function fixture({ origin = 'https://abcofme.ru', telegram = true, fetcher = () 
 
 test('Демо обрабатывает запросы локально даже при ошибке, не обращаясь к серверу аккаунта', async () => {
   const { client, context, calls } = fixture();
-  context.demoStep = 1;
+  context.isDemo = true;
   context.demoRequest = async (path, method, body) => {
     if (path === '/api/auth/session') throw new Error('В демо нет сессии');
     return { path, method, body };

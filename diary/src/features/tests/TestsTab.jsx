@@ -84,21 +84,21 @@ export default function TestsTab({ request }) {
           {winter && <WinterBrand />}
           <h1 className="screen-title"><ClayText text="Тесты" /></h1>
         </div>
-        <PortraitProgress />
+        <PortraitProgress disabled={!!guide} />
       </header>
       {categories.length === 0 ? <p className="ui-secondary py-8">Нет доступных тестов.</p> : <>
         {guide && !runningTest && !selectedResult && <GuideStep />}
-        {guide && !guide.collapsed ? null : !profile.passed_tests && !profile.portrait && !progress ? (
+        {guide ? null : !profile.passed_tests && !profile.portrait && !progress ? (
           <p className="text-base leading-6 text-pretty px-1">
             Выбери, что тебя сейчас волнует. Все тесты бесплатны. Уже после первого дневник сможет ответить на твою запись.
           </p>
         ) : nextTest && (
           <NextTestBanner name={nextTest.name} progress={progress} onOpen={() => openTest(nextTest, Boolean(progress))} />
         )}
-        <div className="flex flex-col gap-4">
+        <div inert={!!guide} className={`flex flex-col gap-4${guide ? ' guide-locked' : ''}`}>
           {categories.map(cat => {
             const banner = categoryBanners[cat.name.trim()];
-            const isOpen = openCategory === cat.id;
+            const isOpen = !guide && openCategory === cat.id;
             const passed = cat.tests.filter(test => test.passed).length;
             const toggle = () => setOpenCategory(isOpen ? null : cat.id);
             return <section key={cat.id} className={banner ? 'clay-group' : undefined}>
@@ -141,10 +141,10 @@ export default function TestsTab({ request }) {
       {selectedResult && <Page title={selectedResult.name} onBack={() => setSelectedResult(null)}>
         {guide && <div className="mb-5"><GuideStep resultId={selectedResult.id} onLeave={() => setSelectedResult(null)} /></div>}
         <ResultContent content={selectedResult.result_text || 'Нет детального описания результата.'} titles={[selectedResult.name, 'Результат']} contents={false} variant="document" clayHeadings testResult />
-        <div className="flex flex-col gap-3 mt-6">
+        {!guide && <div className="flex flex-col gap-3 mt-6">
         {nextTest && <button type="button" onClick={() => { setSelectedResult(null); openTest(nextTest); }} className="ui-button ui-button--primary">Продолжить тесты</button>}
         <button type="button" onClick={retake} className="ui-button test-retake-button"><RefreshCw size={24} className="clay-icon--dark" /> Пройти тест заново</button>
-        </div>
+        </div>}
       </Page>}
       {runningTest && <TestRunner key={runningTest.id} ownerId={ownerId} test={runningTest} resume={runner.resume} categoryName={runningCategory} categoryStyle={categoryBanners[runningCategory]} onClose={closeTest} />}
     </div>

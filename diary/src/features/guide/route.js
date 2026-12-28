@@ -1,3 +1,5 @@
+import { nextTestStep } from '../tests/testProgress.js';
+import { diaryTopic } from '../tests/diaryTopics.js';
 import { analysisTestProgress } from '../../context/profile.js';
 
 // В хранилище маршрута нет ответов, текста записей или отчёта.
@@ -36,33 +38,71 @@ export function guideRoute(profile, progress) {
     ? passed.at(-1 - count) ?? passed.at(-1)
     : passed.find(t => t.id === lastTestId) ?? passed.at(-1);
   const info = { covered, total, count, lastId: last?.id, passed: passed.length, result };
+  if (last && progress.reviewId === last.id) return { ...info, step: 2 * count, kind: 'review' };
   if (reportId) return { ...info, step: 7, kind: 'done', reportId };
-  if (count === 3 && covered === total && total > 0) return { ...info, step: 7, kind: 'report' };
+  if (count === 3 && covered === total && total > 0) {
+    // Если на личном балансе не хватает листиков, ведём только к одному тесту с бонусом.
+    const short = profile.access_level !== 'Premium' && profile.balance < profile.prices?.report;
+    const bonus = short ? profile.bonuses?.find(b => !b.done && b.amount > 0 &&
+      tests.some(t => t.id === b.test_id && !t.passed)) : null;
+    return { ...info, step: 7, kind: 'report', bonus };
+  }
 
   // При пяти категориях идём от одной к трём и затем ко всем пяти.
-  // Если часть пройдена заранее, дополнительные тесты можно пропустить.
   const goal = [1, Math.ceil((total + 1) / 2), total][Math.min(count, 2)];
   const missing = Math.max(0, goal - covered);
   const candidates = profile.categories.filter(c => covered === total || !(c.has_test_result ?? c.tests.some(t => t.passed)))
     .flatMap(c => c.tests.filter(t => !t.passed));
   const extra = last ? 2 - Math.max(0, passed.length - last.passed) : lastTestId ? 0 : 1;
-  const optional = missing ? 0 : Math.max(0, Math.min(extra, candidates.length));
-  if (missing || optional || !total) {
+  // Учитываем готовые результаты, если в профиле больше нет новых тестов.
+  const remaining = missing || Math.max(0, Math.min(extra, candidates.length));
+  if (remaining || !total) {
     return {
       ...info, step: Math.min(5, 2 * count + 1), kind: 'tests',
-      candidates, remaining: missing || optional, canSkip: optional > 0,
+      candidates, remaining,
     };
   }
   return { ...info, step: 2 * count + 2, kind: 'entry' };
 }
 
-export function addGuideEntry(progress, route, id) {
-  if ((route.kind !== 'entry' && !route.canSkip) || progress.entries.length !== route.count ||
+export function guideTarget(route, ownerId, today, action) {
+  switch (route.kind) {
+    case 'tests': {
+      const { test, progress } = nextTestStep(ownerId, route.candidates);
+      return test ? { tab: 'tests', testId: test.id, resume: Boolean(progress) } : null;
+    }
+    case 'entry':
+      return { tab: 'diary', question: diaryTopic(route.result?.id).question, date: today };
+    case 'review':
+      return { tab: 'diary' };
+    case 'report':
+      if (action === 'earn') {
+        return route.bonus ? { tab: 'tests', testId: route.bonus.test_id, resume: true } : null;
+      }
+      return { tab: 'profile', section: 'reports', type: 'effective_reactions' };
+    case 'done':
+      return { tab: 'profile', section: 'reports', report: route.reportId };
+    default:
+      return null;
+  }
+}
+
+export function addGuideEntry(progress, route, id, awaitingReply = false) {
+  if (route.kind !== 'entry' || progress.entries.length !== route.count ||
       progress.entries.some(entry => entry.id === id)) return progress;
-  return { ...progress, entries: [...progress.entries, { id, passed: route.passed }] };
+  const next = { ...progress, entries: [...progress.entries, { id, passed: route.passed }] };
+  if (awaitingReply) next.reviewId = id;
+  return next;
+}
+
+export function reviewGuideEntry(progress, id) {
+  if (progress.reviewId !== id) return progress;
+  const next = { ...progress };
+  delete next.reviewId;
+  return next;
 }
 
 export function removeGuideEntry(progress, id) {
   if (progress.reportId || !progress.entries.some(entry => entry.id === id)) return progress;
-  return { ...progress, entries: progress.entries.filter(entry => entry.id !== id) };
+  return { ...reviewGuideEntry(progress, id), entries: progress.entries.filter(entry => entry.id !== id) };
 }

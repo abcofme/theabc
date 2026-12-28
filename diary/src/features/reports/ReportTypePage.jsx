@@ -10,11 +10,13 @@ import { dayKey, plural } from '../diary/utils';
 import { useProfile } from '../../context/profile';
 import { useAppNav, useErrorHandler } from '../../navigation/appNav';
 import { api, apiStream } from '../../utils/api';
+import { useGuide } from '../guide/context';
 import { GuidePrice, GuideReport } from '../guide/Guide';
 
 const WebApp = window.Telegram.WebApp;
 
 function NewReportForm({ type, onBack, onCreated, isGenerating, onGeneratingChange }) {
+  const guide = useGuide();
   const handleError = useErrorHandler();
   const { profile, isPremium, refreshProfile } = useProfile();
   const { openBilling, navigate } = useAppNav();
@@ -52,6 +54,7 @@ function NewReportForm({ type, onBack, onCreated, isGenerating, onGeneratingChan
   const generate = async () => {
     if (submitting.current || isGenerating || count === null || count === 0 || incomplete || invalidRange) return;
     if (!canAfford) {
+      if (guide) return;
       if (bonusesOnly) {
         onBack();
         navigate({ tab: 'profile', page: 'bonuses' });
@@ -79,7 +82,7 @@ function NewReportForm({ type, onBack, onCreated, isGenerating, onGeneratingChan
     }
   };
 
-  if (isGenerating) return <section className="ui-card"><GenerationProgress text="Отчет формируется…" /><p className="ui-secondary text-center">Можно вернуться к другим делам. Когда отчет будет готов, он появится здесь, а бот пришлет сообщение.</p></section>;
+  if (isGenerating) return <section className="ui-card"><GenerationProgress text="Отчет формируется…" />{!guide && <p className="ui-secondary text-center">Можно вернуться к другим делам. Когда отчет будет готов, он появится здесь, а бот пришлет сообщение.</p>}</section>;
   return (
     <section className="ui-card flex flex-col gap-4" aria-labelledby={`${periodId}-title`}>
       <h3 id={`${periodId}-title`} className="text-lg leading-6 font-semibold"><ClayText text="Новый отчет" /></h3>
@@ -106,17 +109,22 @@ function NewReportForm({ type, onBack, onCreated, isGenerating, onGeneratingChan
       )}
       {count !== null && count > 0 && count < FEW_ENTRIES && <p className="ui-secondary flex gap-2"><AlertTriangle size={16} className="shrink-0 mt-0.5 text-orange-400" />Записей мало — отчет может получиться неточным.</p>}
       <GuidePrice report />
-      <button type="button" onClick={generate} disabled={!!incomplete || !!invalidRange || count === null || count === 0 || countError === countKey} className="ui-button ui-button--primary">
-        {canAfford ? 'Сформировать отчет' : bonusesOnly ? 'Посмотреть бонусы' : 'Пополнить баланс'}
-      </button>
-      {!canAfford ? <p className="ui-secondary text-center">На отчет не хватает листиков. {bonusesOnly ? 'Их можно получить за тесты и бонусы.' : 'Пополни баланс или подключи Premium.'}</p>
-        : !isPremium && <p className="ui-muted text-center">Оплачивается с баланса</p>}
+      {!canAfford && guide ? (
+        <button className="ui-button ui-button--outline" type="button" onClick={refreshProfile}>Обновить баланс</button>
+      ) : <>
+        <button type="button" onClick={generate} disabled={!!incomplete || !!invalidRange || count === null || count === 0 || countError === countKey} className="ui-button ui-button--primary">
+          {canAfford ? 'Сформировать отчет' : bonusesOnly ? 'Посмотреть бонусы' : 'Пополнить баланс'}
+        </button>
+        {!canAfford ? <p className="ui-secondary text-center">На отчет не хватает листиков. {bonusesOnly ? 'Их можно получить за тесты и бонусы.' : 'Пополни баланс или подключи Premium.'}</p>
+          : !isPremium && <p className="ui-muted text-center">Оплачивается с баланса</p>}
+      </>}
     </section>
   );
 }
 
 // Вид отчета: та же обложка, вопрос, на который он отвечает, последний отчет, новый и история
 export default function ReportTypePage({ type, reports, onOpenReport, onCreated, onBack, isGenerating, onGeneratingChange }) {
+  const guide = useGuide();
   const { profile } = useProfile();
   const { navigate } = useAppNav();
   const lock = reportLock(profile);
@@ -131,7 +139,7 @@ export default function ReportTypePage({ type, reports, onOpenReport, onCreated,
           <ReportCover id={`report-hero-${type.id}`} type={type} />
         </div>
 
-        {!lock && !isGenerating && <GuideReport onLeave={onBack} />}
+        {!lock && !isGenerating && <GuideReport />}
         {latest && (
           <button type="button" onClick={() => onOpenReport(latest)} className="ui-card report-preview">
             <span className="flex items-center justify-between gap-3">
@@ -152,7 +160,7 @@ export default function ReportTypePage({ type, reports, onOpenReport, onCreated,
             <div className="flex-1 min-w-0">
               <h3 className="text-lg font-semibold mb-1"><ClayText text={lock.label} /></h3>
               <p className="ui-secondary mb-4">{lock.text}</p>
-              <button type="button" onClick={goToLock} className="ui-button ui-button--primary">{lock.action}</button>
+              <button type="button" onClick={guide ? onBack : goToLock} className="ui-button ui-button--primary">{guide ? 'К обучению' : lock.action}</button>
             </div>
           </section>
         ) : (

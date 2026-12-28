@@ -14,15 +14,17 @@ import { useProfile } from './context/profile';
 import { useTheme } from './context/theme';
 import LoginScreen from './features/auth/LoginScreen';
 import GuideProvider from './features/guide/GuideProvider';
-import { demoPlan, demoStep, guided } from './features/guide/mode';
-import { diaryTopic } from './features/tests/diaryTopics';
+import { isDemo, guided } from './features/guide/mode';
+import { useGuide } from './features/guide/context';
+import { guideTarget } from './features/guide/route';
+import { Lock } from './components/ClayIcon';
 import InstallOffer from './features/install/InstallOffer';
 import BonusToast from './features/bonuses/BonusToast';
 import { markInstallOffered, shouldOfferInstall } from './features/install/offerTiming';
 import { overviewPath } from './features/diary/useDiary';
 import { dayKey } from './features/diary/utils';
 import { api, prefetch } from './utils/api';
-import { clearLegacySession, clearSession, getSession, isMobile, isStandalone, isTelegram, legacySessionToken, onSessionChange, onSessionChangeInAnotherTab, saveSession } from './utils/platform';
+import { clearLegacySession, clearSession, getSession, currentUser, isMobile, isStandalone, isTelegram, legacySessionToken, onSessionChange, onSessionChangeInAnotherTab, saveSession } from './utils/platform';
 import diaryIcon from './assets/navigation/diary-clay.webp';
 import testsIcon from './assets/navigation/tests-clay.webp';
 import profileIcon from './assets/navigation/profile-clay.webp';
@@ -33,7 +35,7 @@ const BillingPage = lazyScreen(() => import('./features/billing/BillingPage'));
 const loadDiary = () => import('./features/diary/DiaryTab');
 const loadProfile = () => import('./features/profile/ProfileTab');
 
-const initialHandoff = demoStep ? null : readBrowserHandoff();
+const initialHandoff = isDemo ? null : readBrowserHandoff();
 
 const TABS = [
   { id: 'tests', label: 'Тесты', icon: testsIcon, Screen: TestsTab },
@@ -62,7 +64,7 @@ export default function App() {
     }
   }, []);
 
-  return demoStep ? <SignedInApp /> : <AccountApp />;
+  return isDemo ? <SignedInApp /> : <AccountApp />;
 }
 
 function AccountApp() {
@@ -245,17 +247,13 @@ function useKeyboardOpen() {
 }
 
 function initialScreen() {
-  if (!demoStep) return readDeepLink(window.location.search, WebApp.initDataUnsafe?.start_param);
-  const { lastTestId, reportId } = demoPlan(demoStep);
-  if (reportId) return { id: 0, tab: 'profile', section: 'reports', report: reportId };
-  if (demoStep === 1) return { id: 0, tab: 'tests' };
-  return {
-    id: 0, tab: 'diary', date: dayKey(new Date()),
-    question: demoStep % 2 === 0 ? diaryTopic(lastTestId).question : null,
-  };
+  return readDeepLink(window.location.search, WebApp.initDataUnsafe?.start_param);
 }
 
+const blocked = () => {};
+
 function Shell() {
+  const guide = useGuide();
   const { profile, profileError, refreshProfile } = useProfile();
   const { preference, today, winter } = useTheme();
   const [isMonthOpen, setIsMonthOpen] = useState(false);
@@ -333,7 +331,17 @@ function Shell() {
     }));
   }, [selectTab, activeTab]);
   const openBilling = useCallback(() => setIsBillingOpen(true), []);
-  const nav = useMemo(() => ({ navigate, openBilling }), [navigate, openBilling]);
+  const nav = useMemo(() => {
+    if (!guide) return { navigate, openBilling };
+    // Только подсказка открывает следующий экран. У неё нет произвольного адреса перехода.
+    return {
+      navigate: blocked, openBilling: blocked,
+      followGuide(action) {
+        const target = guideTarget(guide.route, currentUser()?.id, today, action);
+        if (target) navigate({ ...target, guide: true });
+      },
+    };
+  }, [navigate, openBilling, guide, today]);
 
   const requestFor = (tab) => (request.tab === tab ? request : null);
 
@@ -364,12 +372,14 @@ function Shell() {
                   <button
                     key={tab.id}
                     type="button"
+                    disabled={!!guide}
                     aria-current={isActive ? 'page' : undefined}
                     onClick={() => selectTab(tab.id)}
                     className={`clay-navigation__item flex-1 flex flex-col items-center justify-center py-2 transition-all duration-300 ${
                       isActive ? 'text-[var(--ui-text)]' : 'text-[var(--ui-muted)] hover:text-[var(--ui-secondary)]'
                     }`}
                   >
+                    {guide && !isActive && <Lock size={15} className="guide-nav-lock" />}
                     <img src={tab.icon} className="clay-navigation__icon" width="32" height="32" alt="" draggable="false" />
                     <ClayText className={`text-xs mt-1 ${isActive ? '' : 'opacity-75'}`} text={tab.label} />
                   </button>
@@ -381,7 +391,7 @@ function Shell() {
 
         {isBillingOpen && profile && <BillingPage onBack={() => setIsBillingOpen(false)} />}
         {isInstallOfferOpen && profile && !isBillingOpen && <InstallOffer onClose={() => setIsInstallOfferOpen(false)} />}
-        <BonusToast />
+        {!guide && <BonusToast />}
       </div>
     </AppNavContext.Provider>
   );

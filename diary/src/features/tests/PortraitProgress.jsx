@@ -15,7 +15,7 @@ const titles = {
 // Счётчик и кнопка занимают нижнюю правую четверть. На последнем тесте круг замыкается.
 const arc = 75;
 
-export default function PortraitProgress() {
+export default function PortraitProgress({ disabled }) {
   const { profile, isGeneratingPortrait } = useProfile();
   const { navigate } = useAppNav();
   const total = profile.total_tests;
@@ -23,7 +23,7 @@ export default function PortraitProgress() {
   const title = isGeneratingPortrait ? 'Формируется…' : titles[portraitState(profile)];
 
   return (
-    <button type="button" className="portrait-banner"
+    <button type="button" disabled={disabled} className="portrait-banner"
       onClick={() => navigate({ tab: 'profile', page: 'portrait' })}>
       <span className="portrait-banner__progress" aria-hidden="true">
         <svg className="portrait-banner__ring" viewBox="0 0 120 120">
