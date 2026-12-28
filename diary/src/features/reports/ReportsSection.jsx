@@ -7,14 +7,12 @@ import { api } from '../../utils/api';
 import Page from '../../components/Page';
 import ScreenState from '../../components/ScreenState';
 import { lazyScreen } from '../../components/lazyScreen';
-import { useGuide } from '../guide/context';
 
 const WebApp = window.Telegram.WebApp;
 const ReportViewPage = lazyScreen(() => import('./ReportViewPage'));
 
 // Оставляем состояние заданий и готовых отчётов при переходах в «Друзья» и «Настройки».
 export default function ReportsSection({ request, active, onBack, children }) {
-  const guide = useGuide();
   const handleError = useErrorHandler();
   const [reports, setReports] = useState(null);
   const [loadError, setLoadError] = useState(false);
@@ -66,7 +64,6 @@ export default function ReportsSection({ request, active, onBack, children }) {
       if (!confirmed) return;
       try {
         await api(`/api/reports/${report.id}`, { method: 'DELETE' });
-        guide?.reportDeleted(report.id);
         setReports(prev => prev.filter(r => r.id !== report.id));
         setViewReport(current => (current?.id === report.id ? null : current));
       } catch (err) {
@@ -82,7 +79,6 @@ export default function ReportsSection({ request, active, onBack, children }) {
   };
 
   const onCreated = (report, typeId) => {
-    guide?.reportCreated(report.id);
     const unread = { ...report, is_read: false };
     setReports(prev => [unread, ...(prev || []).filter(r => r.id !== report.id)]);
     if (activeRef.current && openTypeRef.current?.id === typeId) openReport(unread);
@@ -95,14 +91,7 @@ export default function ReportsSection({ request, active, onBack, children }) {
   }
   return (
     <>
-      {guide && !viewReport && !openType && (
-        <Page title="Мои реакции" onBack={onBack}>
-          {loadError ? <ScreenState error title="Не удалось загрузить отчёт" onRetry={loadReports} />
-            : reports ? <ScreenState error title="Отчёт больше недоступен" onRetry={() => { guide.reportDeleted(request.report); onBack(); }} />
-              : <ScreenState loading />}
-        </Page>
-      )}
-      {!guide && <Page title="Отчёты" onBack={onBack}>
+      <Page title="Отчёты" onBack={onBack}>
         <div className="app-screen ui-stack">
           {children}
           {loadError ? (
@@ -117,23 +106,23 @@ export default function ReportsSection({ request, active, onBack, children }) {
             />
           )}
         </div>
-      </Page>}
+      </Page>
 
-      {openType && (!guide || (!viewReport && guide.route.kind === 'report')) && (
+      {openType && (
         <ReportTypePage
           type={openType}
-          reports={guide ? [] : (reports || []).filter(r => reportTypeOf(r)?.id === openType.id)}
+          reports={(reports || []).filter(r => reportTypeOf(r)?.id === openType.id)}
           onOpenReport={openReport}
           isGenerating={!!jobs[openType.id]}
           onGeneratingChange={(generating) => setJobs(prev => ({ ...prev, [openType.id]: generating }))}
           onCreated={(report) => onCreated(report, openType.id)}
-          onBack={guide ? onBack : () => setOpenType(null)}
+          onBack={() => setOpenType(null)}
         />
       )}
       {viewReport && (
         <ReportViewPage
           report={viewReport}
-          onBack={guide ? onBack : () => setViewReport(null)}
+          onBack={() => setViewReport(null)}
           onUpdate={() => updateReport(viewReport)}
           onDelete={() => deleteReport(viewReport)}
         />

@@ -5,7 +5,7 @@ import { CalendarDays, Plus, MessageCircle, ChevronRight } from '../../component
 import { useProfile } from '../../context/profile';
 import { useAppNav } from '../../navigation/appNav';
 import useDiary from './useDiary';
-import { WinterBrand, WinterHeader, WinterQuestion } from '../winter/WinterDecor';
+import { WinterBrand, WinterQuestion } from '../winter/WinterDecor';
 import WeekStrip from './WeekStrip';
 import EntryList, { AnalysisHint } from './EntryList';
 import EntryForm from './EntryForm';
@@ -17,11 +17,9 @@ import ClayText from '../../components/ClayText';
 import AnalysisPath from './AnalysisPath';
 import DiaryStreak from './DiaryStreak';
 import { dayKey, analysisLock, newestEntryFirst } from './utils';
-import { GuideStep } from '../guide/Guide';
 import ProgressBanner from '../../components/ProgressBanner';
 import diaryBook from '../../assets/tests/diary-answers.webp';
 import { lazyScreen } from '../../components/lazyScreen';
-import { useGuide } from '../guide/context';
 import './diary-today.css';
 import './journey.css';
 
@@ -31,7 +29,6 @@ const TestPicker = lazyScreen(() => import('./TestPicker'));
 export default function DiaryTab({ today, winter, isMonthOpen, setIsMonthOpen, request }) {
   const { profile } = useProfile();
   const { navigate } = useAppNav();
-  const guide = useGuide();
   const [reloadTick, setReloadTick] = useState(0);
   const diary = useDiary(today);
   const { entries, streak, overviewStatus, loadOverview, loadMonth } = diary;
@@ -41,7 +38,7 @@ export default function DiaryTab({ today, winter, isMonthOpen, setIsMonthOpen, r
   const [dismissedQuestion, setDismissedQuestion] = useState(null);
   const [picking, setPicking] = useState(false);
   const activeRequest = request?.date === today && request.id !== dismissedQuestion ? request : null;
-  const focus = guide ? undefined : activeRequest?.focus;
+  const focus = activeRequest?.focus;
   const question = focus?.question || activeRequest?.question;
   const draftKey = entryDraftKey(today, focus);
   const [savedEntryId, setSavedEntryId] = useState(null);
@@ -71,14 +68,7 @@ export default function DiaryTab({ today, winter, isMonthOpen, setIsMonthOpen, r
   const daysWithEntries = useMemo(() => new Set(entriesByDay.keys()), [entriesByDay]);
 
   const todayEntries = entriesByDay.get(today) || [];
-  const showComposer = guide
-    ? guide.route.kind === 'entry' && !!question
-    : todayEntries.length === 0 || isComposerOpen || !!question;
-  // Повторно открытая подсказка привязана к конкретной записи, даже если с тех пор наступил новый день.
-  const visibleEntries = guide
-    ? showComposer ? [] : entries.filter(e => e.id === guide.route.lastId)
-    : todayEntries;
-  const guideAfterReply = !!guide && visibleEntries.length > 0;
+  const showComposer = todayEntries.length === 0 || isComposerOpen || !!question;
   const recentDays = Array.from({ length: 6 }, (_, i) => dayKey(subDays(parseISO(today), i + 1)))
     .filter(key => entriesByDay.has(key))
     .slice(0, 3);
@@ -112,24 +102,22 @@ export default function DiaryTab({ today, winter, isMonthOpen, setIsMonthOpen, r
   return (
     <>
       <div className="app-screen diary-today flex flex-col flex-1" style={winter && isMonthOpen ? { display: 'none' } : undefined}>
-        {guide && winter ? <WinterHeader today={today} /> : (
-          <header className="progress-header diary-header">
-            <div>
-              {winter && <WinterBrand />}
-              <h1 className="screen-title"><ClayText text="Сегодня" /></h1>
-              {!guide && <button type="button" onClick={() => setIsMonthOpen(true)} aria-label="Открыть календарь"
-                className="winter-date mt-2">
-                <CalendarDays size={20} />{format(parseISO(today), 'd MMMM', { locale: ru })}<ChevronRight size={14} />
-              </button>}
-            </div>
-            {!guide && <ProgressBanner title={diary.pendingStep ? 'Как прошёл шаг?' : 'О чём думаешь?'}
-              onClick={() => setPicking(true)}>
-              <img src={diaryBook} alt="" draggable="false" className="progress-banner__art" />
-            </ProgressBanner>}
-          </header>
-        )}
+        <header className="progress-header diary-header">
+          <div>
+            {winter && <WinterBrand />}
+            <h1 className="screen-title"><ClayText text="Сегодня" /></h1>
+            <button type="button" onClick={() => setIsMonthOpen(true)} aria-label="Открыть календарь"
+              className="winter-date mt-2">
+              <CalendarDays size={20} />{format(parseISO(today), 'd MMMM', { locale: ru })}<ChevronRight size={14} />
+            </button>
+          </div>
+          <ProgressBanner title={diary.pendingStep ? 'Как прошёл шаг?' : 'О чём думаешь?'}
+            onClick={() => setPicking(true)}>
+            <img src={diaryBook} alt="" draggable="false" className="progress-banner__art" />
+          </ProgressBanner>
+        </header>
 
-        {!guide && <WeekStrip today={today} daysWithEntries={daysWithEntries} onSelect={selectDay} />}
+        <WeekStrip today={today} daysWithEntries={daysWithEntries} onSelect={selectDay} />
 
         {overviewStatus === 'loading' ? (
           <ScreenState loading title="Загружаем записи…" />
@@ -137,9 +125,8 @@ export default function DiaryTab({ today, winter, isMonthOpen, setIsMonthOpen, r
           <ScreenState error title="Не удалось загрузить дневник" onRetry={() => setReloadTick(t => t + 1)} />
         ) : (
           <div className="flex flex-col gap-3.5">
-            {!guideAfterReply && <GuideStep composing={showComposer} analysis={guide?.route.kind === 'review' ? 'missing' : undefined} />}
-            {!guide && <DiaryStreak streak={streak} bonuses={profile.bonuses} />}
-            {!guide && !showComposer && (
+            <DiaryStreak streak={streak} bonuses={profile.bonuses} />
+            {!showComposer && (
               <button type="button" onClick={() => setIsComposerOpen(true)} className="ui-button ui-button--primary">
                 <Plus size={20} /> Записать событие
               </button>
@@ -147,7 +134,7 @@ export default function DiaryTab({ today, winter, isMonthOpen, setIsMonthOpen, r
             {showComposer && (
               <div className="ui-card winter-composer">
                 <EntryForm
-                  key={guide ? `${today}:${guide.route.step}` : focus ? request.id : today}
+                  key={focus ? request.id : today}
                   quick={!!focus || (!question && !todayEntries.length)}
                   rows={winter ? 4 : 6}
                   draftKey={draftKey}
@@ -155,23 +142,21 @@ export default function DiaryTab({ today, winter, isMonthOpen, setIsMonthOpen, r
                   focus={focus}
                   onOtherQuestion={focus ? () => navigate({ tab: 'tests', testId: focus.test_id }) : undefined}
                   onSubmit={addToday}
-                  onCancel={!guide && (todayEntries.length > 0 || question) ? () => closeComposer() : undefined}
+                  onCancel={todayEntries.length > 0 || question ? () => closeComposer() : undefined}
                 />
               </div>
             )}
-            {visibleEntries.length > 0 && (
-              <EntryList entries={visibleEntries} diary={diary} lock={lock} savedEntryId={savedEntryId} guideAfterReply={guideAfterReply} />
+            {todayEntries.length > 0 && (
+              <EntryList entries={todayEntries} diary={diary} lock={lock} savedEntryId={savedEntryId} />
             )}
-            {!guide && <>
-              <AnalysisHint lock={lock} />
-              <AnalysisPath />
-              {winter && !question && <WinterQuestion question={winter.question} />}
-            </>}
+            <AnalysisHint lock={lock} />
+            <AnalysisPath />
+            {winter && !question && <WinterQuestion question={winter.question} />}
           </div>
         )}
 
         {/* НЕДАВНИЕ ДНИ */}
-        {!guide && recentDays.length > 0 && (
+        {recentDays.length > 0 && (
           <section className="mt-6">
             <h3 className="ui-section-label mb-3"><ClayText text="Недавние" /></h3>
             <div className="flex flex-col gap-2">

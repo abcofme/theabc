@@ -1,4 +1,3 @@
-import { appStorage, isDemo } from '../guide/mode.js';
 import { useState, useEffect, useRef } from 'react';
 import { createPortal, preload } from 'react-dom';
 import { ArrowLeft, ArrowRight, Undo2, Wand2, LoaderCircle, BalanceLeaf } from '../../components/ClayIcon';
@@ -19,8 +18,6 @@ import { api } from '../../utils/api';
 import { formatLeaves } from '../diary/utils';
 import { leavesForAnswers } from '../bonuses/testRewards';
 import DiaryTopicBanner from './DiaryTopicBanner';
-import { useGuide } from '../guide/context';
-import { GuideIntro, GuideStep } from '../guide/Guide';
 import './test-runner.css';
 
 const WebApp = window.Telegram.WebApp;
@@ -31,7 +28,7 @@ const SECONDS_PER_QUESTION = 5;
 
 function storage(action) {
   try {
-    return action(appStorage());
+    return action(localStorage);
   } catch {
     return null;
   }
@@ -39,7 +36,6 @@ function storage(action) {
 
 // Прохождение теста отдельной страницей: старт, карточки-свайпы «да/нет», результат
 export default function TestRunner({ ownerId, test, resume = false, categoryName, categoryStyle, onClose }) {
-  const guide = useGuide();
   const { theme, winter } = useTheme();
   preload(symbolSprite(theme), { as: 'image' });
   const image = categoryStyle?.image;
@@ -118,11 +114,8 @@ export default function TestRunner({ ownerId, test, resume = false, categoryName
     setIsSubmitting(true);
     setSubmitError(null);
     try {
-      const body = { answer_ids: submittedAnswers };
-      if (isDemo && details.quick) body.quick = true;
-      const data = await api(`/api/tests/${details.id}/submit`, { method: 'POST', body });
+      const data = await api(`/api/tests/${details.id}/submit`, { method: 'POST', body: { answer_ids: submittedAnswers } });
       setSubmission(data);
-      if (data.saved) guide?.testSaved(test.id);
       clearTestProgress(ownerId, test.id);
       WebApp.HapticFeedback?.notificationOccurred('success');
       refreshProfile();
@@ -220,11 +213,6 @@ export default function TestRunner({ ownerId, test, resume = false, categoryName
   const swipe = swipeOptions(questions[index]);
   const invalid = questions.some(q => !q.answers || q.answers.length < 2);
   const isAnswering = isStarted && !invalid && questions.length > 0 && !result && !isSubmitting && !submitError;
-  const quickQuestion = isDemo && guide && !index && details?.guideQuestion;
-  const startQuick = () => {
-    setDetails({ ...details, quick: true, questions: [quickQuestion], bonus: null });
-    setIsStarted(true);
-  };
   const bonus = details?.bonus;
   const bonusTitle = bonus?.first_test ? 'За самый первый тест' : 'Бонус за первое прохождение';
   const answerBonusEarned = leavesForAnswers(bonus, answers.length + (swipingOut ? 1 : 0));
@@ -280,13 +268,11 @@ export default function TestRunner({ ownerId, test, resume = false, categoryName
                 {submission.first_test ? 'за первый тест' : 'за прохождение теста'}
               </p>
             )}
-            {guide && !isDemo && <div className="mb-5"><GuideStep resultId={test.id} onLeave={onClose} /></div>}
-            {submission.saved && !guide && (
+            {submission.saved && (
               <DiaryTopicBanner testId={test.id} questions={submission.diary_questions} onClose={onClose} unlock={submission.first_test} />
             )}
             <ResultContent content={result} titles={[test.name, 'Результат']} contents={false} variant="document" clayHeadings testResult />
-            {isDemo && guide && <div className="mt-5"><GuideStep resultId={test.id} onLeave={onClose} /></div>}
-              {!guide && portraitState(profile) === 'ready' ? (
+              {portraitState(profile) === 'ready' ? (
                 <div className="mt-6 border-t border-[var(--ui-text)]/10 pt-6">
                   <p className="text-sm text-[var(--ui-secondary)] mt-2">Все тесты пройдены — можно сформировать портрет личности.</p>
                   <button onClick={makePortrait} disabled={isGeneratingPortrait} className="ui-button ui-button--primary mt-4">
@@ -310,22 +296,19 @@ export default function TestRunner({ ownerId, test, resume = false, categoryName
           <div className="flex-1 flex flex-col max-w-md mx-auto w-full">
             {/* Обложка категории: тест начинается в том же пластилиновом мире, что и каталог */}
             {image && <ClayBanner id={`test-start-${test.id}`} kind="test" title={winter ? categoryName : test.name} description={details.description} image={image} />}
-            <GuideIntro resume={index > 0} quick={!!quickQuestion} />
             <div className="mt-6 px-1">
               {details.description && <p className="text-base leading-[26px] mb-3">{details.description}</p>}
-              {!quickQuestion && <p className="ui-secondary">Вопросов: {questions.length} · около {minutes} мин{index > 0 ? ` · отвечено ${index}` : ''}</p>}
+              <p className="ui-secondary">Вопросов: {questions.length} · около {minutes} мин{index > 0 ? ` · отвечено ${index}` : ''}</p>
               <p className="ui-muted mt-3">{questions.every(swipeOptions) ? 'Смахни карточку или нажми кнопку под ней.' : 'Выбери один вариант ответа под каждым вопросом.'}</p>
             </div>
             <div className="flex-1 min-h-6" />
-            {quickQuestion && <button type="button" className="ui-button ui-button--primary mb-3"
-              onClick={startQuick}>Ответить на один вопрос</button>}
             <button
               onClick={() => setIsStarted(true)}
-              className={`ui-button ${quickQuestion ? 'ui-button--secondary' : 'ui-button--primary'}`}
+              className="ui-button ui-button--primary"
             >
-              {index > 0 ? 'Продолжить тест' : quickQuestion ? `Пройти весь тест · ${questions.length} вопросов` : 'Пройти тест'}
+              {index > 0 ? 'Продолжить тест' : 'Пройти тест'}
             </button>
-            {!quickQuestion && bonusNote}
+            {bonusNote}
           </div>
         ) : (
           <div className="flex-1 flex flex-col max-w-md mx-auto w-full relative">

@@ -1,8 +1,13 @@
-import { questionCatalog } from './questionCatalog';
+import rusalovManifest from './rusalovIllustrations.json';
+import manifest from './questionIllustrations.json';
 
 const images = import.meta.glob('../../assets/tests/questions/**/*.webp', { eager: true, query: '?url', import: 'default' });
 const normalize = value => (value || '').toLocaleLowerCase('ru').replace(/ё/g, 'е').replace(/[^а-яa-z0-9]/g, '');
-const illustrations = new Map(questionCatalog.map(({ testName, questions }) => [
+const tests = [...manifest, {
+  testName: 'Опросник структуры темперамента (ОСТ) В.М. Русалова',
+  questions: rusalovManifest.map(entry => ({ ...entry, file: `rusalov/${entry.file}` })),
+}];
+const illustrations = new Map(tests.map(({ testName, questions }) => [
   normalize(testName), new Map(questions.map(({ question, file }) => [
     normalize(question), images[`../../assets/tests/questions/${file}`],
   ])),

@@ -13,18 +13,13 @@ import DepthMotion from './components/DepthMotion';
 import { useProfile } from './context/profile';
 import { useTheme } from './context/theme';
 import LoginScreen from './features/auth/LoginScreen';
-import GuideProvider from './features/guide/GuideProvider';
-import { isDemo, guided } from './features/guide/mode';
-import { useGuide } from './features/guide/context';
-import { guideTarget } from './features/guide/route';
-import { Lock } from './components/ClayIcon';
 import InstallOffer from './features/install/InstallOffer';
 import BonusToast from './features/bonuses/BonusToast';
 import { markInstallOffered, shouldOfferInstall } from './features/install/offerTiming';
 import { overviewPath } from './features/diary/useDiary';
 import { dayKey } from './features/diary/utils';
 import { api, prefetch } from './utils/api';
-import { clearLegacySession, clearSession, getSession, currentUser, isMobile, isStandalone, isTelegram, legacySessionToken, onSessionChange, onSessionChangeInAnotherTab, saveSession } from './utils/platform';
+import { clearLegacySession, clearSession, getSession, isMobile, isStandalone, isTelegram, legacySessionToken, onSessionChange, onSessionChangeInAnotherTab, saveSession } from './utils/platform';
 import diaryIcon from './assets/navigation/diary-clay.webp';
 import testsIcon from './assets/navigation/tests-clay.webp';
 import profileIcon from './assets/navigation/profile-clay.webp';
@@ -35,7 +30,7 @@ const BillingPage = lazyScreen(() => import('./features/billing/BillingPage'));
 const loadDiary = () => import('./features/diary/DiaryTab');
 const loadProfile = () => import('./features/profile/ProfileTab');
 
-const initialHandoff = isDemo ? null : readBrowserHandoff();
+const initialHandoff = readBrowserHandoff();
 
 const TABS = [
   { id: 'tests', label: 'Тесты', icon: testsIcon, Screen: TestsTab },
@@ -64,24 +59,16 @@ export default function App() {
     }
   }, []);
 
-  return isDemo ? <SignedInApp /> : <AccountApp />;
-}
-
-function AccountApp() {
   const browserAuth = useBrowserSession();
   if (browserAuth.isRestoring) return <div className="login-screen"><ScreenState loading title="Проверяем вход…" /></div>;
   if (browserAuth.handoff) return <HandoffScreen {...browserAuth.handoff} />;
-  if (!browserAuth.isSignedIn) return <LoginScreen notice={browserAuth.notice} guided={guided} />;
+  if (!browserAuth.isSignedIn) return <LoginScreen notice={browserAuth.notice} />;
 
-  return <SignedInApp key={browserAuth.session?.user.id ?? 'telegram'} />;
-}
-
-function SignedInApp() {
   return (
-    <ProfileProvider>
+    <ProfileProvider key={browserAuth.session?.user.id ?? 'telegram'}>
       <BackStackProvider>
         <DepthMotion />
-        {guided ? <GuideProvider><Shell /></GuideProvider> : <Shell />}
+        <Shell />
       </BackStackProvider>
     </ProfileProvider>
   );
@@ -246,25 +233,18 @@ function useKeyboardOpen() {
   return isOpen;
 }
 
-function initialScreen() {
-  return readDeepLink(window.location.search, WebApp.initDataUnsafe?.start_param);
-}
-
-const blocked = () => {};
-
 function Shell() {
-  const guide = useGuide();
   const { profile, profileError, refreshProfile } = useProfile();
   const { preference, today, winter } = useTheme();
   const [isMonthOpen, setIsMonthOpen] = useState(false);
-  const [request, setRequest] = useState(initialScreen);
+  const [request, setRequest] = useState(() => readDeepLink(window.location.search, WebApp.initDataUnsafe?.start_param));
   const [activeTab, setActiveTab] = useState(request.tab);
   // Вкладка загружается при открытии и остаётся смонтированной, чтобы сохранить её состояние.
   const [mountedTabs, setMountedTabs] = useState(() => [request.tab]);
   const [isBillingOpen, setIsBillingOpen] = useState(request.page === 'billing');
   // Пришли по ссылке на установку из Telegram — страница установки и так откроется, окно не нужно
-  const [isInstallOfferOpen, setIsInstallOfferOpen] = useState(() => !guided && shouldOfferInstall() && request.page !== 'install');
-  useEffect(() => { if (!guided && shouldOfferInstall()) markInstallOffered(); }, []);
+  const [isInstallOfferOpen, setIsInstallOfferOpen] = useState(() => shouldOfferInstall() && request.page !== 'install');
+  useEffect(() => { if (shouldOfferInstall()) markInstallOffered(); }, []);
   const depth = useBackDepth();
   const isKeyboardOpen = useKeyboardOpen();
   // В праздники календарь остаётся частью вкладки дневника, со своим шагом «Назад».
@@ -322,7 +302,7 @@ function Shell() {
   }, [activeTab, winterMonth]);
 
   const navigate = useCallback((target) => {
-    if (target.section || target.guide) scrollTops.current[target.tab] = 0;
+    if (target.section) scrollTops.current[target.tab] = 0;
     selectTab(target.tab);
     setRequest(previous => ({
       ...target,
@@ -331,17 +311,7 @@ function Shell() {
     }));
   }, [selectTab, activeTab]);
   const openBilling = useCallback(() => setIsBillingOpen(true), []);
-  const nav = useMemo(() => {
-    if (!guide) return { navigate, openBilling };
-    // Только подсказка открывает следующий экран. У неё нет произвольного адреса перехода.
-    return {
-      navigate: blocked, openBilling: blocked,
-      followGuide(action) {
-        const target = guideTarget(guide.route, currentUser()?.id, today, action);
-        if (target) navigate({ ...target, guide: true });
-      },
-    };
-  }, [navigate, openBilling, guide, today]);
+  const nav = useMemo(() => ({ navigate, openBilling }), [navigate, openBilling]);
 
   const requestFor = (tab) => (request.tab === tab ? request : null);
 
@@ -372,14 +342,12 @@ function Shell() {
                   <button
                     key={tab.id}
                     type="button"
-                    disabled={!!guide}
                     aria-current={isActive ? 'page' : undefined}
                     onClick={() => selectTab(tab.id)}
                     className={`clay-navigation__item flex-1 flex flex-col items-center justify-center py-2 transition-all duration-300 ${
                       isActive ? 'text-[var(--ui-text)]' : 'text-[var(--ui-muted)] hover:text-[var(--ui-secondary)]'
                     }`}
                   >
-                    {guide && !isActive && <Lock size={15} className="guide-nav-lock" />}
                     <img src={tab.icon} className="clay-navigation__icon" width="32" height="32" alt="" draggable="false" />
                     <ClayText className={`text-xs mt-1 ${isActive ? '' : 'opacity-75'}`} text={tab.label} />
                   </button>
@@ -391,7 +359,7 @@ function Shell() {
 
         {isBillingOpen && profile && <BillingPage onBack={() => setIsBillingOpen(false)} />}
         {isInstallOfferOpen && profile && !isBillingOpen && <InstallOffer onClose={() => setIsInstallOfferOpen(false)} />}
-        {!guide && <BonusToast />}
+        <BonusToast />
       </div>
     </AppNavContext.Provider>
   );

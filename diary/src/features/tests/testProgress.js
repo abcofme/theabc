@@ -1,4 +1,3 @@
-import { appStorage } from '../guide/mode.js';
 const progressKey = (ownerId, testId) => `test_progress_${ownerId}_${testId}`;
 
 export function discardLegacyTestProgress() {
@@ -14,20 +13,20 @@ export function readTestProgress(ownerId, testId) {
   const empty = { answers: [], index: 0, total: null };
   if (ownerId == null) return empty;
   try {
-    const saved = JSON.parse(appStorage().getItem(progressKey(ownerId, testId)));
+    const saved = JSON.parse(localStorage.getItem(progressKey(ownerId, testId)));
     return { answers: Array.isArray(saved?.answers) ? saved.answers : [], index: Number.isInteger(saved?.index) && saved.index >= 0 ? saved.index : 0, total: Number.isInteger(saved?.total) ? saved.total : null };
   } catch { return empty; }
 }
 
 export function saveTestProgress(ownerId, testId, value) {
   if (ownerId == null) return;
-  try { appStorage().setItem(progressKey(ownerId, testId), JSON.stringify(value)); } catch { /* Продолжение доступно в текущей сессии. */ }
+  try { localStorage.setItem(progressKey(ownerId, testId), JSON.stringify(value)); } catch { /* Продолжение доступно в текущей сессии. */ }
   window.dispatchEvent(new Event('test-progress:changed'));
 }
 
 export function clearTestProgress(ownerId, testId) {
   if (ownerId == null) return;
-  try { appStorage().removeItem(progressKey(ownerId, testId)); } catch { /* Хранилище может быть недоступно. */ }
+  try { localStorage.removeItem(progressKey(ownerId, testId)); } catch { /* Хранилище может быть недоступно. */ }
   window.dispatchEvent(new Event('test-progress:changed'));
 }
 

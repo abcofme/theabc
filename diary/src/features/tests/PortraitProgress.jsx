@@ -10,7 +10,7 @@ const titles = {
   done: 'Мой портрет',
 };
 
-export default function PortraitProgress({ disabled }) {
+export default function PortraitProgress() {
   const { profile, isGeneratingPortrait } = useProfile();
   const { navigate } = useAppNav();
   const total = profile.total_tests;
@@ -19,7 +19,7 @@ export default function PortraitProgress({ disabled }) {
 
   return (
     <ProgressBanner title={title} label="Пройдено тестов" passed={passed} total={total}
-      disabled={disabled} loading={isGeneratingPortrait} onClick={() => navigate({ tab: 'profile', page: 'portrait' })}>
+      loading={isGeneratingPortrait} onClick={() => navigate({ tab: 'profile', page: 'portrait' })}>
       <ProfileArt name="portraitProgress" className="progress-banner__art" />
     </ProgressBanner>
   );

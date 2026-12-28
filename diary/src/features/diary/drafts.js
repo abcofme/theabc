@@ -1,4 +1,3 @@
-import { appStorage } from '../guide/mode.js';
 const keyFor = (owner, key) => `diary_draft_${owner}_${key}`;
 
 export function entryDraftKey(day, focus) {
@@ -50,13 +49,13 @@ export function clearDraft(owner, key) {
 
 // Черновик дополнения — один текст без шагов
 export function readTextDraft(owner, key) {
-  try { return appStorage().getItem(keyFor(owner, key)) || ''; } catch { return ''; }
+  try { return localStorage.getItem(keyFor(owner, key)) || ''; } catch { return ''; }
 }
 
 export function saveTextDraft(owner, key, text) {
   try {
-    if (!text) appStorage().removeItem(keyFor(owner, key));
-    else appStorage().setItem(keyFor(owner, key), text);
+    if (!text) localStorage.removeItem(keyFor(owner, key));
+    else localStorage.setItem(keyFor(owner, key), text);
     return true;
   } catch {
     return false;

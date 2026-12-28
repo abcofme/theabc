@@ -7,22 +7,18 @@ import DictationField from './DictationField';
 import { entryPlaceholder, readExampleIndex, rememberNextExample } from './entryExamples';
 import { appendDictated, useDictation } from './useDictation';
 import { currentUser } from '../../utils/platform';
-import { GuidePrice } from '../guide/Guide';
-import { useGuide } from '../guide/context';
-import { isDemo } from '../guide/mode';
 
 const WebApp = window.Telegram.WebApp;
 
 export default function EntryForm({ initial, draftKey, question, focus, rows = 6, quick = false,
   submitLabel = 'Спросить у дневника', onSubmit, onCancel, onOtherQuestion }) {
   const owner = currentUser()?.id || 'current';
-  const guide = useGuide();
   const { profile, isPremium } = useProfile();
   const [text, setText] = useState(() => readDraft(owner, draftKey, initial, focus));
   const [exampleIndex] = useState(readExampleIndex);
   const title = focus?.question || initial?.journey?.question;
   const placeholder = title ? 'Добавь пару слов о ситуации и своей реакции.'
-    : question || (isDemo ? 'Что произошло? Как ты отреагировал?' : entryPlaceholder(exampleIndex));
+    : question || entryPlaceholder(exampleIndex);
   const [draftSaved, setDraftSaved] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const submittingRef = useRef(false);
@@ -31,7 +27,7 @@ export default function EntryForm({ initial, draftKey, question, focus, rows = 6
   const fieldId = useId();
 
   useEffect(() => {
-    if (!isDemo && !initial && !question) rememberNextExample(exampleIndex);
+    if (!initial && !question) rememberNextExample(exampleIndex);
   }, [initial, question, exampleIndex]);
 
   useEffect(() => {
@@ -95,9 +91,8 @@ export default function EntryForm({ initial, draftKey, question, focus, rows = 6
   );
   return (
     <div ref={formRef} className={quick ? 'quick-entry' : 'flex flex-col gap-4'}
-      style={guide || focus ? { scrollMarginBottom: 'calc(104px + var(--app-bottom-inset))' } : undefined}>
+      style={focus ? { scrollMarginBottom: 'calc(104px + var(--app-bottom-inset))' } : undefined}>
       {title ? <h2 className="text-balance">{label}</h2> : label}
-      {quick && <GuidePrice />}
       <DictationField dictation={dictation} disabled={isSubmitting} action={quick ? save : null}>
         <div className="entry-input">
           <textarea
@@ -117,7 +112,6 @@ export default function EntryForm({ initial, draftKey, question, focus, rows = 6
           {!text && <span aria-hidden="true" className="ui-input invisible whitespace-pre-wrap">{placeholder}</span>}
         </div>
       </DictationField>
-      {!quick && <GuidePrice />}
       {focus && !isPremium && <p className="ui-secondary">Ответ дневника стоит {formatLeaves(price)}. На балансе {formatLeaves(profile.balance)}.</p>}
       {!quick && <div className="flex gap-3">
         {onCancel && <button type="button" onClick={onCancel} disabled={locked} className="ui-button ui-button--outline w-auto!">Позже</button>}
@@ -129,7 +123,7 @@ export default function EntryForm({ initial, draftKey, question, focus, rows = 6
         <button type="button" disabled={locked} onClick={onCancel} className="ui-button ui-button--quiet w-auto!">Позже</button>
         <button type="button" disabled={locked} onClick={onOtherQuestion} className="ui-button ui-button--quiet w-auto!">К другим вопросам</button>
       </div>}
-      {draftSaved && text && !isDemo && <p className="ui-muted">Черновик сохранён на этом устройстве</p>}
+      {draftSaved && text && <p className="ui-muted">Черновик сохранён на этом устройстве</p>}
     </div>
   );
 }

@@ -1,12 +1,4 @@
 import { apiHeaders, clearSession, getSession, onSessionChange } from './platform';
-import { isDemo } from '../features/guide/mode.js';
-
-// Демо не восстанавливает сессию и не отправляет запросов даже с действующей cookie.
-// Неизвестный метод остаётся в демо, без повтора на основном API.
-async function demoRequest(path, method, body) {
-  const { demoApi } = await import('../features/guide/demoApi.js');
-  return demoApi(path, method, body);
-}
 
 // Страница и API используют один домен: путь выбирает сервер при входе, а не проба скорости.
 // Это сохраняет выбранный путь и в браузере, и в Telegram, включая потоковые ответы и аватарки.
@@ -25,7 +17,6 @@ function checkSession(res, session) {
 // Запрос к API от имени пользователя Telegram. Ошибка HTTP становится исключением с текстом detail от бэкенда.
 // Blob (запись диктовки) уходит как есть, остальное — JSON
 export async function api(path, { method = 'GET', body, headers: extraHeaders } = {}) {
-  if (isDemo) return demoRequest(path, method, body);
   if (method === 'GET') {
     const ready = takePrefetched(path);
     if (ready) return ready;
@@ -67,7 +58,6 @@ function takePrefetched(path) {
 // Долгие запросы к ИИ: бэкенд держит соединение пробелами и в конце присылает JSON.
 // Ошибка приходит либо статусом (например, 402 — не хватает баланса), либо полем detail
 export async function apiStream(path, body) {
-  if (isDemo) return demoRequest(path, 'POST', body);
   const session = getSession();
   const res = await fetch(path, {
     method: 'POST',
@@ -87,7 +77,6 @@ export async function apiStream(path, body) {
 }
 
 export async function apiBlob(path, { signal } = {}) {
-  if (isDemo) throw new Error('В демо нет загрузки личных файлов.');
   const session = getSession();
   const res = await fetch(path, { method: 'GET', headers: apiHeaders(), cache: 'no-store', signal });
   checkSession(res, session);

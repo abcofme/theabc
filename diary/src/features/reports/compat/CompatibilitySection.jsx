@@ -70,7 +70,6 @@ export default function CompatibilitySection() {
   if (!data) return <Spinner />;
 
   const myPortrait = data.current_user_has_portrait;
-  const invite = () => data.invite_link ? setIsInviteOpen(true) : window.Telegram.WebApp.showAlert('Приглашения доступны в личном профиле.');
   const hasRequests = data.incoming_requests.length > 0 || data.outgoing_requests.length > 0;
 
   const hasContacts = hasRequests || data.friends.length > 0;
@@ -89,7 +88,7 @@ export default function CompatibilitySection() {
       <p className="ui-secondary">
         Сравним ваши портреты личности и покажем, в чём вы дополняете друг друга, где нужно терпение и что помогает мириться.
       </p>
-      <button type="button" onClick={invite} className="ui-button ui-button--primary">
+      <button type="button" onClick={() => setIsInviteOpen(true)} className="ui-button ui-button--primary">
         <UserPlus size={20} /> Пригласить друга
       </button>
       {portraitHint}
@@ -128,7 +127,7 @@ export default function CompatibilitySection() {
       {hasContacts && <section className="flex flex-col gap-2">
         <div className="flex items-center justify-between gap-3">
           <SectionLabel>Мои друзья</SectionLabel>
-          <button type="button" onClick={invite} className="ui-button ui-button--outline w-auto! min-h-11! py-1.5! px-3! text-sm!">
+          <button type="button" onClick={() => setIsInviteOpen(true)} className="ui-button ui-button--outline w-auto! min-h-11! py-1.5! px-3! text-sm!">
             <UserPlus size={16} /> Пригласить
           </button>
         </div>

@@ -58,7 +58,6 @@ export function analysisLock(profile) {
 // Что показать под записью вместо ответа дневника или вместе с ним
 export function analysisState(entry, isPending, lock) {
   if (isPending) return 'pending';
-  if (entry.observations) return 'done';
   const score = entry.portrait_match_score;
   if (score === NO_ANALYSIS_SCORE) return 'ask';
   if (score !== null && score !== undefined) return 'done';

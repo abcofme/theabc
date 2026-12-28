@@ -5,7 +5,6 @@ import ResultContent from '../../components/ResultContent';
 import { useTheme } from '../../context/theme';
 import { WinterHeader } from '../winter/WinterDecor';
 import DiaryTagline from '../diary/DiaryTagline';
-import { GuideWelcome } from '../guide/GuideArt';
 import { api } from '../../utils/api';
 import { saveSession } from '../../utils/platform';
 import { PUBLIC_OFFER_TEXT } from '../legal/offer';
@@ -16,7 +15,7 @@ const CODE_REFRESH_MARGIN = 60 * 1000;
 
 // Вход вне Telegram: ссылка ведет в бота, там пользователь подтверждает вход, а экран ждет подтверждения
 // (backend/web_auth.py). Код берем заранее, чтобы кнопка была обычной ссылкой — ее не блокирует браузер
-export default function LoginScreen({ notice, guided }) {
+export default function LoginScreen({ notice }) {
   const { winter, logo } = useTheme();
   const [mode, setMode] = useState('telegram');
   const [login, setLogin] = useState(null); // { code, secret, url, expiresAt }
@@ -67,18 +66,16 @@ export default function LoginScreen({ notice, guided }) {
 
   return (
     <div className="login-screen justify-start!">
-      <div className={`w-full max-w-sm mx-auto my-auto flex flex-col items-center text-center gap-6${guided ? ' guide-login' : ''}`}>
-        {guided ? <GuideWelcome /> : <>
-          {winter ? (
-            <WinterHeader title="Вход" />
-          ) : (
-            <img src={logo} alt="" width="96" height="96" className="login-screen__logo" draggable="false" />
-          )}
-          <div>
-            {!winter && <h1 className="screen-title mb-2"><ClayText text="Азбука Я" /></h1>}
-            <DiaryTagline />
-          </div>
-        </>}
+      <div className="w-full max-w-sm mx-auto my-auto flex flex-col items-center text-center gap-6">
+        {winter ? (
+          <WinterHeader title="Вход" />
+        ) : (
+          <img src={logo} alt="" width="96" height="96" className="login-screen__logo" draggable="false" />
+        )}
+        <div>
+          {!winter && <h1 className="screen-title mb-2"><ClayText text="Азбука Я" /></h1>}
+          <DiaryTagline />
+        </div>
 
         <div className="ui-segmented w-full" aria-label="Способ входа">
           <button type="button" aria-pressed={mode === 'telegram'} onClick={() => setMode('telegram')}>Telegram</button>

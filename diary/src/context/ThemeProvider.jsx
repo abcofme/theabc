@@ -1,6 +1,5 @@
 import { useCallback, useLayoutEffect, useMemo, useState } from 'react';
 import { ThemeContext } from './theme';
-import { isDemo } from '../features/guide/mode';
 import { readTheme, saveTheme, syncTelegramTheme } from '../utils/theme';
 import useLocalDay from '../features/diary/useLocalDay';
 import { winterForDay } from '../features/winter/winter';
@@ -18,7 +17,6 @@ export default function ThemeProvider({ children }) {
 
   // В профиле и для бонусов учитываем только выбор пользователя.
   useLayoutEffect(() => {
-    if (isDemo) return;
     try { saveTheme(window.localStorage, preference); } catch { /* Хранилище может быть заблокировано. */ }
   }, [preference]);
 

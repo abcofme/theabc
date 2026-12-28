@@ -1,8 +1,6 @@
 // Ссылки из уже отправленных сообщений бота должны открываться и после объединения вкладок.
 export function readDeepLink(search, startParam) {
   const params = new URLSearchParams(search);
-  // В обучении экран выбирает маршрут по сохранённым действиям, а не ссылка.
-  if (['1', 'personal'].includes(params.get('guide'))) return { id: 0, tab: 'tests' };
   const requested = params.get('tab');
   const tab = requested === 'reports' ? 'profile' : requested;
   const link = {

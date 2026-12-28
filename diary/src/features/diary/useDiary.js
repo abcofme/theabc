@@ -3,7 +3,6 @@ import { eachDayOfInterval, endOfMonth, parseISO, subDays } from 'date-fns';
 import { dayKey, replaceDiaryDays } from './utils';
 import { api } from '../../utils/api';
 import { currentUser } from '../../utils/platform';
-import { useGuide } from '../guide/context';
 import { POLL_TIMEOUT, readWaiting, trackWaiting, readSceneOrder, rememberScene, sceneFor } from './replyGame';
 
 const POLL_INTERVAL = 3000;
@@ -20,7 +19,6 @@ const withoutKey = (obj, key) => {
 // Все записи дневника, загруженные в этой сессии, и действия с ними.
 // Разбор новой записи запускает бэкенд; здесь мы только ждём его, опрашивая запись
 export default function useDiary(today) {
-  const guide = useGuide();
   const [entriesById, setEntriesById] = useState({});
   const [streak, setStreak] = useState(null);
   const [pendingStep, setPendingStep] = useState(null);
@@ -91,13 +89,12 @@ export default function useDiary(today) {
 
   const addEntry = useCallback(async (date, text, options) => {
     const res = await api('/api/diary', { method: 'POST', body: { date, text, ...options, timezone: localZone() } });
-    guide?.entryAdded(res.id, res.analysis_started || !!res.trainingEntry?.observations);
-    upsert([res.trainingEntry ?? res.entry ?? { id: res.id, date, event: text, reaction: '', addition: null, rating: null, portrait_match_score: null, portrait_match_explanation: null }]);
+    upsert([res.entry ?? { id: res.id, date, event: text, reaction: '', addition: null, rating: null, portrait_match_score: null, portrait_match_explanation: null }]);
     window.dispatchEvent(new Event('diary:changed'));
     if (res.analysis_started) startWaiting(res.id);
     loadOverview(); // серия дней могла вырасти
     return res.id;
-  }, [upsert, startWaiting, loadOverview, guide]);
+  }, [upsert, startWaiting, loadOverview]);
 
   const reflect = useCallback(async (entry, values) => {
     try {
@@ -115,7 +112,7 @@ export default function useDiary(today) {
 
   const updateEntry = useCallback(async (entry, text) => {
     const res = await api(`/api/diary/${entry.id}`, { method: 'PATCH', body: { text } });
-    upsert([res.trainingEntry ?? { ...entry, event: text, reaction: '', portrait_match_score: null, portrait_match_explanation: null }]);
+    upsert([{ ...entry, event: text, reaction: '', portrait_match_score: null, portrait_match_explanation: null }]);
     window.dispatchEvent(new Event('diary:changed'));
     if (res.analysis_started) startWaiting(entry.id);
   }, [upsert, startWaiting]);
@@ -123,7 +120,7 @@ export default function useDiary(today) {
   // Дополнение не меняет запись: дописывается к ней, и дневник отвечает заново, если может
   const addAddition = useCallback(async (entry, text) => {
     const res = await api(`/api/diary/${entry.id}/addition`, { method: 'POST', body: { text } });
-    upsert([res.trainingEntry ?? res.entry ?? (res.analysis_started
+    upsert([res.entry ?? (res.analysis_started
       ? { ...entry, addition: res.addition, portrait_match_score: null, portrait_match_explanation: null }
       : { ...entry, addition: res.addition })]);
     window.dispatchEvent(new Event('diary:changed'));
@@ -132,20 +129,19 @@ export default function useDiary(today) {
 
   const deleteEntry = useCallback(async (id, day) => {
     await api(`/api/diary/${id}`, { method: 'DELETE' });
-    guide?.entryDeleted(id);
     updatedDays.current.set(day, ++revision.current);
     setEntriesById(prev => withoutKey(prev, id));
     window.dispatchEvent(new Event('diary:changed'));
     stopWaiting(id);
     loadOverview();
-  }, [stopWaiting, loadOverview, guide]);
+  }, [stopWaiting, loadOverview]);
 
   // Ручной разбор записи, если у неё ещё нет ответа.
   const retryAnalysis = useCallback(async (id) => {
     startWaiting(id);
     try {
-      const res = await api(`/api/analyze-reaction/${id}`, { method: 'POST' });
-      const entry = res.trainingEntry ?? await api(`/api/diary/${id}`);
+      await api(`/api/analyze-reaction/${id}`, { method: 'POST' });
+      const entry = await api(`/api/diary/${id}`);
       upsert([entry]);
     } finally {
       finishAnalysis(id);

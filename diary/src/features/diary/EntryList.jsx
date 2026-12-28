@@ -1,8 +1,7 @@
-import { Fragment, useState, useLayoutEffect } from 'react';
+import { useState, useLayoutEffect } from 'react';
 import { Lock, ChevronRight } from '../../components/ClayIcon';
 import EntryCard from './EntryCard';
 import EntryForm from './EntryForm';
-import { GuideStep } from '../guide/Guide';
 import { analysisState } from './utils';
 import { useAppNav, useErrorHandler } from '../../navigation/appNav';
 
@@ -30,7 +29,7 @@ export function AnalysisHint({ lock, onNavigate }) {
   );
 }
 
-export default function EntryList({ entries, diary, lock, savedEntryId, guideAfterReply, onNavigate }) {
+export default function EntryList({ entries, diary, lock, savedEntryId, onNavigate }) {
   const [editingId, setEditingId] = useState(null);
   const handleError = useErrorHandler();
 
@@ -51,40 +50,34 @@ export default function EntryList({ entries, diary, lock, savedEntryId, guideAft
 
   return (
     <div className="flex flex-col gap-3">
-      {entries.map((entry, index) => {
-        const analysis = analysisState(entry, diary.isPending(entry.id), lock);
-        return editingId === entry.id ? (
-          <div key={entry.id} className="ui-card">
-            <EntryForm
-              initial={entry}
-              draftKey={`edit:${entry.id}`}
-              submitLabel="Отправить дневнику"
-              onCancel={() => setEditingId(null)}
-              onSubmit={async (text) => {
-                await diary.updateEntry(entry, text);
-                setEditingId(null);
-              }}
-            />
-          </div>
-        ) : (
-          <Fragment key={entry.id}>
-            <EntryCard
-              entry={entry}
-              newest={index === 0}
-              diary={diary}
-              onNavigate={onNavigate}
-              analysis={analysis}
-              scene={diary.pauseScene(entry.id)}
-              onDelete={() => confirmDelete(entry)}
-              onRetry={() => retry(entry)}
-              onEdit={() => setEditingId(entry.id)}
-              onAddition={(text) => diary.addAddition(entry, text)}
-            />
-            {index === 0 && guideAfterReply && <GuideStep onLeave={onNavigate}
-              analysis={analysis === 'done' && !entry.portrait_match_explanation ? 'missing' : analysis} />}
-          </Fragment>
-        );
-      })}
+      {entries.map((entry, index) => editingId === entry.id ? (
+        <div key={entry.id} className="ui-card">
+          <EntryForm
+            initial={entry}
+            draftKey={`edit:${entry.id}`}
+            submitLabel="Отправить дневнику"
+            onCancel={() => setEditingId(null)}
+            onSubmit={async (text) => {
+              await diary.updateEntry(entry, text);
+              setEditingId(null);
+            }}
+          />
+        </div>
+      ) : (
+        <EntryCard
+          key={entry.id}
+          entry={entry}
+          newest={index === 0}
+          diary={diary}
+          onNavigate={onNavigate}
+          analysis={analysisState(entry, diary.isPending(entry.id), lock)}
+          scene={diary.pauseScene(entry.id)}
+          onDelete={() => confirmDelete(entry)}
+          onRetry={() => retry(entry)}
+          onEdit={() => setEditingId(entry.id)}
+          onAddition={(text) => diary.addAddition(entry, text)}
+        />
+      ))}
     </div>
   );
 }

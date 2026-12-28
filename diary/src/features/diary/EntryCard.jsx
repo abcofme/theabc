@@ -8,8 +8,6 @@ import DictationField from './DictationField';
 import { appendDictated, useDictation } from './useDictation';
 import ResultContent from '../../components/ResultContent';
 import { currentUser } from '../../utils/platform';
-import { useGuide } from '../guide/context';
-import { GuidePrice } from '../guide/Guide';
 
 const WebApp = window.Telegram.WebApp;
 
@@ -85,7 +83,6 @@ function AdditionForm({ entryId, canAnswer, onSubmit, onClose }) {
         />
       </DictationField>
       {canAnswer && <p className="ui-muted">Дневник перечитает запись вместе с дополнением и ответит заново</p>}
-      {canAnswer && <GuidePrice />}
       <div className="flex gap-3">
         <button type="button" onClick={onClose} disabled={isSubmitting} className="ui-button ui-button--outline w-auto!">Позже</button>
         <button type="button" onClick={submit} disabled={!text.trim() || isSubmitting || dictation.busy} className="ui-button ui-button--primary flex-1">
@@ -98,21 +95,20 @@ function AdditionForm({ entryId, canAnswer, onSubmit, onClose }) {
 
 // analysis: pending | done | ask | idle | locked (см. analysisState)
 export default function EntryCard({ entry, newest, analysis, scene, onDelete, onRetry, onEdit, onAddition, diary, onNavigate }) {
-  const guide = useGuide();
   const [adding, setAdding] = useState(false);
   const [reflecting, setReflecting] = useState(false);
   // В «ask» запись переписывают целиком через «Дописать», пока идёт разбор — ждём его
-  const canAdd = !guide && onAddition && ['done', 'idle', 'locked'].includes(analysis);
+  const canAdd = onAddition && ['done', 'idle', 'locked'].includes(analysis);
 
   return (
     <article id={`diary-entry-${entry.id}`} className="ui-card diary-entry relative">
-      {!guide && <button
+      <button
         onClick={onDelete}
         aria-label="Удалить запись"
         className="ui-icon-button absolute top-2 right-2"
       >
         <Trash2 size={16} />
-      </button>}
+      </button>
       {entry.journey?.question && <h2 className="journey-context text-lg text-balance"><ClayText text={entry.journey.question} /></h2>}
       <div>
         {(entry.reaction || !entry.journey?.question) && <Label>{entry.reaction ? 'Событие' : 'Запись'}</Label>}
@@ -134,7 +130,7 @@ export default function EntryCard({ entry, newest, analysis, scene, onDelete, on
       {(analysis === 'pending' || analysis === 'done') && (
         <EntryGame entry={entry} pending={analysis === 'pending'} scene={scene} />
       )}
-      {!guide && analysis === 'done' && entry.portrait_match_score >= 0 && entry.version && (
+      {analysis === 'done' && entry.portrait_match_score >= 0 && entry.version && (
         reflecting || entry.journey?.reviewed || (newest && entry.journey?.question)
           ? <Reflection entry={entry} diary={diary} onNavigate={onNavigate} newest={newest} />
           : <button type="button" className="ui-button ui-button--secondary mt-4"
@@ -146,17 +142,16 @@ export default function EntryCard({ entry, newest, analysis, scene, onDelete, on
         <>
           <Reply text={entry.portrait_match_explanation} />
           <p className="ui-muted mt-2">Листики за этот ответ не списаны.</p>
-          {!guide && <button
+          <button
             onClick={onEdit}
             className="ui-button ui-button--secondary mt-4"
           >
             <PenLine size={16} /> Дописать
-          </button>}
+          </button>
         </>
       )}
 
-      {!guide && analysis === 'idle' && !adding && <GuidePrice />}
-      {!guide && analysis === 'idle' && !adding && (
+      {analysis === 'idle' && !adding && (
         <button
           onClick={onRetry}
           className="ui-button ui-button--secondary mt-4"

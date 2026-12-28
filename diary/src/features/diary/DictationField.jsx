@@ -1,4 +1,3 @@
-import { useGuide } from '../guide/context';
 import { useState } from 'react';
 import { LoaderCircle, Lock, Mic, X } from '../../components/ClayIcon';
 import Modal from '../../components/Modal';
@@ -70,8 +69,7 @@ function PremiumOffer({ onClose }) {
 // Поле ввода с панелью диктовки. Где записывать нельзя (нет микрофона в WebView), остается обычное поле
 export default function DictationField({ dictation, disabled, action, children }) {
   const [offerOpen, setOfferOpen] = useState(false);
-  const guide = useGuide();
-  if (!dictation.supported || (guide && dictation.access === 'locked')) return <>{children}{action}</>;
+  if (!dictation.supported) return <>{children}{action}</>;
   const { access, state, error } = dictation;
   return (
     <>

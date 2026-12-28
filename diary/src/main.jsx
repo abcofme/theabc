@@ -8,9 +8,8 @@ import './theme.css'
 import './features/winter/winter.css'
 import { isTelegram } from './utils/platform'
 import { discardLegacyTestProgress } from './features/tests/testProgress'
-import { isDemo } from './features/guide/mode'
 
-if (!isDemo) discardLegacyTestProgress()
+discardLegacyTestProgress()
 
 // Установленному приложению нужен сервис-воркер: без него Android не предложит установку, а без сети не откроется.
 // В Telegram он не нужен
