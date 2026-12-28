@@ -489,7 +489,7 @@
   color: var(--ink);
 }
 [data-winter] .profile-home { gap: 0; }
-[data-winter] .profile-menu .profile-tile__art { max-width: min(21cqi, 9.5cqb); }
+[data-winter] .profile-menu .profile-tile__art { max-width: clamp(42px, 9.5cqb, 21cqi); }
 @container profile (max-height: 510px) {
   .profile-screen .winter-header { padding-bottom: 10px; gap: 6px; }
   [data-winter] .profile-header__content { row-gap: 6px; }
