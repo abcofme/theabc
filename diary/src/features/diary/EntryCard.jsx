@@ -113,9 +113,9 @@ export default function EntryCard({ entry, newest, analysis, scene, onDelete, on
       >
         <Trash2 size={16} />
       </button>}
-      {entry.journey?.question && <p className="journey-context">{entry.journey.question}</p>}
+      {entry.journey?.question && <h2 className="journey-context text-lg text-balance"><ClayText text={entry.journey.question} /></h2>}
       <div>
-        <Label>{entry.reaction ? 'Событие' : 'Запись'}</Label>
+        {(entry.reaction || !entry.journey?.question) && <Label>{entry.reaction ? 'Событие' : 'Запись'}</Label>}
         <div className={entry.reaction ? 'entry-event' : undefined}>
           <ResultContent content={entry.event} contents={false} compact variant="entry" />
         </div>

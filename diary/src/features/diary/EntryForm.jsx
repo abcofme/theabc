@@ -1,6 +1,6 @@
 import { useState, useEffect, useLayoutEffect, useRef, useId } from 'react';
 import ClayText from '../../components/ClayText';
-import { readDraft, saveDraft, clearDraft, splitEntry } from './drafts';
+import { readDraft, saveDraft, clearDraft } from './drafts';
 import { useProfile } from '../../context/profile';
 import { formatLeaves } from './utils';
 import DictationField from './DictationField';
@@ -20,7 +20,8 @@ export default function EntryForm({ initial, draftKey, question, focus, rows = 6
   const { profile, isPremium } = useProfile();
   const [text, setText] = useState(() => readDraft(owner, draftKey, initial, focus));
   const [exampleIndex] = useState(readExampleIndex);
-  const placeholder = focus ? 'Что произошло и как ты на это реагируешь?'
+  const title = focus?.question || initial?.journey?.question;
+  const placeholder = title ? 'Добавь пару слов о ситуации и своей реакции.'
     : question || (isDemo ? 'Что произошло? Как ты отреагировал?' : entryPlaceholder(exampleIndex));
   const [draftSaved, setDraftSaved] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -44,16 +45,15 @@ export default function EntryForm({ initial, draftKey, question, focus, rows = 6
     setText(value);
     setDraftSaved(saveDraft(owner, draftKey, value));
   };
-  const entry = splitEntry(text, focus);
   const dictation = useDictation(phrase => {
-    change(entry.focus && !entry.text ? question + '\n\n' + phrase : appendDictated(text, phrase));
+    change(appendDictated(text, phrase));
     requestAnimationFrame(() => {
       const field = fieldRef.current;
       if (field) field.scrollTop = field.scrollHeight;
     });
   });
   const locked = isSubmitting || dictation.busy;
-  const canSubmit = !locked && Boolean(entry.text);
+  const canSubmit = !locked && Boolean(text.trim());
   const price = profile.prices.diary_answer;
   const canAsk = !focus || isPremium || profile.balance >= price;
 
@@ -75,7 +75,7 @@ export default function EntryForm({ initial, draftKey, question, focus, rows = 6
     submittingRef.current = true;
     setIsSubmitting(true);
     try {
-      await onSubmit(entry.text, focus ? { focus: entry.focus, analyze } : undefined);
+      await onSubmit(text.trim(), focus ? { focus, analyze } : undefined);
       clearDraft(owner, draftKey);
       setText('');
       WebApp.HapticFeedback?.notificationOccurred('success');
@@ -87,6 +87,7 @@ export default function EntryForm({ initial, draftKey, question, focus, rows = 6
     }
   };
 
+  const label = <ClayText as="label" htmlFor={fieldId} text={title || 'Дневник, который отвечает'} className="text-lg text-balance" />;
   const save = (
     <button type="button" disabled={!canSubmit} onClick={() => handleSubmit(canAsk)} className="ui-button ui-button--primary flex-1 text-balance">
       {isSubmitting ? 'Сохраняю…' : canAsk ? submitLabel : 'Просто сохранить'}
@@ -95,8 +96,7 @@ export default function EntryForm({ initial, draftKey, question, focus, rows = 6
   return (
     <div ref={formRef} className={quick ? 'quick-entry' : 'flex flex-col gap-4'}
       style={guide || focus ? { scrollMarginBottom: 'calc(104px + var(--app-bottom-inset))' } : undefined}>
-      <ClayText as="label" htmlFor={fieldId} text="Дневник, который отвечает" className="text-lg text-balance" />
-      {focus && <p className="ui-secondary" id={fieldId + '-hint'}>Добавь пару слов о ситуации и своей реакции.</p>}
+      {title ? <h2 className="text-balance">{label}</h2> : label}
       {quick && <GuidePrice />}
       <DictationField dictation={dictation} disabled={isSubmitting} action={quick ? save : null}>
         <div className="entry-input">
@@ -106,7 +106,6 @@ export default function EntryForm({ initial, draftKey, question, focus, rows = 6
             ref={fieldRef}
             rows={quick ? 2 : rows}
             value={text}
-            aria-describedby={focus ? fieldId + '-hint' : undefined}
             required
             disabled={isSubmitting}
             readOnly={dictation.busy}

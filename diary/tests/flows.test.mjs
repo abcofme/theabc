@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { entryExamples, entryPlaceholder, readExampleIndex, rememberNextExample } from '../src/features/diary/entryExamples.js';
-import { entryDraftKey, splitEntry, readDraft, saveDraft, clearDraft, readTextDraft, saveTextDraft } from '../src/features/diary/drafts.js';
+import { entryDraftKey, readDraft, saveDraft, clearDraft, readTextDraft, saveTextDraft } from '../src/features/diary/drafts.js';
 import { clearTestProgress, discardLegacyTestProgress, nextTestStep, readTestProgress, resumeTestProgress, swipeOptions, saveTestProgress } from '../src/features/tests/testProgress.js';
 import { parseScales, scaleValue } from '../src/features/profile/portraitScales.js';
 import { analysisLock, analysisState, newestEntryFirst, replaceDiaryDays, streakProgress } from '../src/features/diary/utils.js';
@@ -88,16 +88,30 @@ test('Единая запись восстанавливается, чернов
   assert.equal(readDraft(7, 'new:2026-10-23'), '');
 });
 
-test('Выбранный вопрос подставляется в начало записи и не дублируется в тексте для разбора', () => {
+test('У вопроса свой заголовок, а поле содержит только текст пользователя', () => {
   const focus = { test_id: 6, question: 'Что сегодня забрало больше всего сил?' };
   const key = entryDraftKey('2026-10-25', focus);
-  const prefill = readDraft(7, key, null, focus);
-  assert.equal(prefill, focus.question + '\n\n');
-  assert.equal(splitEntry(prefill, focus).text, '');
-  const text = 'Утром прошло три встречи.\nК обеду хотелось тишины.';
-  assert.deepEqual(splitEntry(prefill + text, focus), { text, focus });
-  assert.deepEqual(splitEntry('Что помогло отдохнуть?\n' + text, focus), { text: 'Что помогло отдохнуть?\n' + text });
-  assert.deepEqual(splitEntry(prefill + text), { text: prefill + text });
+  assert.equal(readDraft(7, key, null, focus), '');
+  const text = focus.question + '\n\nТак я спрашиваю себя каждый вечер.';
+  saveDraft(7, key, text);
+  assert.equal(readDraft(7, key, null, focus), text);
+  clearDraft(7, key);
+});
+
+test('Из старого черновика убирается только подставленный вопрос, остальные строки сохраняются', () => {
+  const focus = { test_id: 5, question: 'Какой первый шаг мне помог?' };
+  const key = entryDraftKey('2026-10-25', focus);
+  const answer = 'Я сделал паузу.\nСтало легче.';
+  for (const [text, expected] of [
+    [focus.question + '\n\n', ''],
+    [focus.question + '\n\n' + answer, answer],
+    [focus.question + ' ' + answer, answer],
+    ['Мой вопрос\n' + answer, 'Мой вопрос\n' + answer],
+  ]) {
+    saveTextDraft(7, key, JSON.stringify({ text }));
+    assert.equal(readDraft(7, key, null, focus), expected);
+  }
+  clearDraft(7, key);
 });
 
 test('Черновики вопросов изолированы по владельцу, дате и теме и не заменяют обычную запись', () => {
@@ -105,17 +119,17 @@ test('Черновики вопросов изолированы по владе
   const one = { test_id: 6, question: 'Когда я устаю?' };
   const two = { test_id: 6, question: 'Что мне помогает?' };
   const key = entryDraftKey(day, one);
-  const text = one.question + '\n\nПосле обеда.';
+  const text = 'После обеда.';
   saveDraft(7, entryDraftKey(day), 'Моя запись');
   saveDraft(7, key, text);
-  assert.equal(readDraft(8, key, null, one), one.question + '\n\n');
-  assert.equal(readDraft(7, entryDraftKey('2026-10-26', one), null, one), one.question + '\n\n');
+  assert.equal(readDraft(8, key, null, one), '');
+  assert.equal(readDraft(7, entryDraftKey('2026-10-26', one), null, one), '');
   const otherTest = { ...one, test_id: 7 };
-  assert.equal(readDraft(7, entryDraftKey(day, otherTest), null, otherTest), one.question + '\n\n');
-  assert.equal(readDraft(7, entryDraftKey(day, two), null, two), two.question + '\n\n');
+  assert.equal(readDraft(7, entryDraftKey(day, otherTest), null, otherTest), '');
+  assert.equal(readDraft(7, entryDraftKey(day, two), null, two), '');
   assert.equal(readDraft(7, key, null, one), text);
   clearDraft(7, key);
-  assert.equal(readDraft(7, key, null, one), one.question + '\n\n');
+  assert.equal(readDraft(7, key, null, one), '');
   assert.equal(readDraft(7, entryDraftKey(day)), 'Моя запись');
 });
 
@@ -124,13 +138,13 @@ test('Оба поля из прежнего экрана вопроса восс
   const key = entryDraftKey('2026-10-26', focus);
   saveTextDraft(7, key, 'Прогулка');
   saveTextDraft(7, key + ':reaction', 'Стало легче');
-  const text = 'Как я отдыхаю?\n\nСобытие: Прогулка\n\nРеакция: Стало легче';
+  const text = 'Событие: Прогулка\n\nРеакция: Стало легче';
   assert.equal(readDraft(7, key, null, focus), text);
   saveDraft(7, key, text + '.');
   assert.equal(readDraft(7, key, null, focus), text + '.');
   assert.equal(readTextDraft(7, key + ':reaction'), '');
   clearDraft(7, key);
-  assert.equal(readDraft(7, key, null, focus), focus.question + '\n\n');
+  assert.equal(readDraft(7, key, null, focus), '');
 });
 
 test('Пустое поле и недоступное хранилище не ломают ввод и не заявляют об успешном сохранении', () => {

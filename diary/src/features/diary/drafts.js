@@ -5,13 +5,6 @@ export function entryDraftKey(day, focus) {
   return focus ? `focus:${day}:${focus.test_id}:${focus.question}` : `new:${day}`;
 }
 
-// В карточке и в запросе на разбор вопрос уже выводится отдельно от текста записи.
-export function splitEntry(value, focus) {
-  const text = value.trim();
-  if (!focus || !text.startsWith(focus.question)) return { text };
-  return { text: text.slice(focus.question.length).trim(), focus };
-}
-
 // Старые записи и черновики состояли из двух полей.
 function draftText(entry) {
   if (!entry?.reaction) return entry?.event || '';
@@ -24,21 +17,30 @@ export function readDraft(owner, key, initial, focus) {
     const raw = readTextDraft(owner, key);
     try {
       const saved = raw && JSON.parse(raw);
-      if (typeof saved?.text === 'string') return saved.text;
+      if (focus && typeof saved?.answer === 'string') return saved.answer;
+      if (typeof saved?.text === 'string') {
+        // Раньше в поле подставляли сам вопрос. Убираем его только из старых черновиков.
+        const text = saved.text.trimStart();
+        if (focus && text.startsWith(focus.question)) return text.slice(focus.question.length).trimStart();
+        return saved.text;
+      }
       if (typeof saved?.event === 'string' && typeof saved?.reaction === 'string') return draftText(saved);
     } catch { /* При ошибке открываем исходную запись. */ }
     if (focus) {
       // Прежняя форма по результату теста хранила событие и реакцию как две строки.
       const reaction = readTextDraft(owner, key + ':reaction');
-      return focus.question + '\n\n' + draftText({ event: raw, reaction });
+      return draftText({ event: raw, reaction });
     }
   }
   return draftText(initial);
 }
 
 export function saveDraft(owner, key, text) {
-  const saved = Boolean(key) && saveTextDraft(owner, key, text ? JSON.stringify({ text }) : '');
-  if (saved && key.startsWith('focus:')) saveTextDraft(owner, key + ':reaction', '');
+  if (!key) return false;
+  const focused = key.startsWith('focus:');
+  const draft = focused ? { answer: text } : { text };
+  const saved = saveTextDraft(owner, key, text ? JSON.stringify(draft) : '');
+  if (saved && focused) saveTextDraft(owner, key + ':reaction', '');
   return saved;
 }
 
