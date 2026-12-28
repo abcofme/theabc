@@ -2,13 +2,14 @@ import { useEffect, useState } from 'react';
 import { currentUser } from '../../utils/platform';
 import { useProfile } from '../../context/profile';
 import { GuideContext } from './context';
+import { demoPlan, demoStep } from './mode';
 import { addGuideEntry, guideRoute, readGuide, removeGuideEntry, withTestResult } from './route';
 
 export default function GuideProvider({ children }) {
   const { profile } = useProfile();
   const ownerId = currentUser()?.id;
-  const key = ownerId == null ? null : `abc-guide-v1:${ownerId}`;
-  const [progress, setProgress] = useState(() => key ? readGuide(key) : { entries: [] });
+  const key = demoStep || ownerId == null ? null : `abc-guide-v1:${ownerId}`;
+  const [progress, setProgress] = useState(() => demoStep ? demoPlan(demoStep) : key ? readGuide(key) : { entries: [] });
   const [submitted, setSubmitted] = useState(null);
   const [collapsed, setCollapsed] = useState(false);
 

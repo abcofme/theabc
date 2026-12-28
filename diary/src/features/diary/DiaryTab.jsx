@@ -17,6 +17,7 @@ import DiaryStreak from './DiaryStreak';
 import { dayKey, analysisLock, newestEntryFirst } from './utils';
 import { GuideStep } from '../guide/Guide';
 import { useGuide } from '../guide/context';
+import { demoStep } from '../guide/mode';
 import './diary-today.css';
 
 // Дневник открывается на сегодняшнем дне: что произошло сегодня, ответ дневника и неделя вокруг.
@@ -31,7 +32,7 @@ export default function DiaryTab({ today, winter, isMonthOpen, setIsMonthOpen, r
   const [isComposerOpen, setIsComposerOpen] = useState(false);
   const [dismissedQuestion, setDismissedQuestion] = useState(null);
   const question = request?.date === today && request.id !== dismissedQuestion ? request.question : null;
-  const [savedEntryId, setSavedEntryId] = useState(null);
+  const [savedEntryId, setSavedEntryId] = useState(() => [3, 5].includes(demoStep) ? guide?.route.lastId : null);
 
   const lock = analysisLock(profile);
 
@@ -127,7 +128,7 @@ export default function DiaryTab({ today, winter, isMonthOpen, setIsMonthOpen, r
             {showComposer && (
               <div className="ui-card winter-composer">
                 <EntryForm
-                  key={today}
+                  key={demoStep ? `${today}:${guide.route.step}` : today}
                   quick={!question && !todayEntries.length}
                   rows={winter ? 4 : 6}
                   draftKey={`new:${today}`}

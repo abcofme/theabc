@@ -12,6 +12,7 @@ import { ContactInformation } from '../legal/ServiceInformation';
 import ProfileArt from './ProfileArt';
 import ReportsSection from '../reports/ReportsSection';
 import { GuideStep } from '../guide/Guide';
+import { demoStep } from '../guide/mode';
 import CompatibilitySection from '../reports/compat/CompatibilitySection';
 import { profileSection } from '../../navigation/routes';
 import { useProfile, portraitState } from '../../context/profile';
@@ -191,7 +192,8 @@ function SettingsSection({ onOpen }) {
           hint={profile.partner_payouts_enabled ? "Приглашения, аналитика и вознаграждения" : "Статистика и создание ссылок"}
           onClick={() => onOpen('referral')} />}
         {profile?.is_admin && <MenuRow icon={Shield} label="Админ-панель" onClick={() => onOpen('admin')} />}
-        {!isTelegram && <MenuRow icon={ArrowRight} label="Выйти" onClick={logout}>{false}</MenuRow>}
+        {demoStep ? <MenuRow icon={ArrowRight} label="Открыть свой профиль" onClick={() => window.location.assign('?guide=personal')} />
+          : !isTelegram && <MenuRow icon={ArrowRight} label="Выйти" onClick={logout}>{false}</MenuRow>}
       </div>
 
       <p className="ui-secondary text-center px-4">
@@ -202,7 +204,7 @@ function SettingsSection({ onOpen }) {
           rel="noopener noreferrer"
           onClick={isTelegram ? (event) => { event.preventDefault(); WebApp.openLink(SITE_URL); } : undefined}
           className="font-semibold text-[var(--ui-text)] underline underline-offset-4"
-        >{SITE_HOST}</a>. {tgUser.auth_provider === 'password' ? 'Этот профиль не связан с Telegram.' : 'Вход через Telegram.'}
+        >{SITE_HOST}</a>. {demoStep ? 'Изменения в демо действуют до перезагрузки страницы.' : tgUser.auth_provider === 'password' ? 'Этот профиль не связан с Telegram.' : 'Вход через Telegram.'}
       </p>
     </div>
   );
@@ -243,7 +245,7 @@ export default function ProfileTab({ request, active }) {
     <div className="app-screen profile-screen ui-stack" lang="ru">
       <div className="profile-home" inert={!!section || page === 'bonuses' || page === 'portrait'}>
         <ProfileHeader onBonuses={() => openPage('bonuses')} />
-        <GuideStep />
+        {!section && !page && <GuideStep />}
         <div className="profile-menu" role="group" aria-label="Разделы вкладки «Я»">
           <ProfileTile title="Отчёты" caption="Портрет личности и анализ записей"
             art="reports" onClick={() => setRoute({ section: 'reports' })} />

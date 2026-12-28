@@ -7,12 +7,17 @@ import { appendDictated, useDictation } from './useDictation';
 import { currentUser } from '../../utils/platform';
 import { GuidePrice } from '../guide/Guide';
 import { useGuide } from '../guide/context';
+import { demoStep } from '../guide/mode';
+import { useProfile } from '../../context/profile';
 
 const WebApp = window.Telegram.WebApp;
 
 export default function EntryForm({ initial, draftKey, question, rows = 6, quick = false, submitLabel = 'Спросить у дневника', onSubmit, onCancel }) {
   const owner = currentUser()?.id || 'current';
-  const [text, setText] = useState(() => readDraft(owner, draftKey, initial));
+  const guide = useGuide();
+  const { profile } = useProfile();
+  const example = demoStep && !initial && guide.route.kind === 'entry' ? profile.demoEntries[guide.route.count] : '';
+  const [text, setText] = useState(() => readDraft(owner, draftKey, initial) || example);
   const [exampleIndex] = useState(readExampleIndex);
   const placeholder = question || entryPlaceholder(exampleIndex);
   const [draftSaved, setDraftSaved] = useState(false);
@@ -20,11 +25,11 @@ export default function EntryForm({ initial, draftKey, question, rows = 6, quick
   const submittingRef = useRef(false);
   const fieldRef = useRef(null);
   const formRef = useRef(null);
-  const guided = Boolean(useGuide());
+  const guided = Boolean(guide);
   const fieldId = useId();
 
   useEffect(() => {
-    if (!initial && !question) rememberNextExample(exampleIndex);
+    if (!demoStep && !initial && !question) rememberNextExample(exampleIndex);
   }, [initial, question, exampleIndex]);
 
   useEffect(() => {
@@ -106,7 +111,7 @@ export default function EntryForm({ initial, draftKey, question, rows = 6, quick
         {onCancel && <button type="button" onClick={onCancel} disabled={locked} className="ui-button ui-button--outline w-auto!">Позже</button>}
         {save}
       </div>}
-      {draftSaved && text && <p className="ui-muted">Черновик сохранён на этом устройстве</p>}
+      {draftSaved && text && !demoStep && <p className="ui-muted">Черновик сохранён на этом устройстве</p>}
     </div>
   );
 }

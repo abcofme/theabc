@@ -14,6 +14,8 @@ import { useProfile } from './context/profile';
 import { useTheme } from './context/theme';
 import LoginScreen from './features/auth/LoginScreen';
 import GuideProvider from './features/guide/GuideProvider';
+import { demoPlan, demoStep, guided } from './features/guide/mode';
+import { diaryTopic } from './features/tests/diaryTopics';
 import InstallOffer from './features/install/InstallOffer';
 import BonusToast from './features/bonuses/BonusToast';
 import { markInstallOffered, shouldOfferInstall } from './features/install/offerTiming';
@@ -31,8 +33,7 @@ const BillingPage = lazyScreen(() => import('./features/billing/BillingPage'));
 const loadDiary = () => import('./features/diary/DiaryTab');
 const loadProfile = () => import('./features/profile/ProfileTab');
 
-const initialHandoff = readBrowserHandoff();
-const guided = new URLSearchParams(window.location.search).get('guide') === '1';
+const initialHandoff = demoStep ? null : readBrowserHandoff();
 
 const TABS = [
   { id: 'tests', label: 'Тесты', icon: testsIcon, Screen: TestsTab },
@@ -61,13 +62,21 @@ export default function App() {
     }
   }, []);
 
+  return demoStep ? <SignedInApp /> : <AccountApp />;
+}
+
+function AccountApp() {
   const browserAuth = useBrowserSession();
   if (browserAuth.isRestoring) return <div className="login-screen"><ScreenState loading title="Проверяем вход…" /></div>;
   if (browserAuth.handoff) return <HandoffScreen {...browserAuth.handoff} />;
   if (!browserAuth.isSignedIn) return <LoginScreen notice={browserAuth.notice} guided={guided} />;
 
+  return <SignedInApp key={browserAuth.session?.user.id ?? 'telegram'} />;
+}
+
+function SignedInApp() {
   return (
-    <ProfileProvider key={browserAuth.session?.user.id ?? 'telegram'}>
+    <ProfileProvider>
       <BackStackProvider>
         <DepthMotion />
         {guided ? <GuideProvider><Shell /></GuideProvider> : <Shell />}
@@ -235,11 +244,22 @@ function useKeyboardOpen() {
   return isOpen;
 }
 
+function initialScreen() {
+  if (!demoStep) return readDeepLink(window.location.search, WebApp.initDataUnsafe?.start_param);
+  const { lastTestId, reportId } = demoPlan(demoStep);
+  if (reportId) return { id: 0, tab: 'profile', section: 'reports', report: reportId };
+  if (demoStep === 1) return { id: 0, tab: 'tests' };
+  return {
+    id: 0, tab: 'diary', date: dayKey(new Date()),
+    question: demoStep % 2 === 0 ? diaryTopic(lastTestId).question : null,
+  };
+}
+
 function Shell() {
   const { profile, profileError, refreshProfile } = useProfile();
   const { preference, today, winter } = useTheme();
   const [isMonthOpen, setIsMonthOpen] = useState(false);
-  const [request, setRequest] = useState(() => readDeepLink(window.location.search, WebApp.initDataUnsafe?.start_param));
+  const [request, setRequest] = useState(initialScreen);
   const [activeTab, setActiveTab] = useState(request.tab);
   // Вкладка загружается при открытии и остаётся смонтированной, чтобы сохранить её состояние.
   const [mountedTabs, setMountedTabs] = useState(() => [request.tab]);

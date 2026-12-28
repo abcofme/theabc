@@ -1,3 +1,4 @@
+import { appStorage, demoStep } from '../guide/mode.js';
 import { useState, useEffect, useRef } from 'react';
 import { createPortal, preload } from 'react-dom';
 import { ArrowLeft, ArrowRight, Undo2, Wand2, LoaderCircle, BalanceLeaf } from '../../components/ClayIcon';
@@ -30,7 +31,7 @@ const SECONDS_PER_QUESTION = 5;
 
 function storage(action) {
   try {
-    return action(localStorage);
+    return action(appStorage());
   } catch {
     return null;
   }
@@ -222,6 +223,7 @@ export default function TestRunner({ ownerId, test, resume = false, categoryName
   const swipe = swipeOptions(questions[index]);
   const invalid = questions.some(q => !q.answers || q.answers.length < 2);
   const isAnswering = isStarted && !invalid && questions.length > 0 && !result && !isSubmitting && !submitError;
+  const demoAnswers = demoStep ? details?.demoAnswers : null;
   const bonus = details?.bonus;
   const bonusTitle = bonus?.first_test ? 'За самый первый тест' : 'Бонус за первое прохождение';
   const answerBonusEarned = leavesForAnswers(bonus, answers.length + (swipingOut ? 1 : 0));
@@ -247,6 +249,8 @@ export default function TestRunner({ ownerId, test, resume = false, categoryName
             <div className="flex-1 h-2 bg-rose-900/50 rounded-full overflow-hidden">
               <div className="h-full bg-[var(--ui-sage)] transition-all duration-500 ease-out" style={{ width: `${((index + 1) / questions.length) * 100}%` }} />
             </div>
+            {demoAnswers && <button type="button" className="text-sm font-semibold min-h-11" disabled={!isAnswering || !!swipingOut}
+              onClick={() => submitAnswers(demoAnswers)}>Ответы Анны</button>}
             <button
               onClick={handleGoBack}
               disabled={index === 0 || !isAnswering || !!swipingOut}
@@ -277,12 +281,13 @@ export default function TestRunner({ ownerId, test, resume = false, categoryName
                 {submission.first_test ? 'за первый тест' : 'за прохождение теста'}
               </p>
             )}
-            {guide && <div className="mb-5"><GuideStep resultId={test.id} onLeave={onClose} /></div>}
+            {guide && !demoStep && <div className="mb-5"><GuideStep resultId={test.id} onLeave={onClose} /></div>}
             {submission.saved && (!guide || guide.collapsed) && (
               <DiaryTopicBanner testId={test.id} bonusAmount={submission.bonus_amount} onOpen={openDiary} unlock={submission.first_test} />
             )}
             <ResultContent content={result} titles={[test.name, 'Результат']} contents={false} variant="document" clayHeadings testResult />
-            {submission.first_test && (
+            {demoStep > 0 && <div className="mt-5"><GuideStep resultId={test.id} onLeave={onClose} /></div>}
+            {submission.first_test && !demoStep && (
               <div className="mt-6">
                 <DiaryTopicBanner testId={test.id} bonusAmount={submission.bonus_amount} onOpen={openDiary} />
               </div>
@@ -318,11 +323,13 @@ export default function TestRunner({ ownerId, test, resume = false, categoryName
               <p className="ui-muted mt-3">{questions.every(swipeOptions) ? 'Смахни карточку или нажми кнопку под ней.' : 'Выбери один вариант ответа под каждым вопросом.'}</p>
             </div>
             <div className="flex-1 min-h-6" />
+            {demoAnswers && <button type="button" className="ui-button ui-button--primary mb-3"
+              onClick={() => submitAnswers(demoAnswers)}>Пройти с ответами Анны</button>}
             <button
               onClick={() => setIsStarted(true)}
-              className="ui-button ui-button--primary"
+              className={`ui-button ${demoAnswers ? 'ui-button--secondary' : 'ui-button--primary'}`}
             >
-              {index > 0 ? 'Продолжить тест' : 'Пройти тест'}
+              {index > 0 ? 'Продолжить тест' : demoAnswers ? 'Ответить самостоятельно' : 'Пройти тест'}
             </button>
             {bonusNote}
           </div>

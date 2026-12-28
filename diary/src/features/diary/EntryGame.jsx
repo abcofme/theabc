@@ -4,6 +4,7 @@ import ResultContent from '../../components/ResultContent';
 import ReplyPause from './ReplyPause';
 import { useGuide } from '../guide/context';
 import { Mascot } from '../guide/GuideArt';
+import { demoStep } from '../guide/mode';
 import './entry-game.css';
 
 const faces = {
@@ -36,7 +37,11 @@ function fitCard(root, justArrived) {
 function ReplyCards({ children }) {
   const guide = useGuide();
   const guided = guide && !guide.collapsed;
-  const [{ index, direction }, setPage] = useState({ index: 0, direction: 0 });
+  const cards = Children.toArray(children).filter(isValidElement);
+  const [{ index, direction }, setPage] = useState(() => ({
+    index: [3, 5].includes(demoStep) ? Math.max(0, cards.findIndex(c => c.props['data-reply-title'] === 'Зеркало')) : 0,
+    direction: 0,
+  }));
   const root = useRef(null);
   const touch = useRef(null);
 
@@ -44,7 +49,6 @@ function ReplyCards({ children }) {
     if (root.current && direction) fitCard(root.current, false);
   }, [index, direction]);
 
-  const cards = Children.toArray(children).filter(isValidElement);
   const card = cards[index];
   if (!card) return null;
   const title = card.props['data-reply-title'];
@@ -84,7 +88,7 @@ function ReplyCards({ children }) {
             {card}
             {guided && face === 'mirror' && <div className="guide-tip">
               <Mascot pose="mirror" />
-              <p>Что в этом описании похоже на тебя? Если я упустил важную деталь, нажми «Дополнить запись» под карточкой.</p>
+              <p>{demoStep ? 'Здесь видно, что совпало с ответами Анны в тестах. Листай дальше или переходи к следующему шагу под записью.' : 'Что в этом описании похоже на тебя? Если я упустил важную деталь, нажми «Дополнить запись» под карточкой.'}</p>
             </div>}
           </div>
         </div>

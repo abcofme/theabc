@@ -92,6 +92,10 @@ svg.guide-book { aspect-ratio: 544/584; background: none; }
 .guide-go:active { transform: translateY(2px); }
 .guide-go span { font-size: 20px; line-height: 1; }
 .guide-alternative { width: 100%; margin-top: 6px; }
+.guide-shortcuts { display: flex; justify-content: space-around; align-items: center; gap: 8px; margin: 8px 0 -9px; }
+.guide-shortcuts a { display: grid; place-items: center; min-height: 42px; padding: 3px 6px; color: #693815; font-size: 14px; line-height: 1.25; text-align: center; font-weight: 700; }
+.guide-shortcuts a:hover { text-decoration: underline; text-underline-offset: 3px; }
+.guide-path button:hover { transform: translateY(-2px); }
 .guide-collapse { position: absolute; top: 0; right: 0; width: 42px; height: 42px; font-size: 24px; color: #89572e; }
 .guide-return, .guide-tip { display: flex; align-items: center; gap: 9px; color: var(--ui-secondary); font-size: 14px; line-height: 1.35; }
 .guide-return { font-weight: 600; }
