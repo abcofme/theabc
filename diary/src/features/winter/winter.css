@@ -116,7 +116,7 @@
   border-color: var(--rim);
 }
 [data-winter] .clay-group > .clay-banner { background: transparent; }
-[data-winter] .ui-card:not(.portrait-list, .profile-tile, .profile-header__bonuses), [data-winter] .calendar-grid {
+[data-winter] .ui-card:not(.portrait-list, .profile-tile, .profile-header__actions), [data-winter] .calendar-grid {
   border: 1px solid var(--rim);
   border-radius: 25px;
   padding: clamp(14px, 5vw, 20px);
@@ -489,7 +489,8 @@
   background: var(--day);
   color: var(--ink);
 }
-[data-winter] .profile-header__bonuses { padding: 7px 16px; }
+[data-winter] .profile-header__actions { padding: 0 16px; }
+[data-winter] .profile-header__action:first-child { border-top: 0; }
 @container profile (min-width: 400px) and (max-height: 720px) {
   [data-winter] .profile-home, [data-winter] .profile-menu { gap: 12px; }
   [data-winter] .profile-menu .profile-tile__art { max-width: 11.5cqb; }
@@ -498,7 +499,6 @@
   .profile-screen .winter-header { padding-bottom: 10px; gap: 6px; }
   [data-winter] .profile-header__content { row-gap: 6px; }
   [data-winter] .profile-header__content h2 { line-height: 1.25; }
-  [data-winter] .profile-header__bonuses { padding-block: 3px; }
   [data-winter] .profile-home .profile-menu .profile-tile { padding-block: 4px; }
 }
 [data-winter] .portrait-document__vine { display: none; }

@@ -718,8 +718,8 @@ class PostgresFlows(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(account["prices"], {
             "premium": 299, "rubles_per_leaf": 3, "min_topup_leaves": 34, "max_topup_leaves": 16666,
             "premium_gifts": [
-                {"days": 30, "amount": 299}, {"days": 90, "amount": 897},
-                {"days": 180, "amount": 1794}, {"days": 360, "amount": 3588},
+                {"days": 30, "amount": 299}, {"days": 90, "amount": 600},
+                {"days": 180, "amount": 1000}, {"days": 360, "amount": 1800},
             ],
             "diary_answer": 16, "report": 61, "portrait": 96, "compatibility": 88,
         })
@@ -799,6 +799,25 @@ class PostgresFlows(unittest.IsolatedAsyncioTestCase):
             self.assertEqual((await db.scalars(select(TokenMovement.amount))).all(), [100])
             self.assertEqual((await db.scalars(select(PartnerEarning.amount_kopecks))).all(), [15000])
 
+    async def test_gift_checkout_prices(self):
+        url = "/api/gifts/buy"
+        self.assertEqual((await self.client.post(url, json={"days": 30, "amount": 250})).status_code, 409)
+        self.create.assert_not_awaited()
+        for days, amount in [(30, PREMIUM_PRICE), (90, 600), (180, 1000), (360, 1800)]:
+            self.create.return_value.id = f"order-{days}"
+            response = await self.client.post(url, json={"days": days, "amount": amount})
+            self.assertEqual(response.status_code, 200)
+            self.assertEqual(self.create.await_args.args[0]["amount"], {"value": f"{amount}.00", "currency": "RUB"})
+
+    async def test_existing_gift_checkout_keeps_original_price(self):
+        async with self.sessions.begin() as db:
+            db.add(Payment(user_id=1, uuid="previous", is_premium_gift=True, premium_period_days=90, amount=897))
+        self.check.return_value = yoo.PaymentInfo("succeeded", Decimal(897), "RUB", None, None)
+        result = await self.client.get("/api/subscription/status/previous")
+        self.assertEqual(result.json(), {"status": "success"})
+        gifts = (await self.client.get("/api/gifts")).json()["gifts"]
+        self.assertEqual([gift["days"] for gift in gifts], [90])
+
     async def test_gift_requires_confirmed_order_and_leaves_buyers_subscription_alone(self):
         until = datetime.utcnow() + timedelta(days=10)
         async with self.sessions.begin() as db:
@@ -811,22 +830,22 @@ class PostgresFlows(unittest.IsolatedAsyncioTestCase):
         self.assertEqual({o["days"]: o["amount"] for o in offers}, PREMIUM_GIFT_PRICES)
         url = "/api/gifts/buy"
         for bad in ({"days": 0, "amount": 0}, {"days": 90, "amount": 299}, {"days": True, "amount": 299},
-                    {"days": 30, "amount": 299, "autorenew": True}):
+                    {"days": 90, "amount": 897}, {"days": 30, "amount": 299, "autorenew": True}):
             self.assertIn((await self.client.post(url, json=bad)).status_code, (409, 422))
         self.create.assert_not_awaited()
-        order = await self.client.post(url + "?method=sbp", json={"days": 90, "amount": 897},
+        order = await self.client.post(url + "?method=sbp", json={"days": 90, "amount": 600},
                                        headers={"Origin": "https://app.example.org"})
         self.assertEqual(order.json()["payment_id"], "order")
         payload = self.create.await_args.args[0]
         self.assertEqual(payload["confirmation"]["return_url"], "https://app.example.org/?page=gifts")
-        self.assertEqual(payload["amount"], {"value": "897.00", "currency": "RUB"})
+        self.assertEqual(payload["amount"], {"value": "600.00", "currency": "RUB"})
         self.assertEqual(payload["payment_method_data"], {"type": "sbp"})
         self.assertFalse(payload["save_payment_method"])
         status = "/api/subscription/status/order"
         self.check.return_value = yoo.PaymentInfo("succeeded", Decimal(299), "RUB", "ignored", None)
         self.assertEqual((await self.client.get(status)).status_code, 502)
         self.assertEqual((await self.client.get("/api/gifts")).json()["gifts"], [])
-        self.check.return_value.amount = Decimal(897)
+        self.check.return_value.amount = Decimal(600)
         self.check.return_value.captured_at = datetime(2026, 12, 28, 12, 35)
         hook = {"event": "payment.succeeded", "object": {"id": "order"}}
         responses = await asyncio.gather(self.client.get(status), *(self.client.post("/api/webhook/yookassa", json=hook) for _ in range(4)))

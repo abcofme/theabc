@@ -12,6 +12,7 @@ import { daysLabel, formatLeaves } from '../diary/utils';
 import { DeliveryInformation, ContactInformation } from '../legal/ServiceInformation';
 import giftArt from '../../assets/bonuses/friend_invited.webp';
 import GiftHistory from './GiftHistory';
+import { giftOffers } from './giftPricing';
 
 const WebApp = window.Telegram.WebApp;
 const LEAF_PACKS = [50, 100, 200, 300, 500, 1000];
@@ -196,7 +197,7 @@ export default function BillingPage({ onBack, gifts = false }) {
     canChangeAmount={!isPremium && pending.kind === 'topup'}
   />;
   if (showGifts) {
-    const offers = prices.premium_gifts ?? [];
+    const offers = giftOffers(profile);
     const selected = offers.find(offer => offer.days === giftDays) ?? offers[0];
     const back = () => {
       if (gifts) return onBack();
@@ -221,17 +222,26 @@ export default function BillingPage({ onBack, gifts = false }) {
                 return <button key={offer.days} type="button" aria-pressed={active}
                   className={`clay-raised-sm rounded-2xl py-3 px-1 ${active ? 'bg-[var(--ui-text)] text-rose-950' : 'bg-rose-950 text-[var(--ui-text)]'}`}
                   onClick={() => { if (!active) { setGiftDays(offer.days); setOfferAccepted(false); } }}>
-                  <span className="block font-bold">{daysLabel(offer.days)}</span>
-                  <span className="text-sm">{rubles(offer.amount)}</span>
+                  <span className="flex flex-wrap items-center justify-center gap-x-1.5 font-bold">
+                    {daysLabel(offer.days)}
+                    {offer.discount > 0 && <span className="rounded-lg bg-current/10 px-1 text-xs">−{offer.discount}%</span>}
+                  </span>
+                  <span className="mt-1 flex flex-wrap items-baseline justify-center gap-x-1.5 text-sm">
+                    {offer.saved > 0 && <s className="whitespace-nowrap text-xs opacity-75">{rubles(offer.fullPrice)}</s>}
+                    <span className="whitespace-nowrap font-semibold">{rubles(offer.amount)}</span>
+                  </span>
                 </button>;
               })}
             </div>
           </fieldset>
-          <p className="font-semibold" role="status">{daysLabel(selected.days)} за {rubles(selected.amount)}</p>
+          <div className="font-semibold" role="status">
+            {daysLabel(selected.days)} за {rubles(selected.amount)}
+            {selected.saved > 0 && <p className="text-sm">Экономия {rubles(selected.saved)}</p>}
+          </div>
           <p className="ui-secondary mt-1">Разовая оплата без автопродления. Срок начнётся при получении подарка или добавится к действующему Premium.</p>
           {consent}
           <CheckoutActions
-            onPay={method => pay('gift', '/api/gifts/buy', selected, method)}
+            onPay={method => pay('gift', '/api/gifts/buy', { days: selected.days, amount: selected.amount }, method)}
             disabled={!offerAccepted || !!busy || !!pending}
             creating={busy === 'gift'}
           />

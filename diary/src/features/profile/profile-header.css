@@ -46,7 +46,7 @@
   overflow-wrap: break-word;
   font-variant-numeric: tabular-nums;
 }
-.profile-header__bonuses {
+.profile-header__action {
   display: flex;
   width: 100%;
   align-items: center;
@@ -55,8 +55,9 @@
   border-top: 1px solid var(--ui-border);
   font-size: clamp(15px, 4.3vw, 18px);
 }
-.profile-header__bonuses:active { opacity: .7; }
-.profile-header__bonuses .profile-header__gift {
+.profile-header__action:active { opacity: .7; }
+.profile-header__action .profile-header__icon {
+  flex: none;
   width: clamp(32px, 9.5vw, 42px);
   aspect-ratio: 1;
   object-fit: contain;
@@ -64,7 +65,7 @@
 @media (max-width: 374px) {
   .profile-header__content h2 { font-size: 17px; }
   .profile-header__balance { padding-inline: 6px; }
-  .profile-header__bonuses .ui-secondary { font-size: 12px; }
+  .profile-header__action .ui-secondary { font-size: 12px; }
 }
 @container profile (max-height: 600px) {
   .profile-home, .profile-menu { gap: 12px; }
@@ -74,5 +75,5 @@
 @container profile (max-height: 510px) {
   .ui-card.profile-header { padding-block: 10px 4px; }
   .profile-header__content { padding-bottom: 8px; }
-  .profile-header__bonuses { min-height: 44px; }
+  .profile-header__action { min-height: 44px; }
 }

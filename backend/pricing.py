@@ -3,7 +3,8 @@
 # Premium за месяц, в рублях: и первая оплата, и каждое автопродление
 PREMIUM_PRICE = 299
 PREMIUM_PERIOD_DAYS = 30
-PREMIUM_GIFT_PRICES = {periods * PREMIUM_PERIOD_DAYS: periods * PREMIUM_PRICE for periods in (1, 3, 6, 12)}
+# Срок подарка в днях → цена в рублях. Один период всегда стоит как обычный Premium.
+PREMIUM_GIFT_PRICES = {PREMIUM_PERIOD_DAYS: PREMIUM_PRICE, 90: 600, 180: 1000, 360: 1800}
 AUTORENEW_TERMS_VERSION = "2026-11-07"
 
 # Покупаем целое число листиков в пределах прежних лимитов 100–50 000 ₽.

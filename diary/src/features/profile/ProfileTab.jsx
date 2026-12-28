@@ -1,13 +1,15 @@
 import ClayText from '../../components/ClayText';
 import { Fragment, useRef, useState } from 'react';
 import { WinterHeader } from '../winter/WinterDecor';
-import { User, Sparkles, BalanceLeaf, Bell, FileText, Shield, ChevronRight, Users, Leaf, Download, ArrowRight, Heart } from '../../components/ClayIcon';
+import { User, Sparkles, BalanceLeaf, Bell, FileText, Shield, ChevronRight, Users, Leaf, Download, ArrowRight } from '../../components/ClayIcon';
 import Avatar from '../../components/Avatar';
 import Switch from '../../components/Switch';
 import Page from '../../components/Page';
 import { lazyScreen } from '../../components/lazyScreen';
 import InstallPage from '../install/InstallPage';
 import BonusesSection from '../bonuses/BonusesSection';
+import giftArt from '../../assets/bonuses/friend_invited.webp';
+import { giftOffers } from '../billing/giftPricing';
 import { ContactInformation } from '../legal/ServiceInformation';
 import ProfileTile from './ProfileTile';
 import ProfileArt from './ProfileArt';
@@ -61,6 +63,8 @@ function ProfileHeader({ onBonuses }) {
   const completed = bonuses.filter(b => b.done).length;
   const bonusStatus = !bonuses.length ? 'Пока нет заданий' : completed === bonuses.length ? 'Всё выполнено' : `${completed} из ${bonuses.length} заданий`;
   const balance = formatLeaves(profile.balance);
+  const maxDiscount = Math.max(0, ...giftOffers(profile).map(offer => offer.discount));
+  const giftHint = profile.payments_enabled && maxDiscount ? `Скидка до ${maxDiscount}%` : undefined;
 
   const Header = winter ? WinterHeader : Fragment;
 
@@ -89,18 +93,24 @@ function ProfileHeader({ onBonuses }) {
           </button>
         </div>
       </Header>
-      <button
-        type="button"
-        className={winter ? 'ui-card profile-header__bonuses' : 'profile-header__bonuses'}
-        onClick={onBonuses}
-        aria-label="Бонусы"
-        aria-description={bonusStatus}
-      >
-        <ProfileArt name="bonuses" className="profile-header__gift" />
-        <ClayText text="Бонусы" />
-        <span className="ui-secondary ml-auto tabular-nums">{bonusStatus}</span>
-        <ChevronRight className="profile-tile__arrow" size={16} />
-      </button>
+      <div className={winter ? 'ui-card profile-header__actions' : 'profile-header__actions'}>
+        <button type="button" className="profile-header__action" onClick={onBonuses}
+          aria-label="Бонусы" aria-description={bonusStatus}>
+          <ProfileArt name="bonuses" className="profile-header__icon" />
+          <ClayText text="Бонусы" />
+          <span className="ui-secondary ml-auto tabular-nums">{bonusStatus}</span>
+          <ChevronRight className="profile-tile__arrow" size={16} />
+        </button>
+        <button type="button" className="profile-header__action" onClick={() => openBilling('gifts')}
+          aria-label="Подарить Premium" aria-description={giftHint}>
+          <img src={giftArt} className="profile-header__icon" alt="" />
+          <span className="flex-1 min-w-0 text-left py-1.5">
+            <ClayText text="Подарить Premium" />
+            {giftHint && <span className="ui-secondary block">{giftHint}</span>}
+          </span>
+          <ChevronRight className="profile-tile__arrow" size={16} />
+        </button>
+      </div>
     </div>
   );
 }
@@ -152,7 +162,6 @@ function SettingsSection({ onOpen }) {
           hint={isPremium ? 'Premium активен' : 'Баланс расходуется по мере использования'}
           onClick={openBilling}
         />
-        <MenuRow icon={Heart} label="Подарить Premium" hint="Одноразовая ссылка для получателя" onClick={() => openBilling('gifts')} />
         <MenuRow icon={Leaf} label="Светлая тема" hint={themeHint}>
           <Switch checked={preference === 'light'} label="Светлая тема" onClick={toggleTheme} />
         </MenuRow>
