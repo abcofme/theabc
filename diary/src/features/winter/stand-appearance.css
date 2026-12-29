@@ -21,6 +21,13 @@
 :root[data-winter="rink"] :is(.bonus-section__emblem, .bonus-toast__icon),
 .theme-choice[data-design="rink"] img { filter: url(#rink-ice); }
 
+/* На маленьких экранах имя делит левую часть обложки с аватаром. */
+@media (max-width: 374px) {
+  [data-winter] .profile-header__content { column-gap: 6px; }
+  [data-winter] .profile-header__avatar { width: 38px; }
+  [data-winter] .profile-header__content h2 { font-size: 15px; }
+}
+
 /* Обложка из галереи продолжается в дневнике. Справа оставляем место для рисунка. */
 [data-winter] .progress-header.diary-header {
   position: relative;

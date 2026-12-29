@@ -25,9 +25,9 @@ const InviteModal = lazyScreen(() => import('./InviteModal'));
 const SendInvite = stand ? lazyScreen(() => import('./PairInvite').then(m => ({ default: m.SendInvite }))) : null;
 const ReceiveInvite = stand ? lazyScreen(() => import('./PairInvite').then(m => ({ default: m.ReceiveInvite }))) : null;
 
-function Face({ person }) {
+function Face({ person, name = friendName(person) }) {
   const src = person.photo_url && `/api/avatar/${person.id}`;
-  const initial = (person.first_name || person.username || 'Я').trim()[0];
+  const initial = Array.from(name.trim())[0];
   return <span className="pair-avatar">
     <Avatar src={src} fallback={<span>{initial?.toUpperCase()}</span>} />
   </span>;
@@ -35,15 +35,15 @@ function Face({ person }) {
 
 function Person({ person, self, animate, onClick }) {
   const handle = person?.username;
-  const name = person?.first_name || handle || (self ? 'Я' : 'Друг');
-  const subtitle = handle ? '@' + handle : self ? 'Мой профиль' : 'Друг';
+  const name = person?.first_name || handle || (self ? 'Я' : roles[person?.role] || 'Друг');
+  const subtitle = handle ? '@' + handle : self ? 'Мой профиль' : person?.first_name ? roles[person.role] || 'Друг' : 'Без имени';
   const label = self ? 'Мой портрет личности' : person ? 'Выбрать другого человека' : 'Выбрать друга или партнёра';
   return <button type="button" className="pair-person" data-empty={!person || undefined}
     aria-label={label} aria-description={person && handle ? name + ' @' + handle : undefined} onClick={onClick}>
     <span className="pair-scene">
       {person ? <>
         <DiaryMascot initial={self ? 'welcome' : 'joy'} active={animate} decorative />
-        <Face person={person} />
+        <Face person={person} name={name} />
       </> : <>
         <img src={book} alt="" className="pair-ghost" />
         <span className="pair-question" aria-hidden="true">?</span>

@@ -9,23 +9,15 @@ test('первый вход и рекламная ссылка открываю�
   assert.equal(startsJourney('', '#invite'), false);
 });
 
-test('без примеров создаётся только новый гость пути, данные активной сессии остаются на месте', async () => {
-  const guest = { user: 7 };
-  let created;
+test('вход не передаёт серверу сценарий или идентификатор профиля из ссылки', async () => {
+  const guest = { user: { id: -7, first_name: null } };
   const api = async (path, params) => {
-    if (path === '/api/auth/session') throw Object.assign(new Error(), { status: 401 });
     assert.equal(path, '/api/auth/guest');
-    created = params;
+    assert.deepEqual(params, { method: 'POST' });
     return guest;
   };
   assert.equal(await openStand(api, {}), guest);
-  assert.deepEqual(created, { method: 'POST' });
-  await openStand(api, {});
-  assert.equal(created.headers, undefined);
-  assert.equal(await openStand(async path => {
-    assert.equal(path, '/api/auth/session');
-    return guest;
-  }, {}), guest);
+  assert.equal(await openStand(api, {}), guest);
 });
 
 test('прогресс возвращает на незаконченный шаг, новый путь не использует чужие данные', () => {

@@ -25,7 +25,7 @@ import './profile-header.css';
 const WebApp = window.Telegram.WebApp;
 const ReferralPage = lazyScreen(() => import('../referrals/ReferralCabinet'));
 const AdminPanel = lazyScreen(() => import('../admin/AdminPanel'));
-const OfferPage = lazyScreen(() => import('../legal/OfferPage'));
+const OfferPage = import.meta.env.BASE_URL === '/test/' ? null : lazyScreen(() => import('../legal/OfferPage'));
 const PortraitPage = lazyScreen(() => import('./PortraitPage'));
 const ProfileHome = import.meta.env.BASE_URL === '/test/' ? lazyScreen(() => import('./IntroHome'))
   : lazyScreen(() => import('./ProfileHome'));
@@ -71,7 +71,7 @@ function ProfileHeader({ children }) {
             }
           />
           <div className="flex-1 min-w-0">
-            <h2 className="text-lg font-bold text-[var(--ui-text)] truncate">{user.first_name || 'Мой профиль'}</h2>
+            <h2 className="text-lg font-bold text-[var(--ui-text)] truncate">{user.first_name || 'Профиль'}</h2>
             {user.username && <p className="text-sm text-[var(--ui-secondary)] truncate">@{user.username}</p>}
             {isPremium && <span className="profile-header__premium inline-flex items-center gap-1 rounded-lg px-1.5 text-xs font-bold"><Sparkles size={12} /> Premium</span>}
           </div>
@@ -146,8 +146,7 @@ function SettingsSection({ onOpen }) {
   const logout = () => WebApp.showConfirm('Выйти из аккаунта на этом устройстве?', async (confirmed) => {
     if (!confirmed) return;
     try {
-      const endSession = () => api('/api/auth/logout', { method: 'POST' });
-      await endSession();
+      await api('/api/auth/logout', { method: 'POST' });
       clearSession();
     } catch (error) {
       handleError(error, 'Не удалось завершить сеанс. Попробуй ещё раз.');
@@ -269,7 +268,7 @@ export default function ProfileTab({ request, active }) {
         </Page>
       )}
       {page === 'portrait' && <PortraitPage onBack={closePage} />}
-      {!isTestSite && page === 'offer' && <OfferPage onBack={closePage} />}
+      {OfferPage && page === 'offer' && <OfferPage onBack={closePage} />}
       {page === 'contacts' && <Page title="Контакты и реквизиты" onBack={closePage}><div className="ui-card"><ContactInformation /></div></Page>}
       {page === 'install' && !isTestSite && <InstallPage onBack={closePage} />}
       {page === 'referral' && profile?.is_partner && <ReferralPage onBack={closePage} />}

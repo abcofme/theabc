@@ -10,13 +10,8 @@ export function startsJourney(search, hash = '') {
   return !hash && !['tab', 'section', 'page', 'report', 'demo', 'activity', 'invite'].some(key => params.has(key));
 }
 
-export async function openStand(api, locks) {
-  return withStandLock(async () => {
-    try {
-      return await api('/api/auth/session');
-    } catch (error) {
-      if (error.status !== 401) throw error;
-    }
-    return api('/api/auth/guest', { method: 'POST' });
-  }, locks);
+export function openStand(api, locks) {
+  // Сервер сначала восстанавливает существующую сессию. Новому браузеру
+  // сразу открывает пустой профиль, без предварительного запроса с ошибкой 401.
+  return withStandLock(() => api('/api/auth/guest', { method: 'POST' }), locks);
 }
