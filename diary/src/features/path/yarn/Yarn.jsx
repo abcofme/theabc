@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { Check, ChevronRight, Flame, Heart, Plus, Trash2, Undo2 } from 'lucide-react';
+import { Check, ChevronRight, Flame, Heart, Plus, Star, Trash2, Undo2 } from 'lucide-react';
 import ClayText from '../../../components/ClayText';
 import Modal from '../../../components/Modal';
 import { useBackHandler } from '../../../navigation/backStack';
@@ -9,7 +9,11 @@ import { heartsForDay, pattern, threads } from './thread';
 import { makePlayer } from './player';
 import MomentSummary from '../MomentSummary';
 import { stitches } from './stitches';
+import KnotBoard from './KnotBoard';
+import FinishSeam from './FinishSeam';
+import { chapters, chapter, cordColors, puzzleSeed, seam } from './weave';
 import './yarn.css';
+import './knots.css';
 
 function Loop({ color }) {
   return <svg viewBox="0 0 34 24" className="yarn-loop" aria-hidden="true">
@@ -99,6 +103,10 @@ function Album({ hearts, remove, close }) {
 }
 
 export default function Yarn({ today, back, island }) {
+  const [run,newGame]=useState(0);
+  const [retry,replay]=useState(null);
+  const [scores,setScores]=useState([]);
+  const [sewn,stitch]=useState(0);
   const [route,setRoute]=useState([]);
   const [panel,setPanel]=useState(null);
   const [hearts,setHearts]=useState(()=>heartsForDay(readJourney().yarn,today));
@@ -109,11 +117,20 @@ export default function Yarn({ today, back, island }) {
   const rows=useMemo(()=>pattern(route),[route]);
   const moment=inspectMoment(route);
   const {step}=moment;
+  const level=retry??chapter(step);
+  const playing=retry!==null || (step && scores.length<=level);
+  const round=scores[retry];
+  const colors=useMemo(()=>round?.colors??cordColors(rows),[round,rows]);
+  const seed=round?.seed??puzzleSeed(run,route);
+  const threadByLevel=[];
+  moment.rows.forEach(({key},i)=>{threadByLevel[chapter({id:key})]=rows[i].color;});
+  const total=scores.reduce((n,score)=>n+score.stars,0);
+  const finished=sewn===seam.length;
   const close=()=>setPanel(null);
   const last=moment.rows.at(-1);
   const percent=Math.round((rows.at(-1)?.to ?? 0)*100);
   const leave=()=>setPanel('leave');
-  useBackHandler(!!last && !kept,leave);
+  useBackHandler(!!round || (scores.length>0 && !kept),round?()=>replay(null):leave);
 
   useEffect(()=>{
     const saved=readJourney().yarn;
@@ -129,9 +146,18 @@ export default function Yarn({ today, back, island }) {
   },[rows]);
   useLayoutEffect(()=>{
     stage.current.closest('.overflow-y-auto')?.scrollTo(0,0);
-  },[rows,kept]);
+  },[rows,kept,playing,finished]);
   useLayoutEffect(()=>{player.current.pause(!!panel);},[panel]);
 
+  function solved(score) {
+    if(!round) setScores([...scores,{...score,seed,colors}]);
+    else {
+      if(score.moves<round.moves) {
+        setScores(scores.map((s,i)=>i===retry?{...s,...score}:s));
+      }
+      replay(null);
+    }
+  }
   function choose(id) {
     window.Telegram?.WebApp?.HapticFeedback?.selectionChanged();
     setRoute([...route,id]);
@@ -142,8 +168,19 @@ export default function Yarn({ today, back, island }) {
     setTemporary(!saved);
     setHearts(next);
   }
-  const rewind=i=>setRoute(route.slice(0,i));
-  const again=()=>{setKept(false);setRoute([]);};
+  function rewind(i) {
+    const next=route.slice(0,i);
+    setRoute(next);
+    stitch(0);
+    setScores(scores.slice(0,chapter(inspectMoment(next).step)+1));
+  }
+  function again() {
+    setKept(false);
+    setRoute([]);
+    setScores([]);
+    stitch(0);
+    newGame(run+1);
+  }
 
   return <section className="yarn">
     <header>
@@ -154,12 +191,29 @@ export default function Yarn({ today, back, island }) {
       {!last && <button type="button" className="yarn-pill" onClick={island}>
         <Flame size={18} fill="#ffb452" color="#ff8d48"/>У костра<ChevronRight size={15}/>
       </button>}
-      {last && !kept && <button type="button" className="yarn-pill" onClick={()=>rewind(-1)}><Undo2 size={17}/>На шаг назад</button>}
+      {round && <button type="button" className="yarn-pill" onClick={()=>replay(null)}>К итогам</button>}
+      {!round && last && !kept && <button type="button" className="yarn-pill" onClick={()=>rewind(-1)}><Undo2 size={17}/>Изменить ответ</button>}
     </header>
-    <div className="yarn-stage" ref={stage} role="img" aria-label={'Клубок распутан на '+percent+'%'}>
-      <canvas aria-hidden="true"/><canvas aria-hidden="true"/>
+    <div className="knot-journey" data-compact={!!playing} data-final={!step && !playing}>
+      <div className="knot-title">
+        <div>
+          <strong>{step || round ? 'Узел '+(level+1)+' из '+chapters.length : 'Все узлы распутаны'}</strong>
+          <span aria-label={'Звёзд '+total+' из 18'}><Star size={18} fill="#ffce53"/>{total}/18</span>
+        </div>
+        <div className="knot-progress" aria-hidden="true">{chapters.map(([name],i)=>
+          <i key={name} data-current={i===level} style={scores[i] ? {background:threadByLevel[i]??'#ffd36c'} : undefined}/>)}</div>
+        {playing && <h3>{!level?'Распутай день':chapters[level][0]}</h3>}
+      </div>
+      <div className="yarn-stage" ref={stage} role={step?'img':undefined} aria-label={step?'Сердечко вышито на '+percent+'%':undefined}>
+        <canvas aria-hidden="true"/><canvas aria-hidden="true"/>
+        {!step && !playing && <FinishSeam count={sewn} stitch={stitch}/>}
+      </div>
     </div>
-    {step ? <>
+    {playing ? <>
+      {!round && last && <span className="knot-memory"><Loop color={colors[0]}/>{last.label}</span>}
+      <KnotBoard key={run+'-'+level} level={level} seed={seed} colors={colors}
+        replay={!!round} onSolved={solved}/>
+    </> : step ? <>
       <div className="yarn-meter">
         <span>{stages[step.stage]}</span><div><i style={{width:percent+'%'}}/></div><b>{percent}%</b>
       </div>
@@ -168,9 +222,21 @@ export default function Yarn({ today, back, island }) {
         <h3>{step.question}</h3>
       </div>
       <ThreadChoices key={step.id} step={step} route={route} player={player} choose={choose} more={()=>setPanel('more')} />
-      {!last && <p className="yarn-hint">Нажми на ответ или потяни его вбок, чтобы распутать клубок.</p>}
-    </> : <>
-      <h3 role="status">{kept ? 'Сердечко сохранено' : 'Клубок распутан'}</h3>
+      {!last && <p className="yarn-hint">Выбери ответ. Его цвет вплетётся в сердечко и появится в следующем узле.</p>}
+    </> : !finished ? <div className="knot-final">
+      <h3>Закрепи золотую нить</h3>
+      <p className="yarn-hint">Веди пальцем по огонькам вдоль сердца или нажимай на них по одному.</p>
+      <strong role="status">Стежков {sewn} из {seam.length}</strong>
+    </div> : <>
+      <h3 role="status">{kept ? 'Сердечко сохранено' : 'Твоё сердечко готово!'}</h3>
+      <div className="knot-results">
+        <p>Переиграй любой узел. Ответы останутся прежними.</p>
+        <div>{scores.map(({stars,moves},i)=><button type="button" key={i} className="yarn-pill"
+          aria-label={'Повторить узел '+(i+1)+', звёзд '+stars+', ходов '+moves} onClick={()=>replay(i)}>
+          {i+1}
+          <span>{[1,2,3].map(n=><Star key={n} size={11} fill={stars>=n?'#ffcd56':'none'} />)}</span>
+        </button>)}</div>
+      </div>
       <MomentSummary className="yarn-recap" moment={moment} edit={kept?null:rewind} />
       {kept ? <>
         {temporary && <p className="yarn-hint">Браузер заблокировал сохранение. Сердечко доступно до перезагрузки.</p>}

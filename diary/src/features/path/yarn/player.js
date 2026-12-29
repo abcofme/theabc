@@ -11,7 +11,9 @@ export function makePlayer(stage) {
 
   function resize() {
     const ratio=Math.min(2,window.devicePixelRatio || 1);
-    view?.resize(Math.round(stage.clientWidth*ratio),Math.round(stage.clientHeight*ratio));
+    // В финале квадратная рамка обрезает пустые поля исходной сцены.
+    const height=Math.round(stage.clientHeight*ratio);
+    view?.resize(Math.round(height*5.02/2.78),height);
     invalid=true;
   }
   function flat() {

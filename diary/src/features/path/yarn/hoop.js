@@ -5,6 +5,7 @@ import {
 } from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 
+import { outline } from './weave.js';
 import { stitches as pattern } from './stitches.js';
 
 const stitches = pattern.map(([x, y]) => new Vector3(x, y, 0.082));
@@ -19,11 +20,8 @@ function linen() {
   g.fillRect(-1, -1, 2, 2);
 
   g.beginPath();
-  g.moveTo(0, 0.375);
-  g.bezierCurveTo(0.237, 0.798, 0.69, 0.744, 0.778, 0.322);
-  g.bezierCurveTo(0.85, -0.015, 0.395, -0.41, 0, -0.753);
-  g.bezierCurveTo(-0.395, -0.41, -0.85, -0.015, -0.778, 0.322);
-  g.bezierCurveTo(-0.69, 0.744, -0.237, 0.798, 0, 0.375);
+  g.moveTo(...outline[0]);
+  for (const curve of outline.slice(1)) g.bezierCurveTo(...curve);
   g.fillStyle = '#f1cebd';
   g.fill();
   g.lineWidth = 0.019;

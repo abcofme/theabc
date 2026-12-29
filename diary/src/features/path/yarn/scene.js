@@ -128,7 +128,7 @@ export function makeScene(canvas) {
       const start=ball.wind(progress,progress*18+spin+.074*Math.sin(1.86*time));
       const fade=ease(clamp((progress-.90)/.058));
       hoop.group.position.set(1.24*(1-done),-.032,0);
-      hoop.group.rotation.set(-.055,.15*(1-done),-.075+.024*Math.sin(time*1.35)+.05*pull);
+      hoop.group.rotation.set(-.055,.15*(1-done),(-.075+.024*Math.sin(time*1.35)+.05*pull)*(1-done));
       hoop.group.scale.setScalar(.96+.15*done+.025*pull);
       hoop.update(rows);
       hoop.group.localToWorld(tip.copy(hoop.tip));

@@ -1,0 +1,167 @@
+.knot-journey,.knot-title,.knot-game,.knot-final {
+  display:grid;
+  min-width:0;
+  gap:clamp(10px,3.8cqi,16px);
+}
+.knot-journey[data-compact=true] { grid-template-columns:1fr 35%; align-items:center; }
+.knot-journey[data-compact=true] .yarn-stage { width:100%; border-radius:17px; }
+.knot-journey[data-compact=true] .yarn-stage::before { inset:4px; }
+.knot-title { gap:8px; }
+.knot-title > div,.knot-title span,.knot-memory,.knot-stats,.knot-stats span,.knot-tools,.knot-win div {
+  display:flex;
+  align-items:center;
+  gap:6px;
+}
+.knot-title > div,.knot-stats { justify-content:space-between; }
+.knot-title strong,.knot-title span,.knot-stats,.knot-memory {
+  font-size:clamp(13px,3.85cqi,17px);
+  font-weight:690;
+  font-variant-numeric:tabular-nums;
+}
+.knot-title span { gap:4px; }
+.knot-title span svg,.knot-goal svg { stroke:#dc8c26; filter:drop-shadow(0 1px 1px #44234f52); }
+.knot-progress i {
+  height:8px;
+  flex:1;
+  background:var(--ui-track);
+  box-shadow:inset 0 2px 3px #160c242b;
+  border-radius:8px;
+}
+.knot-progress i[data-current=true] { outline:2px solid var(--ui-sage); }
+.knot-memory { color:var(--ui-secondary); }
+.knot-game { gap:clamp(10px,3.5cqi,16px); }
+.knot-stats { font-size:clamp(12px,3.68cqi,16px); }
+.knot-stats span { gap:4px; }
+.knot-stats span:first-child svg { stroke:#ff818a; stroke-width:4; }
+.knot-stats .knot-goal { gap:0; }
+.knot-goal b { margin-left:5px; }
+.knot-board {
+  width:100%;
+  aspect-ratio:360/276;
+  position:relative;
+  border-radius:clamp(23px,8cqi,36px);
+  background:#342856;
+  isolation:isolate;
+  box-shadow:inset 0 3px 8px #170e3685,0 4px 0 #140e303d,0 9px 16px #150f2d26;
+  -webkit-user-select:none;
+  user-select:none;
+  -webkit-touch-callout:none;
+  -webkit-tap-highlight-color:transparent;
+}
+.knot-board::before {
+  content:"";
+  position:absolute;
+  inset:7px;
+  border-radius:inherit;
+  border:1.5px dashed #ffd6b64d;
+}
+.knot-board canvas,.knot-guide,.knot-sky,.knot-seam,.knot-seam svg {
+  position:absolute;
+  inset:0;
+  width:100%;
+  height:100%;
+  pointer-events:none;
+}
+.knot-board[data-renderer=three] canvas:last-of-type,
+.knot-board:not([data-renderer=three]) canvas:first-of-type { display:none; }
+.knot-sky { fill:#ffdb8d; z-index:-1; }
+.knot-guide { fill:none; stroke:#fff5be; stroke-width:4; stroke-linecap:round; stroke-linejoin:round; filter:drop-shadow(0 2px 1px #342145); }
+.knot-anchor,.knot-hole,.knot-ball {
+  position:absolute;
+  translate:-50% -50%;
+  width:max(44px,14%);
+  aspect-ratio:1;
+  border-radius:50%;
+  background:transparent;
+  padding:0;
+}
+.knot-anchor { width:10%; cursor:help; }
+.knot-ball { touch-action:none; cursor:grab; }
+.knot-ball:active { cursor:grabbing; }
+.knot-hole[data-active=true]::before,.knot-ball[data-active=true]::before,
+.knot-hole[data-hint=true]::before,.knot-ball[data-hint=true]::before {
+  content:"";
+  position:absolute;
+  inset:3%;
+  border-radius:50%;
+  border:2px dashed #ffdc72;
+  box-shadow:0 0 8px #ffbd495e;
+}
+.knot-ball[data-active=true]::before,.knot-ball[data-hint=true]::before { inset:-4%; border-style:solid; }
+.knot-hole[data-hint=true]::before,.knot-ball[data-hint=true]::before { border-color:#fff8bc; box-shadow:0 0 13px #ffce63; }
+.knot-win {
+  position:absolute;
+  top:50%;
+  left:50%;
+  translate:-50% -50%;
+  background:#352555f2;
+  color:#fff1b3;
+  box-shadow:0 4px 0 #21143b88,0 10px 24px #2516346b;
+  border:2px solid #ffc96f;
+  border-radius:23px;
+  font-size:clamp(18px,5.75cqi,24px);
+  font-weight:800;
+  padding:14px 22px;
+  text-align:center;
+  white-space:nowrap;
+}
+.knot-win div { justify-content:center; margin-bottom:5px; }
+.knot-win svg:nth-child(2) { translate:0 -6px; }
+.knot-tools { gap:clamp(8px,2.7cqi,12px); }
+.knot-tools .yarn-option {
+  flex:1;
+  flex-direction:column;
+  justify-content:center;
+  gap:4px;
+  font-size:clamp(13px,3.75cqi,16px);
+  padding:9px 3px;
+  min-height:54px;
+}
+.knot-tools svg { width:22px; height:22px; }
+.knot-tools .yarn-option:disabled { opacity:.58; }
+.knot-tools .yarn-option:last-child { background:#ffcf70; color:#51291f; box-shadow:inset 0 2px 3px #fff3bd,0 3px 0 #b9792e,0 7px 10px #21132f38; }
+.knot-tools .yarn-option[aria-pressed=true] { box-shadow:inset 0 3px 5px #8e411150; }
+.knot-journey[data-final=true] .yarn-stage {
+  width:min(100%,47dvh,365px);
+  justify-self:center;
+  aspect-ratio:1;
+  overflow:hidden;
+}
+.knot-journey[data-final=true] .yarn-stage canvas {
+  width:180.576%;
+  left:-40.288%;
+  max-width:none;
+}
+.knot-seam { pointer-events:auto; touch-action:none; background:none; padding:0; -webkit-tap-highlight-color:transparent; }
+.knot-seam:disabled { pointer-events:none; }
+.knot-seam svg { fill:none; stroke-linejoin:round; stroke-linecap:round; }
+.knot-final { text-align:center; }
+.knot-final strong { color:var(--ui-sage); }
+@media (prefers-reduced-motion:no-preference) {
+  .knot-guide path:first-child { animation:knot-dash .65s linear infinite; }
+  .knot-glow,.knot-hole[data-active=true]::before,.knot-hole[data-hint=true]::before {
+    animation:knot-pulse 1.15s ease-in-out infinite alternate;
+  }
+  .knot-win { animation:knot-win .32s cubic-bezier(.15,.83,.34,1.42) both; }
+}
+@keyframes knot-dash { to { stroke-dashoffset:-22; } }
+@keyframes knot-pulse { from { opacity:.68; scale:.88; } to { opacity:1; scale:1.12; } }
+@keyframes knot-win { from { opacity:0; scale:.55; } to { opacity:1; scale:1; } }
+@container (max-width:330px) {
+  .knot-stats span:first-child svg { display:none; }
+  .knot-goal svg { width:12px; }
+  .knot-title { gap:6px; }
+}
+@media (max-height:665px) {
+  .knot-game,.knot-journey { gap:9px; }
+  .knot-tools .yarn-option { padding-block:6px; }
+  .knot-title { gap:5px; }
+  .knot-game .yarn-hint { line-height:1.26; }
+}
+
+.knot-results { font-size:clamp(13px,3.8cqi,16px); color:var(--ui-secondary); }
+.knot-results > div { display:grid; grid-template-columns:repeat(6,1fr); gap:6px; margin-block:10px 6px; }
+.knot-results .yarn-pill { flex-direction:column; padding:5px 0 7px; border-radius:14px; gap:0; }
+.knot-results span { display:flex; stroke:#d18728; }
+.knot-results svg { stroke:inherit; }
+.knot-game .yarn-hint { min-height:2.8em; }
