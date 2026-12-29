@@ -35,7 +35,7 @@ const checklist = [
   ['Для кого Азбука', 'Интересы, примеры чтения и предложения', 'audience'],
   ['О чём думаешь?', '4 темы, 5 вопросов и выбор из 20 тестов', 'picker'],
   ['Что спросить у дневника?', 'Четыре вопроса по результату теста', 'questions'],
-  ['Выговориться', 'Разговор у костра на своём острове', 'island'],
+  ['Выговориться', 'Разобрать момент дня, отвечая на вопросы у костра', 'island'],
   ['Три месяца с Аней', 'История с примерами настоящих функций', 'story'],
   ['Сон и состояние', 'Вечер, утро и сравнение по дням', 'night'],
   ['Что беспокоит', 'Стресс, сон, усталость и мысли', 'method'],
@@ -192,7 +192,7 @@ export default function PathSheet({ initial, close }) {
         <button className="ui-button ui-button--primary" onClick={() => open('diary')}>Открыть диалог <ArrowRight size={18} /></button>
       </>}
       {page === 'pond' && <Pond today={today} go={go} back={back} />}
-      {page === 'island' && <Island today={today} go={go} back={back} />}
+      {page === 'island' && <Island key={today} today={today} back={back} />}
       {['pause','night'].includes(page) && <Pause night={page === 'night'} {...props} />}
       {page === 'track' && <Tracker {...props} />}
       {page === 'morning' && <Morning {...props} />}

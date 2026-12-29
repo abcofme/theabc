@@ -1,3 +1,5 @@
+import { inspectMoment } from './questions.js';
+
 export const buildings = [
   { id: 'flowers', name: 'Поляна цветов', action: 'Посадить', cost: 2 },
   { id: 'rabbit', name: 'Зайчонок', action: 'Позвать', cost: 3 },
@@ -13,6 +15,9 @@ export function arrive(save, today) {
   const recent = Array.isArray(save?.days) ? save.days.filter(s=>/^\d{4}-\d{2}-\d{2}$/.test(s)) : [];
   return {
     items, sparks,
+    day: today,
+    lanterns: save?.day===today && Array.isArray(save.lanterns)
+      ? save.lanterns.filter(complete) : [],
     hidden: valid(save?.hidden).filter(id=>items.includes(id)),
     days: Array.from(new Set([...recent, today])).slice(-365),
   };
@@ -29,13 +34,12 @@ export function changeIsland(state, id) {
   return { ...state, sparks:state.sparks-building.cost, items:[...state.items,id] };
 }
 
-export function toastHeat(seconds) {
-  // A slow sweep in both directions. Releasing at any point is fine.
-  return Math.min(1, (1-Math.cos(seconds*Math.PI/2))/2);
+
+function complete(route) {
+  return Array.isArray(route) && inspectMoment(route)?.step===null;
 }
 
-export const inGold = heat => heat>=0.58 && heat<=0.84;
-
-export function campDraft(previous, turns, note) {
-  return [previous,...turns.map(t=>t.words),note.trim()].filter(Boolean).join('\n\n');
+export function finishMoment(state, route, keep) {
+  if (!complete(route)) return state;
+  return { ...state, sparks:state.sparks+3, lanterns:keep ? [...state.lanterns, route] : state.lanterns };
 }

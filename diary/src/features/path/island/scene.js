@@ -110,17 +110,12 @@ export async function makeScene(canvas, { banner=false, capture=false } = {}) {
     obj.material.dispose();
     obj.material = new MeshStandardMaterial({vertexColors:true, roughness:0.86});
   });
-  const stack=put(new Group(),2.89,0.21,1.755);
-  stack.rotation.y=0.82;
   for(let i=0;i<6;i++) {
-    const row=i<3?0:i<5?1:2;
-    const wood=make(log,0,row*0.267,[-0.31,0,0.31,-0.158,0.158,0][i],stack);
-    wood.rotation.y=Math.sin(i)*0.09;
     const fuel=make(log,1+0.17*Math.sin(i),0.38,1+0.16*Math.cos(i));
     fuel.rotation.set(0.13,i*cycle/6,0.55);
     fuel.scale.x=1.36;
   }
-  const flying=make(log);
+
 
   // The tongues are deformable meshes with different phases and nested, unlit cores.
   const tongues = [
@@ -144,18 +139,83 @@ export async function makeScene(canvas, { banner=false, capture=false } = {}) {
   const dot=new Object3D();
   for(let i=0;i<particles.count;i++) particles.setColorAt(i,new Color(i<40?i%2?0xffca33:0xfff1a4:0x6abbd3));
 
-  const skewer=put(new Group());
-  const stick=make(({tube})=>tube(0x78442c,0,0,0,0.047,1.56,0.047),0,-1.17,0,skewer);
-  stick.rotation.z=0;
-  skewer.rotation.set(-0.49,0,0.84);
-  const white=new Color(0xffefd6), gold=new Color(0xc96924);
-  const marsh=make(({beam})=>beam(0xffffff,0,0,0,0.49,0.58,0.5),0,0,0,skewer).children[0];
-  marsh.material=marsh.material.clone();
-  const ash=sprite(0xffba57,0,0,0,0.93,0.72);
-  function draw(t, {visible=[], days=1, power=0, flight=null, toast=null, joy=0, thinking=false, lastBuild=null, growth=1, wind=0}={}) {
+  // Each part of the reflection adds a rib of warm paper to the lantern.
+  // Its colour follows the selected feeling, and the light follows the player's gesture.
+  const lantern=put(new Group());
+  const lampBase=make(({tube,round})=>{
+    tube(0x76361c,0,0.015,0,0.46,0.065,0.46);
+    tube(0xf6a42f,0,0.1,0,0.4,0.035,0.4);
+    round(0xffda73,0,0.15,0,0.24,0.18,0.24);
+  },0,0,0,lantern);
+  const canopy=make(({tube,round})=>{
+    tube(0xfba627,0,0.01,0,0.41,0.049,0.41);
+    tube(0x994120,0,0.08,0,0.33,0.044,0.33);
+    round(0xffc643,0,0.16,0,0.1);
+  },0,0,0,lantern);
+  const paper=Array.from({length:6},(_,i)=>{
+    const r=0.37+0.12*Math.sin((i+0.5)*Math.PI/6);
+    const panel=put(new Mesh(new SphereGeometry(1,16,8),new MeshBasicMaterial()),0,0.225+0.164*i,0,lantern);
+    panel.scale.set(r,0.153,r);
+    return panel;
+  });
+  const lampAura=sprite(0xffac55,0,0,0,2,0.65);
+  // A light for each saved moment on the island's garland (six most recent).
+  const memories=Array.from({length:6},(_,i)=>{
+    const u=(i+1)/7;
+    const x=u*6.28-3.1, y=2.57-0.81*Math.sin(u*Math.PI)-0.25*u;
+    const group=make(({tube})=>{
+      tube(0xf5a333,0,0.2,0,0.055,0.105,0.055);
+      tube(0x883b18,0,0.12,0,0.145,0.035,0.145);
+      tube(0x883b18,0,-0.15,0,0.125,0.035,0.125);
+    },x,y,-0.9);
+    const bulb=put(new Mesh(new SphereGeometry(1,10,8),new MeshBasicMaterial()),0,0,0,group);
+    bulb.scale.set(0.144,0.173,0.144);
+    return {group, bulb, light:sprite(0xffe297,x,y,-0.65,1.08,0.68)};
+  });
+  const trail=Array.from({length:10},(_,i)=>sprite(0xffe297,0,0,0,0.94-i*0.063,0.91-i*0.064));
+  const bead=put(new Mesh(new SphereGeometry(0.13,10,8),new MeshBasicMaterial({color:0xfff6c1})),0,0,0);
+  const paperGold=new Color(0xffb54c), paperLight=new Color(0xfff5ac);
+  const tone=new Color();
+  function draw(t, {visible=[], days=1, power=0, joy=0, lastBuild=null, growth=1, wind=0,
+    level=3, memories:past=[], color='#ffce67', bands=0, progress=0, arc=1, release=0, kept=false, aiming=false}={}) {
     const phase=t*cycle/4;
     const flicker=0.12*Math.sin(phase*6)+0.085*Math.cos(phase*13)+0.024*Math.sin(phase*23);
-    const size=0.795+power*0.28;
+    const size=0.37+level*0.14+power*0.26+(aiming ? 0.18 : 0);
+    tone.set(color);
+    const drift=ease(release);
+    const lx=2.78+(kept ? -2.44*drift : -1.32*drift);
+    const ly=0.14+0.033*Math.sin(phase*2)+(kept ? 3.53*drift : -0.79*drift+0.67*Math.sin(release*Math.PI));
+    const lz=1.81+(kept ? -3.17:2.31)*drift;
+    lantern.position.set(lx,ly,lz);
+    lantern.rotation.z=0.055*Math.cos(phase*2);
+    lantern.scale.setScalar(1+power*0.16-(kept ? 0.41:0.19)*drift);
+    lampBase.rotation.y=phase;
+    canopy.position.y=0.18+bands*0.164;
+    paper.forEach((piece,i)=>{
+      piece.visible=i<bands;
+      piece.material.color.copy(paperGold).lerp(tone,0.72).lerp(paperLight,0.4+0.4*Math.cos((i-2.5)*1.12));
+    });
+    lampAura.position.set(lx,ly+0.2+0.085*bands,lz+0.44);
+    lampAura.material.color.copy(tone);
+    lampAura.scale.setScalar((1.45+bands*0.21+power)*(1-drift*0.48));
+    lampAura.material.opacity=0.53+0.1*Math.sin(phase*2);
+    trail.forEach((s,i)=>{
+      const u=arc-i*0.021;
+      s.visible=arc<1 && u>=0;
+      if(!s.visible)return;
+      s.material.color.copy(tone);
+      s.position.set(1+1.78*u,1.14+Math.sin(u*Math.PI)*1.59+(0.164*bands-0.8)*u,1.25+u*0.71);
+    });
+    bead.visible=arc<1;
+    bead.position.copy(trail[0].position);
+    memories.forEach(({group,bulb,light},i)=>{
+      const tint=past[i+(kept?1:0)];
+      group.visible=light.visible=!!tint;
+      if (!tint) return;
+      group.rotation.z=0.15*Math.sin(phase*2+i);
+      bulb.material.color.set(tint);
+      light.material.color.set(tint);
+    });
     const cottage=visible.includes('cabin');
     shelter.visible=!cottage;
     Object.entries(patches).forEach(([name,obj])=>{
@@ -165,7 +225,7 @@ export async function makeScene(canvas, { banner=false, capture=false } = {}) {
     });
     lights.forEach((s,i)=>{
       s.visible=patches.lights.visible;
-      s.material.opacity=0.63+0.28*Math.sin(phase*2+i);
+      s.material.opacity=(i/13<progress ? 0.91:0.25)+0.12*Math.sin(phase*2+i);
     });
     markers.forEach((s,i)=>{
       s.visible=i<days;
@@ -179,24 +239,12 @@ export async function makeScene(canvas, { banner=false, capture=false } = {}) {
     patches.boat.rotation.z=Math.cos(phase*2)*0.049;
     patches.rabbit.position.y=0.07+0.19*Math.max(0,Math.sin(phase*2))**16;
     top.rotation.set(-0.31+Math.sin(phase*2)*0.041-joy*0.13,0.085*Math.sin(phase)+0.179+wind*0.07,
-      Math.cos(phase*2)*0.046+(thinking?0.13:0)+0.14*joy);
+      Math.cos(phase*2)*0.046+(aiming?0.22:0)+0.14*joy);
     top.position.y=0.47+Math.sin(phase*2)*0.038;
     hero.position.y=0.137+joy*0.46;
     const blink=clamp(1-Math.abs(t%4-2.27)*9);
     eyes.forEach(eye=>{eye.scale.y=1-0.98*blink;});
 
-    flying.visible=!!flight;
-    if(flight){
-      flying.position.copy(flight);
-      flying.rotation.set(0.23,0.82+t*2,t*3);
-    }
-    skewer.visible=ash.visible=toast!==null;
-    if(toast!==null) {
-      skewer.position.set(1.22+0.09*Math.sin(t*5),1.96+0.09*Math.cos(t*3),1.74);
-      marsh.rotation.y=phase*2;
-      marsh.material.color.copy(white).lerp(gold,toast);
-      ash.position.copy(skewer.position);
-    }
     warm.intensity=(7.4+flicker*7)*size;
     glow.material.opacity=(0.467+flicker)*size;
     glow.scale.setScalar(4.5*size);
