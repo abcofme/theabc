@@ -1,18 +1,19 @@
 import { useEffect, useState } from 'react';
 import { useProfile } from '../../context/profile';
 import { api } from '../../utils/api';
-import { currentUser } from '../../utils/platform';
+import { currentUser, isTestSite } from '../../utils/platform';
 
 export default function useEmberLinks(week, today) {
   const { profile } = useProfile();
   const owner = currentUser()?.id;
-  const hasEntries = !!owner && week.length > 0;
+  const eligible = isTestSite ? week : week.filter(e => Number.isFinite(e.portrait_match_score) && e.portrait_match_score >= 0);
+  const hasEntries = !!owner && eligible.length > 0;
   const [result, setResult] = useState(null);
   const tests = (profile?.categories ?? []).flatMap(c => c.tests).filter(t => t.passed);
   // Ключ живёт только в памяти. После правок старые карточки исчезают сразу,
   // даже когда предыдущий запрос ещё в пути.
   const revision = JSON.stringify([owner, today,
-    week.map(e => [e.id, e.date, e.event, e.reaction, e.addition, e.journey?.note,
+    eligible.map(e => [e.id, e.date, e.event, e.reaction, e.addition, e.journey?.note,
       e.journey?.step, e.journey?.outcome, e.portrait_match_score < 0]),
     tests.map(t => [t.id, t.result_text]),
   ]);
@@ -49,7 +50,7 @@ export default function useEmberLinks(week, today) {
   const current = hasEntries && result?.revision === revision ? result : null;
   const cards = [];
   for (const card of current?.cards ?? []) {
-    const sources = card.entryIds.map(id => week.find(e => e.id === id));
+    const sources = card.entryIds.map(id => eligible.find(e => e.id === id));
     const test = card.testId ? tests.find(t => t.id === card.testId) : null;
     if (sources.some(e => !e) || (card.testId && !test)) continue;
     cards.push({ ...card, test, dates: [...new Set(sources.map(e => e.date))], ai: true });

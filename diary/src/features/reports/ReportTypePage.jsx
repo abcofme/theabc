@@ -10,10 +10,9 @@ import { dayKey, plural } from '../diary/utils';
 import { useProfile } from '../../context/profile';
 import { useAppNav, useErrorHandler } from '../../navigation/appNav';
 import { api, apiStream } from '../../utils/api';
-import { isTestSite } from '../../utils/platform';
 
 const WebApp = window.Telegram.WebApp;
-const ValuesForm = import.meta.env.BASE_URL === '/test/' ? lazy(() => import('./ValuesForm')) : null;
+const ValuesForm = lazy(() => import('./ValuesForm'));
 
 function NewReportForm({ type, onBack, onCreated, isGenerating, onGeneratingChange, initialPeriod }) {
   const handleError = useErrorHandler();
@@ -34,7 +33,7 @@ function NewReportForm({ type, onBack, onCreated, isGenerating, onGeneratingChan
   const countKey = `${today}|${period}|${customStart}|${customEnd}`;
   const count = counted.key === countKey ? counted.count : null;
   const canAfford = isPremium || profile.balance >= profile.prices.report;
-  const weekly = isTestSite && period === 'week';
+  const weekly = period === 'week';
   const level = weekly ? count : entriesLevel(count);
 
   useEffect(() => {
@@ -148,7 +147,7 @@ export default function ReportTypePage({ type, reports, onOpenReport, onCreated,
           </button>
         )}
 
-        {ValuesForm && type.id === 'values' ? (
+        {type.id === 'values' ? (
           <Suspense fallback={<p role="status">Собираю записи…</p>}>
             <ValuesForm initialPeriod={initialPeriod} onCreated={onCreated} />
           </Suspense>

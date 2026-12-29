@@ -80,16 +80,20 @@ class PostgresFlows(unittest.IsolatedAsyncioTestCase):
         self.check = self.enterContext(patch.object(payments, "_check_payment", new_callable=AsyncMock))
 
     async def test_ember_only_uses_own_entries_in_last_seven_days(self):
-        from deploy.testing import ember
+        from backend import ember
 
         day = datetime(2026, 12, 3).date()
         async with self.sessions.begin() as db:
             for user, age, text in [(1, 0, "Сегодня"), (1, 6, "Начало недели"), (1, 7, "Позапрошлая неделя"),
                                     (2, 1, "Другой профиль"), (1, -1, "Завтрашняя запись")]:
-                db.add(DiaryEntry(user_id=user, date=day - timedelta(days=age), event=text, reaction=""))
+                db.add(DiaryEntry(user_id=user, date=day - timedelta(days=age), event=text, reaction="", portrait_match_score=0))
+            db.add(DiaryEntry(user_id=1, date=day, event="Без ответа", reaction=""))
+            db.add(DiaryEntry(user_id=1, date=day, event="Нужны подробности", reaction="", portrait_match_score=-1))
         with patch.object(ember, "async_session", self.sessions):
             batch = await ember.load_week(1, day)
+            sample = await ember.load_week(1, day, include_unanswered=True)
         self.assertEqual([e["text"] for e in batch["entries"]], ["Сегодня", "Начало недели"])
+        self.assertEqual([e["text"] for e in sample["entries"]], ["Без ответа", "Сегодня", "Начало недели"])
 
     async def test_bot_chat_is_remembered_without_opening_app_or_resetting_preferences(self):
         async def message(user_id, chat_type="private", **payload):
@@ -211,15 +215,16 @@ class PostgresFlows(unittest.IsolatedAsyncioTestCase):
         for entry in entries:
             self.assertEqual(format_diary_entry(entry["event"], entry["reaction"]), f"Запись: {text}")
 
-    async def test_diary_dialogue_question_is_separate_and_only_saved_on_test_site(self):
+    async def test_diary_dialogue_question_is_separate_and_legacy_clients_still_work(self):
         question = "Какой момент дня тебе особенно запомнился?"
         payload = {"date": "2026-12-01", "text": "Первая прогулка в снегопад.", "analyze": False,
                    "dialogue_question": question}
         with patch.object(diary, "_start_reaction_analysis") as ai:
             for expected in (None, {"dialogue": question}):
-                if expected is not None:
-                    self.app.state.test_dialogue = True
-                response = await self.client.post("/api/diary", json=payload)
+                data = payload.copy()
+                if expected is None:
+                    del data["dialogue_question"]
+                response = await self.client.post("/api/diary", json=data)
                 self.assertEqual(response.status_code, 200)
                 created = response.json()
                 self.assertFalse(created["analysis_started"])
@@ -1072,9 +1077,8 @@ class PostgresFlows(unittest.IsolatedAsyncioTestCase):
         await self.client.post("/api/subscription/buy", headers={"Origin": "https://app.example.org"})
         self.assertEqual(self.create.await_args.args[0]["confirmation"]["return_url"], settings.PAYMENT_RETURN_URL)
 
-    async def test_testsite_values_save_report_history_and_ownership(self):
-        from backend.api.routers import reports
-        from deploy.testing import values
+    async def test_values_save_report_history_and_ownership(self):
+        from backend.api.routers import reports, values
 
         self.app.include_router(values.router)
         self.app.include_router(reports.router)
@@ -1092,6 +1096,9 @@ class PostgresFlows(unittest.IsolatedAsyncioTestCase):
         self.assertEqual((await self.client.get('/api/values?period=week&today=2026-12-08')).json(), [])
         report = (await self.client.post('/api/values', json=dict(report_type='values', period='week', today=day))).json()
         self.assertIn('Поддержка', report['content'])
+        self.assertEqual((await self.client.get('/api/journey')).json(),
+                         {'has_entry': True, 'has_outcome': False, 'has_report': True})
         self.assertEqual((await self.client.get('/api/reports')).json(), [report])
         self.user_id = 2
         self.assertEqual((await self.client.get('/api/reports')).json(), [])
+        self.assertFalse((await self.client.get('/api/journey')).json()['has_report'])

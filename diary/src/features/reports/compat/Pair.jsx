@@ -21,11 +21,13 @@ import './pair.css';
 
 const FriendPage = lazyScreen(() => import('./FriendPage'));
 const Friends = lazyScreen(() => import('./CompatibilitySection'));
-const SendInvite = lazyScreen(() => import('./PairInvite').then(m => ({ default: m.SendInvite })));
-const ReceiveInvite = lazyScreen(() => import('./PairInvite').then(m => ({ default: m.ReceiveInvite })));
+const stand = import.meta.env.BASE_URL === '/test/';
+const InviteModal = lazyScreen(() => import('./InviteModal'));
+const SendInvite = stand ? lazyScreen(() => import('./PairInvite').then(m => ({ default: m.SendInvite }))) : null;
+const ReceiveInvite = stand ? lazyScreen(() => import('./PairInvite').then(m => ({ default: m.ReceiveInvite }))) : null;
 
 function Face({ person }) {
-  const src = person.example ? anya : person.photo_url && `/api/avatar/${person.id}`;
+  const src = stand && person.example ? anya : person.photo_url && `/api/avatar/${person.id}`;
   const initial = (person.first_name || person.username || person.alias || 'Я').trim()[0];
   return <span className="pair-avatar">
     <Avatar src={src} fallback={<span>{initial?.toUpperCase()}</span>} />
@@ -52,7 +54,7 @@ function Person({ person, self, animate, onClick }) {
     <span className="pair-name"><b>{person ? name + (self && person.first_name ? ' · ты' : '') : 'Выбрать'}</b>
       {person && !self && <ChevronDown size={14} />}
     </span>
-    <span className="pair-handle">{person ? subtitle : 'друга или партнёра'}{person?.example && ' · пример'}</span>
+    <span className="pair-handle">{person ? subtitle : 'друга или партнёра'}{stand && person?.example && ' · пример'}</span>
   </button>;
 }
 
@@ -96,7 +98,7 @@ export default function Pair({ active, selected, select, onPortrait, request, ha
   const lock=useRef(false);
   const close=()=>{ if(!lock.current) {show(null);notify('');plan({});} };
   const load=useCallback(async()=>{
-    const job=Promise.all([api('/api/test-friends'),api('/api/pair-cards')]);
+    const job=Promise.all([api(stand ? '/api/test-friends' : '/api/friends'),api('/api/pair-cards')]);
     current.current=job;
     try {
       const [people,{pairs}]=await job;
@@ -106,6 +108,7 @@ export default function Pair({ active, selected, select, onPortrait, request, ha
       setFailed(false);
       return friends;
     } catch { if(current.current===job) setFailed(true); }
+    finally { if(current.current===job) current.current=null; }
   },[]);
   const join=useCallback(async id=>{
     const people=await load();
@@ -119,6 +122,7 @@ export default function Pair({ active, selected, select, onPortrait, request, ha
     }
   },[load,select]);
   useEffect(()=>{
+    if (!stand) return;
     function checkInvite() {
       const code=new URLSearchParams(location.hash.slice(1)).get('invite');
       if(!code) return;
@@ -131,9 +135,10 @@ export default function Pair({ active, selected, select, onPortrait, request, ha
   },[]);
   useEffect(()=>{
     if (!active) return;
-    const refresh=()=>{ if(!document.hidden && !lock.current) load(); };
+    const refresh=()=>{ if(!document.hidden && !lock.current && !current.current) load(); };
     const first=setTimeout(refresh,0);
-    const timer=setInterval(refresh,15000);
+    // У открытой темы свой быстрый опрос. Весь список нужен реже и при возврате из Telegram.
+    const timer=setInterval(refresh,stand ? 15000 : 30000);
     document.addEventListener('visibilitychange',refresh);
     window.addEventListener('focus',refresh);
     return ()=>{
@@ -161,7 +166,7 @@ export default function Pair({ active, selected, select, onPortrait, request, ha
   },[request,data,select,active,handled]);
 
   const friends=data?.friends??[];
-  const partner=pairedPerson(friends,selected);
+  const partner=pairedPerson(friends,selected,stand ? EXAMPLE : null);
   const role=partner?.example?selected.demoRole:partner?.role;
   const me={...currentUser(),alias:data?.my_alias};
   const waiting=data?.incoming_requests.length || 0;
@@ -192,7 +197,7 @@ export default function Pair({ active, selected, select, onPortrait, request, ha
       const result=await api('/api/pair-cards/'+person.friendship_id+'/role',{
         method:'POST',body:{role:format,previous:person.role||null},
       });
-      setData(old=>({...old,friends:old.friends.map(f=>f.friendship_id===person.friendship_id?{...f,role:result.role}:f)}));
+      setData(old=>old && ({...old,friends:old.friends.map(f=>f.friendship_id===person.friendship_id?{...f,role:result.role}:f)}));
       select(choiceFor(person));
       show(null);
       plan({});
@@ -261,6 +266,7 @@ export default function Pair({ active, selected, select, onPortrait, request, ha
       <div className="pair-setup">
         <RoleChoices active={choice.person?.role} choose={format=>chooseRole(format,choice.person)}/>
         <p>У друзей — общие интересы и приключения. У партнёров — близость, доверие и планы вдвоём.</p>
+        {choice.person?.report_type && <p>Готовый отчёт откроется в формате «{choice.person.report_type==='partner'?'Партнёр':'Друг'}».</p>}
         <small>Формат действует для обоих.</small>
       </div>
     </Modal>}
@@ -272,14 +278,17 @@ export default function Pair({ active, selected, select, onPortrait, request, ha
             <small>{f.username||f.alias?'@'+(f.username||f.alias):'В друзьях'}{f.role && ' · '+roles[f.role]}{f.waiting>0 && ' · Твой ход'}</small></span>
           {f.id===partner?.id && f.role===role?<Check size={18}/>:<ChevronRight size={16}/>}
         </button>)}
-        {!friends.length && <p>Пригласи человека по личной ссылке или попробуй карточки с Аней.</p>}
+        {!data && <p role="status">{failed ? 'Не удалось загрузить друзей.' : 'Загружаю список друзей…'}</p>}
+        {failed && <button className="ui-button ui-button--secondary" type="button" onClick={load}>Обновить список друзей</button>}
+        {data && !friends.length && <p>{stand ? 'Пригласи человека по личной ссылке или попробуй карточки с Аней.' :
+          'Пригласи человека по личной ссылке в Telegram. Когда он появится в списке, выбери его здесь.'}</p>}
         {friends.length>0 && <small>Выбранный формат будет общим для вас двоих.</small>}
-        <button className="ui-button ui-button--primary" disabled={busy} type="button" onClick={()=>invite(choice.format)}>
+        <button className="ui-button ui-button--primary" disabled={busy || (!stand && !data?.invite_link)} type="button" onClick={()=>invite(choice.format)}>
           <UserPlus size={19}/>Пригласить по ссылке
         </button>
-        <button type="button" className="pair-row" disabled={busy} onClick={()=>pick(EXAMPLE,choice.format)}>
+        {stand && <button type="button" className="pair-row" disabled={busy} onClick={()=>pick(EXAMPLE,choice.format)}>
           <Face person={EXAMPLE}/><span><b>Попробовать с Аней</b><small>Пример · {roles[choice.format]}</small></span><ChevronRight size={16}/>
-        </button>
+        </button>}
         {partner && <button type="button" className="ui-button ui-button--quiet" onClick={()=>pick(null)}>Убрать выбор</button>}
       </div>
     </Modal>}
@@ -293,12 +302,16 @@ export default function Pair({ active, selected, select, onPortrait, request, ha
         <button type="button" className="ui-button ui-button--quiet" onClick={close}>Отмена</button>
       </div>
     </Modal>}
-    {dialog==='invite' && <SendInvite role={choice.format} onClose={close} onJoin={join} onExample={()=>pick(EXAMPLE,choice.format)}/>}
+    {dialog==='invite' && (stand
+      ? <SendInvite role={choice.format} onClose={close} onJoin={join} onExample={()=>pick(EXAMPLE,choice.format)}/>
+      : <InviteModal link={data.invite_link} title={choice.format==='partner'?'Пригласить партнёра':'Пригласить друга'}
+        description="Отправь личную ссылку. Когда вы появитесь друг у друга в друзьях, выбери человека в списке. Карточки доступны сразу, а для совместимости нужны оба портрета личности."
+        onClose={()=>{show('choose');load();}}/>)}
     {dialog==='friends' && <Page title="Друзья" onBack={()=>{close();load();}}>
       <Friends onChoose={fromList} onRefresh={load}/>
     </Page>}
-    {dialog==='example' && <Example role={role} onClose={close} invite={()=>invite(role)} />}
-    {token && <ReceiveInvite token={token} onClose={()=>setToken(null)} onJoin={join} />}
+    {stand && dialog==='example' && <Example role={role} onClose={close} invite={()=>invite(role)} />}
+    {stand && token && <ReceiveInvite token={token} onClose={()=>setToken(null)} onJoin={join} />}
     {dialog==='report' && partner && role && !partner.example &&
       <FriendPage key={partner.id+'-'+role} friend={partner} relation={role} myGender={data.my_gender}
         myPortrait={data.current_user_has_portrait} onBack={close} onChanged={load}

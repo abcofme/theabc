@@ -4,7 +4,7 @@ import { lazyScreen } from '../../components/lazyScreen';
 import PortraitTile from '../profile/PortraitTile';
 import ReportsSection from './ReportsSection';
 import Pair from './compat/Pair';
-import { currentUser } from '../../utils/platform';
+import { currentUser, isTestSite } from '../../utils/platform';
 
 const PortraitPage = lazyScreen(() => import('../profile/PortraitPage'));
 
@@ -13,7 +13,7 @@ export default function ReportsTab({ request, active }) {
   // Pair размонтируется при смене вкладки. Храним обработанный переход выше,
   // чтобы при возвращении не открывать список друзей или выбор пары повторно.
   const handledPairRequest = useRef(null);
-  const storageKey='azbuka-test:pair:'+currentUser()?.id;
+  const storageKey=(isTestSite ? 'azbuka-test:pair:' : 'azbuka:pair:')+currentUser()?.id;
   const [selected,setSelected]=useState(()=>{
     try {return JSON.parse(localStorage.getItem(storageKey));} catch {return null;}
   });

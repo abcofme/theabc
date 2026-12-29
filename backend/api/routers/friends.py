@@ -7,7 +7,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 from loguru import logger
 from fastapi.responses import StreamingResponse
-from sqlalchemy import select, or_, and_
+from sqlalchemy import and_, case, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from backend.api.ai_jobs import check_prompt_size, start_ai_job
@@ -36,84 +36,68 @@ async def get_friends(
     if not me or me.banned:
         raise HTTPException(403, "Доступ ограничен")
 
-    # Check if current user has portrait
-    current_user_portrait = (await session.execute(select(PersonalityPortrait).where(PersonalityPortrait.user_id == user_id))).scalars().first()
-    current_user_has_portrait = bool(current_user_portrait)
-    
-    # Get all friendships where user is involved
-    query = select(Friendship).where(
-        or_(Friendship.user_id == user_id, Friendship.friend_id == user_id)
-    )
-    friendships = (await session.execute(query)).scalars().all()
-    
+    # Список обновляется и в открытой вкладке. Загружаем только данные профиля
+    # и признаки готовности, без запросов за длинным текстом каждого отчёта.
+    other_id = case((Friendship.user_id == user_id, Friendship.friend_id), else_=Friendship.user_id)
+    people = (await session.execute(
+        select(Friendship, User.id, User.username, User.tg_first_name, User.photo_url, User.gender)
+        .join(User, User.id == other_id)
+        .where(
+            or_(Friendship.user_id == user_id, Friendship.friend_id == user_id),
+            User.banned.is_not(True),
+        )
+    )).all()
+    accepted = {p.id for p in people if p.Friendship.status == "accepted"}
+    portraits = set((await session.execute(
+        select(PersonalityPortrait.user_id).where(PersonalityPortrait.user_id.in_(accepted | {user_id}))
+    )).scalars())
+    reports = {}
+    if accepted:
+        report = CompatibilityReport
+        rows = await session.execute(
+            select(report.user_id, report.friend_id, report.my_gender, report.friend_gender, report.compat_type)
+            .where(or_(
+                and_(report.user_id == user_id, report.friend_id.in_(accepted)),
+                and_(report.friend_id == user_id, report.user_id.in_(accepted)),
+            ))
+        )
+        for row in rows:
+            reports.setdefault(row.friend_id if row.user_id == user_id else row.user_id, row)
+
     friends = []
     incoming_requests = []
     outgoing_requests = []
-    
-    for f in friendships:
+    for person in people:
+        f = person.Friendship
+        profile = {
+            "id": person.id,
+            "username": person.username,
+            "first_name": person.tg_first_name,
+            "photo_url": avatar_url(person),
+        }
         if f.status == "accepted":
-            other_id = f.friend_id if f.user_id == user_id else f.user_id
-            other_user = await session.get(User, other_id)
-            if other_user and not other_user.banned:
-                # Check if other user has portrait
-                other_portrait = (await session.execute(select(PersonalityPortrait).where(PersonalityPortrait.user_id == other_id))).scalars().first()
-                has_portrait = bool(other_portrait)
-                
-                # Check if compatibility exists between these two
-                compat_query = select(CompatibilityReport).where(
-                    or_(
-                        and_(CompatibilityReport.user_id == user_id, CompatibilityReport.friend_id == other_id),
-                        and_(CompatibilityReport.user_id == other_id, CompatibilityReport.friend_id == user_id)
-                    )
-                )
-                compat = (await session.execute(compat_query)).scalars().first()
-                has_compatibility = bool(compat)
-
-                # Пол друга: как он указал сам, иначе — как его указали в прошлом анализе совместимости
-                gender = other_user.gender
-                if not gender and compat:
-                    gender = compat.friend_gender if compat.user_id == user_id else compat.my_gender
-
-                friends.append({
-                    "id": other_user.id,
-                    "friendship_id": f.id,
-                    "username": other_user.username,
-                    "first_name": other_user.tg_first_name,
-                    "photo_url": avatar_url(other_user),
-                    "has_portrait": has_portrait,
-                    "has_compatibility": has_compatibility,
-                    "gender": gender,
-                })
+            compat = reports.get(person.id)
+            gender = person.gender
+            if not gender and compat:
+                gender = compat.friend_gender if compat.user_id == user_id else compat.my_gender
+            friends.append({
+                **profile,
+                "friendship_id": f.id,
+                "has_portrait": person.id in portraits,
+                "has_compatibility": compat is not None,
+                "report_type": compat.compat_type if compat else None,
+                "gender": gender,
+            })
         elif f.status == "pending":
-            if f.friend_id == user_id:
-                # incoming request
-                other_user = await session.get(User, f.user_id)
-                if other_user and not other_user.banned:
-                    incoming_requests.append({
-                        "id": other_user.id,
-                        "request_id": f.id,
-                        "username": other_user.username,
-                        "first_name": other_user.tg_first_name,
-                        "photo_url": avatar_url(other_user)
-                    })
-            else:
-                # outgoing request
-                other_user = await session.get(User, f.friend_id)
-                if other_user and not other_user.banned:
-                    outgoing_requests.append({
-                        "id": other_user.id,
-                        "request_id": f.id,
-                        "username": other_user.username,
-                        "first_name": other_user.tg_first_name,
-                        "photo_url": avatar_url(other_user)
-                    })
-                
+            requests = incoming_requests if f.friend_id == user_id else outgoing_requests
+            requests.append({**profile, "request_id": f.id})
+
     return {
         "friends": friends,
         "incoming_requests": incoming_requests,
         "outgoing_requests": outgoing_requests,
-        "current_user_has_portrait": current_user_has_portrait,
-        "my_gender": me.gender if me else None,
+        "current_user_has_portrait": user_id in portraits,
+        "my_gender": me.gender,
         "invite_link": friend_invite_link(settings.BOT_LINK, user_id),
     }
 

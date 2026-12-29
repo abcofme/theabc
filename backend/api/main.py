@@ -1,7 +1,7 @@
 import time
 from urllib.parse import urlsplit
 
-from fastapi import FastAPI, Request
+from fastapi import Depends, FastAPI, Request
 from fastapi.exception_handlers import request_validation_exception_handler
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
@@ -9,7 +9,10 @@ from fastapi.responses import JSONResponse
 
 from backend.api.common import run_in_background
 from backend.api.limits import RequestLimits
-from backend.api.routers import admin, auth, codex, diary, friends, gifts, mailings, payments, portrait, profile, referral, reports, tests
+from backend.api.routers import (
+    admin, auth, codex, diary, ember, friends, gifts, mailings, pair_cards, payments, portrait, profile, referral, reports,
+    tests, values,
+)
 from backend.performance import record_request
 from settings import settings
 
@@ -69,5 +72,7 @@ class TimingMiddleware:
 
 app.add_middleware(TimingMiddleware)
 
-for module in (auth, profile, diary, portrait, reports, tests, admin, codex, mailings, friends, payments, gifts, referral):
-    app.include_router(module.router)
+for module in (auth, profile, diary, portrait, reports, tests, admin, codex, mailings, friends, payments, gifts, referral,
+               values, pair_cards, ember):
+    dependencies = [Depends(ember.after_change)] if module in (tests, diary, values) else []
+    app.include_router(module.router, dependencies=dependencies)

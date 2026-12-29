@@ -5,7 +5,7 @@ import ProfileProvider from './context/ProfileProvider';
 import BackStackProvider from './navigation/BackStackProvider';
 import { useBackDepth } from './navigation/backStack';
 import { AppNavContext } from './navigation/appNav';
-import { readDeepLink, readStandLink, standTarget } from './navigation/routes';
+import { readDeepLink, readStandLink, tabTarget } from './navigation/routes';
 import ScreenState from './components/ScreenState';
 import { lazyScreen } from './components/lazyScreen';
 import TelegramChrome from './components/TelegramChrome';
@@ -30,18 +30,19 @@ const WebApp = window.Telegram.WebApp;
 const BillingPage = import.meta.env.BASE_URL === '/test/'
   ? lazyScreen(() => import('./features/billing/PreviewBilling'))
   : lazyScreen(() => import('./features/billing/BillingPage'));
-const PathSheet = import.meta.env.BASE_URL === '/test/' ? lazyScreen(() => import('./features/path/PathSheet')) : null;
+const PathSheet = import.meta.env.BASE_URL === '/test/' ? lazyScreen(() => import('./features/path/PathSheet'))
+  : lazyScreen(() => import('./features/path/JournalPath'));
 const ReceiveGift = lazyScreen(() => import('./features/billing/ReceiveGift'));
 const loadDiary = () => import('./features/diary/DiaryTab');
 const loadProfile = () => import('./features/profile/ProfileTab');
-const loadReports = import.meta.env.BASE_URL === '/test/' ? () => import('./features/reports/ReportsTab') : null;
+const loadReports = () => import('./features/reports/ReportsTab');
 
 const initialHandoff = isTestSite ? null : readBrowserHandoff();
 
 const TABS = [
   { id: 'tests', label: 'Тесты', icon: testsIcon, Screen: TestsTab },
   { id: 'diary', label: 'Дневник', icon: diaryIcon, Screen: lazy(loadDiary), load: loadDiary },
-  ...(loadReports ? [{ id: 'reports', label: 'Отчёты', icon: reportsIcon, Screen: lazy(loadReports), load: loadReports }] : []),
+  { id: 'reports', label: 'Отчёты', icon: reportsIcon, Screen: lazy(loadReports), load: loadReports },
   { id: 'profile', label: 'Я', icon: profileIcon, Screen: lazy(loadProfile), load: loadProfile },
 ];
 
@@ -311,7 +312,7 @@ function Shell() {
   }, [activeTab, winterMonth]);
 
   const navigate = useCallback((destination) => {
-    const target = isTestSite ? standTarget(destination) : destination;
+    const target = tabTarget(destination);
     if (target.section || target.showIntro) scrollTops.current[target.tab] = 0;
     selectTab(target.tab);
     setRequest(previous => ({
@@ -331,7 +332,7 @@ function Shell() {
       <div className="app-shell flex flex-col h-full font-sans bg-rose-950 relative">
         {isTestSite && <button className="shrink-0 text-xs text-center py-1 bg-rose-900 text-[var(--ui-secondary)]"
           onClick={() => openPath('plan')}>Макет · Все 18 пунктов ›</button>}
-        {PathSheet && pathPage && profile && <PathSheet initial={pathPage} close={() => openPath(null)} />}
+        {pathPage && profile && <PathSheet initial={pathPage} close={() => openPath(null)} />}
         <main ref={mainRef} data-tab={activeTab} className={`app-main ${isNavHidden ? '' : 'app-main--with-nav'}`}>
           {!profile ? <ScreenState loading={!profileError} error={!!profileError} title={profileError ? 'Не удалось загрузить приложение' : 'Загружаем твои данные…'} onRetry={profileError ? refreshProfile : undefined} /> : <>
           {TABS.filter(tab => mountedTabs.includes(tab.id)).map(({ id, Screen }) => (

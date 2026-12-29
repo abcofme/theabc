@@ -57,7 +57,7 @@ export const REPORT_GROUPS = [
       },
     ],
   },
-  ...(import.meta.env.BASE_URL === '/test/' ? [{
+  {
     id: 'personal',
     title: 'Что для меня важно',
     desc: 'Сравни свои решения в похожих ситуациях.',
@@ -69,7 +69,7 @@ export const REPORT_GROUPS = [
       question: 'Что для меня важнее всего?',
       matches: title => title === 'Мои ценности',
     }],
-  }] : []),
+  },
 ];
 
 export const REPORT_TYPES = REPORT_GROUPS.flatMap(g => g.items.map(item => ({ ...item, group: g.id })));

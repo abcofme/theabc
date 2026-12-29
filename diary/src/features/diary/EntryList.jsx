@@ -29,7 +29,7 @@ export function AnalysisHint({ lock, onNavigate }) {
   );
 }
 
-export default function EntryList({ entries, diary, lock, savedEntryId, onNavigate }) {
+export default function EntryList({ entries, diary, lock, savedEntryId }) {
   const [editingId, setEditingId] = useState(null);
   const handleError = useErrorHandler();
 
@@ -50,7 +50,7 @@ export default function EntryList({ entries, diary, lock, savedEntryId, onNaviga
 
   return (
     <div className="flex flex-col gap-3">
-      {entries.map((entry, index) => editingId === entry.id ? (
+      {entries.map((entry) => editingId === entry.id ? (
         <div key={entry.id} className="ui-card">
           <EntryForm
             initial={entry}
@@ -67,11 +67,8 @@ export default function EntryList({ entries, diary, lock, savedEntryId, onNaviga
         <EntryCard
           key={entry.id}
           entry={entry}
-          newest={index === 0}
           diary={diary}
-          onNavigate={onNavigate}
           analysis={analysisState(entry, diary.isPending(entry.id), lock)}
-          scene={diary.pauseScene(entry.id)}
           onDelete={() => confirmDelete(entry)}
           onRetry={() => retry(entry)}
           onEdit={() => setEditingId(entry.id)}

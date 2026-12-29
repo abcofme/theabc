@@ -4,7 +4,7 @@ from typing import List, Optional
 from uuid import UUID
 
 from sqlalchemy import (
-    String, BigInteger, DateTime, func, Date, JSON,
+    String, BigInteger, DateTime, func, Date, JSON, Column, SmallInteger, Table,
     Boolean, Text, ForeignKey, Integer, UniqueConstraint, Float, CheckConstraint, Index,
 )
 from sqlalchemy.dialects.postgresql import ARRAY, JSONB
@@ -354,6 +354,31 @@ class Friendship(BaseModel):
     
     # We won't add bidirectional relationships to User for now to keep it simple, 
     # we can query Friendship directly.
+
+
+def pair_card_tables(schema, prefix=""):
+    """Стенд использует те же ограничения в своих существующих таблицах test_*."""
+    pairs = Table(
+        prefix + "card_pairs", schema,
+        Column("friendship_id", BigInteger, ForeignKey(Friendship.id, ondelete="CASCADE"), primary_key=True),
+        Column("role", String(12), nullable=False),
+        CheckConstraint("role IN ('friend', 'partner')"),
+    )
+    cards = Table(
+        prefix + "pair_cards", schema,
+        Column("friendship_id", BigInteger, ForeignKey(pairs.c.friendship_id, ondelete="CASCADE"), primary_key=True),
+        Column("deck", String(32), primary_key=True),
+        Column("slot", SmallInteger, primary_key=True),
+        # Стороны соответствуют неизменному порядку user_id, friend_id в принятой заявке.
+        Column("sender", String(1000)),
+        Column("recipient", String(1000)),
+        CheckConstraint("slot >= 0 AND slot < 20"),
+    )
+    return pairs, cards
+
+
+card_pairs, pair_cards = pair_card_tables(Base.metadata)
+
 
 class CompatibilityReport(BaseModel):
     __tablename__ = "compatibility_reports"

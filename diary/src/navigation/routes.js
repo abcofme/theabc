@@ -12,9 +12,10 @@ export function readDeepLink(search, startParam, initialTab = 'tests') {
     id: 0,
   };
   if (link.tab === 'profile' && link.page === 'friends') {
-    return { ...link, page: null, section: 'compatibility' };
+    return tabTarget({ ...link, page: null, section: 'compatibility' });
   }
-  return link;
+  if (requested === 'reports' && !link.page && link.section !== 'friends') return { ...link, tab: 'reports' };
+  return tabTarget(link);
 }
 
 export function profileSection({ page, section, report, type }) {
@@ -26,9 +27,9 @@ export function profileSection({ page, section, report, type }) {
   return section === 'settings' ? 'settings' : null;
 }
 
-// В макете прежние переходы из «Я» и бонусов открывают список друзей
+// Прежние переходы из «Я» и бонусов открывают список друзей
 // внутри «Отчётов». Сама вкладка «Отчёты» начинается с выбора пары.
-export function standTarget(target) {
+export function tabTarget(target) {
   if (target.tab !== 'profile' || target.page) return target;
   const section = profileSection(target);
   if (section === 'compatibility') return { ...target, tab: 'reports', openFriends: true };
@@ -36,9 +37,5 @@ export function standTarget(target) {
 }
 
 export function readStandLink(search) {
-  const link = readDeepLink(search, undefined, 'profile');
-  const params = new URLSearchParams(search);
-  const friends = params.get('page') === 'friends' || link.section === 'friends';
-  if (params.get('tab') === 'reports' && !link.page && !friends) return { ...link, tab: 'reports' };
-  return standTarget(link);
+  return readDeepLink(search, undefined, 'profile');
 }

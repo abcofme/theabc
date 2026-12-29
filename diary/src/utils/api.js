@@ -29,8 +29,8 @@ export async function api(path, { method = 'GET', body, headers: extraHeaders } 
   const session = getSession();
   const headers = { ...apiHeaders(), ...extraHeaders };
   // Семь дней огонька считаются по местной дате, как в прогресс-баре.
-  if (isTestSite && session && (path === '/api/test-profile' ||
-      (method !== 'GET' && /^\/api\/(?:diary|tests|analyze-reaction)(?:\/|$)/.test(path)))) {
+  if (path === (isTestSite ? '/api/test-profile' : '/api/profile') ||
+      (method !== 'GET' && /^\/api\/(?:diary|tests|analyze-reaction)(?:\/|$)/.test(path))) {
     headers['X-ABC-Ember-Day'] = format(new Date(), 'yyyy-MM-dd');
   }
   if (body !== undefined) headers['Content-Type'] = raw ? body.type || 'application/octet-stream' : 'application/json';

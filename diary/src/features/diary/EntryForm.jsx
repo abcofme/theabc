@@ -6,13 +6,13 @@ import { analysisLock, formatLeaves } from './utils';
 import DictationField from './DictationField';
 import { entryPlaceholder, readExampleIndex, rememberNextExample } from './entryExamples';
 import { appendDictated, useDictation } from './useDictation';
-import { currentUser, isTestSite } from '../../utils/platform';
+import { currentUser } from '../../utils/platform';
 
 const WebApp = window.Telegram.WebApp;
-const DialogEditor = import.meta.env.BASE_URL === '/test/' ? lazy(() => import('./DialogEditor')) : null;
+const DialogEditor = lazy(() => import('./DialogEditor'));
 
 export default function EntryForm(props) {
-  if (DialogEditor && !props.initial) return <Suspense fallback={<div className="h-52" />}>
+  if (!props.initial) return <Suspense fallback={<div className="h-52" />}>
     <DialogEditor {...props} Editor={EntryEditor} />
   </Suspense>;
   return <EntryEditor {...props} />;
@@ -35,7 +35,7 @@ function EntryEditor({ initial, draftKey, question, focus, cardQuestion, rows = 
   const fieldRef = useRef(null);
   const formRef = useRef(null);
   const fieldId = useId();
-  const compose = isTestSite && scrollRequestId != null;
+  const compose = scrollRequestId != null;
   const scrollDialog = dialogue?.scroll;
 
   useEffect(() => {
@@ -67,7 +67,7 @@ function EntryEditor({ initial, draftKey, question, focus, cardQuestion, rows = 
   }, [isDialog, dictation.state]);
   const canSubmit = !locked && Boolean(text.trim());
   const price = profile.prices.diary_answer;
-  const offerChoice = isTestSite && askBeforeAnalysis && !initial;
+  const offerChoice = askBeforeAnalysis && !initial;
   const lock = offerChoice ? analysisLock(profile) : null;
   const canAsk = offerChoice ? !lock : !focus || isPremium || profile.balance >= price;
   const saveLabel = offerChoice ? 'Сохранить запись' : 'Просто сохранить';

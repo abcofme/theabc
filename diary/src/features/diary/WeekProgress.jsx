@@ -273,7 +273,10 @@ export default function JournalDay({ active, covered, placeholder, diary, today,
   const hasStep = diary.pendingStep || (task && !task.outcome && days.some(d => d.day === task.day));
   const close = () => setPage(null);
   const go = target => { close(); navigate(target); };
-  const path = target => { close(); openPath(target); };
+  const path = target => {
+    close();
+    openPath(import.meta.env.BASE_URL === '/test/' ? target : { name: target, pending: !!diary.pendingStep });
+  };
   const check = () => { close(); onCheck(); };
   const open = target => setPage(page?.from?.name === target ? page.from : { name: target, from: page });
   const back = () => setPage(page.from ?? null);
@@ -299,7 +302,7 @@ export default function JournalDay({ active, covered, placeholder, diary, today,
         </div>
       </section>
       {children}
-      <JournalActions onPick={onPick} onPath={path} />
+      {import.meta.env.BASE_URL === '/test/' && <JournalActions onPick={onPick} onPath={path} />}
     </>}
     {!placeholder && screen && <Page key={screen.name} title={titles[screen.name]} onBack={back}>
       <div className="week-page">

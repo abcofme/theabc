@@ -14,6 +14,7 @@ import { deckPath, decksFor, exampleAnswers, startIndex, tally } from './cardPro
 import './cards.css';
 
 const covers=import.meta.glob('../../../assets/pairs/*.webp',{eager:true,query:'?url',import:'default'});
+const stand = import.meta.env.BASE_URL === '/test/';
 const cover=id=>covers['../../../assets/pairs/'+id+'.webp'];
 const tones={memories:'peach',dreams:'lilac',everyday:'mint',friendship:'honey',adventures:'sky',care:'pink',future:'mint',trust:'lilac'};
 
@@ -77,9 +78,9 @@ function Locked({waiting}) {
 }
 
 function AnswerPage({person,role,deck,onChange,close,example,saveExample}) {
-  const path=person.example?null:deckPath(person.friendship_id,role,deck.id);
+  const path=stand && person.example?null:deckPath(person.friendship_id,role,deck.id);
   const {data,error,refresh,accept}=useCards(path,onChange,4500);
-  const answers=person.example?exampleAnswers(anyaCards[deck.id],example):data?.answers;
+  const answers=stand && person.example?exampleAnswers(anyaCards[deck.id],example):data?.answers;
   const [selected,select]=useState(null);
   const index=selected??(answers?startIndex(answers):0);
   // При фоновом обновлении новый ответ собеседника не должен менять вопрос под черновиком.
@@ -112,7 +113,7 @@ function AnswerPage({person,role,deck,onChange,close,example,saveExample}) {
     send(true);
     fail('');
     try {
-      if(person.example) saveExample(deck.id,index,text.trim());
+      if(stand && person.example) saveExample(deck.id,index,text.trim());
       else accept(await api(path,{method:'POST',body:{index,answer:text.trim()}}));
       setDrafts(old=>({...old,[index]:''}));
     } catch (err) {
@@ -122,7 +123,7 @@ function AnswerPage({person,role,deck,onChange,close,example,saveExample}) {
   }
   return <Page title={deck.title} onBack={back}>
     <div className="duo-play" ref={top}>
-      <div className="duo-tag"><strong>Ты и {name}</strong><span>{roles[role]}{person.example?' · пример':''}</span></div>
+      <div className="duo-tag"><strong>Ты и {name}</strong><span>{roles[role]}{stand && person.example?' · пример':''}</span></div>
       {error && <button className="ui-button ui-button--secondary" type="button" onClick={refresh}>
         <RefreshCw size={17}/> Обновить ответы
       </button>}
@@ -141,7 +142,7 @@ function AnswerPage({person,role,deck,onChange,close,example,saveExample}) {
           <img alt="" src={cover(deck.id)} width="75" height="75"/>
           <h3 aria-live="polite">{deck.questions[index]}</h3>
         </article>
-        {person.example && <small className="ui-secondary">Пример с Аней. Её ответы подготовлены заранее. Твои остаются в этой вкладке.</small>}
+        {stand && person.example && <small className="ui-secondary">Пример с Аней. Её ответы подготовлены заранее. Твои остаются в этой вкладке.</small>}
         {unlocked ? <section className="duo-answers" aria-live="polite">
           <div className="duo-status"><b><Check size={18}/> Оба ответа открыты</b></div>
           <div><small>Ты</small><p>{response.mine}</p></div>
@@ -186,7 +187,7 @@ export default function PairCards({person,role,onChange,example,saveExample}) {
   const {data,error,refresh}=useCards(person.example||current?null:'/api/pair-cards/'+person.friendship_id,onChange,10000);
   const decks=decksFor(cardDecks,role);
   const name=friendName(person);
-  const scores=person.example
+  const scores=stand && person.example
     ? Object.fromEntries(decks.map(d=>[d.id,tally(exampleAnswers(anyaCards[d.id],example[d.id]))]))
     : data?.decks;
   const priority=d=>{
@@ -207,7 +208,7 @@ export default function PairCards({person,role,onChange,example,saveExample}) {
     <div className="duo-strip">{ordered.map(tile)}</div>
     {gallery && <Page title="Карточки для двоих" onBack={()=>show(false)}>
       <div className="duo-library">
-        <div className="duo-tag"><strong>Ты и {name}</strong><span>{roles[role]}{person.example?' · пример':''}</span></div>
+        <div className="duo-tag"><strong>Ты и {name}</strong><span>{roles[role]}{stand && person.example?' · пример':''}</span></div>
         <p>В каждой теме 20 вопросов. Каждый отвечает в своём темпе. Ответы видны только после того, как на вопрос ответили оба.</p>
         {[role,'both'].map(group=><section key={group}>
           <h3>{group==='both'?<GalleryHorizontalEnd size={19}/>:role==='partner'?<HeartHandshake size={20}/>:<UsersRound size={20}/>}

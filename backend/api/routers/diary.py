@@ -14,7 +14,7 @@ from backend.api.common import AI_MODEL, GENDER_NEUTRAL_RULE, ai_endpoint, get_s
 from backend.api.security import validate_twa_data
 from backend.billing import can_use, refund, refund_charge
 from backend.bonuses import award
-from backend.database.models import Category, ContentLog, DiaryEntry, Test, User
+from backend.database.models import BehavioralReport, Category, ContentLog, DiaryEntry, Test, User
 from backend.diary_journey import Reflection, apply_reflection, checked_focus, pending_step, report_notes, suggested_step
 from backend.diary_streak import award_diary_streak, diary_streaks
 from backend.diary_text import format_diary_entry
@@ -146,11 +146,27 @@ async def get_diary_entry(
         raise HTTPException(status_code=404, detail="Entry not found")
     return _serialize_diary_entry(entry)
 
+
+@router.get("/api/journey")
+async def journey_progress(
+    user: dict = Depends(validate_twa_data), session: AsyncSession = Depends(get_session),
+):
+    # Полная история нужна только на экране уровней. Содержимое записей не передаём.
+    entries = select(DiaryEntry.id).where(DiaryEntry.user_id == user["id"])
+    completed = entries.where(DiaryEntry.journey["outcome"].as_string().is_not(None))
+    reports = select(BehavioralReport.id).where(BehavioralReport.user_id == user["id"])
+    row = await session.execute(select(
+        entries.exists().label("has_entry"),
+        completed.exists().label("has_outcome"),
+        reports.exists().label("has_report"),
+    ))
+    return dict(row.mappings().one())
+
+
 # Эндпоинт 3: Создание записи в дневнике
 @router.post("/api/diary")
 async def create_diary_entry(
     data: dict,
-    request: Request,
     user_data: dict = Depends(validate_twa_data),
     session: AsyncSession = Depends(get_session)
 ):
@@ -166,7 +182,7 @@ async def create_diary_entry(
 
     # Не тратим награду за эту запись на автоматический ответ, если до неё листиков не хватало.
     focus = await checked_focus(session, user_id, data.get("focus"))
-    if not focus and getattr(request.app.state, "test_dialogue", False) and "dialogue_question" in data:
+    if not focus and "dialogue_question" in data:
         # Это реплика интерфейса. Не дописываем её к словам человека и не выдаём за вопрос из теста.
         focus = {"dialogue": _diary_text(data["dialogue_question"], "Нужен вопрос дневника.", 600)}
     can_answer = data.get("analyze", True) is True and can_use(await session.get(User, user_id), "diary_answer")
@@ -567,6 +583,8 @@ async def _run_reaction_analysis(
         user_message = (
             f"Результаты всех пройденных тестов пользователя:\n{format_test_results(test_results)}"
             + (f"\n\nВопрос к дневнику: {journey['question']}" if journey.get("question") else "")
+            + (f"\n\nВопрос дневника, на который отвечает пользователь: {journey['dialogue']}"
+               if journey.get("dialogue") else "")
             + f"\n\n{format_diary_entry(event, reaction)}"
             + (f"\nДополнение (дописано позже): {addition}" if addition else "")
             + report_notes(journey)

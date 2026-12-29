@@ -2,16 +2,14 @@ import ClayText from '../../components/ClayText';
 import { lazy, Suspense, useState, useEffect, useLayoutEffect, useRef, useId } from 'react';
 import { Trash2, Activity, PenLine, Leaf, Plus } from '../../components/ClayIcon';
 import EntryGame from './EntryGame';
-import { Reflection } from './Reflection';
 import { readTextDraft, saveTextDraft } from './drafts';
 import DictationField from './DictationField';
 import { appendDictated, useDictation } from './useDictation';
 import ResultContent from '../../components/ResultContent';
-import { currentUser, isTestSite } from '../../utils/platform';
+import { currentUser } from '../../utils/platform';
 
 const WebApp = window.Telegram.WebApp;
-const SavedTurn = import.meta.env.BASE_URL === '/test/'
-  ? lazy(() => import('./DialogTurns').then(m => ({ default: m.SavedTurn }))) : null;
+const SavedTurn = lazy(() => import('./DialogTurns').then(m => ({ default: m.SavedTurn })));
 
 const Label = ({ children }) => (
   <span className="entry-label"><ClayText text={children} /></span>
@@ -96,10 +94,9 @@ function AdditionForm({ entryId, canAnswer, onSubmit, onClose }) {
 }
 
 // analysis: pending | done | ask | idle | locked (см. analysisState)
-export default function EntryCard({ entry, newest, analysis, scene, onDelete, onRetry, onEdit, onAddition, diary, onNavigate }) {
+export default function EntryCard({ entry, analysis, onDelete, onRetry, onEdit, onAddition, diary }) {
   const [adding, setAdding] = useState(false);
-  const [reflecting, setReflecting] = useState(false);
-  const dialogue = SavedTurn && !entry.reaction && (entry.journey?.question || entry.journey?.dialogue);
+  const dialogue = !entry.reaction && (entry.journey?.question || entry.journey?.dialogue);
   // В «ask» запись переписывают целиком через «Дописать», пока идёт разбор — ждём его
   const canAdd = onAddition && ['done', 'idle', 'locked'].includes(analysis);
   const addition = canAdd && (adding ? (
@@ -148,15 +145,9 @@ export default function EntryCard({ entry, newest, analysis, scene, onDelete, on
         </div>
       )}
 
-      {isTestSite && !dialogue && addition}
+      {!dialogue && addition}
       {(analysis === 'pending' || analysis === 'done') && (
-        <EntryGame entry={entry} pending={analysis === 'pending'} scene={scene} diary={diary} />
-      )}
-      {!isTestSite && analysis === 'done' && entry.portrait_match_score >= 0 && entry.version && (
-        reflecting || entry.journey?.reviewed || (newest && entry.journey?.question)
-          ? <Reflection entry={entry} diary={diary} onNavigate={onNavigate} newest={newest} />
-          : <button type="button" className="ui-button ui-button--secondary mt-4"
-              onClick={() => setReflecting(true)}>Что откликается?</button>
+        <EntryGame entry={entry} pending={analysis === 'pending'} diary={diary} />
       )}
 
       {/* Дневник не стал делать разбор: попросил дописать запись или дал кризисный ответ — шкалу не показываем */}
@@ -182,7 +173,7 @@ export default function EntryCard({ entry, newest, analysis, scene, onDelete, on
         </button>
       )}
 
-      {(!isTestSite || dialogue) && addition}
+      {dialogue && addition}
     </article>
   );
 }

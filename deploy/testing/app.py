@@ -14,11 +14,12 @@ from backend.api.limits import RequestLimits
 from backend.api.routers import auth, diary, friends, portrait, profile, reports, tests
 from backend.api.security import require_same_origin, validate_twa_data
 from backend.database.models import BehavioralReport, ContentLog, DiaryEntry
+from backend.ember import EmberRequest
 from deploy.testing.campfire import CampRequest
-from deploy.testing.ember import EmberRequest, analyze, fireside, schedule
+from deploy.testing.ember import analyze, fireside, schedule
 from deploy.testing.invitations import invitation_router
 from deploy.testing.pair_cards import card_lifespan, pair_cards_router
-from deploy.testing.values import router as values_router
+from backend.api.routers.values import router as values_router
 from settings import settings
 
 if (

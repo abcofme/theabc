@@ -22,7 +22,7 @@ function TypeCard({ type, reports, lock, isGenerating, newCount, onOpen }) {
     : latest ? `Последний — ${formatDay(latest.created_at)}`
     : type.subtitle;
   const countLabel = !lock && latest && newCount > 0 ? entriesText(newCount) : null;
-  if (import.meta.env.BASE_URL === '/test/' && type.id === 'values') {
+  if (type.id === 'values') {
     return <ReportCover type={type} onClick={onOpen} hint={status} />;
   }
   const meta = isNew && !lock && !isGenerating
@@ -88,8 +88,7 @@ export default function ReportsCatalog({ reports, jobs, active, onOpenType, onOp
       {lock && (
         <button type="button" className="report-strip" onClick={() => navigate(lock.target)}>
           <span className="flex-1 min-w-0">
-            <span className="ui-secondary block text-pretty">Для отчётов по дневнику пройди по одному тесту в каждой категории. {lock.progress}
-              {import.meta.env.BASE_URL === '/test/' && ' «Мои ценности» доступны сразу.'}</span>
+            <span className="ui-secondary block text-pretty">«Мои ценности» доступны сразу. Для остальных отчётов по дневнику пройди по одному тесту в каждой категории. {lock.progress}</span>
             <span className="block font-semibold mt-1">{lock.action}</span>
           </span>
           <ChevronRight size={20} />

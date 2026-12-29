@@ -2,11 +2,11 @@ import { lazy, Suspense } from 'react';
 import ClayBanner from '../../components/ClayBanner';
 import { useTheme } from '../../context/theme';
 
-const ValuesCover = import.meta.env.BASE_URL === '/test/' ? lazy(() => import('./ValuesCover')) : null;
+const ValuesCover = lazy(() => import('./ValuesCover'));
 
 export default function ReportCover({ id, type, onClick, hint }) {
   const { winter } = useTheme();
-  if (ValuesCover && type.id === 'values') return <Suspense fallback={<p>{type.title}</p>}>
+  if (type.id === 'values') return <Suspense fallback={<p>{type.title}</p>}>
     <ValuesCover type={type} onClick={onClick} hint={hint} />
   </Suspense>;
   return (

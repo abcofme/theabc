@@ -1,14 +1,11 @@
 import { Children, createContext, isValidElement, lazy, Suspense, useContext, useLayoutEffect, useRef, useState } from 'react';
 import { ArrowLeft, ArrowRight } from '../../components/ClayIcon';
 import ResultContent from '../../components/ResultContent';
-import { isTestSite } from '../../utils/platform';
-import ReplyPause from './ReplyPause';
 import './entry-game.css';
 
-const ReplyStep = import.meta.env.BASE_URL === '/test/' ? lazy(() => import('./ReplyStep')) : null;
-const PriorityCard = import.meta.env.BASE_URL === '/test/' ? lazy(() => import('../reports/PriorityEditor')) : null;
-const Thinking = import.meta.env.BASE_URL === '/test/'
-  ? lazy(() => import('./DialogTurns').then(m => ({ default: m.Thinking }))) : null;
+const ReplyStep = lazy(() => import('./ReplyStep'));
+const PriorityCard = lazy(() => import('../reports/PriorityEditor'));
+const Thinking = lazy(() => import('./DialogTurns').then(m => ({ default: m.Thinking })));
 // Смена версии записи после отметки не должна сбрасывать открытую карточку Markdown.
 const StepContext = createContext(null);
 
@@ -66,8 +63,7 @@ function ReplyCards({ children }) {
   const card = cards[index];
   if (!card) return null;
   const title = card.props['data-reply-title'];
-  const priority = PriorityCard && task && title === 'Что можно дополнить' &&
-    task.entry.portrait_match_explanation.includes('Что для тебя в этот момент было важнее всего?');
+  const priority = task && title === 'Что можно дополнить';
   const face = index === stepIndex ? 'step' : Object.hasOwn(faces, title) ? faces[title] : 'detail';
   const action = stepIndex >= 0 && <Suspense fallback={<div role="status">Открываю задание…</div>}>
     <ReplyStep {...task} showStep={separate}
@@ -105,9 +101,10 @@ function ReplyCards({ children }) {
               <strong>{title || 'Ответ дневника'}</strong>
               <span>{index + 1} из {cards.length}</span>
             </div>
-            {priority ? <Suspense fallback={<span role="status">Открываю приоритет…</span>}>
+            {(!priority || !task.entry.portrait_match_explanation.includes('Что для тебя в этот момент было важнее всего?')) && card}
+            {priority && <Suspense fallback={<span role="status">Открываю приоритет…</span>}>
               <PriorityCard entry={task.entry} />
-            </Suspense> : card}
+            </Suspense>}
           </div>
         </div>
         {action}
@@ -126,10 +123,10 @@ function ReplyCards({ children }) {
 
 const components = { article: ReplyCards };
 
-export default function EntryGame({ entry, pending, scene, diary }) {
+export default function EntryGame({ entry, pending, diary }) {
   const root = useRef(null);
   const wasPending = useRef(pending);
-  const task = isTestSite && diary?.reflect && entry.version && Number.isFinite(entry.portrait_match_score) && entry.portrait_match_score >= 0 &&
+  const task = diary?.reflect && entry.version && Number.isFinite(entry.portrait_match_score) && entry.portrait_match_score >= 0 &&
     (entry.suggestion?.step || entry.journey?.step) ? { entry, diary } : null;
   useLayoutEffect(() => {
     if (wasPending.current && !pending) {
@@ -141,9 +138,9 @@ export default function EntryGame({ entry, pending, scene, diary }) {
 
   return (
     <div ref={root} className="diary-reply entry-game">
-      {pending ? Thinking ? <Suspense fallback={<p role="status">Думаю над ответом…</p>}>
+      {pending ? <Suspense fallback={<p role="status">Думаю над ответом…</p>}>
         <Thinking />
-      </Suspense> : <ReplyPause scene={scene} /> : <>
+      </Suspense> : <>
         <div className="comparison" role="status">
           <div className="comparison-value">
             <span>Насколько реакция для тебя типична</span><strong>{entry.portrait_match_score}%</strong>

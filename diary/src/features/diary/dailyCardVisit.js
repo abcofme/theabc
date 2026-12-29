@@ -1,6 +1,7 @@
 // Храним только последнюю местную дату показа, отдельно для каждого профиля.
 const seen = new Map();
-const key = owner => 'azbuka-test:day-card:' + owner;
+const prefix = import.meta.env?.BASE_URL === '/test/' ? 'azbuka-test' : 'azbuka';
+const key = owner => prefix + ':day-card:' + owner;
 
 export function dailyCardDue(owner, today) {
   if (owner == null || seen.get(owner) === today) return false;

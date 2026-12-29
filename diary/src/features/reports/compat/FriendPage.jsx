@@ -10,8 +10,8 @@ import GenerationProgress from '../../../components/GenerationProgress';
 import { useErrorHandler } from '../../../navigation/appNav';
 import { api, apiStream } from '../../../utils/api';
 import { friendName } from './friends';
-
-const WebApp = window.Telegram.WebApp;
+import useRemoveFriend from './useRemoveFriend';
+import { formatLeaves } from '../../diary/utils';
 
 const GENDERS = ['Мужской', 'Женский'];
 const Conversation = import.meta.env.BASE_URL === '/test/' ? lazy(() => import('./Conversation')) : null;
@@ -38,7 +38,7 @@ function Choice({ options, value, onChange }) {
 // Пол спрашиваем, только если он нужен (партнерская совместимость) и еще не известен
 export default function FriendPage({ friend, myGender: knownMyGender, myPortrait, onBack, onChanged, onPortrait, relation }) {
   const handleError = useErrorHandler();
-  const { refreshProfile } = useProfile();
+  const { refreshProfile, profile, isPremium } = useProfile();
   const generating = useRef(false);
   const [retry, setRetry] = useState(0);
   const name = friendName(friend);
@@ -82,18 +82,7 @@ export default function FriendPage({ friend, myGender: knownMyGender, myPortrait
     } finally { generating.current = false; }
   };
 
-  const remove = () => {
-    WebApp.showConfirm(`Удалить ${name} из друзей?${Conversation ? ' Общие ответы в карточках тоже удалятся у вас обоих.' : ''}`, async (confirmed) => {
-      if (!confirmed) return;
-      try {
-        await api(`/api/friends/${friend.id}`, { method: 'DELETE' });
-        onChanged?.();
-        onBack();
-      } catch (err) {
-        handleError(err, 'Не удалось удалить из друзей');
-      }
-    });
-  };
+  const removeFriend = useRemoveFriend(() => { onChanged?.(); onBack(); });
 
   return (
     <Page title={name} onBack={onBack}>
@@ -145,6 +134,8 @@ export default function FriendPage({ friend, myGender: knownMyGender, myPortrait
                 <Choice options={GENDERS.map(g => [g, g])} value={friendGender} onChange={setFriendGender} />
               </div>
             )}
+            {!isPremium && <p className="ui-secondary">За сравнение спишется {formatLeaves(profile.prices.compatibility)}.</p>}
+            {friend.has_compatibility && <p className="ui-secondary">Новый отчёт заменит предыдущий у вас обоих.</p>}
             <button
               onClick={generate}
               disabled={!canSubmit}
@@ -157,7 +148,7 @@ export default function FriendPage({ friend, myGender: knownMyGender, myPortrait
 
         {Conversation && !relation && mode !== 'loading' && mode !== 'generating' &&
           <Suspense fallback={<Spinner />}><Conversation content={content} /></Suspense>}
-        <button onClick={remove} className="ui-button ui-button--quiet">
+        <button onClick={() => removeFriend(friend)} className="ui-button ui-button--quiet">
           <UserMinus size={16} /> Удалить из друзей
         </button>
       </div>

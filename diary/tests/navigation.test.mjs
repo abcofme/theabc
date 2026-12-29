@@ -1,19 +1,19 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { profileSection, readDeepLink, readStandLink, standTarget } from '../src/navigation/routes.js';
+import { profileSection, readDeepLink, readStandLink, tabTarget } from '../src/navigation/routes.js';
 
-test('Отдельная вкладка отчётов есть только в макете, прежние ссылки и период сохраняются', () => {
+test('Отдельная вкладка отчётов доступна в обеих сборках, прежние ссылки и период сохраняются', () => {
   for (const search of ['?tab=reports', '?tab=reports&section=compatibility', '?tab=profile&section=reports',
     '?tab=reports&report=24', '?tab=reports&section=career']) {
     assert.equal(readStandLink(search).tab, 'reports');
-    assert.equal(readDeepLink(search).tab, 'profile');
+    assert.equal(readDeepLink(search).tab, 'reports');
   }
   assert.equal(readStandLink('?tab=reports&report=24').report, '24');
   assert.equal(readStandLink('').tab, 'profile');
   assert.equal(readStandLink('?tab=profile&page=portrait').page, 'portrait');
   const weekly = { tab: 'profile', section: 'reports', period: 'week', type: 'energy' };
-  assert.deepEqual(standTarget(weekly), { ...weekly, tab: 'reports' });
-  assert.equal(standTarget({ tab: 'profile', page: 'admin', section: 'reports' }).tab, 'profile');
+  assert.deepEqual(tabTarget(weekly), { ...weekly, tab: 'reports' });
+  assert.equal(tabTarget({ tab: 'profile', page: 'admin', section: 'reports' }).tab, 'profile');
 });
 
 test('Макет открывает прежние ссылки на друзей и задания из бонусов в списке друзей внутри отчётов', () => {
@@ -26,13 +26,13 @@ test('Макет открывает прежние ссылки на друзе�
     assert.equal(link.id, 0);
   }
   const bonus = { tab: 'profile', section: 'compatibility' };
-  assert.deepEqual(standTarget(bonus), { ...bonus, tab: 'reports', openFriends: true });
+  assert.deepEqual(tabTarget(bonus), { ...bonus, tab: 'reports', openFriends: true });
   assert.equal(readStandLink('?tab=profile&page=friends').section, 'compatibility');
 });
 
 test('Прямая ссылка на совместимость в отчётах макета открывает пару без списка друзей', () => {
   const pair = { tab: 'reports', section: 'compatibility' };
-  assert.deepEqual(standTarget(pair), pair);
+  assert.deepEqual(tabTarget(pair), pair);
   assert.deepEqual(readStandLink('?tab=reports&section=compatibility'), { ...pair, id: 0, page: null, report: null });
   assert.equal(readStandLink('?tab=reports').openFriends, undefined);
   assert.equal(readStandLink('?tab=profile&page=bonuses&section=compatibility').tab, 'profile');
@@ -73,7 +73,7 @@ test('Прямые ссылки открывают отчёты, группу, �
   for (const search of ['?tab=profile&section=reports', '?tab=reports', '?tab=reports&section=general', '?tab=reports&section=career',
     '?tab=reports&report=12', '?tab=profile&page=portrait']) {
     const link = readDeepLink(search);
-    assert.equal(link.tab, 'profile');
+    assert.equal(link.tab, link.page === 'portrait' ? 'profile' : 'reports');
     assert.equal(profileSection(link), 'reports');
   }
   assert.equal(readDeepLink('?tab=reports&report=12').report, '12');
@@ -84,7 +84,7 @@ test('Прямые ссылки открывают отчёты, группу, �
 test('Ссылки на друзей из обеих прежних вкладок открывают совместимость', () => {
   for (const search of ['?tab=profile&page=friends', '?tab=reports&section=compatibility', '?tab=profile&section=compatibility']) {
     const link = readDeepLink(search);
-    assert.equal(link.tab, 'profile');
+    assert.equal(link.tab, 'reports');
     assert.equal(profileSection(link), 'compatibility');
     assert.equal(link.page, null);
   }

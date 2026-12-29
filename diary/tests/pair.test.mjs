@@ -15,7 +15,8 @@ test('Приглашение ведёт в отчёты макета, код с�
 
 test('Пустой слот, явно выбранный пример и возврат после удаления друга', () => {
   assert.equal(selectedFriend([], null), null);
-  assert.equal(selectedFriend([], EXAMPLE.id), EXAMPLE);
+  assert.equal(selectedFriend([], EXAMPLE.id), null);
+  assert.equal(selectedFriend([], EXAMPLE.id, EXAMPLE), EXAMPLE);
   assert.equal(selectedFriend([], -8), null);
 });
 
@@ -26,8 +27,9 @@ test('Выбор не подменяется готовым отчётом и н
   assert.equal(pairedPerson(friends, null), null);
   assert.equal(pairedPerson(friends.slice(1), saved), null);
   assert.equal(pairedPerson([{id:-10,friendship_id:6}],saved),null);
-  assert.equal(pairedPerson(friends, choiceFor(EXAMPLE)),null);
-  assert.equal(pairedPerson(friends, choiceFor(EXAMPLE,'partner')),EXAMPLE);
+  assert.equal(pairedPerson(friends, choiceFor(EXAMPLE),EXAMPLE),null);
+  assert.equal(pairedPerson(friends, choiceFor(EXAMPLE,'partner')),null);
+  assert.equal(pairedPerson(friends, choiceFor(EXAMPLE,'partner'),EXAMPLE),EXAMPLE);
 });
 
 test('Каждый набор состоит из 20 разных вопросов и примеров ответов', () => {

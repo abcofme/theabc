@@ -3,7 +3,7 @@ import { eachDayOfInterval, endOfMonth, parseISO, subDays } from 'date-fns';
 import { dayKey, replaceDiaryDays } from './utils';
 import { api } from '../../utils/api';
 import { currentUser } from '../../utils/platform';
-import { POLL_TIMEOUT, readWaiting, trackWaiting, readSceneOrder, rememberScene, sceneFor } from './replyGame';
+import { POLL_TIMEOUT, readWaiting, trackWaiting } from './replyGame';
 
 const POLL_INTERVAL = 3000;
 
@@ -24,7 +24,6 @@ export default function useDiary(today) {
   const [pendingStep, setPendingStep] = useState(null);
   const [overviewStatus, setOverviewStatus] = useState('loading'); // loading | ready | error
   const owner = currentUser()?.id;
-  const [sceneOrder, setSceneOrder] = useState(() => readSceneOrder(owner));
   const [pending, setPending] = useState(() => readWaiting(owner)); // id записи → когда начали ждать разбор
 
   // Неделя и месяц пересекаются. Запоздалый ответ не должен отменять более свежие изменения.
@@ -48,7 +47,6 @@ export default function useDiary(today) {
   }, []);
 
   useEffect(() => {
-    if (import.meta.env.BASE_URL !== '/test/') return;
     // Уточнить приоритет можно и в самом отчёте. Обновляем версию записи для задания.
     const saved = e => upsert([e.detail]);
     window.addEventListener('diary:priority', saved);
@@ -57,7 +55,6 @@ export default function useDiary(today) {
 
   const startWaiting = useCallback((id) => {
     const start = Date.now();
-    setSceneOrder(rememberScene(owner, id));
     trackWaiting(owner, id, start);
     setPending(prev => ({ ...prev, [id]: start }));
   }, [owner]);
@@ -194,7 +191,6 @@ export default function useDiary(today) {
     reflect,
     overviewStatus,
     isPending: (id) => id in pending && entriesById[id]?.portrait_match_score == null,
-    pauseScene: id => sceneFor(sceneOrder, id),
     loadOverview,
     loadMonth,
     addEntry,

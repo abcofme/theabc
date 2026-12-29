@@ -10,7 +10,7 @@ from fastapi import FastAPI, HTTPException, Request
 from loguru import logger
 
 from deploy.testing import campfire
-from deploy.testing.ember_prompt import parse, prompt
+from backend.ember_prompt import parse, prompt
 
 app = FastAPI(openapi_url=None, docs_url=None, redoc_url=None)
 slots = asyncio.Semaphore(2)

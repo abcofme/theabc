@@ -10,6 +10,7 @@ from sqlalchemy.orm import joinedload
 from backend.analysis_results import has_test_result
 from backend.diary_questions import diary_questions
 from backend.api.common import get_session, is_admin, run_in_background
+from backend.api.routers.ember import after_change
 from backend.api.security import validate_twa_data
 from backend.app_activity import record_app_opening
 from backend.billing import is_premium
@@ -122,7 +123,7 @@ async def _greet_new_friends(user: User, inviter_id: int):
 
 
 # Всё о пользователе для приложения: доступ, баланс и цены, тесты с прогрессом, портрет
-@router.get("/api/profile")
+@router.get("/api/profile", dependencies=[Depends(after_change)])
 async def get_profile(
     user_data: dict = Depends(validate_twa_data),
     session: AsyncSession = Depends(get_session)

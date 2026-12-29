@@ -1,6 +1,6 @@
 import ClayText from '../../../components/ClayText';
 import { lazy, Suspense, useCallback, useEffect, useState } from 'react';
-import { Check, ChevronRight, User, UserPlus, X } from '../../../components/ClayIcon';
+import { Check, ChevronRight, User, UserMinus, UserPlus, X } from '../../../components/ClayIcon';
 import Avatar from '../../../components/Avatar';
 import ProfileArt from '../../profile/ProfileArt';
 import Spinner from '../../../components/Spinner';
@@ -9,9 +9,9 @@ import { lazyScreen } from '../../../components/lazyScreen';
 import { friendName, compatStatus } from './friends';
 import { useAppNav, useErrorHandler } from '../../../navigation/appNav';
 import { api } from '../../../utils/api';
+import useRemoveFriend from './useRemoveFriend';
 
 const InviteModal = lazyScreen(() => import('./InviteModal'));
-const FriendPage = lazyScreen(() => import('./FriendPage'));
 const Conversation = import.meta.env.BASE_URL === '/test/' ? lazy(() => import('./Conversation')) : null;
 const Community = import.meta.env.BASE_URL === '/test/' ? lazy(() => import('./Community')) : null;
 
@@ -37,7 +37,7 @@ function FriendAvatar({ user }) {
 function FriendRow({ user, caption, onClick, children }) {
   const Tag = onClick ? 'button' : 'div';
   return (
-    <Tag onClick={onClick} className="w-full flex items-center gap-3 px-4 py-3 text-left">
+    <Tag onClick={onClick} className="w-full min-w-0 flex items-center gap-3 px-4 py-3 text-left">
       <FriendAvatar user={user} />
       <span className="flex-1 min-w-0">
         <span className="block text-[var(--ui-text)] font-bold truncate">{friendName(user)}</span>
@@ -55,7 +55,6 @@ export default function CompatibilitySection({ onChoose, onRefresh }) {
   const [data, setData] = useState(null);
   const [loadError, setLoadError] = useState(false);
   const [isInviteOpen, setIsInviteOpen] = useState(false);
-  const [openFriend, setOpenFriend] = useState(null);
 
   const load = useCallback(
     () => api(Conversation ? '/api/test-friends' : '/api/friends').then(value => { setData(value); setLoadError(false); }).catch(() => setLoadError(true)),
@@ -64,12 +63,16 @@ export default function CompatibilitySection({ onChoose, onRefresh }) {
 
   useEffect(() => {
     load();
+    const refresh = () => { if (!document.hidden) load(); };
+    document.addEventListener('visibilitychange', refresh);
+    return () => document.removeEventListener('visibilitychange', refresh);
   }, [load]);
 
-  const act = (path) => api(path, { method: 'POST' }).then(() => { onRefresh?.(); return load(); }).catch(err => handleError(err));
+  const refresh = () => { onRefresh?.(); return load(); };
+  const removeFriend = useRemoveFriend(refresh);
+  const act = (path) => api(path, { method: 'POST' }).then(refresh).catch(err => handleError(err));
 
   function choose(friend) {
-    if (!Conversation) return setOpenFriend(friend);
     if (onChoose) return onChoose(friend);
     navigate({tab:'reports', pickPair:friend?.id ?? 'choose'});
   }
@@ -152,14 +155,18 @@ export default function CompatibilitySection({ onChoose, onRefresh }) {
             {[...data.friends].sort((a, b) => Number(b.has_compatibility) - Number(a.has_compatibility)).map(friend => {
               const status = compatStatus(friend, myPortrait);
               return (
-                <FriendRow
-                  key={friend.id}
-                  user={friend}
-                  onClick={() => choose(friend)}
-                  caption={<span className={`block text-xs ${status.ready ? 'text-[var(--ui-secondary)]' : 'text-[var(--ui-secondary)]'}`}>{Conversation ? 'Выбрать для совместимости и карточек' : status.text}</span>}
-                >
-                  <ChevronRight size={18} className="shrink-0 text-[var(--ui-muted)]" />
-                </FriendRow>
+                <div key={friend.id} className="flex items-center pr-2">
+                  <FriendRow user={friend} onClick={() => choose(friend)}
+                    caption={<span className="block text-xs text-[var(--ui-secondary)]">
+                      {Conversation ? 'Выбрать для совместимости и карточек' : status.text}
+                    </span>}>
+                    <ChevronRight size={18} className="shrink-0 text-[var(--ui-muted)]" />
+                  </FriendRow>
+                  {!Conversation && <button type="button" className="ui-icon-button shrink-0"
+                    aria-label={'Удалить из друзей · ' + friendName(friend)} onClick={() => removeFriend(friend)}>
+                    <UserMinus size={18}/>
+                  </button>}
+                </div>
               );
             })}
           </div>
@@ -168,16 +175,7 @@ export default function CompatibilitySection({ onChoose, onRefresh }) {
       </section>}
       {demo}
 
-      {isInviteOpen && <InviteModal link={data.invite_link} onClose={() => setIsInviteOpen(false)} />}
-      {openFriend && (
-        <FriendPage
-          friend={openFriend}
-          myGender={data.my_gender}
-          myPortrait={myPortrait}
-          onBack={() => setOpenFriend(null)}
-          onChanged={load}
-        />
-      )}
+      {isInviteOpen && <InviteModal link={data.invite_link} onClose={() => {setIsInviteOpen(false); refresh();}} />}
     </div>
   );
 }

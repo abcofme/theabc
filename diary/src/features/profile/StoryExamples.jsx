@@ -80,7 +80,7 @@ function careerAnswers() {
   return history.map(({ question, index }) => ({ title: question.title, answer: question.options[index].label }));
 }
 
-const answers = careerAnswers();
+const answers = import.meta.env.BASE_URL === '/test/' ? careerAnswers() : [];
 
 export function Career() {
   const [index, setIndex] = useState(answers.length);

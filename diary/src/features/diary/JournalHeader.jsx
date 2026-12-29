@@ -21,12 +21,12 @@ export default function JournalHeader({ today, winter, onCalendar }) {
         </button>
       </h1>
     </div>
-    <button type="button" className="journal-game" onClick={() => openPath('yarn')}>
+    {import.meta.env.BASE_URL === '/test/' && <button type="button" className="journal-game" onClick={() => openPath('yarn')}>
       <picture>
         <source media="(prefers-reduced-motion: reduce)" srcSet={cover} />
         <img src={movingCover} alt="" width="500" height="200" draggable="false" />
       </picture>
       <span>Выговориться <ChevronRight size={17} /></span>
-    </button>
+    </button>}
   </header>;
 }

@@ -1,7 +1,11 @@
 import asyncio
+import hmac
+import json
 import os
+import time
 import unittest
-from unittest.mock import AsyncMock
+from unittest.mock import AsyncMock, patch
+from urllib.parse import urlencode
 from uuid import uuid4
 
 import httpx
@@ -11,8 +15,10 @@ from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 from sqlalchemy.orm import Session
 from sqlalchemy.schema import CreateSchema, DropSchema
 
+from backend.api.routers import friends, pair_cards as production
 from backend.database.base import Base
-from backend.database.models import Friendship, TrackingLink, User
+from backend.database.models import CompatibilityReport, Friendship, PersonalityPortrait, TrackingLink, User
+from backend.web_auth import SESSION_COOKIE
 from deploy.testing import pair_cards as api
 from settings import settings
 
@@ -22,15 +28,17 @@ ROOT = "/api/pair-cards"
 DECK = ROOT + "/1/decks/dreams?role=friend"
 
 
-def client(session):
+def client(session, *, live=False):
     app = FastAPI()
-    app.include_router(api.pair_cards_router({-11, -12, -13}))
+    app.include_router(production.router if live else api.pair_cards_router({-11, -12, -13}))
+    if live:
+        app.include_router(friends.router)
 
     def user(uid: int = -11):
         return {"id": uid}
 
-    app.dependency_overrides[api.validate_twa_data] = user
-    app.dependency_overrides[api.get_session] = session
+    app.dependency_overrides[production.validate_twa_data] = user
+    app.dependency_overrides[production.get_session] = session
     return httpx.AsyncClient(
         transport=httpx.ASGITransport(app=app), base_url=ORIGIN, headers={"Origin": ORIGIN, "X-ABC-CSRF": "1"},
     )
@@ -44,9 +52,11 @@ class PairCards(unittest.IsolatedAsyncioTestCase):
         self.addCleanup(engine.dispose)
         with engine.begin() as conn:
             conn.exec_driver_sql("PRAGMA foreign_keys=ON")
-            for model in (TrackingLink, User, Friendship):
+            for model in (TrackingLink, User, Friendship, CompatibilityReport, PersonalityPortrait):
                 model.__table__.create(conn)
             api.schema.create_all(conn)
+            production.card_pairs.create(conn)
+            production.pair_cards.create(conn)
             api.schema.create_all(conn)
         self.db = self.enterContext(Session(engine))
         self.db.add_all(User(id=i) for i in (-11, -12, -13, -14))
@@ -59,12 +69,90 @@ class PairCards(unittest.IsolatedAsyncioTestCase):
             return self.async_db
 
         self.async_db = AsyncMock()
-        for method in ("execute", "scalar", "commit"):
+        for method in ("execute", "scalar", "commit", "get", "delete"):
             getattr(self.async_db, method).side_effect = getattr(self.db, method)
         self.client = await self.enterAsyncContext(client(session))
+        self.live = await self.enterAsyncContext(client(session, live=True))
 
     async def role(self, value="friend", previous=None, fid=1):
         return await self.client.post(f"{ROOT}/{fid}/role", json={"role": value, "previous": previous})
+
+    async def test_telegram_signature_and_browser_csrf(self):
+        self.db.add_all([User(id=101), User(id=202)])
+        self.db.flush()
+        self.db.add(Friendship(id=4, user_id=101, friend_id=202, status="accepted"))
+        self.db.commit()
+        app = FastAPI()
+        app.include_router(production.router)
+        app.dependency_overrides[production.get_session] = lambda: self.async_db
+        data = {"auth_date": str(int(time.time())), "user": json.dumps({"id": 101})}
+        key = hmac.digest(b"WebAppData", settings.BOT_TOKEN.encode(), "sha256")
+        message = "\n".join(f"{k}={v}" for k, v in sorted(data.items()))
+        data["hash"] = hmac.digest(key, message.encode(), "sha256").hex()
+        telegram = {"Authorization": "Bearer " + urlencode(data)}
+        url = ROOT + "/4/decks/dreams?role=friend"
+        role = {"role": "friend", "previous": None}
+        answer = {"index": 1, "answer": "Да"}
+        async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url=ORIGIN) as web:
+            self.assertEqual((await web.post(ROOT + "/4/role", json=role)).status_code, 401)
+            self.assertEqual((await web.post(ROOT + "/4/role", headers=telegram, json=role)).status_code, 200)
+            self.assertEqual((await web.post(url, headers=telegram, json=answer)).status_code, 200)
+            web.cookies.set(SESSION_COOKIE, "example")
+            browser = {"X-ABC-Account": "202", "Origin": ORIGIN}
+            with patch("backend.api.security.read_session", return_value=202):
+                self.assertEqual((await web.post(url, headers=browser, json=answer)).status_code, 403)
+                browser["X-ABC-CSRF"] = "1"
+                self.assertEqual((await web.post(url, headers=browser, json=answer)).status_code, 200)
+
+    async def test_friend_list_keeps_requests_separate_and_skips_banned_people(self):
+        self.db.get(Friendship, 2).status = "pending"
+        self.db.get(User, -14).banned = True
+        self.db.get(User, -12).photo_url = "private URL"
+        self.db.add(User(id=201))
+        self.db.flush()
+        self.db.add(Friendship(id=5, user_id=201, friend_id=-11, status="pending"))
+        self.db.add(PersonalityPortrait(id=1, user_id=-12, content="Личный портрет"))
+        self.db.add(CompatibilityReport(id=1, user_id=-11, friend_id=-12, compat_type="friendly",
+                                        friend_gender="Женский", my_gender="Мужской", content="Личный анализ"))
+        self.db.commit()
+        data = (await self.live.get("/api/friends")).json()
+        self.assertEqual(len(data["friends"]), 1)
+        friend = data["friends"][0]
+        self.assertTrue(friend["has_portrait"])
+        self.assertEqual(friend["photo_url"], "/api/avatar/-12")
+        self.assertEqual(friend["gender"], "Женский")
+        self.assertEqual([x["id"] for x in data["incoming_requests"]], [201])
+        self.assertEqual([x["id"] for x in data["outgoing_requests"]], [-13])
+        self.assertNotIn("Личный", str(data))
+        other = (await self.live.get("/api/friends?uid=-12")).json()
+        self.assertTrue(other["current_user_has_portrait"])
+        self.assertEqual(other["friends"][0]["gender"], "Мужской")
+
+    async def test_real_friendship_and_report_without_test_accounts(self):
+        self.db.add_all([User(id=101), User(id=202), User(id=303)])
+        self.db.flush()
+        self.db.add(Friendship(id=4, user_id=101, friend_id=202, status="accepted"))
+        self.db.add(CompatibilityReport(id=1, user_id=202, friend_id=101, compat_type="partner", content="Текст"))
+        self.db.commit()
+        data = (await self.live.get("/api/friends?uid=101")).json()
+        self.assertEqual(data["friends"][0]["friendship_id"], 4)
+        self.assertEqual(data["friends"][0]["report_type"], "partner")
+        self.assertTrue(data["invite_link"])
+        role = {"role": "partner", "previous": None}
+        self.assertEqual((await self.live.post(ROOT + "/4/role?uid=303", json=role)).status_code, 404)
+        self.assertEqual((await self.live.post(ROOT + "/4/role?uid=101", json=role)).status_code, 200)
+        url = ROOT + "/4/decks/trust?role=partner&uid="
+        text = {"index": 10, "answer": "Только для нас"}
+        self.assertEqual((await self.live.post(url + "101", json=text)).status_code, 200)
+        self.assertEqual((await self.live.get(url + "303")).status_code, 404)
+        self.assertEqual((await self.client.get(url + "101")).status_code, 403)
+        self.assertNotIn(text["answer"], (await self.live.get(url + "202")).text)
+        revealed = await self.live.post(url + "202", json={"index": 10, "answer": "Второй"})
+        self.assertEqual(revealed.json()["answers"][10]["other"], text["answer"])
+        self.assertIsNone(self.db.scalar(select(api.cards)))
+        self.assertEqual((await self.live.delete("/api/friends/101?uid=202")).status_code, 200)
+        self.assertIsNone(self.db.scalar(select(production.pair_cards)))
+        self.assertIsNone(self.db.scalar(select(production.card_pairs)))
 
     async def test_roles_and_access_are_shared_between_participants_only(self):
         self.assertEqual((await self.client.get(ROOT + "/1")).json(), {"role": None, "decks": {}})
@@ -187,7 +275,7 @@ class PairConcurrency(unittest.IsolatedAsyncioTestCase):
             async with sessions() as db:
                 yield db
 
-        async with client(session_factory) as web:
+        async with client(session_factory, live=True) as web:
             roles = await asyncio.gather(*(
                 web.post(ROOT + "/1/role", json={"role": role, "previous": None}) for role in ("friend", "partner")
             ))

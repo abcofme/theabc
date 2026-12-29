@@ -1,11 +1,13 @@
 import { useEffect, useMemo, useState } from 'react';
 import { REPORT_TYPES, reportTypeOf } from './reportTypes';
 import { newEntriesStart } from './reportHelpers';
+import { useTheme } from '../../context/theme';
 import { api } from '../../utils/api';
 
 // Сколько записей дневника появилось после последнего отчета каждого вида: { [typeId]: число }.
 // Пересчитывается, когда меняются отчеты или записи и когда вкладка снова на экране
 export default function useNewEntries(reports, active) {
+  const { today } = useTheme();
   const [counts, setCounts] = useState({});
   const [diaryTick, setDiaryTick] = useState(0);
 
@@ -30,12 +32,14 @@ export default function useNewEntries(reports, active) {
     let cancelled = false;
     Promise.all(starts.split('&').map(pair => {
       const [typeId, start] = pair.split('=');
-      return api(`/api/reports/entries-count?period=custom&start_date=${start}`)
+      // Отчёт за сегодня не может иметь новых дней. Не запрашиваем перевёрнутый диапазон.
+      if (start > today) return [typeId, 0];
+      return api(`/api/reports/entries-count?period=custom&start_date=${start}&today=${today}`)
         .then(data => [typeId, data.count])
         .catch(() => [typeId, null]);
     })).then(pairs => { if (!cancelled) setCounts(Object.fromEntries(pairs)); });
     return () => { cancelled = true; };
-  }, [starts, active, diaryTick]);
+  }, [starts, active, diaryTick, today]);
 
   return starts ? counts : {};
 }

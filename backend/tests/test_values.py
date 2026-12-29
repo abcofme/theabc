@@ -5,7 +5,7 @@ from datetime import datetime
 from fastapi import HTTPException
 
 from backend.database.models import DiaryEntry
-from deploy.testing.values import build_report, describe
+from backend.api.routers.values import build_report, describe
 
 
 class ValuesTests(unittest.TestCase):

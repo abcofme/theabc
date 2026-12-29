@@ -72,6 +72,8 @@ export default function EmberLinks({ links, week, today, onGo, open }) {
     {cards.length > 1 && <button className="ui-button ui-button--secondary"
       onClick={() => setSelected(cards[(index + 1) % cards.length].id)}>Другая связь · {index + 1} из {cards.length}</button>}
     {!card && status !== 'loading' && <button className="ui-button ui-button--secondary" onClick={() => open('cards')}>Открыть карту дня</button>}
-    <p className="ui-secondary">Я ищу связи в фоне через Timeweb Cloud AI. Сравниваю результаты тестов и записи за 7 дней, включая сохранённые без ответа. Используй только вымышленные данные.</p>
+    <p className="ui-secondary">{import.meta.env.BASE_URL === '/test/'
+      ? 'Я ищу связи в фоне через Timeweb Cloud AI. Сравниваю результаты тестов и записи за 7 дней, включая сохранённые без ответа. Используй только вымышленные данные.'
+      : 'Огонёк с помощью ИИ сравнивает результаты тестов и записи за 7 дней, на которые дневник уже ответил. Дополнительные листики за поиск связей не списываются.'}</p>
   </div>;
 }

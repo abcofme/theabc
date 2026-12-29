@@ -1,7 +1,7 @@
 import json
 import unittest
 
-from deploy.testing.ember_prompt import parse, prompt
+from backend.ember_prompt import parse, prompt
 
 
 class EmberPromptTests(unittest.TestCase):

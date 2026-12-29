@@ -61,17 +61,17 @@ test('Тестовый стенд отправляет все типы запр�
   ]);
 });
 
-test('Локальная дата для огонька уходит только с профилем и изменениями на стенде после входа', async () => {
-  for (const [base, session] of [['/', {}], ['/test/', null], ['/test/', {}]]) {
-    const { client, calls } = fixture({ base, session, telegram: false });
-    await client.api('/api/test-profile');
+test('Дата Огонька передаётся при загрузке профиля и правках на обеих площадках, включая Telegram', async () => {
+  for (const [base, session, telegram] of [['/', {}, false], ['/', null, true], ['/test/', {}, false]]) {
+    const { client, calls } = fixture({ base, session, telegram });
+    await client.api(base === '/' ? '/api/profile' : '/api/test-profile');
     await client.api('/api/diary', { method: 'POST' });
     await client.api('/api/diary/1', { method: 'PATCH' });
     await client.api('/api/tests/1/submit', { method: 'POST' });
     await client.api('/api/tests/1/progress', { method: 'DELETE' });
     await client.api('/api/diary/overview');
     await client.api('/api/auth/logout', { method: 'POST' });
-    const day = base === '/test/' && session ? format(new Date(), 'yyyy-MM-dd') : undefined;
+    const day = format(new Date(), 'yyyy-MM-dd');
     assert.deepEqual(calls.map(c => c.init.headers['X-ABC-Ember-Day']), [day, day, day, day, day, undefined, undefined]);
   }
 });

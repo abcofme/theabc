@@ -1,7 +1,7 @@
-import { currentUser } from '../../utils/platform';
+import { currentUser, isTestSite } from '../../utils/platform';
 
 // В метках нет свободного текста. Черновики дневника живут отдельно.
-const storageKey = () => 'azbuka-test:journey:v1:' + currentUser()?.id;
+const storageKey = () => (isTestSite ? 'azbuka-test' : 'azbuka') + ':journey:v1:' + currentUser()?.id;
 const volatile = new Map();
 
 export function readJourney() {

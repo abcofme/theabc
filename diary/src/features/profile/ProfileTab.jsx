@@ -11,8 +11,6 @@ import BonusesSection from '../bonuses/BonusesSection';
 import { giftOffers } from '../billing/giftPricing';
 import { ContactInformation } from '../legal/ServiceInformation';
 import ProfileTile from './ProfileTile';
-import ReportsSection from '../reports/ReportsSection';
-import CompatibilitySection from '../reports/compat/CompatibilitySection';
 import { profileSection } from '../../navigation/routes';
 import { useProfile } from '../../context/profile';
 import { useAppNav, useErrorHandler } from '../../navigation/appNav';
@@ -21,14 +19,14 @@ import { formatLeaves } from '../diary/utils';
 import { clearSession, currentUser, isStandalone, isTelegram, isTestSite } from '../../utils/platform';
 import { useTheme } from '../../context/theme';
 import './profile-header.css';
-import PortraitTile from './PortraitTile';
 
 const WebApp = window.Telegram.WebApp;
 const ReferralPage = lazyScreen(() => import('../referrals/ReferralCabinet'));
 const AdminPanel = lazyScreen(() => import('../admin/AdminPanel'));
 const OfferPage = lazyScreen(() => import('../legal/OfferPage'));
 const PortraitPage = lazyScreen(() => import('./PortraitPage'));
-const IntroHome = import.meta.env.BASE_URL === '/test/' ? lazyScreen(() => import('./IntroHome')) : null;
+const ProfileHome = import.meta.env.BASE_URL === '/test/' ? lazyScreen(() => import('./IntroHome'))
+  : lazyScreen(() => import('./ProfileHome'));
 // Тот же дневник в браузере: адрес сайта, с которого открыт мини-апп
 const SITE_URL = isTestSite ? window.location.origin + '/test/' : window.location.origin;
 const SITE_HOST = window.location.host;
@@ -192,7 +190,7 @@ export default function ProfileTab({ request, active }) {
   }
 
   const page = route?.page;
-  const section = route && !route.returnTo && !(isTestSite && page === 'portrait') ? profileSection(route) : null;
+  const section = route && !route.returnTo && page !== 'portrait' ? profileSection(route) : null;
   const openPage = page => setRoute({ page });
   const goHome = () => setRoute(null);
   const closePage = () => {
@@ -214,10 +212,6 @@ export default function ProfileTab({ request, active }) {
         art="gift" onClick={() => openBilling('gifts')} />
       <ProfileTile title="Бонусы" caption={bonusStatus}
         art="bonuses" onClick={() => openPage('bonuses')} />
-      {!isTestSite && <ProfileTile title="Отчёты" caption="Портрет личности и анализ записей"
-        art="reports" onClick={() => setRoute({ section: 'reports' })} />}
-      {!isTestSite && <ProfileTile title="Друзья" caption="Приглашения и совместимость"
-        art="friends" onClick={() => setRoute({ section: 'compatibility' })} />}
       <ProfileTile title="Настройки" caption="Подписка и тема оформления"
         art="settings" onClick={() => setRoute({ section: 'settings' })} />
     </div>
@@ -225,16 +219,10 @@ export default function ProfileTab({ request, active }) {
   return (
     <div className="app-screen profile-screen ui-stack" lang="ru">
       <div className="profile-home" inert={!!section || page === 'bonuses' || page === 'portrait'}>
-        {IntroHome ? <IntroHome active={active} resetId={route?.showIntro ? route.id : null} ProfileHeader={ProfileHeader} menu={menu}
-          onSettings={() => setRoute({ section: 'settings' })} /> : <><ProfileHeader />{menu}</>}
+        <ProfileHome active={active} resetId={route?.showIntro ? route.id : null} ProfileHeader={ProfileHeader} menu={menu}
+          onSettings={() => setRoute({ section: 'settings' })} />
       </div>
 
-      {!isTestSite && <ReportsSection request={route} active={section === 'reports'} onBack={goHome}>
-        <PortraitTile onClick={() => openPage('portrait')} />
-      </ReportsSection>}
-      {!isTestSite && section === 'compatibility' && (
-        <Page title="Друзья" onBack={goHome}><CompatibilitySection /></Page>
-      )}
       {section === 'settings' && (
         <Page title="Настройки" onBack={goHome}><SettingsSection onOpen={openPage} /></Page>
       )}
