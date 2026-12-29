@@ -15,7 +15,7 @@
   width: 52px;
   aspect-ratio: 1;
   border-radius: 50%;
-  background: var(--day, var(--ui-inset)) 23% 12% / 302% no-repeat;
+  background: var(--day, var(--ui-inset));
   box-shadow: var(--clay-pressed);
 }
 .intro-story-link .ui-secondary { display: block; margin-top: 2px; }

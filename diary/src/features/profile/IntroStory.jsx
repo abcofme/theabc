@@ -2,10 +2,11 @@ import { useLayoutEffect, useRef, useState } from 'react';
 import { ArrowLeft, ArrowRight, ChevronRight, X } from '../../components/ClayIcon';
 import ClayText from '../../components/ClayText';
 import Page from '../../components/Page';
-import workday from '../../assets/tests/questions/generated/test-6-question-526.webp';
-import diary from '../../assets/tests/questions/generated/test-19-question-362.webp';
-import morning from '../../assets/tests/questions/generated/test-6-question-530.webp';
-import friends from '../../assets/tests/questions/generated/test-9-question-164.webp';
+import avatar from '../../assets/intro/anya-avatar.webp';
+import workday from '../../assets/intro/anya-evening.webp';
+import diary from '../../assets/intro/anya-diary.webp';
+import morning from '../../assets/intro/anya-morning.webp';
+import friends from '../../assets/intro/anya-friends.webp';
 import './intro-story.css';
 
 const cards = [
@@ -70,7 +71,7 @@ export default function IntroStory({ onStart }) {
   return <>
     <button type="button" ref={trigger} className="intro-story-link clay-raised-sm"
       aria-haspopup="dialog" onClick={() => setIndex(0)}>
-      <span className="intro-story-portrait" style={{ backgroundImage: `url("${diary}")` }} aria-hidden="true" />
+      <img className="intro-story-portrait" src={avatar} alt="" width="52" height="52" />
       <span>
         <ClayText text="Как это работает?" />
         <span className="ui-secondary">На примере Ани</span>
@@ -97,7 +98,7 @@ export default function IntroStory({ onStart }) {
           onTouchStart={event => { touch.current = event.touches.length === 1 ? event.touches[0] : null; }}
           onTouchCancel={() => { touch.current = null; }} onTouchEnd={swipe}>
           <div key={card.title} className="intro-story-scene">
-            <img src={card.image} width="640" height="427" alt="" draggable="false" />
+            <img src={card.image} width="640" height="480" alt="" draggable="false" />
             <ClayText as="h3" text={card.title} />
             <p>{card.text}</p>
             {card.quote && <blockquote>{card.quote}</blockquote>}
