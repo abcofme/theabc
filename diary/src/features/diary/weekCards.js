@@ -137,3 +137,26 @@ export function weekCards(entries, profile, today) {
   }
   return cards;
 }
+
+// Для обзора предпочитаем сравнение двух конкретных записей. Вопрос дня
+// остаётся первым при обычном открытии карты.
+export function weekPrompt(cards) {
+  return cards.find(c => c.id.startsWith('pair-'))
+    ?? cards.find(c => c.focus && c.entryIds?.length)
+    ?? cards.find(c => c.entryIds?.length)
+    ?? cards.find(c => c.focus)
+    ?? cards[0];
+}
+
+// Вызывается по нажатию «Другая карта». Сначала показываем связи,
+// затем остальные вопросы, без повторов до исчерпания колоды.
+export function drawCard(deck, history, current) {
+  const available = deck.filter(c => c !== current && !history.includes(c.id));
+  const rest = available.length ? available : deck.filter(c => c !== current);
+  if (!rest.length) return history;
+  const insights = rest.filter(c => c.ai);
+  const related = rest.filter(c => c.dates?.length && (c.focus || c.id.startsWith('pair-')));
+  const pool = insights.length ? insights : related.length ? related : rest;
+  const next = pool[Math.floor(Math.random() * pool.length)];
+  return [...(available.length ? history : [current.id]), next.id];
+}

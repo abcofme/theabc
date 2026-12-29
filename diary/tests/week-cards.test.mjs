@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { situationLabel, weekCards } from '../src/features/diary/weekCards.js';
+import { situationLabel, weekCards, weekPrompt, drawCard } from '../src/features/diary/weekCards.js';
 
 const today = '2026-12-29';
 const yesterday = '2026-12-28';
@@ -94,4 +94,29 @@ test('Две записи за один день остаются доступн
   assert.deepEqual(pair.dates, [today]);
   assert.deepEqual(pair.entryIds, [8, 7]);
   assert.match(pair.context, /Работа.*Усталость/);
+});
+
+test('В обзоре приоритет у пары записей, затем у вопроса из связанного теста', () => {
+  const second = { id: 1, date: yesterday, event: 'Друг попросил о помощи' };
+  const cards = weekCards([entry, second], profile, today);
+  assert.equal(weekPrompt(cards).id, 'pair-Просьба');
+  assert.deepEqual(weekPrompt(cards).entryIds, [2, 1]);
+  assert.equal(cards[0].id, 'day');
+  assert.equal(weekPrompt(weekCards([entry], profile, today)).focus.test_id, 21);
+  assert.equal(weekPrompt(weekCards([entry], null, today)).id, 'theme-Просьба');
+  assert.equal(weekPrompt(weekCards([], profile, today)).id, 'test-21');
+  assert.equal(weekPrompt(weekCards([], null, today)).id, 'day');
+});
+
+test('Из сравнения можно перейти к связи Огонька и к вопросу дня без повторов', () => {
+  const pair = { id: 'pair-Сон', dates: [today, yesterday] };
+  const day = { id: 'day' };
+  const insight = { id: 'ai', ai: true };
+  const deck = [day, pair, insight];
+  const drawn = drawCard(deck, [pair.id], pair);
+  assert.deepEqual(drawn, [pair.id, insight.id]);
+  const all = drawCard(deck, drawn, insight);
+  assert.deepEqual(all, [pair.id, insight.id, day.id]);
+  assert.deepEqual(drawCard(deck, all, day), [day.id, insight.id]);
+  assert.deepEqual(drawCard([day, pair], [day.id], day), [day.id, pair.id]);
 });

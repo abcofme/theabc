@@ -14,13 +14,17 @@ export function EmberButton({ links, open }) {
     loading: 'Огонёк ищет связи…', insufficient: 'Как огонёк ищет связи?',
     ready: 'Наблюдения огонька', error: 'Поиск временно недоступен', limit: 'Поиск на паузе',
   };
+  if (!first) return <button type="button" className="ember-status" onClick={() => open('links')}>
+    <Sparkles size={20} /><span aria-live="polite">{labels[links.status]}</span><ChevronRight size={15} />
+  </button>;
   return <button type="button" className="ember-open" onClick={() => open('links')}>
-    <Sparkles size={24} />
-    <span aria-live="polite">
-      {first && <small>Огонёк заметил связь</small>}
-      {first?.title ?? labels[links.status]}
+    <span className="ember-caption">
+      <Sparkles size={21} />
+      {import.meta.env.BASE_URL === '/test/' && isGuest() ? 'Пример связи' : 'Огонёк заметил связь'}
+      <ChevronRight size={16} />
     </span>
-    <ChevronRight size={16} />
+    <b>{first.title}</b>
+    <span className="ember-preview">{first.context}</span>
   </button>;
 }
 

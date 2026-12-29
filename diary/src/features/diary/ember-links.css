@@ -1,23 +1,20 @@
 .ember-open {
   display: grid;
-  grid-template-columns: 24px minmax(0, 1fr) 16px;
-  align-items: center;
-  margin: 0 12px 9px;
-  width: calc(100% - 24px);
-  gap: 9px;
-  background: color-mix(in srgb, #fab448 10%, var(--ui-inset));
-  border: 1px solid var(--ui-border);
-  border-radius: 16px;
-  box-shadow: var(--clay-raised-sm);
-  min-height: 43px;
-  padding: 8px 13px;
-  font-weight: 650;
+  width: 100%;
+  gap: 7px;
+  padding: 14px 16px;
   text-align: left;
-  font-size: clamp(14px, 4.5cqi, 16px);
-  overflow-wrap: anywhere;
 }
-.ember-open:active { opacity: .8; }
-.ember-open small { display: block; font-size: 13px; font-weight: 500; color: var(--ui-secondary); }
+.ember-open b { font-size: clamp(17px, 4.9vw, 21px); line-height: 1.24; text-wrap: pretty; }
+.ember-open:active, .ember-status:active { opacity: .8; }
+.ember-caption, .ember-status { display: flex; align-items: center; gap: 7px; color: var(--ui-sage); font-weight: 650; }
+.ember-caption { font-size: 14px; }
+.ember-caption > :last-child { margin-left: auto; }
+.ember-status { min-height: 44px; justify-content: center; font-size: 14px; }
+.ember-preview {
+  font-size: 15px;
+  text-wrap: pretty;
+}
 .week-deck.ember-deck .week-question { gap: 9px; }
 .week-question picture img { height: clamp(65px, 12dvh, 105px); }
 .week-deck .week-source p { white-space: pre-line; font-size: 15px; }

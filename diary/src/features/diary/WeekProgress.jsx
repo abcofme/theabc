@@ -1,6 +1,6 @@
-import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { createPortal } from 'react-dom';
-import { ArrowLeft, ArrowRight, Check, ChevronRight, RefreshCw, PenLine, Sparkles, X } from '../../components/ClayIcon';
+import { ArrowLeft, ChevronRight, RefreshCw, PenLine, Sparkles, X } from '../../components/ClayIcon';
 import ClayText from '../../components/ClayText';
 import Page from '../../components/Page';
 import Modal from '../../components/Modal';
@@ -8,133 +8,25 @@ import { useAppNav } from '../../navigation/appNav';
 import { useBackHandler } from '../../navigation/backStack';
 import { useProfile } from '../../context/profile';
 import DiaryMascot from '../profile/DiaryMascot';
-import { FEW_ENTRIES, formatDay, REPORT_TYPES } from '../reports/reportTypes';
-import { WeekReports, WeekExamples } from './WeekReports';
-import EmberLinks, { CardSources, EmberButton } from './EmberLinks';
+import { formatDay, REPORT_TYPES } from '../reports/reportTypes';
+import WeekDetails from './WeekDetails';
+import { WeekExamples } from './WeekReports';
+import EmberLinks, { CardSources } from './EmberLinks';
 import useEmberLinks from './useEmberLinks';
 import { currentUser, isGuest } from '../../utils/platform';
 import { dayKey, plural } from './utils';
 import { dailyCardDue, markDailyCardShown } from './dailyCardVisit';
-import { entriesLabel, weekProgress } from './reportWeek';
+import { weekProgress } from './reportWeek';
 import useJourney from '../path/useJourney';
 import { recentDays } from '../path/observations';
-import { situationLabel, weekCards } from './weekCards';
-import spark from '../../assets/ember/spark.webp';
-import idle from '../../assets/ember/idle.webp';
-import joy from '../../assets/ember/joy.webp';
-import still from '../../assets/ember/still.webp';
+import { drawCard, weekCards } from './weekCards';
+import { CardIcon, Meter } from './WeekMeter';
 import star from '../../assets/ember/star.webp';
-import diaryFace from '../../assets/intro/diary-curious.webp';
 import diarySmile from '../../assets/intro/diary-joy.webp';
 import moon from '../../assets/intro/diary-night.webp';
 import anya from '../../assets/intro/anya-avatar.webp';
 import book from '../../assets/tests/diary-answers.webp';
 import './week-progress.css';
-
-function Flame({ empty, celebrate }) {
-  const [happy, setHappy] = useState(celebrate);
-  useEffect(() => {
-    if (!happy) return;
-    const timer = setTimeout(() => setHappy(false), 2000);
-    return () => clearTimeout(timer);
-  }, [happy]);
-  return <picture className="week-flame">
-    <source media="(prefers-reduced-motion: reduce)" srcSet={still} />
-    <img alt="" width="90" height="90" draggable="false" src={happy ? joy : empty ? spark : idle} />
-  </picture>;
-}
-
-function Meter({ data, detail }) {
-  const { week, outcomes, remaining, steps } = data;
-  const count = week.length;
-  const label = detail && count ? situationLabel(week[0]) : '';
-  const topic = label && label !== 'Запись' ? label + ' · ещё' : 'Ещё';
-  const hint = !count ? 'Добавь первую запись'
-    : remaining ? `${topic} ${entriesLabel(remaining)}${detail ? '' : ' для отчётов'}` : `${entriesLabel(count)} за 7 дней`;
-  return <span className="week-meter">
-    <Flame key={count + '-' + outcomes.length} empty={!count} celebrate={steps.length > 0 || outcomes.length > 0 || (detail && count > 0)} />
-    <span className="week-meter__body">
-      <span className="week-meter__title">
-        <ClayText text={detail ? 'Для всех отчётов' : 'Моя неделя'} />
-        {!detail && <ChevronRight size={17} />}
-      </span>
-      <span className="week-meter__line">
-        <span className="week-track" role="progressbar" aria-label="Записи за последние семь дней"
-          aria-valuemax={FEW_ENTRIES} aria-valuenow={Math.min(count, FEW_ENTRIES)}
-          aria-valuetext={entriesLabel(count)}>
-          {Array.from({ length: FEW_ENTRIES }, (_, i) =>
-            <span className="clay-pressed" key={i}>
-              {i < count && <i />}
-              {i < outcomes.length && <img src={star} alt="" />}
-            </span>)}
-        </span>
-        <b>{remaining ? `${count} / ${FEW_ENTRIES}` : <Check size={18} />}</b>
-      </span>
-      <span className="week-meter__hint">{hint}</span>
-      {detail && outcomes.length > 0 && <span className="week-small-steps"><img src={star} alt="" width="22" height="22" />
-        {outcomes.length} {plural(outcomes.length, ['звезда', 'звезды', 'звёзд'])} за задания недели</span>}
-      {detail && steps.length > 0 && <span className="week-small-steps"><img src={star} alt="" width="22" height="22" />
-        Шаги за неделю · {steps.length}</span>}
-    </span>
-  </span>;
-}
-
-function WeekDetails({ data, today, pending, open, onPath, onEntry, onCheck, onGo, type, onSelect, links }) {
-  const { profile } = useProfile();
-  const { week, outcomes, remaining } = data;
-  const last = outcomes[0];
-  const repeated = !links.cards.length && weekCards(week, profile, today).find(c => c.id.startsWith('pair-'));
-  const message = last ? `Поздравляю! Звезда за попытку. Я добавил к записи от ${formatDay(last.date)} твою отметку «${last.journey.outcome}». Учту её в отчётах вместе с заданием.`
-    : links.cards.length ? 'Нашёл кое-что интересное. Проверь, похоже ли это на твой опыт.'
-    : repeated ? `${repeated.context} Поздравляю, есть что сравнить! Похоже на закономерность?`
-    : !remaining ? 'Поздравляю! У нас уже достаточно событий для сравнения. Выбери, что тебе интересно узнать.'
-    : week.length ? 'Начало есть! Вспомни ещё один момент, когда всё сложилось по-другому. Так я смогу сравнить твои реакции.'
-      : 'Вспомни один момент дня. Что случилось и как тебе было? Я соберу такие моменты за семь дней.';
-  return <>
-    <div className="week-panel clay-raised-sm">
-      <Meter data={data} detail />
-      <div className="week-progress-tools">
-        <button type="button" onClick={() => onPath('levels')}>Мои 5 уровней <ChevronRight size={14} /></button>
-        <button type="button" onClick={() => onPath('steps')}>Маленький шаг <ChevronRight size={14} /></button>
-      </div>
-      <div className="week-guide">
-        <img src={last || !remaining ? diarySmile : diaryFace} width="68" height="68" alt="" />
-        <p>{message}</p>
-      </div>
-      <EmberButton links={links} open={open} />
-      {pending && <button className="ui-button ui-button--primary" onClick={onCheck}>Как прошло задание?</button>}
-      <button className="ui-button ui-button--secondary" aria-haspopup="dialog" onClick={() => open('cards')}>
-        {repeated ? 'Сравнить ситуации' : 'Открыть карту дня'} <ArrowRight size={17} />
-      </button>
-    </div>
-    {data.steps.length > 0 && <section className="ui-card week-records">
-      <ClayText as="h3" text="Маленькие шаги" />
-      {data.steps.map(row => <button key={row.day} className="ui-row" onClick={() => onGo({
-        tab: 'diary', date: today, compose: true, card: 'habit-' + row.day,
-        question: 'Твой шаг «' + row.action + '». ' + row.outcome + '. Что произошло?',
-      })}>
-        <span className="ui-secondary">{formatDay(row.day)}</span>
-        <span>{row.action}<small>{row.outcome} · В дневник</small></span><ChevronRight size={16} />
-      </button>)}
-      <p className="ui-muted">Эти отметки останутся на устройстве. Добавь событие в дневник, чтобы оно вошло в отчёт.</p>
-    </section>}
-    <WeekReports type={type} onSelect={onSelect} data={data} today={today} onGo={onGo} open={open} />
-    {week.length > 0 && <section className="ui-card week-records">
-      <ClayText as="h3" text="Твои события" />
-      {week.map(entry => <button key={entry.id} className="ui-row" onClick={() => onEntry(entry)}>
-        <span className="ui-secondary">{formatDay(entry.date)}</span>
-        <span><b>{situationLabel(entry)}</b>
-          {entry.journey?.step && <small>{entry.journey.outcome || 'Задание принято'}</small>}
-        </span>
-        <ChevronRight size={16} />
-      </button>)}
-    </section>}
-  </>;
-}
-
-function CardIcon() {
-  return <span className="day-card-icon" aria-hidden="true"><img src={star} alt="" /></span>;
-}
 
 function listenVisibility(sync) {
   document.addEventListener('visibilitychange', sync);
@@ -150,7 +42,7 @@ function listenCompact(sync) {
   return () => shortScreen.removeEventListener('change', sync);
 }
 
-function DailyCards({ visible, week, today, onGo, onClose, compare, links }) {
+function DailyCards({ visible, week, today, onGo, onClose, initialCard, links }) {
   const { profile } = useProfile();
   const compact = useSyncExternalStore(listenCompact, readCompact);
   const owner = currentUser()?.id;
@@ -166,19 +58,11 @@ function DailyCards({ visible, week, today, onGo, onClose, compare, links }) {
     if (visible && dialog.current?.open) markDailyCardShown(owner, today);
   }, [owner, today, visible]);
   const deck = [...weekCards(week, profile, today), ...links.cards];
-  const [history, setHistory] = useState(() => [compare && deck.find(c => c.id.startsWith('pair-'))?.id || 'day']);
+  const [history, setHistory] = useState(() => [initialCard || 'day']);
   const card = deck.find(c => c.id === history.at(-1)) ?? deck[0];
   const mascot = <DiaryMascot key={card.id} initial={card.id === 'day' ? 'curious' : 'joy'} active={visible} />;
   function draw() {
-    // Без повторов до исчерпания колоды. Сначала даём увидеть связи с записями.
-    let rest = deck.filter(c => !history.includes(c.id));
-    const reset = !rest.length;
-    if (reset) rest = deck.filter(c => c !== card);
-    const insights = rest.filter(c => c.ai);
-    const related = rest.filter(c => c.dates?.length && (c.focus || c.id.startsWith('pair-')));
-    const pool = insights.length ? insights : related.length ? related : rest;
-    const next = pool[Math.floor(Math.random() * pool.length)];
-    setHistory(reset ? [card.id, next.id] : [...history, next.id]);
+    setHistory(drawCard(deck, history, card));
     window.Telegram.WebApp.HapticFeedback?.selectionChanged();
   }
   return createPortal(
@@ -249,7 +133,7 @@ export default function JournalDay({ active, covered, placeholder, diary, today,
   const openingWeek = request?.weekPage && request.id !== handled && Object.hasOwn(titles, request.weekPage);
   if (openingWeek) {
     setHandled(request.id);
-    setPage({ name: request.weekPage });
+    setPage({ name: request.weekPage, section: request.weekSection });
   }
   // Вкладка остаётся смонтированной. Смена даты во время записи сама по себе
   // не должна прерывать диалог, проверяем карту только на входе и при возврате.
@@ -264,13 +148,13 @@ export default function JournalDay({ active, covered, placeholder, diary, today,
     }
   }
 
-  const [type, setType] = useState(REPORT_TYPES[0]);
   const { log, task } = useJourney();
   const days = recentDays(log, today);
   const steps = days.filter(day => day.action && day.outcome).reverse();
   const data = { ...weekProgress(diary.entries, today), steps };
   const links = useEmberLinks(data.week, today);
-  const hasStep = diary.pendingStep || (task && !task.outcome && days.some(d => d.day === task.day));
+  const currentTask = task && !task.outcome && days.some(d => d.day === task.day) ? task : null;
+  const hasStep = diary.pendingStep || currentTask;
   const close = () => setPage(null);
   const go = target => { close(); navigate(target); };
   const playground = import.meta.env.BASE_URL === '/test/';
@@ -279,7 +163,9 @@ export default function JournalDay({ active, covered, placeholder, diary, today,
     openPath(playground ? target : { name: target, pending: !!diary.pendingStep });
   };
   const check = () => { close(); onCheck(); };
-  const open = target => setPage(page?.from?.name === target ? page.from : { name: target, from: page });
+  const open = (name, options) => setPage(page?.from?.name === name ? page.from : { name, ...options, from: page });
+  const selectSection = section => setPage({ ...page, section, type: null });
+  const selectReport = type => setPage({ ...page, type });
   const back = () => setPage(page.from ?? null);
   const cardsOpen = page?.name === 'cards';
   const screen = cardsOpen ? page.from : page;
@@ -311,13 +197,14 @@ export default function JournalDay({ active, covered, placeholder, diary, today,
     </>}
     {!placeholder && screen && <Page key={screen.name} title={titles[screen.name]} onBack={back}>
       <div className="week-page">
-        {screen.name === 'week' && <WeekDetails data={data} today={today} pending={diary.pendingStep}
-          open={open} onPath={path} onGo={go} onEntry={follow} onCheck={check} type={type} onSelect={setType} links={links} />}
+        {screen.name === 'week' && <WeekDetails data={data} today={today} pending={diary.pendingStep} task={currentTask}
+          section={screen.section} onSection={selectSection} open={open} onPath={path} onGo={go} onEntry={follow}
+          onCheck={check} type={screen.type} onSelect={selectReport} links={links} />}
         {screen.name === 'links' && <EmberLinks week={data.week} today={today} onGo={go} open={open} links={links} />}
-        {screen.name === 'sample' && <WeekExamples type={type} onSelect={setType} open={open} />}
+        {screen.name === 'sample' && <WeekExamples type={screen.type ?? REPORT_TYPES[0]} onSelect={selectReport} open={open} />}
       </div>
     </Page>}
     {active && cardsOpen && <DailyCards visible={visible} week={data.week} today={today} onGo={go} onClose={back}
-      compare={screen?.name === 'week' && !links.cards.length} links={links} />}
+      initialCard={page.cardId} links={links} />}
   </>;
 }

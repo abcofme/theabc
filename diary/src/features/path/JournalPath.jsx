@@ -86,7 +86,7 @@ export function Steps({ today, open, go, quest, pending }) {
         {['Стало легче', 'Без перемен', 'Стало труднее'].map(s =>
           <button key={s} onClick={() => complete(s)} className="pause-option">{s}<ChevronRight size={16} /></button>)}
       </>}
-      {current.outcome && <button className="ui-button ui-button--secondary" onClick={() => open('week')}>Моя звезда у огонька</button>}
+      {current.outcome && <button className="ui-button ui-button--secondary" onClick={() => go({ tab: 'diary', date: today, weekPage: 'week', weekSection: 'steps' })}>Моя звезда у огонька</button>}
       <button className="ui-button ui-button--secondary" onClick={() => change(true)}>Выбрать новый шаг</button>
     </section> : <section className="ui-card pause-card">
       <div className="pause-pills">{['Стресс', 'Сон', 'Усталость', 'Мысли'].map((s, i) =>

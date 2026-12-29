@@ -1,10 +1,10 @@
-import { ArrowRight, PenLine } from '../../components/ClayIcon';
+import { useLayoutEffect, useRef } from 'react';
+import { ArrowRight, ChevronDown, ChevronUp, Lock, PenLine } from '../../components/ClayIcon';
 import ClayText from '../../components/ClayText';
 import ResultContent from '../../components/ResultContent';
 import { useProfile } from '../../context/profile';
 import { reportLock } from '../reports/reportHelpers';
-import { periodLabel, REPORT_TYPES } from '../reports/reportTypes';
-import { entriesLabel } from './reportWeek';
+import { REPORT_TYPES } from '../reports/reportTypes';
 import anya from '../../assets/intro/anya-morning.webp';
 import events from '../../assets/bonuses/report_repeating_events.webp';
 import reactions from '../../assets/bonuses/report_effective_reactions.webp';
@@ -88,30 +88,56 @@ function ReportTypes({ type, onSelect }) {
   </div>;
 }
 
+function ReportOption({ item, expanded, lock, hasEntries, today, onSelect, onGo, open }) {
+  const panel = useRef(null);
+  const { question, icon } = guides[item.id];
+  const write = () => onGo({ tab: 'diary', date: today, card: `report-${item.id}`, question, compose: true });
+  const showReport = () => onGo({ tab: 'reports', section: 'reports', type: item.id, period: 'week' });
+  useLayoutEffect(() => {
+    if (expanded) panel.current.scrollIntoView({ block: 'nearest' });
+  }, [expanded]);
+
+  return <div ref={panel} className="week-option">
+    <button className="week-option-toggle" type="button" aria-expanded={expanded}
+      onClick={() => onSelect(expanded ? null : item)}>
+      <img src={icon} width="42" height="42" alt="" />
+      <span>
+        <b>{item.shortTitle}</b>
+        <small>{item.subtitle}</small>
+      </span>
+      {lock && <Lock size={16} aria-label={lock.label} />}
+      {expanded ? <ChevronUp size={17} /> : <ChevronDown size={17} />}
+    </button>
+    {expanded && <div className="week-option-body">
+      {lock && <p className="ui-secondary">{lock.text} {lock.progress}</p>}
+      {hasEntries && !lock && <button className="ui-button ui-button--primary" type="button" onClick={showReport}>
+        Перейти к отчёту <ArrowRight size={17} />
+      </button>}
+      {lock && <button className="ui-button ui-button--primary" type="button"
+        onClick={() => onGo(lock.target)}>{lock.action}</button>}
+      <button className="ui-button ui-button--secondary" type="button"
+        onClick={() => open('sample', { type: item })}>Пример отчёта Ани</button>
+      <button className="week-report-prompt" type="button" onClick={write}>
+        {question}<b><PenLine size={16} />Ответить в дневнике</b>
+      </button>
+    </div>}
+  </div>;
+}
+
 export function WeekReports({ type, onSelect, data, today, onGo, open }) {
   const { profile } = useProfile();
-  const lock = type.id === 'values' ? null : reportLock(profile);
-  const { icon, question } = guides[type.id];
-  const write = () => onGo({ tab: 'diary', date: today, card: `report-${type.id}`, question, compose: true });
-  const showReport = () => onGo({ tab: 'profile', section: 'reports', type: type.id, period: 'week' });
-
+  const lock = reportLock(profile);
+  const count = data.week.length;
   return <section className="ui-card week-report">
-    <ClayText as="h3" text="Выбери отчёт" />
-    <p>{periodLabel({ period_start: data.start, period_end: today })} · {entriesLabel(data.week.length)}</p>
-    <p className="ui-secondary">Для всех пяти отчётов я соберу записи за неделю. Пять записей — ориентир для сравнения.</p>
-    <ReportTypes type={type} onSelect={onSelect} />
-    {!lock && data.week.length > 0 && <button className="ui-button ui-button--primary" type="button" onClick={showReport}>
-      Открыть отчёт <ArrowRight size={17} />
-    </button>}
-    <button className="ui-button ui-button--outline" type="button" onClick={() => open('sample')}>Пример отчёта Ани</button>
-    <button className="week-report-prompt" type="button" onClick={write}>
-      <img src={icon} width="42" height="42" alt="" />
-      <span aria-live="polite">{question}<b><PenLine size={15} /> Ответить в дневнике</b></span>
-    </button>
-    {lock && <>
-      <p className="ui-secondary">{lock.text} {lock.progress}</p>
-      <button className="ui-button ui-button--primary" type="button" onClick={() => onGo(lock.target)}>{lock.action}</button>
-    </>}
+    <p className="ui-secondary">
+      {!count ? 'Добавь первую запись или посмотри примеры Ани.'
+        : data.remaining ? 'Можно начать с одной записи. Пять помогут заметить повторы.'
+          : `Для сравнения доступны все записи за неделю (${count}).`}
+      {lock && <span className="week-requirement"><Lock size={15} /> Для тем с замком нужны тесты</span>}
+    </p>
+    {REPORT_TYPES.map(item => <ReportOption key={item.id} item={item} expanded={type?.id === item.id}
+      lock={item.id === 'values' ? null : lock} hasEntries={count > 0}
+      today={today} onSelect={onSelect} onGo={onGo} open={open} />)}
   </section>;
 }
 
