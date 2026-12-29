@@ -27,6 +27,14 @@ function useValues(today, active) {
   return { ...data, reload() { set(null); again(n => n + 1); } };
 }
 
+function StepText({ text, completed = false }) {
+  if (!text || text.length <= 145) return <div className="q-bubble"><b>Мой шаг</b>{text}</div>;
+  return <details className="q-bubble q-step" open={!completed}>
+    <summary>{completed ? 'Вспомнить шаг' : 'Мой шаг'}</summary>
+    <p>{text}</p>
+  </details>;
+}
+
 function Observation({ own, pair, same }) {
   if (!own) return null;
   return <div className="q-bubble">
@@ -99,9 +107,12 @@ export function Finish({ run, next, today, restart, pause, diary, entry, active 
     Отметить приоритет <ArrowRight size={16} /></button>;
   if (week) return <div className="q-scene q-finish">
     <div className="q-heading"><img src={spark} alt="" /><h2 className="q-title">Звезда за попытку!</h2></div>
-    <p className="q-copy">{action}<br /><strong>{saved.outcome || run.outcome}</strong></p>
-    {previous && <div className="q-bubble"><b>В прошлый раз · {formatDay(previous.day)}</b>
-      {previous.action} · {previous.outcome}</div>}
+    <div className="q-copy"><strong>{saved.outcome || run.outcome}</strong></div>
+    <StepText text={action} completed />
+    {previous && <details className="q-bubble q-step">
+      <summary>В прошлый раз · {formatDay(previous.day)}</summary>
+      <p>{previous.action} · {previous.outcome}</p>
+    </details>}
     <Observation own={own} pair={pair} same={same} />
     {values}
     {count > 0 && !run.reportId && <small className="ui-muted">Бесплатно · Отчёт сохранится в «Отчётах»</small>}
@@ -123,7 +134,7 @@ export function Finish({ run, next, today, restart, pause, diary, entry, active 
   </div>;
   return <div className="q-scene">
     <div className="q-heading"><img src={flame} alt="" /><h2 className="q-title">{saved.attempted ? 'Что дальше?' : 'Шаг принят!'}</h2></div>
-    <p className="q-copy">{action}</p>
+    <StepText text={action} />
     {run.concern === 1 && today === run.day && <p className="ui-secondary">Утром дневник спросит, как спалось.</p>}
     {!saved.attempted ? <button className="ui-button ui-button--primary" disabled={busy}
       onClick={() => runOnce(() => diary.reflect(entry, { action:'attempt' }))}>Отметить попытку <Check size={18}/></button>

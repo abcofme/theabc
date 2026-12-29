@@ -1,12 +1,7 @@
-.stand-week-hint,
-.stand-week-hint b {
-  display: flex;
-  align-items: center;
-  gap: 5px;
-}
-.stand-week-hint { justify-content: space-between; }
-.stand-week-hint b { gap: 2px; color: var(--ui-text); flex: none; line-height: 1; }
-.stand-week-hint img { width: 1.28em; height: 1.28em; }
+.stand-totals { line-height: 1.25; color: var(--ui-secondary); font-weight: 650; }
+.stand-totals b { display: inline-flex; gap: 3px; align-items: center; color: var(--ui-text); flex: none; }
+.stand-totals img { width: 1.25em; height: 1.25em; }
+.stand-totals .week-track { min-width: 40px; }
 .stand-week-reports {
   grid-column: 1 / -1;
   display: grid;

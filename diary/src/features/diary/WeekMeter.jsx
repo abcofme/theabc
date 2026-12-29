@@ -53,6 +53,20 @@ function StandReports({ week, today, onGo, onReports }) {
   </span>;
 }
 
+function WeekTotals({ count, stars, detail }) {
+  return <span className="week-meter__line stand-totals">
+    {detail && <span className="week-track" role="progressbar" aria-label="Записи за последние семь дней"
+      aria-valuemax={FEW_ENTRIES} aria-valuenow={Math.min(count, FEW_ENTRIES)}
+      aria-valuetext={entriesLabel(count) + ', цель — ' + FEW_ENTRIES}>
+      <span className="clay-pressed">
+        <i style={{ width: Math.min(count / FEW_ENTRIES, 1) * 100 + '%' }} />
+      </span>
+    </span>}
+    <span>{count ? entriesLabel(count) : 'Пока нет записей'}</span>
+    {stars > 0 && <b aria-label={starsLabel(stars)}><img alt="" src={star} width="19" height="19" />{stars}</b>}
+  </span>;
+}
+
 export function Meter({ data, today, onGo, onReports }) {
   const { week, outcomes, remaining, steps } = data;
   const count = week.length;
@@ -67,10 +81,10 @@ export function Meter({ data, today, onGo, onReports }) {
         <ClayText text={today ? weekRange(data.start, today) : 'Моя неделя'} />
         {!today && <ChevronRight size={17} />}
       </span>
-      <span className="week-meter__line">
+      {stand ? <WeekTotals count={count} stars={stars} detail={!!today} /> : <span className="week-meter__line">
         <span className="week-track" role="progressbar" aria-label="Записи за последние семь дней"
           aria-valuemax={FEW_ENTRIES} aria-valuenow={Math.min(count, FEW_ENTRIES)}
-          aria-valuetext={`${entriesLabel(count)}, цель — ${FEW_ENTRIES}` + (stand && stars ? ', ' + starsLabel(stars) : '')}>
+          aria-valuetext={`${entriesLabel(count)}, цель — ${FEW_ENTRIES}`}>
           {Array.from({ length: FEW_ENTRIES }, (_, i) =>
             <span className="clay-pressed" key={i}>
               {i < count && <i />}
@@ -78,11 +92,10 @@ export function Meter({ data, today, onGo, onReports }) {
             </span>)}
         </span>
         <b>{remaining ? `${count} / ${FEW_ENTRIES}` : <Check size={18} />}</b>
-      </span>
+      </span>}
       {stand ? <span className="week-meter__hint stand-week-hint">
         {today ? <span>{remaining ? 'Ещё ' + entriesLabel(remaining) + ' для сравнения' : entriesLabel(count) + ' для сравнения'}</span>
           : <GoalHint week={week} />}
-        {stars > FEW_ENTRIES && <b aria-label={starsLabel(stars)}><img alt="" src={star} width="19" height="19" />{stars}</b>}
       </span> : <span className="week-meter__hint">{hint}</span>}
     </span>
     {stand && today && onReports && <StandReports week={week} today={today} onGo={onGo} onReports={onReports} />}
