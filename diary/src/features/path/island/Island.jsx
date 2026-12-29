@@ -5,6 +5,7 @@ import ClayText from '../../../components/ClayText';
 import Modal from '../../../components/Modal';
 import { useBackHandler } from '../../../navigation/backStack';
 import { readJourney, setJourney } from '../journey';
+import MomentSummary from '../MomentSummary';
 import { arrive, buildings, changeIsland, finishMoment } from './progress';
 import { inspectMoment, stages } from './questions';
 import { campGame } from './play';
@@ -59,29 +60,6 @@ function FireSound() {
   </>;
 }
 
-
-function Overview({ moment, edit }) {
-  const {rows,answers}=moment;
-  const row=key=>rows.find(r=>r.key===key)?.label;
-  const then=Number(answers.then), now=Number(answers.now);
-  const items=[
-    ['event','Что случилось',row('event'),row('topic')+' · '+row('place')],
-    ['thought','Первая мысль',row('thought'),row('evidence')],
-    ['feel','Чувство',row('sense') || row('feel'),
-      then && Number.isFinite(now) ? 'Тогда '+then+'/5   →   сейчас '+now+'/5' : then ? 'Тогда '+then+'/5' : null],
-    ['wish','Мне хотелось',row('wish')],
-    ['action','Мой выбор',row('action')],
-  ];
-  return <div className="camp-overview">
-    {items.map(([id,title,label,note])=>{
-      const content=<><span><small>{title}</small>{label}{note && <em>{note}</em>}</span>
-        {edit && <ChevronRight size={16}/>}</>;
-      return edit?<button type="button" key={id} onClick={()=>edit(rows.findIndex(r=>r.key===id))}>{content}</button>
-        :<div key={id}>{content}</div>;
-    })}
-  </div>;
-}
-
 function Lanterns({ state, remove, close }) {
   const [detail,show]=useState(null);
   const [confirm,ask]=useState(false);
@@ -94,7 +72,7 @@ function Lanterns({ state, remove, close }) {
         <span>{rows[2].label}<small>{rows[0].label} · {rows[1].label}</small></span><ChevronRight size={18}/></button>)}
       <small>Здесь видны только выбранные тобой моменты за сегодня. Они хранятся в этом браузере до первого входа на остров в другой день.</small>
     </div>:<>
-      <Overview moment={moments[detail]} />
+      <MomentSummary className="camp-overview" moment={moments[detail]} />
       {confirm ? <div className="camp-shop">
         <p>Убрать этот фонарик вместе с ответами? Искры останутся.</p>
         <button type="button" className="ui-button ui-button--secondary" onClick={()=>{remove(detail);close();}}>Убрать фонарик</button>
@@ -223,7 +201,7 @@ export default function Island({ today, back }) {
     </>}
     {review && <>
       <h3 aria-live="polite">Что прояснилось за разговор</h3>
-      <Overview moment={moment} edit={rewind}/>
+      <MomentSummary className="camp-overview" moment={moment} edit={rewind}/>
       <div className="camp-end-actions">
         <button type="button" className="ui-button ui-button--primary" onClick={()=>finish(true)}><ArrowUp size={18}/>Оставить</button>
         <button type="button" className="ui-button ui-button--secondary" onClick={()=>finish(false)}><Waves size={18}/>Отпустить</button>

@@ -198,16 +198,25 @@
 .day-card header, .day-card-browse { display: flex; gap: 9px; align-items: center; flex: none; }
 .day-card header { border-bottom: 1px solid var(--ui-border); padding-bottom: 8px; }
 .day-card h2 { font-size: clamp(19px, 5.3vw, 23px); flex: 1; outline: none; }
-.day-card header button { margin-right: -6px; }
+.day-card header .ui-icon-button { margin-right: -6px; }
 .day-card-content { overflow-y: auto; overscroll-behavior: contain; text-align: center; }
 .day-card-content section { display: grid; gap: 10px; padding: 12px 0 20px; }
 .day-card-content p { font-size: 15px; }
-.day-card-content section > img {
+.day-card .intro-book {
   height: clamp(88px, 16dvh, 136px);
   width: auto;
+  aspect-ratio: 7 / 8;
+  border-radius: 20%;
+  touch-action: manipulation;
   margin: auto;
+}
+.day-card .intro-book img {
+  height: 100%;
+  width: 100%;
+  object-fit: contain;
   filter: drop-shadow(0 6px 4px #3a202633);
 }
+.day-card header .intro-book { width: 44px; height: 44px; margin-left: -6px; }
 .day-card-content strong { font-size: clamp(18px, 5.4vw, 23px); text-wrap: balance; }
 .day-card-content .week-source p { white-space: pre-line; }
 .day-card footer { flex: none; }
@@ -217,10 +226,9 @@
   .day-card { padding-block: 6px 4px; }
   .day-card header { padding-bottom: 4px; }
   .day-card-content section { gap: 6px; padding: 7px 0 12px; }
-  .day-card-content section > img { height: 70px; }
+  .day-card-content .intro-book { height: 70px; }
 }
 @media (max-height: 460px) {
-  .day-card-content section > img { display: none; }
   .day-card-content section { gap: 4px; padding-block: 5px 10px; }
   .day-card-content strong { font-size: 18px; }
 }

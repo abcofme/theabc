@@ -7,6 +7,7 @@ import Modal from '../../components/Modal';
 import { useAppNav } from '../../navigation/appNav';
 import { useBackHandler } from '../../navigation/backStack';
 import { useProfile } from '../../context/profile';
+import DiaryMascot from '../profile/DiaryMascot';
 import { FEW_ENTRIES, formatDay, REPORT_TYPES } from '../reports/reportTypes';
 import { WeekReports, WeekExamples } from './WeekReports';
 import EmberLinks, { CardSources, EmberButton } from './EmberLinks';
@@ -141,8 +142,17 @@ function listenVisibility(sync) {
 }
 const isVisible = () => !document.hidden;
 
+// В альбомной ориентации дневник занимает место значка в шапке, не сдвигая вопрос.
+const shortScreen = window.matchMedia('(max-height: 460px)');
+const readCompact = () => shortScreen.matches;
+function listenCompact(sync) {
+  shortScreen.addEventListener('change', sync);
+  return () => shortScreen.removeEventListener('change', sync);
+}
+
 function DailyCards({ visible, week, today, onGo, onClose, compare, links }) {
   const { profile } = useProfile();
+  const compact = useSyncExternalStore(listenCompact, readCompact);
   const owner = currentUser()?.id;
   const dialog = useRef(null);
   useBackHandler(true, onClose, { keepLayout: true });
@@ -158,6 +168,7 @@ function DailyCards({ visible, week, today, onGo, onClose, compare, links }) {
   const deck = [...weekCards(week, profile, today), ...links.cards];
   const [history, setHistory] = useState(() => [compare && deck.find(c => c.id.startsWith('pair-'))?.id || 'day']);
   const card = deck.find(c => c.id === history.at(-1)) ?? deck[0];
+  const mascot = <DiaryMascot key={card.id} initial={card.id === 'day' ? 'curious' : 'joy'} active={visible} />;
   function draw() {
     // Без повторов до исчерпания колоды. Сначала даём увидеть связи с записями.
     let rest = deck.filter(c => !history.includes(c.id));
@@ -176,14 +187,14 @@ function DailyCards({ visible, week, today, onGo, onClose, compare, links }) {
       onClick={e => { if (e.target === e.currentTarget) onClose(); }}>
       <div className="day-card">
         <header>
-          <CardIcon />
+          {compact ? mascot : <CardIcon />}
           <ClayText as="h2" tabIndex={-1} text="Карта дня" />
           <button type="button" className="ui-icon-button" aria-label="Закрыть" onClick={onClose}><X size={20} /></button>
         </header>
         <div className="day-card-content" key={card.id} aria-live="polite">
           <section>
             <p className="ui-secondary">{card.ai && 'Предположение ИИ · '}{(card.dates || [today]).map(formatDay).join(' · ')}</p>
-            <img src={card.id === 'day' ? diaryFace : diarySmile} alt="" draggable="false" width="125" height="125" />
+            {!compact && mascot}
             {card.id !== 'day' && <ClayText as="h3" text={card.title} />}
             <p className="ui-secondary">{card.context}</p>
             <CardSources card={card} week={week} />
