@@ -78,7 +78,7 @@
   .diary-header .winter-brand { margin-bottom: 4px; }
   .diary-header .progress-banner__progress { width: clamp(78px, 13.5dvh, 94px); }
   .journal-header .calendar-week .calendar-day { min-height: 46px; }
-  .diary-today[data-journal] .dialog-editor .dialog-question { grid-template-columns: 58px minmax(0, 1fr); gap: 10px; }
+  .diary-today[data-journal] .dialog-editor .dialog-question { grid-template-columns: clamp(82px, 30%, 100px) minmax(0, 1fr); }
   .diary-today[data-journal] .dialog-editor .dialog-bubble { font-size: 15px; line-height: 1.25; padding: 6px 10px; }
   .diary-today[data-journal] .dialog-editor .dialog-bubble button { min-height: 32px; margin-bottom: -4px; }
 }

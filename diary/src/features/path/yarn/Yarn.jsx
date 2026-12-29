@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { Check, ChevronRight, Flame, Heart, Plus, Star, Trash2, Undo2 } from 'lucide-react';
+import { Check, ChevronRight, Heart, Plus, Star, Trash2, Undo2 } from 'lucide-react';
 import ClayText from '../../../components/ClayText';
 import Modal from '../../../components/Modal';
 import { useBackHandler } from '../../../navigation/backStack';
@@ -102,7 +102,7 @@ function Album({ hearts, remove, close }) {
   </Modal>;
 }
 
-export default function Yarn({ today, back, island }) {
+export default function Yarn({ today, back, children }) {
   const [run,newGame]=useState(0);
   const [retry,replay]=useState(null);
   const [scores,setScores]=useState([]);
@@ -188,9 +188,7 @@ export default function Yarn({ today, back, island }) {
       {!last && hearts.length>0 && <button type="button" className="yarn-pill" aria-label="Сердечки дня" onClick={()=>setPanel('album')}>
         <Heart size={16} fill="#fa8186" color="#fa8186"/>{hearts.length}
       </button>}
-      {!last && <button type="button" className="yarn-pill" onClick={island}>
-        <Flame size={18} fill="#ffb452" color="#ff8d48"/>У костра<ChevronRight size={15}/>
-      </button>}
+      {!last && children}
       {round && <button type="button" className="yarn-pill" onClick={()=>replay(null)}>К итогам</button>}
       {!round && last && !kept && <button type="button" className="yarn-pill" onClick={()=>rewind(-1)}><Undo2 size={17}/>Изменить ответ</button>}
     </header>

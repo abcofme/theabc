@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef } from 'react';
+import { Flame } from 'lucide-react';
 import { ArrowRight, ChevronRight } from '../../components/ClayIcon';
 import Page from '../../components/Page';
 import { useProfile } from '../../context/profile';
@@ -10,11 +11,13 @@ import TestPicker from '../diary/TestPicker';
 import DiaryTopicBanner from '../tests/DiaryTopicBanner';
 import IntroStory from '../profile/IntroStory';
 import { Pause, Tracker, Morning, Say, Choice, Method } from './Pause';
-import { JournalGame, Levels, Steps } from './JournalPath';
+import { Levels, Steps } from './JournalPath';
 import './path.css';
 
 const Lab = lazyScreen(() => import('./Lab'));
 const Pond = lazyScreen(() => import('./pond/Pond'));
+const Yarn = lazyScreen(() => import('./yarn/Yarn'));
+const Island = lazyScreen(() => import('./island/Island'));
 
 const checklist = [
   ['Знакомство с дневником', 'Первый экран и пример результата', 'home'],
@@ -90,7 +93,6 @@ export default function PathSheet({ initial, close }) {
     const pane = list.current?.closest('.overflow-y-auto');
     if (pane && page === 'plan') pane.scrollTop = scroll.current;
   }, [page]);
-  if (page === 'yarn' || page === 'island') return <JournalGame today={today} initial={page} close={back} />;
   return <Page key={page} title={titles[page]} onBack={back}>
     <div className="path-screen" ref={list}>
       {page === 'plan' && <>
@@ -104,6 +106,12 @@ export default function PathSheet({ initial, close }) {
         <button className="ui-button ui-button--primary" onClick={() => open('diary')}>Открыть диалог <ArrowRight size={18} /></button>
       </>}
       {page === 'pond' && <Pond today={today} go={go} back={back} />}
+      {page === 'yarn' && <Yarn key={today} today={today} back={back}>
+        <button type="button" className="yarn-pill" onClick={() => open('island')}>
+          <Flame size={18} fill="#ffb452" color="#ff8d48" />У костра<ChevronRight size={15} />
+        </button>
+      </Yarn>}
+      {page === 'island' && <Island key={today} today={today} back={back} />}
       {['pause','night'].includes(page) && <Pause night={page === 'night'} {...props} />}
       {page === 'track' && <Tracker {...props} />}
       {page === 'morning' && <Morning {...props} />}

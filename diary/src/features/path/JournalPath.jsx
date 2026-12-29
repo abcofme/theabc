@@ -104,27 +104,14 @@ export function Steps({ today, open, go, quest, pending }) {
 }
 
 const Yarn = lazyScreen(() => import('./yarn/Yarn'));
-const Island = lazyScreen(() => import('./island/Island'));
-
-// Одинаковый переход из «Клубка» на остров и обратно в обеих версиях.
-export function JournalGame({ today, initial = 'yarn', close }) {
-  const [mode, setMode] = useState(initial);
-  const back = mode === initial ? close : () => setMode(initial);
-  return <Page key={mode} title="Выговориться" onBack={back}>
-    <div className="path-screen">
-      {mode === 'yarn'
-        ? <Yarn key={today} today={today} back={back} island={() => setMode('island')} />
-        : <Island key={today} today={today} back={back} />}
-    </div>
-  </Page>;
-}
+const titles = { yarn: 'Выговориться', levels: 'Мои 5 уровней', steps: 'Маленький шаг' };
 
 // Меню демонстрации и остальные экспериментальные режимы остаются на стенде.
 export default function JournalPath({ initial, close }) {
   const { today } = useTheme();
   const { navigate } = useAppNav();
-  const [page, setPage] = useState(initial.name);
-  if (initial === 'yarn') return <JournalGame today={today} close={close} />;
+  const start = initial.name ?? initial;
+  const [page, setPage] = useState(start);
   const go = target => { close(); navigate(target); };
   const open = key => {
     if (key === 'steps') return setPage('steps');
@@ -133,11 +120,13 @@ export default function JournalPath({ initial, close }) {
     if (key === 'week') return go({ tab: 'diary', date: today, weekPage: 'week' });
     go({ tab: 'diary', compose: true, date: today });
   };
-  const back = page === initial.name ? close : () => setPage(initial.name);
+  const back = page === start ? close : () => setPage(start);
   const props = { today, go, open, pending: Boolean(initial?.pending) };
-  return <Page key={page} title={page === 'levels' ? 'Мои 5 уровней' : 'Маленький шаг'} onBack={back}>
+  return <Page key={page} title={titles[page]} onBack={back}>
     <div className="path-screen">
-      {page === 'levels' ? <Levels {...props} /> : <Steps {...props} />}
+      {page === 'yarn' && <Yarn key={today} today={today} back={back} />}
+      {page === 'levels' && <Levels {...props} />}
+      {page === 'steps' && <Steps {...props} />}
     </div>
   </Page>;
 }

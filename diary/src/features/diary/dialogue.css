@@ -6,6 +6,11 @@
   align-items: center;
   gap: 12px;
 }
+.dialog-editor .dialog-question {
+  grid-template-columns: clamp(86px, 35%, 132px) minmax(0, 1fr);
+  gap: 8px;
+  margin-left: -6px;
+}
 .dialog-mascot, .dialog-thinking picture { align-self: center; }
 .dialog-mascot .intro-book {
   display: block;
