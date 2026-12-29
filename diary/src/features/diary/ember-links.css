@@ -5,7 +5,7 @@
   margin: 0 12px 9px;
   width: calc(100% - 24px);
   gap: 9px;
-  background: linear-gradient(110deg, #fab44836, transparent 92%), var(--ui-inset);
+  background: color-mix(in srgb, #fab448 10%, var(--ui-inset));
   border: 1px solid var(--ui-border);
   border-radius: 16px;
   box-shadow: var(--clay-raised-sm);

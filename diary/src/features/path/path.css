@@ -33,7 +33,7 @@
 .pause-pills { display: flex; flex-wrap: wrap; gap: 9px; }
 .pause-pills button { font-size: 14px; padding: 8px 12px; flex: 1 1 auto; min-height: 40px; }
 :is(.pause-scale, .pause-pills, .pause-choices) button[aria-pressed=true], .pause-option[aria-pressed=true], .path-list button[data-on=true] b {
-  background: linear-gradient(#ffe69e,#ffca65);
+  background: #ffda7e;
   color: #522817;
 }
 .pause-choices { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 11px; }
@@ -53,5 +53,5 @@
 .pause-method a, .path-link { display: block; padding-block: 6px; text-decoration: underline; text-underline-offset: 3px; }
 .pause-chart { display: grid; grid-template-columns: repeat(7,minmax(0,1fr)); font-size: 12px; gap: 3px; min-height: 158px; }
 .pause-chart > div { display: flex; flex-direction: column; justify-content: end; align-items: center; gap: 6px; text-align: center; white-space: nowrap; }
-.pause-chart i { width: min(84%,28px); border-radius: 9px; background: linear-gradient(#ffdf94,#f4a647); box-shadow: var(--clay-raised-sm); }
+.pause-chart i { width: min(84%,28px); border-radius: 9px; background: #ffc062; box-shadow: var(--clay-raised-sm); }
 @media (max-width: 370px) { .pause-chart { font-size: 11px; } .path-list button { padding: 12px 9px; gap: 8px; } }

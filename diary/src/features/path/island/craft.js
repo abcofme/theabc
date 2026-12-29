@@ -9,10 +9,13 @@ export function haloTexture() {
   const img = document.createElement('canvas');
   img.width = img.height = 96;
   const g = img.getContext('2d');
-  const ink=g.createRadialGradient(48,48,0,48,48,48);
-  for(const [at,a] of [[0,1],[0.2,0.78],[0.5,0.34],[1,0]]) ink.addColorStop(at,'rgba(255,255,255,'+a+')');
-  g.fillStyle=ink;
-  g.fillRect(0,0,96,96);
+  // Only the disc's cast shadow lands on the texture.
+  g.shadowColor='#fff';
+  g.shadowBlur=22;
+  g.shadowOffsetX=96;
+  g.beginPath();
+  g.arc(-48,48,19,0,Math.PI*2);
+  g.fill();
   return new CanvasTexture(img);
 }
 

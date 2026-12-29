@@ -30,7 +30,7 @@
 .week-track > span { position: relative; flex: 1; background: var(--ui-track); }
 .week-track i {
   display: block;
-  background: linear-gradient(#fff0a1, #ffb633 48%, #fb7c1d);
+  background: #ffb633;
   box-shadow: inset 0 2px 2px #fff9, inset 0 -2px 2px #ad310a70;
 }
 .week-meter__hint { font-size: clamp(13px, 4cqi, 15px); text-wrap: pretty; }
@@ -60,7 +60,7 @@
   display: grid;
   place-items: center;
   flex: none;
-  background: linear-gradient(140deg, #ab91e1, #6c55a2);
+  background: #896cc7;
   width: 19px;
   height: 24px;
   margin: 0 3px 0 6px;
@@ -145,9 +145,11 @@
   text-align: center;
   padding-block: 18px 26px;
   border: 1px solid var(--ui-border);
+  box-shadow: var(--clay-raised), 0 11px 0 -4px #ffcd72, 0 22px 0 -8px #db8752;
+}
+.ember-deck .week-question {
   background: radial-gradient(ellipse 160px 125px at 50% 25%, #f9ad3c3b, transparent),
     var(--card, var(--color-rose-900));
-  box-shadow: var(--clay-raised), 0 11px 0 -4px #ffcd72, 0 22px 0 -8px #db8752;
 }
 .week-question img {
   height: clamp(86px, 17dvh, 156px);
@@ -188,8 +190,7 @@
   padding: 12px clamp(14px, 5vw, 22px) 8px;
   border: 1px solid var(--ui-border);
   border-radius: 28px;
-  background: radial-gradient(ellipse 165px 135px at 50% 34%, #ffb73b36, transparent),
-    var(--card, var(--color-rose-900));
+  background: var(--card, var(--color-rose-900));
   box-shadow: var(--clay-raised), 0 11px 0 -4px #ffcd72, 0 22px 0 -9px #db8752, 0 24px 32px #0005;
   line-height: 1.35;
   overflow-wrap: anywhere;

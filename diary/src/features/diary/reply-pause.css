@@ -112,7 +112,7 @@
     width: 2.2%;
     aspect-ratio: 1;
     border-radius: 50%;
-    background: radial-gradient(circle at 34% 26%, #fffcf4, #c0c6e0);
+    background: #e3e5ee;
     animation: pause-smoke 4s ease-out infinite;
   }
   .pause-smoke::after { animation-delay: -2s; }

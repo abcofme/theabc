@@ -22,18 +22,7 @@ export function paintLake(canvas) {
     c.fillStyle = color;
     c.fill();
   };
-  const glow = (x,y,r,color) => {
-    const light = c.createRadialGradient(x,y,0,x,y,r);
-    light.addColorStop(0, color);
-    light.addColorStop(1, 'transparent');
-    ellipse(x,y,r,r,light);
-  };
-  const gradient = (from,to,stops) => {
-    const g = c.createLinearGradient(0,from,0,to);
-    stops.forEach(([k,color]) => g.addColorStop(k,color));
-    return g;
-  };
-  rect(0,0,1000,260,gradient(0,260,[[0,'#343072'],[0.4,'#9156a8'],[0.75,'#fe948e'],[1,'#ffcb87']]));
+  rect(0,0,1000,260,'#57468f');
   for(let i=0;i<80;i++) {
     const r=rand()*2.2;
     ellipse(rand()*1000,rand()*155,r,r,'#fff6dbb0');
@@ -43,11 +32,10 @@ export function paintLake(canvas) {
     ellipse(x-27,y-7,w*0.52,10,'#ffc4b135');
   }
   c.save();
-  c.globalCompositeOperation = 'lighter';
-  glow(443,112,171,'#ffad6099');
-  glow(443,112,81,'#ffae5780');
-  c.restore();
+  c.shadowColor='#ffb95a';
+  c.shadowBlur=63;
   ellipse(443,112,54,54,'#fff6c2');
+  c.restore();
   ellipse(432,97,35,33,'#fffad3');
   const hill = (color,points) => poly(color,[-4,263],...points,[1004,263]);
   hill('#b76699',[[0,120],[222,188],[302,159],[451,216],[565,164],[694,193],[855,112],[1000,157]]);
@@ -66,8 +54,7 @@ export function paintLake(canvas) {
     const h=(33+rand()*133)*Math.abs(x-451)/520;
     tree(x,248,h,'#442e64');
   }
-  const water = gradient(248,1160,[[0,'#e58d9d'],[0.08,'#9b69a1'],[0.26,'#575997'],[0.53,'#284984'],[0.84,'#176480'],[1,'#164763']]);
-  rect(0,248,1000,912,water);
+  rect(0,248,1000,912,'#285482');
   // Distant boathouse
   ellipse(795,248,227,22,'#202856');
   ellipse(861,226,137,24,'#402953');
@@ -79,10 +66,13 @@ export function paintLake(canvas) {
   rect(813,187,59,7,'#4e233e');
   for (let x of [742,777,833]) {
     rect(x-3,186,26,34,'#442241');
+    c.save();
+    c.shadowColor='#ff9736';
+    c.shadowBlur=25;
     rect(x,190,20,27,'#ffd366');
+    c.restore();
     rect(x+9,190,3,27,'#9c4938');
     rect(x,200,20,3,'#9c4938');
-    c.save(); c.globalCompositeOperation='lighter'; glow(x+10,201,52,'#ff973667'); c.restore();
   }
   ellipse(769,161,9,9,'#ffd970');
   for (const [x,h] of [[668,173],[701,119],[944,242],[890,116],[998,185]]) tree(x,259,h,'#21204b');
@@ -108,11 +98,14 @@ export function paintLake(canvas) {
     const x=rand()*235;
     ellipse(x,245+rand()*20,14+rand()*43,15+rand()*21,i%2?'#212754':'#19214b');
   }
+  c.save();
+  c.shadowColor='#ffd263';
+  c.shadowBlur=6;
   for(let i=0;i<26;i++) {
     const x=rand()*230,y=208+rand()*60;
-    glow(x,y,11,'#ffd2635a');
     ellipse(x,y,2,2,'#ffd378');
   }
+  c.restore();
   // Mirror the deep blue of the two banks on the water.
   for(let i=0;i<95;i++) {
     const x=rand()*350,d=rand();

@@ -35,7 +35,7 @@
   width: 23px;
   height: 23px;
   border-radius: 50%;
-  background: linear-gradient(#45aa71, #05714a);
+  background: #178655;
   box-shadow: inset 0 1px 2px #d4ffdd, 0 2px #07563b, 0 3px 4px #39110b4d;
 }
 .diary-streak__check .clay-icon { filter: brightness(1.1); }
@@ -68,7 +68,7 @@
   display: block;
   height: 100%;
   border-radius: inherit;
-  background: linear-gradient(#ffe476, #ffae21 55%, #f47e16);
+  background: #ffb332;
   box-shadow: inset 0 1px 1px #fffa, inset 0 -1px 2px #ce4a09aa;
 }
 .diary-streak__reward, .diary-streak__amount {
@@ -83,7 +83,7 @@
   font-size: clamp(14px, 4.65cqi, 18px);
   padding: 6px 5px 6px 9px;
   border-radius: 24px;
-  background: linear-gradient(#fff0a0, #ffc353);
+  background: #ffda7c;
   color: #642600;
   box-shadow: inset 0 2px 2px #fffad8, inset 0 -2px 2px #e89028, 0 2px #a95617, 0 4px 5px #581f0a3b;
 }

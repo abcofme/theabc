@@ -171,12 +171,9 @@
 .cx-composer-toolbar { display: flex; align-items: center; gap: 10px; }
 .cx-models { display: flex; align-items: center; flex: 1; min-width: 0; gap: 8px; }
 .cx-select {
-  appearance: none; -webkit-appearance: none; color-scheme: light;
-  min-width: 0; max-width: 190px; min-height: 34px; padding: 6px 25px 6px 8px;
-  border: 1px solid var(--ink); background-color: var(--paper); color: var(--ink);
-  background-image: linear-gradient(45deg, transparent 50%, var(--ink) 50%), linear-gradient(135deg, var(--ink) 50%, transparent 50%);
-  background-position: calc(100% - 13px) 50%, calc(100% - 9px) 50%;
-  background-size: 4px 4px; background-repeat: no-repeat;
+  appearance: auto;
+  min-width: 0; max-width: 190px; min-height: 34px; padding: 6px 8px;
+  border: 1px solid var(--ink); background: var(--paper); color: var(--ink);
   font: 11px/1.4 var(--f-mono); cursor: pointer;
 }
 .cx-select:hover:not(:disabled) { background-color: var(--sheet); }
@@ -284,7 +281,7 @@
   .cx-composer { padding: 11px; box-shadow: 4px 4px 0 var(--ink); }
   .cx-input { min-height: 62px; font-size: 16px; line-height: 1.55; }
   .cx-models { gap: 6px; }
-  .cx-select { max-width: 160px; min-height: 34px; font-size: 11px; padding: 6px 23px 6px 6px; }
+  .cx-select { max-width: 160px; min-height: 34px; font-size: 11px; padding: 6px; }
   .cx-effort { max-width: 120px; }
   .cx-send { width: 36px; height: 36px; min-height: 36px; }
   .cx-stop { padding: 6px; font-size: 11px; }

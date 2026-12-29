@@ -22,7 +22,7 @@
   min-width: 62px;
   text-align: center;
   color: #623710;
-  background: linear-gradient(#ffe9a7, #ffca65);
+  background: #ffda83;
   box-shadow: inset 0 2px 2px #fff7da, 0 2px #df9243, 0 4px 6px #57343830;
   font-variant-numeric: tabular-nums;
   font-size: 17px;
@@ -40,7 +40,7 @@
 .comparison-bar > div {
   border-radius: inherit;
   height: 100%;
-  background: linear-gradient(90deg, #41bdad, #74deac);
+  background: #56ceab;
   box-shadow: inset 0 2px 2px #e0ffedaf, inset 0 -2px 1px #177b7d66;
 }
 .entry-game .result-reader--reply .result-content { font-size: 15px; line-height: 1.45; }
@@ -73,8 +73,7 @@
 .reply-sheet {
   padding: 12px 14px 14px;
   border-radius: 18px;
-  background: linear-gradient(137deg, color-mix(in srgb, var(--wash) 24%, transparent), transparent 70%),
-    var(--card, var(--color-rose-900));
+  background: color-mix(in srgb, var(--wash) 10%, var(--card, var(--color-rose-900)));
   border: 1px solid color-mix(in srgb, var(--wash) 50%, var(--ui-line));
   box-shadow: inset 0 2px 1px var(--ui-border), 0 3px 7px #26153622;
 }
@@ -126,7 +125,7 @@
   padding: 6px;
 }
 .reply-buttons .reply-next:not(:disabled) {
-  background: linear-gradient(#ffe7a4, #ffcf6f);
+  background: #ffda83;
   color: #573018;
   box-shadow: inset 0 2px 2px #fff2c6, 0 3px #d89243, 0 4px 6px #75322130;
 }

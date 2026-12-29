@@ -24,7 +24,7 @@
   aspect-ratio: 1;
 }
 .profile-header__avatar--logo { padding: clamp(4px, 1.4vw, 7px); }
-.profile-header__premium { background: linear-gradient(145deg,#f1dfc1,#d9bd92); color: #502525; }
+.profile-header__premium { background: var(--ui-premium-fill); color: #502525; }
 .profile-header__balance {
   flex: none;
   display: grid;

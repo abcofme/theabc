@@ -10,7 +10,7 @@
 .dialog-question img, .dialog-thinking img { display: block; width: 100%; height: auto; }
 .dialog-bubble {
   position: relative;
-  background: linear-gradient(155deg, #fff5dc, #ffe2aa);
+  background: #ffedc5;
   border-radius: 21px 21px 21px 8px;
   padding: 10px 15px;
   color: #582e1d;

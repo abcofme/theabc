@@ -21,6 +21,7 @@
   --ui-muted: #F5E6D3A6;
   --ui-border: #F5E6D320;
   --ui-gold: #E5C398;
+  --ui-premium-fill: #E5CEA9;
   --ui-action: #006045;
   --ui-sage: #7BA887;
   --app-safe-top: var(--tg-safe-area-inset-top, 0px);
@@ -128,7 +129,7 @@ input[type='date']::-webkit-calendar-picker-indicator { background: url('./asset
 .entries-meter > span[data-on] { background: var(--ui-sage); }
 
 .billing-premium { border-color: var(--ui-accent-border); }
-.billing-premium__icon { display: flex; flex-shrink: 0; align-items: center; justify-content: center; width: 44px; height: 44px; border-radius: 14px; background: linear-gradient(145deg, #F1DFC1, #D9BD92); color: #502525; }
+.billing-premium__icon { display: flex; flex-shrink: 0; align-items: center; justify-content: center; width: 44px; height: 44px; border-radius: 14px; background: var(--ui-premium-fill); color: #502525; }
 
 .diary-tagline { font-size: clamp(17px, 4.7vw, 21px); line-height: 1.35; text-align: center; text-wrap: balance; }
 .diary-entry { scroll-margin-top: 16px; min-width: 0; padding-inline: clamp(14px, 4vw, 20px); }
@@ -142,7 +143,7 @@ input[type='date']::-webkit-calendar-picker-indicator { background: url('./asset
 .entry-input { display: grid; grid-template-columns: minmax(0, 1fr); }
 .entry-input > .ui-input { grid-area: 1 / 1; }
 .dictation-field .ui-input { padding-bottom: 60px; }
-.dictation-bar { position: absolute; right: 1px; bottom: 1px; left: 1px; display: flex; align-items: center; justify-content: flex-end; gap: 8px; padding: 12px 8px 8px; border-radius: 0 0 11px 11px; background: linear-gradient(to bottom, transparent, var(--color-rose-950) 12px); pointer-events: none; }
+.dictation-bar { position: absolute; right: 1px; bottom: 1px; left: 1px; display: flex; align-items: center; justify-content: flex-end; gap: 8px; padding: 12px 8px 8px; border-radius: 0 0 11px 11px; background: var(--color-rose-950); pointer-events: none; }
 .dictation-bar > * { pointer-events: auto; }
 .dictation-bar__status { display: inline-flex; align-items: center; gap: 8px; margin-right: auto; padding-left: 8px; color: var(--ui-secondary); font-size: 14px; line-height: 20px; font-weight: 600; font-variant-numeric: tabular-nums; }
 .dictation-bar__cancel { min-width: 40px; min-height: 40px; padding: 8px; }
@@ -265,11 +266,11 @@ input[type='date']::-webkit-calendar-picker-indicator { background: url('./asset
 .result-reader--reply .reply-lead { font-size: 17px; font-weight: 500; }
 .result-reader--reply .result-content strong {
   color: var(--ui-text);
-  background: linear-gradient(transparent 65%, var(--reply-highlight) 65% 94%, transparent 94%);
+  box-shadow: inset 0 -.3em var(--reply-highlight);
   -webkit-box-decoration-break: clone;
   box-decoration-break: clone;
 }
-.result-reader--reply .result-content strong.reply-label { color: var(--reply-ink); background: none; }
+.result-reader--reply .result-content strong.reply-label { color: var(--reply-ink); box-shadow: none; }
 .result-reader--reply .result-content :is(ul, ol) { margin: 0 0 14px; padding-inline-start: 1.2em; }
 .result-reader--reply .result-content li { padding: 0; margin-bottom: 12px; }
 .result-reader--reply .result-content li::marker { color: var(--reply-ink); font-weight: 700; }

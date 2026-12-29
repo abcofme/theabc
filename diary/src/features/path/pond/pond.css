@@ -37,7 +37,7 @@
   isolation: isolate;
   border-radius: clamp(21px,7cqi,32px);
   box-shadow: 0 4px 0 #03163844, 0 7px 14px #0217343d;
-  background: linear-gradient(#343072 0%, #9156a8 9%, #ffb677 21%, #575997 36%, #176480 88%, #164763);
+  background: #285482;
   touch-action: pan-y;
   user-select: none;
   -webkit-user-select: none;
@@ -93,7 +93,7 @@
 .pond-score i, .pond-route i, .pond-fly i {
   border-radius: 50%;
   display: block;
-  background: radial-gradient(circle at 42% 34%,#fffef2,#fff583 40%,#ffc432 65%,#f57e14);
+  background: #ffdf57;
   box-shadow: 0 0 6px #ffae21,0 0 13px #ffc336a1;
   width: 13px;
   height: 13px;
@@ -131,7 +131,9 @@
   display: none;
   width: 3.4%;
   aspect-ratio: .81;
-  background: linear-gradient(#ff6442, #ffae35, #fff4a8);
+  background: #ffa440;
+  border-block: 2px solid #fe6640;
+  border-bottom-color: #fff4a8;
   box-shadow: 0 0 10px 4px #ffae4cb8;
   border-radius: 40% 40% 22% 22%;
 }
@@ -151,7 +153,7 @@
   display: grid;
   place-items: center;
   border-radius: 50%;
-  background: radial-gradient(closest-side, #ffc23366, transparent);
+  background: transparent;
   cursor: pointer;
 }
 .pond-fly i {
@@ -171,7 +173,7 @@
   border-radius: 100% 100% 0 100%;
   transform-origin: right bottom;
   animation: pond-wing .132s infinite alternate;
-  background: linear-gradient(150deg,#ffffed,#ffecaeaa);
+  background: #fff7d6;
 }
 .pond-fly i::after { left: 75%; right: auto; scale: -1 1; transform-origin: right bottom; translate: -100% 0; }
 .pond-fly:disabled { pointer-events:none; }
@@ -196,7 +198,7 @@
 .pond-board[data-flat] :is(.pond-leaf,.pond-home) {
   display: grid;
   height: 17.5%;
-  background: conic-gradient(from 25deg, transparent 4%, #75c349 4.5% 7%, #35a451 22% 87%, #8ad956);
+  background: #35a451;
   scale: var(--pad-size,1);
   box-shadow: inset 0 1px 5px #edffb6, 0 4px 0 #237448, 0 6px 6px #0e254b96, 0 9px 0 5px #91e8ff40;
 }

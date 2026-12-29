@@ -19,13 +19,8 @@ export function horizon(banner) {
     g.fillStyle=ink;
     g.fill();
   };
-  const gradient = (top,bottom,stops) => {
-    const grad=g.createLinearGradient(0,top,0,bottom);
-    stops.forEach(([offset,color])=>grad.addColorStop(offset,color));
-    return grad;
-  };
   const water = banner ? 238 : 303;
-  g.fillStyle=gradient(0,water,[[0,'#1c2265'],[0.27,'#46439e'],[0.6,'#ad649d'],[0.84,'#fb9579'],[1,'#ffb96b']]);
+  g.fillStyle='#48438e';
   g.fillRect(0,0,1000,water);
   for (let i=0;i<97;i++) {
     const r=rand()*2.2,x=rand()*1000,y=rand()*229;
@@ -36,21 +31,21 @@ export function horizon(banner) {
     }
   }
   for(const [x,y,w] of [[169,143,168],[397,211,124],[747,126,126],[902,191,100],[290,74,96]]) {
-    oval(x,y,w,6,'#ffb1b139');
-    oval(x-1,y-6,w*0.52,10,'#ffc1b533');
-    oval(x-38,y-13,w*0.18,13,'#ffcbba35');
+    oval(x,y,w,6,'#a46fa1');
+    oval(x-1,y-6,w*0.52,10,'#a46fa1');
+    oval(x-38,y-13,w*0.18,13,'#a46fa1');
   }
   const mx=banner ? 529:532, my=banner ? 118:127;
-  const moonGlow=g.createRadialGradient(mx,my,35,mx,my,210);
-  moonGlow.addColorStop(0,'#ffb45c91');
-  moonGlow.addColorStop(1,'#ff935400');
-  oval(mx,my,211,211,moonGlow);
+  g.save();
+  g.shadowColor='#ffbf73';
+  g.shadowBlur=55;
   oval(mx,my,banner?41:58,banner?91:62,'#fff4bf');
+  g.restore();
   oval(mx-4,my-12,banner?32:44,banner?73:47,'#fffad4');
   const ridge=(top,color)=>path([[-1,water+2],...top,[1001,water+2]],color);
   ridge([[0,143],[121,192],[200,164],[414,256],[556,207],[678,261],[938,155],[1001,215]],'#98619b');
   ridge([[0,204],[245,230],[392,278],[474,251],[656,301],[864,222],[944,236],[1001,197]],'#614985');
-  g.fillStyle=gradient(water,1000,[[0,'#fa9d8c'],[0.12,'#7061ac'],[0.36,'#303d85'],[0.68,'#175789'],[1,'#102b59']]);
+  g.fillStyle='#234780';
   g.fillRect(0,water,1000,1000-water);
   for(let i=0;i<170;i++){
     const d=rand()**1.45;
