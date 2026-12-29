@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useLayoutEffect, useRef, useState } from 'react';
 import { ChevronRight } from '../../components/ClayIcon';
 import Page from '../../components/Page';
 import { useProfile } from '../../context/profile';
@@ -14,14 +14,16 @@ import { Reflection } from './Reflection';
 import { matchTests, subjects, themes, totalQuestions } from './picker';
 import { illustrations } from './topicArt';
 
-export default function TestPicker({ diary, onClose, initialTopic = null }) {
+const ReplyStep = import.meta.env.BASE_URL === '/test/' ? lazy(() => import('./ReplyStep')) : null;
+
+export default function TestPicker({ diary, onClose, initialTopic = null, checkFirst = true }) {
   const { profile } = useProfile();
   const { navigate } = useAppNav();
   const [topic, setTopic] = useState(initialTopic);
   const [history, setHistory] = useState([]);
   const [showAll, setShowAll] = useState(false);
   const [selectedId, setSelectedId] = useState(null);
-  const [checking, setChecking] = useState(Boolean(diary?.pendingStep));
+  const [checking, setChecking] = useState(checkFirst && Boolean(diary?.pendingStep));
   const [finished, setFinished] = useState('');
   const top = useRef(null);
   const theme = themes[topic];
@@ -62,6 +64,14 @@ export default function TestPicker({ diary, onClose, initialTopic = null }) {
   };
 
   const title = showQuestions ? subjects[best.id][0] : theme?.name ?? 'О чём думаешь?';
+  if (ReplyStep && pending) return <Page title="Моё задание" onBack={onClose}>
+    <div className="journey-picker">
+      <Suspense fallback={<p role="status">Открываю задание…</p>}>
+        <ReplyStep key={pending.id} entry={pending} diary={diary} showStep onFinished={onClose} />
+      </Suspense>
+      <button type="button" className="ui-button ui-button--quiet" onClick={onClose}>В дневник</button>
+    </div>
+  </Page>;
   return <Page title={pending ? 'Мой шаг' : title} onBack={back}>
     <div className="journey-picker" ref={top}>
       {pending ? <>

@@ -111,6 +111,7 @@ export default function ReportsSection({ request, active, onBack, children }) {
       {openType && (
         <ReportTypePage
           type={openType}
+          initialPeriod={request?.period === 'week' && request.type === openType.id ? 'week' : 'all'}
           reports={(reports || []).filter(r => reportTypeOf(r)?.id === openType.id)}
           onOpenReport={openReport}
           isGenerating={!!jobs[openType.id]}

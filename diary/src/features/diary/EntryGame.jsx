@@ -1,8 +1,13 @@
-import { Children, isValidElement, useLayoutEffect, useRef, useState } from 'react';
+import { Children, createContext, isValidElement, lazy, Suspense, useContext, useLayoutEffect, useRef, useState } from 'react';
 import { ArrowLeft, ArrowRight } from '../../components/ClayIcon';
 import ResultContent from '../../components/ResultContent';
+import { isTestSite } from '../../utils/platform';
 import ReplyPause from './ReplyPause';
 import './entry-game.css';
+
+const ReplyStep = import.meta.env.BASE_URL === '/test/' ? lazy(() => import('./ReplyStep')) : null;
+// Смена версии записи после отметки не должна сбрасывать открытую карточку Markdown.
+const StepContext = createContext(null);
 
 const faces = {
   '': 'main',
@@ -32,20 +37,38 @@ function fitCard(root, justArrived) {
 }
 
 function ReplyCards({ children }) {
-  const [{ index, direction }, setPage] = useState({ index: 0, direction: 0 });
+  const [{ index: page, direction }, setPage] = useState({ index: 0, direction: 0 });
+  const task = useContext(StepContext);
   const root = useRef(null);
   const touch = useRef(null);
 
+  const cards = Children.toArray(children).filter(isValidElement);
+  let stepIndex = task ? cards.findLastIndex(item =>
+    /^могу предложить попробовать:?$/iu.test(item.props['data-reply-title']?.trim())
+  ) : -1;
+  // После дополнения дневник может предложить другой шаг. Сохраняем связь
+  // отметки с исходным заданием и не приписываем её новому предложению.
+  const savedStep = task?.entry.journey?.step;
+  const separate = savedStep && (stepIndex < 0 ||
+    !task.entry.portrait_match_explanation.replaceAll('**', '').includes(savedStep));
+  if (separate) {
+    stepIndex = cards.length;
+    cards.push(<section key="saved-step" data-reply-title="Мой шаг" />);
+  }
+  const index = Math.min(page, cards.length - 1);
   useLayoutEffect(() => {
     if (root.current && direction) fitCard(root.current, false);
-  }, [index, direction]);
+  }, [index, direction, savedStep]);
 
-  const cards = Children.toArray(children).filter(isValidElement);
   const card = cards[index];
   if (!card) return null;
   const title = card.props['data-reply-title'];
-  const face = Object.hasOwn(faces, title) ? faces[title] : 'detail';
-  if (cards.length === 1) return <div className="reply-single"><h3>{title || 'Ответ дневника'}</h3>{card}</div>;
+  const face = index === stepIndex ? 'step' : Object.hasOwn(faces, title) ? faces[title] : 'detail';
+  const action = stepIndex >= 0 && <Suspense fallback={<div role="status">Открываю задание…</div>}>
+    <ReplyStep {...task} showStep={separate}
+      onOpen={index === stepIndex ? undefined : () => setPage({ index: stepIndex, direction: Math.sign(stepIndex - index) })} />
+  </Suspense>;
+  if (cards.length === 1) return <div className="reply-single"><h3>{title || 'Ответ дневника'}</h3>{card}{action}</div>;
 
   const move = step => {
     const next = index + step;
@@ -80,6 +103,7 @@ function ReplyCards({ children }) {
             {card}
           </div>
         </div>
+        {action}
         <div className="reply-buttons">
           <button type="button" disabled={index === 0} onClick={() => move(-1)}>
             <ArrowLeft size={16} /> Назад
@@ -95,9 +119,11 @@ function ReplyCards({ children }) {
 
 const components = { article: ReplyCards };
 
-export default function EntryGame({ entry, pending, scene }) {
+export default function EntryGame({ entry, pending, scene, diary }) {
   const root = useRef(null);
   const wasPending = useRef(pending);
+  const task = isTestSite && diary?.reflect && entry.version && Number.isFinite(entry.portrait_match_score) && entry.portrait_match_score >= 0 &&
+    (entry.suggestion?.step || entry.journey?.step) ? { entry, diary } : null;
   useLayoutEffect(() => {
     if (wasPending.current && !pending) {
       const first = root.current.querySelector('.reply-stack, .reply-single');
@@ -117,9 +143,10 @@ export default function EntryGame({ entry, pending, scene }) {
             <div style={{ width: entry.portrait_match_score + '%' }} />
           </div>
         </div>
-        {entry.portrait_match_explanation &&
+        {entry.portrait_match_explanation && <StepContext.Provider value={task}>
           <ResultContent key={entry.portrait_match_explanation} content={entry.portrait_match_explanation} contents={false} compact
-            variant="reply" foldReply="cards" components={components} />}
+            variant="reply" foldReply="cards" components={components} />
+        </StepContext.Provider>}
       </>}
     </div>
   );

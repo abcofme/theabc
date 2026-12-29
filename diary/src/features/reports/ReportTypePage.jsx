@@ -10,16 +10,17 @@ import { dayKey, plural } from '../diary/utils';
 import { useProfile } from '../../context/profile';
 import { useAppNav, useErrorHandler } from '../../navigation/appNav';
 import { api, apiStream } from '../../utils/api';
+import { isTestSite } from '../../utils/platform';
 
 const WebApp = window.Telegram.WebApp;
 
-function NewReportForm({ type, onBack, onCreated, isGenerating, onGeneratingChange }) {
+function NewReportForm({ type, onBack, onCreated, isGenerating, onGeneratingChange, initialPeriod }) {
   const handleError = useErrorHandler();
   const { profile, isPremium, refreshProfile } = useProfile();
   const { openBilling, navigate } = useAppNav();
   const today = dayKey(new Date());
   const bonusesOnly = profile.payments_enabled === false;
-  const [period, setPeriod] = useState('all');
+  const [period, setPeriod] = useState(initialPeriod);
   const [customStart, setCustomStart] = useState('');
   const [customEnd, setCustomEnd] = useState('');
   const [counted, setCounted] = useState({ key: null, count: null });
@@ -32,7 +33,8 @@ function NewReportForm({ type, onBack, onCreated, isGenerating, onGeneratingChan
   const countKey = `${today}|${period}|${customStart}|${customEnd}`;
   const count = counted.key === countKey ? counted.count : null;
   const canAfford = isPremium || profile.balance >= profile.prices.report;
-  const level = entriesLevel(count);
+  const weekly = isTestSite && period === 'week';
+  const level = weekly ? count : entriesLevel(count);
 
   useEffect(() => {
     if (incomplete || invalidRange) return;
@@ -98,8 +100,10 @@ function NewReportForm({ type, onBack, onCreated, isGenerating, onGeneratingChan
         countError === countKey ? <p className="ui-secondary" role="alert">Не удалось посчитать записи. <button type="button" onClick={() => setRetry(t => t + 1)} className="underline underline-offset-4 py-2">Повторить</button></p> : (
           <div aria-live="polite">
             <p className="ui-secondary">{count === null ? 'Считаем записи…' : count === 0 ? 'За этот период записей нет' : `В отчет войдут ${count} ${plural(count, ['запись', 'записи', 'записей'])} дневника`}</p>
-            <div className="entries-meter mt-2" aria-hidden="true">{[1, 2, 3, 4].map(step => <span key={step} data-on={level >= step || undefined} />)}</div>
-            <p className="ui-muted mt-2">Чем больше записей, тем точнее отчет</p>
+            <div className="entries-meter mt-2" aria-hidden="true">
+              {Array.from({ length: weekly ? FEW_ENTRIES : 4 }, (_, i) => <span key={i} data-on={level > i || undefined} />)}
+            </div>
+            <p className="ui-muted mt-2">{weekly ? 'Ориентир на неделю — пять записей. В отчёт войдут все записи за этот период.' : 'Чем больше записей, тем точнее отчет'}</p>
           </div>
         )
       )}
@@ -114,7 +118,7 @@ function NewReportForm({ type, onBack, onCreated, isGenerating, onGeneratingChan
 }
 
 // Вид отчета: та же обложка, вопрос, на который он отвечает, последний отчет, новый и история
-export default function ReportTypePage({ type, reports, onOpenReport, onCreated, onBack, isGenerating, onGeneratingChange }) {
+export default function ReportTypePage({ type, reports, onOpenReport, onCreated, onBack, isGenerating, onGeneratingChange, initialPeriod = 'all' }) {
   const { profile } = useProfile();
   const { navigate } = useAppNav();
   const lock = reportLock(profile);
@@ -153,7 +157,7 @@ export default function ReportTypePage({ type, reports, onOpenReport, onCreated,
             </div>
           </section>
         ) : (
-          <NewReportForm type={type} onBack={onBack} onCreated={onCreated} isGenerating={isGenerating} onGeneratingChange={onGeneratingChange} />
+          <NewReportForm type={type} initialPeriod={initialPeriod} onBack={onBack} onCreated={onCreated} isGenerating={isGenerating} onGeneratingChange={onGeneratingChange} />
         )}
 
         {earlier.length > 0 && <section>

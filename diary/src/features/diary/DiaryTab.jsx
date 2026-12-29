@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo } from 'react';
+import { lazy, Suspense, useState, useEffect, useMemo } from 'react';
 import { format, parseISO, subDays } from 'date-fns';
 import { ru } from 'date-fns/locale';
 import { CalendarDays, Plus, MessageCircle, ChevronRight } from '../../components/ClayIcon';
@@ -25,6 +25,7 @@ import './diary-today.css';
 import './journey.css';
 
 const TestPicker = lazyScreen(() => import('./TestPicker'));
+const WeekProgress = import.meta.env.BASE_URL === '/test/' ? lazy(() => import('./WeekProgress')) : null;
 
 // Дневник открывается на сегодняшнем дне: что произошло сегодня, ответ дневника и неделя вокруг.
 export default function DiaryTab({ today, winter, isMonthOpen, setIsMonthOpen, request }) {
@@ -35,6 +36,7 @@ export default function DiaryTab({ today, winter, isMonthOpen, setIsMonthOpen, r
   const { entries, streak, overviewStatus, loadOverview, loadMonth } = diary;
 
   const [openDay, setOpenDay] = useState(null);
+  const [linkedEntryId, setLinkedEntryId] = useState(null);
   const [isComposerOpen, setIsComposerOpen] = useState(false);
   const [dismissedRequest, setDismissedRequest] = useState(null);
   const [picking, setPicking] = useState(false);
@@ -44,7 +46,8 @@ export default function DiaryTab({ today, winter, isMonthOpen, setIsMonthOpen, r
   const checkStep = isTestSite && activeRequest?.checkStep && overviewStatus === 'ready';
   const focus = activeRequest?.focus;
   const question = focus?.question || activeRequest?.question;
-  const draftKey = entryDraftKey(today, focus);
+  const card = isTestSite && activeRequest?.card;
+  const draftKey = card && !focus ? `card:${today}:${card}` : entryDraftKey(today, focus);
   const [savedEntryId, setSavedEntryId] = useState(null);
 
   const lock = analysisLock(profile);
@@ -78,12 +81,22 @@ export default function DiaryTab({ today, winter, isMonthOpen, setIsMonthOpen, r
     .slice(0, 3);
 
   const selectDay = (key) => {
+    setLinkedEntryId(null);
     if (key === today) {
       setOpenDay(null);
       setIsMonthOpen(false);
     } else {
       setOpenDay(key);
     }
+  };
+
+  const showEntry = entry => {
+    if (entry.date !== today) {
+      setLinkedEntryId(entry.id);
+      setOpenDay(entry.date);
+      return;
+    }
+    requestAnimationFrame(() => document.getElementById(`diary-entry-${entry.id}`)?.scrollIntoView({ block: 'start' }));
   };
 
   // Подсказка ведёт на другую вкладку — закрываем открытые поверх дневника экраны
@@ -115,8 +128,8 @@ export default function DiaryTab({ today, winter, isMonthOpen, setIsMonthOpen, r
               <CalendarDays size={20} />{format(parseISO(today), 'd MMMM', { locale: ru })}<ChevronRight size={14} />
             </button>
           </div>
-          <ProgressBanner title={diary.pendingStep ? 'Как прошёл шаг?' : 'О чём думаешь?'}
-            onClick={() => setPicking(true)}>
+          <ProgressBanner title={!isTestSite && diary.pendingStep ? 'Как прошёл шаг?' : 'О чём думаешь?'}
+            onClick={() => setPicking('tests')}>
             <img src={diaryBook} alt="" draggable="false" className="progress-banner__art" />
           </ProgressBanner>
         </header>
@@ -129,7 +142,9 @@ export default function DiaryTab({ today, winter, isMonthOpen, setIsMonthOpen, r
           <ScreenState error title="Не удалось загрузить дневник" onRetry={() => setReloadTick(t => t + 1)} />
         ) : (
           <div className="flex flex-col gap-3.5">
-            <DiaryStreak streak={streak} bonuses={profile.bonuses} />
+            {WeekProgress ? <Suspense fallback={<div className="h-32" />}>
+              <WeekProgress diary={diary} today={today} onEntry={showEntry} onCheck={() => setPicking('step')} />
+            </Suspense> : <DiaryStreak streak={streak} bonuses={profile.bonuses} />}
             {!showComposer && (
               <button type="button" onClick={() => setIsComposerOpen(true)} className="ui-button ui-button--primary">
                 <Plus size={20} /> Записать событие
@@ -138,7 +153,8 @@ export default function DiaryTab({ today, winter, isMonthOpen, setIsMonthOpen, r
             {showComposer && (
               <div className="ui-card winter-composer">
                 <EntryForm
-                  key={focus ? request.id : today}
+                  key={focus || card ? request.id : today}
+                  cardQuestion={card ? question : undefined}
                   askBeforeAnalysis={isTestSite}
                   scrollRequestId={compose ? request.id : undefined}
                   quick={!!focus || (!question && !todayEntries.length)}
@@ -157,8 +173,8 @@ export default function DiaryTab({ today, winter, isMonthOpen, setIsMonthOpen, r
               <EntryList entries={todayEntries} diary={diary} lock={lock} savedEntryId={savedEntryId} />
             )}
             {!(isTestSite && showComposer) && <AnalysisHint lock={lock} />}
-            <AnalysisPath />
-            {winter && !question && <WinterQuestion question={winter.question} />}
+            {!isTestSite && <AnalysisPath />}
+            {winter && !question && !isTestSite && <WinterQuestion question={winter.question} />}
           </div>
         )}
 
@@ -191,7 +207,8 @@ export default function DiaryTab({ today, winter, isMonthOpen, setIsMonthOpen, r
         )}
       </div>
 
-      {(picking || checkStep) && <TestPicker key={checkStep ? request.id : undefined} diary={diary} onClose={() => {
+      {(picking || checkStep) && <TestPicker key={checkStep ? request.id : undefined} diary={diary}
+        checkFirst={!isTestSite || checkStep || picking === 'step'} onClose={() => {
         setPicking(false);
         if (checkStep) setDismissedRequest(request.id);
       }} />}
@@ -210,6 +227,7 @@ export default function DiaryTab({ today, winter, isMonthOpen, setIsMonthOpen, r
       {openDay && (
         <DaySheet
           key={openDay}
+          linkedEntryId={linkedEntryId}
           day={openDay}
           entries={entriesByDay.get(openDay) || []}
           diary={diary}

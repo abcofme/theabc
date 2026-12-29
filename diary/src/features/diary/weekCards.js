@@ -1,0 +1,139 @@
+import { diaryTopic } from '../tests/diaryTopics.js';
+
+const daily = [
+  'Какой момент сегодня хочется запомнить?',
+  'Когда сегодня было легко оставаться собой?',
+  'Что сегодня заняло больше сил, чем ожидалось?',
+  'Какой разговор хочется продолжить?',
+  'Какая мелочь сегодня изменила твоё настроение?',
+  'На что тебе хотелось бы найти время завтра?',
+  'В какой момент тебе было особенно спокойно?',
+  'Что сегодня получилось по-твоему?',
+  'Какую мысль хочется оставить здесь до утра?',
+  'Чего тебе сегодня хотелось больше всего?',
+  'Какой момент дня хочется прожить чуть медленнее?',
+];
+
+// Ищем упоминания, не приписывая человеку мотив или результат события.
+// Более конкретные темы идут первыми. У одной записи может быть несколько тем.
+const themes = [
+  ['Просьба', / (просьб|попрос|просил|просит |просят )/, [21, 10], 'Что для тебя было важно в этой просьбе?'],
+  ['Спор', / (спор(?!т)|ссор|поссор|поспор|конфликт)/, [13], 'Что в тот момент хотелось донести до другого человека?'],
+  ['Переписка', / (переписк|сообщени|чат)/, [2, 11], 'Какая фраза из переписки запомнилась тебе больше всего?'],
+  ['Прогулка', / (прогулк|прогуля|гуля|погуля)/, [6, 9], 'Что ты замечаешь вокруг, когда идёшь пешком?'],
+  ['Сон', / (сон |сна |сном |спал[аи]? |усну|засну|бессонниц|проснул)/, [6], 'Каким было твоё первое ощущение после пробуждения?'],
+  ['Отдых', / (отдых|отдох|выходн|перерыв|отпуск)/, [6, 27], 'Как ты понимаешь, что получилось отдохнуть?'],
+  ['Помощь', / (помощ|помог(?!ает |ают |ло )|помочь )/, [21, 10], 'Какая поддержка в тот момент была бы кстати?'],
+  ['Работа', / (работ|рабоч|коллег|начальни|совещани|созвон|дедлайн|офис)/, [18, 12, 17], 'На какую задачу тебе хотелось потратить больше времени?'],
+  ['Учёба', / (учеб|учил[аи]?сь |урок|экзамен|лекци|заняти)/, [16, 8], 'Что тебе захотелось понять чуть глубже?'],
+  ['Семья', / (мам(ой|[аеуы]) |пап(ой|[аеуы]) |родител|семь[яеию] |дети |ребенк)/, [20], 'Какой момент с близкими хочется запомнить?'],
+  ['Друзья', / (друз|подруг|с другом |друг )/, [10, 20], 'В какой момент было особенно легко общаться?'],
+  ['Разговор', / (разговор|поговор|бесед|обсужд|обсуд|встреч)/, [11, 2, 15], 'Что хотелось сказать, даже если слова не нашлись сразу?'],
+  ['Выбор', / (выбор|выбра|решени|сомнева)/, [19], 'Что для тебя было важнее всего при выборе?'],
+  ['Усталость', / (устал|устаю|устат|нет сил |сил нет |выгор|вымот)/, [6, 5], 'Как ты замечаешь, что силы на исходе?'],
+];
+
+function describe(entry) {
+  if (!entry || entry.portrait_match_score < 0) return null;
+  const text = ' ' + [entry.event, entry.reaction, entry.addition, entry.journey?.note]
+    .join(' ').toLowerCase().replaceAll('ё', 'е').replace(/[^а-я]+/g, ' ') + ' ';
+  // До разбора нет серверной отметки. При явном сигнале опасности пропускаем запись целиком.
+  if (!text.trim() || /суицид|самоубий|самоповреж|селфхарм|умереть| убить |убью|насили|избиен|избил|бьет меня|меня бьют|не хочу жить|не хочется жить|покончить с собой|вскрыть вены|вред себе|себе вред/.test(text)) return null;
+  return { id: entry.id, date: entry.date, journey: entry.journey, topics: themes.filter(([, pattern]) => pattern.test(text)) };
+}
+
+export function situationLabel(entry) {
+  return describe(entry)?.topics[0]?.[0] ?? 'Запись';
+}
+
+function resultCaption(test) {
+  const { topic, sheet } = diaryTopic(test.id);
+  const result = test.result_text?.trim().split('\n')[0].replace(/^#+\s*|\*\*/g, '').trim();
+  if (!sheet) return 'Вопрос из результата теста.';
+  if (!result || result.length > 78 || /[<>@]|^балл:|диагноз|суицид|^результат|^https?:/i.test(result)) return `Вопрос из теста ${topic}.`;
+  return `В тесте ${topic} — «${result.replace(/\.$/, '')}».`;
+}
+
+// Две разные даты предпочтительнее двух записей за один день.
+function pair(items) {
+  if (items.length < 2) return items;
+  const [first, second] = items;
+  return [first, items.find(e => e.date !== first.date) ?? second];
+}
+const sources = items => ({ dates: [...new Set(items.map(e => e.date))], entryIds: items.map(e => e.id) });
+
+export function weekCards(entries, profile, today) {
+  const day = Math.floor(Date.parse(today) / 86400000);
+  const cards = [
+    { id: 'day', title: 'Карта дня', context: 'Можно ответить одной фразой.', question: daily[day % daily.length] },
+  ];
+  const notes = entries.map(describe).filter(Boolean).sort((a, b) => b.date.localeCompare(a.date) || b.id - a.id);
+  const tests = (profile?.categories ?? []).flatMap(c => c.tests).filter(t => t.passed && t.diary_questions?.length);
+
+  for (const complete of [false, true]) {
+    const note = notes.find(e => e.journey?.step && Boolean(e.journey.outcome) === complete);
+    if (!note) continue;
+    cards.push({
+      id: `step-${note.id}`, title: complete ? 'После шага' : 'Твой шаг', ...sources([note]),
+      context: complete ? `Твоя отметка после шага — «${note.journey.outcome}».` : 'В этой записи есть шаг, который тебе захотелось попробовать.',
+      question: complete ? 'Что из этого опыта хочется взять с собой?' : 'Был ли уже случай попробовать? Как всё прошло?',
+    });
+  }
+
+  const energy = notes.filter(e => e.journey?.energy && e.topics.length);
+  const first = energy[0];
+  const other = energy.find(e => e.topics[0] !== first.topics[0] && e.journey.energy !== first.journey.energy);
+  if (other) {
+    cards.push({
+      id: 'energy', title: 'Как менялись силы', ...sources([first, other]),
+      context: [first, other].map(e => `${e.topics[0][0]} — сил стало ${e.journey.energy.toLowerCase()}.`).join(' '),
+      question: 'Что в этих двух ситуациях могло повлиять на запас сил?',
+    });
+  }
+
+  const topics = new Set(notes.flatMap(e => e.topics));
+  const compared = new Set();
+  for (const theme of topics) {
+    const [label, , , question] = theme;
+    const matches = pair(notes.filter(e => e.topics.includes(theme)));
+    const key = matches.map(e => e.id).join('-');
+    if (matches.length === 2 && !compared.has(key)) {
+      compared.add(key);
+      const shared = matches[0].topics.find(t => t !== theme && matches[1].topics.includes(t));
+      const link = shared ? `В обеих записях рядом оказались две темы — «${label}» и «${shared[0]}».`
+        : `В обеих записях есть тема «${label}».`;
+      const [a, b] = matches.map(e => e.journey?.energy);
+      cards.push({
+        id: `pair-${label}`, title: 'Два эпизода', ...sources(matches),
+        context: link + (a && b ? ` Сил после — «${a}» и «${b}».` : ''),
+        question: a && b && a !== b ? 'Что могло по-разному повлиять на твои силы?' : 'Что в твоей реакции повторилось, а что было иначе?',
+      });
+    } else {
+      cards.push({ id: `theme-${label}`, title: label, context: 'Вспомни эту ситуацию.', ...sources([matches[0]]), question });
+    }
+  }
+
+  const related = tests.map(test => {
+    const topic = e => e.topics.find(t => t[2].includes(test.id));
+    const matches = pair(notes.filter(e => e.journey?.test_id === test.id || topic(e)));
+    const labels = new Set(matches.map(e => topic(e)?.[0] ?? e.topics[0]?.[0]).filter(Boolean));
+    return { test, matches, labels };
+  });
+  // При большом каталоге сохраняем место для вопросов о самих записях.
+  related.sort((a, b) => b.matches.length - a.matches.length);
+  for (const { test, matches, labels } of related.slice(0, 3)) {
+    const questions = test.diary_questions;
+    const question = questions[(day + test.id) % questions.length];
+    const topics = [...labels].map(s => `«${s}»`).join(' и ');
+    const context = topics ? `В ${matches.length === 2 ? 'записях' : 'записи'} — ${topics}. ` : '';
+    cards.push({
+      id: `test-${test.id}`, title: ['К результату теста', 'Тест и запись', 'Тест и две записи'][matches.length],
+      context: context + resultCaption(test), question, focus: { test_id: test.id, question },
+      ...(matches.length && sources(matches)),
+    });
+  }
+  for (let i = 1; cards.length < 3; i++) {
+    cards.push({ id: `prompt-${i}`, title: 'С чего начать', context: 'Можно выбрать один момент дня.', question: daily[(day + i) % daily.length] });
+  }
+  return cards;
+}

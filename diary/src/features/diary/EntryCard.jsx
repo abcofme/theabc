@@ -7,7 +7,7 @@ import { readTextDraft, saveTextDraft } from './drafts';
 import DictationField from './DictationField';
 import { appendDictated, useDictation } from './useDictation';
 import ResultContent from '../../components/ResultContent';
-import { currentUser } from '../../utils/platform';
+import { currentUser, isTestSite } from '../../utils/platform';
 
 const WebApp = window.Telegram.WebApp;
 
@@ -99,6 +99,18 @@ export default function EntryCard({ entry, newest, analysis, scene, onDelete, on
   const [reflecting, setReflecting] = useState(false);
   // В «ask» запись переписывают целиком через «Дописать», пока идёт разбор — ждём его
   const canAdd = onAddition && ['done', 'idle', 'locked'].includes(analysis);
+  const addition = canAdd && (adding ? (
+    <AdditionForm
+      entryId={entry.id}
+      canAnswer={analysis !== 'locked'}
+      onSubmit={onAddition}
+      onClose={() => setAdding(false)}
+    />
+  ) : (
+    <button onClick={() => setAdding(true)} className="ui-button ui-button--quiet mt-2">
+      <Plus size={16} /> Дополнить запись
+    </button>
+  ));
 
   return (
     <article id={`diary-entry-${entry.id}`} className="ui-card diary-entry relative">
@@ -127,10 +139,11 @@ export default function EntryCard({ entry, newest, analysis, scene, onDelete, on
         </div>
       )}
 
+      {isTestSite && addition}
       {(analysis === 'pending' || analysis === 'done') && (
-        <EntryGame entry={entry} pending={analysis === 'pending'} scene={scene} />
+        <EntryGame entry={entry} pending={analysis === 'pending'} scene={scene} diary={diary} />
       )}
-      {analysis === 'done' && entry.portrait_match_score >= 0 && entry.version && (
+      {!isTestSite && analysis === 'done' && entry.portrait_match_score >= 0 && entry.version && (
         reflecting || entry.journey?.reviewed || (newest && entry.journey?.question)
           ? <Reflection entry={entry} diary={diary} onNavigate={onNavigate} newest={newest} />
           : <button type="button" className="ui-button ui-button--secondary mt-4"
@@ -160,18 +173,7 @@ export default function EntryCard({ entry, newest, analysis, scene, onDelete, on
         </button>
       )}
 
-      {canAdd && (adding ? (
-        <AdditionForm
-          entryId={entry.id}
-          canAnswer={analysis !== 'locked'}
-          onSubmit={onAddition}
-          onClose={() => setAdding(false)}
-        />
-      ) : (
-        <button onClick={() => setAdding(true)} className="ui-button ui-button--quiet mt-2">
-          <Plus size={16} /> Дополнить запись
-        </button>
-      ))}
+      {!isTestSite && addition}
     </article>
   );
 }

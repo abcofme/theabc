@@ -10,14 +10,14 @@ import { currentUser, isTestSite } from '../../utils/platform';
 
 const WebApp = window.Telegram.WebApp;
 
-export default function EntryForm({ initial, draftKey, question, focus, rows = 6, quick = false,
+export default function EntryForm({ initial, draftKey, question, focus, cardQuestion, rows = 6, quick = false,
   askBeforeAnalysis = false, scrollRequestId,
   submitLabel = 'Спросить у дневника', onSubmit, onCancel, onOtherQuestion }) {
   const owner = currentUser()?.id || 'current';
   const { profile, isPremium } = useProfile();
   const [text, setText] = useState(() => readDraft(owner, draftKey, initial, focus));
   const [exampleIndex] = useState(readExampleIndex);
-  const title = focus?.question || initial?.journey?.question;
+  const title = focus?.question || initial?.journey?.question || cardQuestion;
   const placeholder = title ? 'Добавь пару слов о ситуации и своей реакции.'
     : question || entryPlaceholder(exampleIndex);
   const [draftSaved, setDraftSaved] = useState(false);

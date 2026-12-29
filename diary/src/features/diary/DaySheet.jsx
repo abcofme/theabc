@@ -8,10 +8,10 @@ import EntryForm from './EntryForm';
 import AnalysisPath from './AnalysisPath';
 
 // Прошлый день: его записи и возможность дописать то, что не успел
-export default function DaySheet({ day, entries, diary, lock, onNavigate, onClose }) {
+export default function DaySheet({ day, entries, diary, lock, onNavigate, onClose, linkedEntryId }) {
   const date = parseISO(day);
   const [composing, setComposing] = useState(false);
-  const [savedEntryId, setSavedEntryId] = useState(null);
+  const [savedEntryId, setSavedEntryId] = useState(linkedEntryId);
 
   const add = async (text) => {
     const id = await diary.addEntry(day, text);
