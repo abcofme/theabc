@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { ChevronRight, PenLine, Sparkles } from '../../components/ClayIcon';
 import ClayText from '../../components/ClayText';
+import { isGuest } from '../../utils/platform';
 import { formatDay } from '../reports/reportTypes';
 import still from '../../assets/ember/still.webp';
 import idle from '../../assets/ember/idle.webp';
@@ -60,7 +61,7 @@ export default function EmberLinks({ links, week, today, onGo, open }) {
         <source media="(prefers-reduced-motion: reduce)" srcSet={still} />
         <img src={card ? joy : idle} width="100" height="100" alt="" />
       </picture>
-      {card && <p className="ui-secondary">Предположение ИИ · {card.dates.map(formatDay).join(' · ')}</p>}
+      {card && <p className="ui-secondary">{import.meta.env.BASE_URL === '/test/' && isGuest() ? 'Пример связи' : 'Предположение ИИ'} · {card.dates.map(formatDay).join(' · ')}</p>}
       <ClayText as="h3" text={card?.title ?? title} />
       <p>{card?.context ?? description}</p>
       {card && <>
@@ -73,7 +74,8 @@ export default function EmberLinks({ links, week, today, onGo, open }) {
       onClick={() => setSelected(cards[(index + 1) % cards.length].id)}>Другая связь · {index + 1} из {cards.length}</button>}
     {!card && status !== 'loading' && <button className="ui-button ui-button--secondary" onClick={() => open('cards')}>Открыть карту дня</button>}
     <p className="ui-secondary">{import.meta.env.BASE_URL === '/test/'
-      ? 'Я ищу связи в фоне через Timeweb Cloud AI. Сравниваю результаты тестов и записи за 7 дней, включая сохранённые без ответа. Используй только вымышленные данные.'
+      ? isGuest() ? 'В гостевом профиле я показываю готовые примеры. Используй только вымышленные данные.'
+        : 'Я ищу связи в фоне через Timeweb Cloud AI. Сравниваю результаты тестов и записи за 7 дней, включая сохранённые без ответа. Используй только вымышленные данные.'
       : 'Огонёк с помощью ИИ сравнивает результаты тестов и записи за 7 дней, на которые дневник уже ответил. Дополнительные листики за поиск связей не списываются.'}</p>
   </div>;
 }

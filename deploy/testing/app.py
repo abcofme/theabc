@@ -1,8 +1,9 @@
-"""Закрытая копия приложения. Запускается только отдельным проектом Compose."""
+"""Полигон с раздельными временными профилями. Запускается только отдельным проектом Compose."""
 import asyncio
 import json
 import os
 import secrets
+from contextlib import asynccontextmanager
 
 from fastapi import Depends, FastAPI, HTTPException, Request, Response
 from fastapi.staticfiles import StaticFiles
@@ -15,6 +16,7 @@ from backend.api.routers import auth, diary, friends, portrait, profile, reports
 from backend.api.security import require_same_origin, validate_twa_data
 from backend.database.models import BehavioralReport, ContentLog, DiaryEntry
 from backend.ember import EmberRequest
+from deploy.testing import guests
 from deploy.testing.campfire import CampRequest
 from deploy.testing.ember import analyze, fireside, schedule
 from deploy.testing.invitations import invitation_router
@@ -41,17 +43,41 @@ if len(account_ids) != len(accounts):
 # Адрес клиента может прийти через прокси, поэтому проверяем и одноразовый для запуска ключ.
 settings.TIMEWEB_AI_TOKEN = secrets.token_urlsafe(32)
 
-app = FastAPI(openapi_url=None, docs_url=None, redoc_url=None, lifespan=card_lifespan)
+
+@asynccontextmanager
+async def lifespan(app):
+    async with card_lifespan(app), guests.guest_lifespan(account_ids):
+        yield
+
+
+async def stand_user(request: Request, session: AsyncSession = Depends(get_session)):
+    # Только cookie этого стенда. Telegram initData в открытом полигоне не принимаем.
+    user = await validate_twa_data(request, auth_header=None, session=session)
+    if user["id"] not in account_ids:
+        if not await guests.active(session, user["id"]):
+            raise HTTPException(401, "Время гостевого доступа истекло")
+        await session.commit()
+        user["auth_provider"] = "guest"
+        if request.method == "POST" and request.url.path.rstrip("/") == "/api/diary/transcribe":
+            await guests.limit(request, "voice", 5, 15, 60)
+    return user
+
+
+app = FastAPI(openapi_url=None, docs_url=None, redoc_url=None, lifespan=lifespan)
+app.dependency_overrides[validate_twa_data] = stand_user
 app.state.test_dialogue = True
 diary.MAX_ACTIVE_DICTATIONS = 1
 app.add_middleware(RequestLimits)
 app.include_router(values_router)
 app.include_router(invitation_router(a["id"] for a in accounts.values()))
-app.include_router(pair_cards_router(account_ids))
+# stand_user проверяет доступ для гостей и постоянных профилей. Для карточек
+# дополнительно требуется подтверждённая дружба с участием текущего профиля.
+app.include_router(pair_cards_router(None))
 
 
 def browser_result(result):
-    result["user"].update(auth_provider="password", avatar_kind="logo")
+    provider = "password" if result["user"]["id"] in account_ids else "guest"
+    result["user"].update(auth_provider=provider, avatar_kind="logo")
     return result
 
 
@@ -67,7 +93,22 @@ async def login(req: auth.PasswordLogin, request: Request, response: Response, s
 
 @app.get("/api/auth/session")
 async def session_info(request: Request, session: AsyncSession = Depends(get_session)):
-    return browser_result(await auth.browser_session(request, session))
+    result = await auth.browser_session(request, session)
+    uid = result["user"]["id"]
+    if uid not in account_ids and not await guests.active(session, uid):
+        raise HTTPException(401, "Время гостевого доступа истекло")
+    return browser_result(result)
+
+
+@app.post("/api/auth/guest", dependencies=[Depends(require_same_origin)])
+async def guest_login(request: Request, response: Response, session: AsyncSession = Depends(get_session)):
+    # Повторный запуск в той же вкладке не должен сбрасывать дневник или менять тестера.
+    try:
+        return await session_info(request, session)
+    except HTTPException as error:
+        if error.status_code != 401:
+            raise
+    return browser_result(await guests.open_guest(request, response, session, account_ids))
 
 
 app.post("/api/auth/logout", dependencies=[Depends(require_same_origin)])(auth.logout)
@@ -94,8 +135,6 @@ async def test_profile(
     session: AsyncSession = Depends(get_session),
 ):
     user_id = user_data["id"]
-    if user_id not in account_ids:
-        raise HTTPException(403)
     result = await profile.get_profile(user_data=user_data, session=session)
 
     # Момент ответа остаётся в журнале после удаления записи. Уточнения и отказ от
@@ -118,23 +157,32 @@ async def test_profile(
     )).mappings().one()
     first_at = row["first_answer_at"]
     result["intro"] = {**row, "first_answer_at": first_at.isoformat() + "Z" if first_at else None}
-    if row["has_entry"]:
+    if user_id in account_ids and row["has_entry"]:
         schedule(user_id, request.headers.get("X-ABC-Ember-Day"))
     return result
 
 
 @app.post("/api/ember/links", dependencies=[Depends(require_same_origin)])
-async def ember_links(req: EmberRequest, user_data: dict = Depends(validate_twa_data)):
+async def ember_links(
+    req: EmberRequest, user_data: dict = Depends(validate_twa_data), session: AsyncSession = Depends(get_session),
+):
     user_id = user_data["id"]
     if user_id not in account_ids:
-        raise HTTPException(403)
+        if not req.enabled:
+            return {"status": "disabled", "cards": []}
+        return await guests.sample_links(user_id, req.today, session)
     return await analyze(user_id, req)
 
 
 @app.post("/api/campfire", dependencies=[Depends(require_same_origin)])
 async def campfire_answer(req: CampRequest, user_data: dict = Depends(validate_twa_data)):
     if user_data["id"] not in account_ids:
-        raise HTTPException(403)
+        replies = (
+            "Какой момент сегодня тебе хочется запомнить?",
+            "Что в этом моменте оказалось для тебя важным?",
+            "Что из этого хочется взять с собой в завтрашний день?",
+        )
+        return {"reply": replies[min(len(req.history), 2)], "summary": req.words[:600]}
     return await fireside(user_data["id"], req)
 
 

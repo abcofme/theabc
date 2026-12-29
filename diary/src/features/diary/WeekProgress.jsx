@@ -12,7 +12,7 @@ import { FEW_ENTRIES, formatDay, REPORT_TYPES } from '../reports/reportTypes';
 import { WeekReports, WeekExamples } from './WeekReports';
 import EmberLinks, { CardSources, EmberButton } from './EmberLinks';
 import useEmberLinks from './useEmberLinks';
-import { currentUser } from '../../utils/platform';
+import { currentUser, isGuest } from '../../utils/platform';
 import { dayKey, plural } from './utils';
 import { dailyCardDue, markDailyCardShown } from './dailyCardVisit';
 import { entriesLabel, weekProgress } from './reportWeek';
@@ -193,7 +193,7 @@ function DailyCards({ visible, week, today, onGo, onClose, compare, links }) {
         </header>
         <div className="day-card-content" key={card.id} aria-live="polite">
           <section>
-            <p className="ui-secondary">{card.ai && 'Предположение ИИ · '}{(card.dates || [today]).map(formatDay).join(' · ')}</p>
+            <p className="ui-secondary">{card.ai && (import.meta.env.BASE_URL === '/test/' && isGuest() ? 'Пример связи · ' : 'Предположение ИИ · ')}{(card.dates || [today]).map(formatDay).join(' · ')}</p>
             {!compact && mascot}
             {card.id !== 'day' && <ClayText as="h3" text={card.title} />}
             <p className="ui-secondary">{card.context}</p>

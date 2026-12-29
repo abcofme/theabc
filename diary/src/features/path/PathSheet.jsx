@@ -4,6 +4,7 @@ import Page from '../../components/Page';
 import { useProfile } from '../../context/profile';
 import { useTheme } from '../../context/theme';
 import { useAppNav } from '../../navigation/appNav';
+import { isGuest } from '../../utils/platform';
 import { lazyScreen } from '../../components/lazyScreen';
 import TestPicker from '../diary/TestPicker';
 import DiaryTopicBanner from '../tests/DiaryTopicBanner';
@@ -94,7 +95,9 @@ export default function PathSheet({ initial, close }) {
   return <Page key={page} title={titles[page]} onBack={back}>
     <div className="path-screen" ref={list}>
       {page === 'plan' && <>
-        <p className="ui-secondary">Тестовая версия. Для проверки используй вымышленные ситуации. ИИ ищет связи у огонька. Ответы дневника и платёжные операции показаны на примерах.</p>
+        <p className="ui-secondary">{isGuest()
+          ? 'Гостевой профиль доступен 24 часа. Используй вымышленные ситуации. Ответы дневника и Огонька, отчёты и покупки показаны на примерах.'
+          : 'Тестовая версия. Для проверки используй вымышленные ситуации. ИИ ищет связи у огонька. Ответы дневника и платёжные операции показаны на примерах.'}</p>
         <div className="path-list">{checklist.map(([name, label, id], i) =>
           <button key={id} onClick={() => { scroll.current = list.current.closest('.overflow-y-auto').scrollTop; open(id); }}>
             <b>{i + 1}</b><span>{name}<small>{label}</small></span><ChevronRight size={17} />

@@ -35,12 +35,31 @@ class StandInvitations(unittest.IsolatedAsyncioTestCase):
         self.enterContext(patch.object(invitations, "async_redis", cache))
         app = FastAPI()
         app.include_router(invitations.invitation_router([-11, -12, -13]))
-        app.dependency_overrides[invitations.validate_twa_data] = lambda: {"id": self.user_id}
+        self.auth = {}
+        app.dependency_overrides[invitations.validate_twa_data] = lambda: {"id": self.user_id, **self.auth}
         app.dependency_overrides[invitations.get_session] = lambda: self.db
         self.api = await self.enterAsyncContext(httpx.AsyncClient(
             transport=httpx.ASGITransport(app=app), base_url="https://test.local/api/test-friends/",
             headers={"Origin": "https://test.local", "X-ABC-CSRF": "1"},
         ))
+
+    async def test_guest_invites_are_separate_from_private_testers(self):
+        tester_invite = (await self.api.post("invite")).json()
+        self.user_id = -1001
+        self.auth["auth_provider"] = "guest"
+        self.assertEqual((await self.api.post("resolve", json=tester_invite)).status_code, 410)
+        with patch.object(invitations.guests, "limit"):
+            invitation = (await self.api.post("invite")).json()
+        self.user_id = -1002
+        with patch.object(invitations.guests, "active", return_value=True):
+            preview = await self.api.post("resolve", json=invitation)
+            self.assertEqual(preview.json()["username"], "guest_001001")
+        with patch.object(invitations.guests, "active", return_value=False):
+            self.assertEqual((await self.api.post("resolve", json=invitation)).status_code, 410)
+        self.user_id = -12
+        self.auth.clear()
+        self.assertEqual((await self.api.post("resolve", json=invitation)).status_code, 410)
+        self.assertEqual((await self.api.post("resolve", json=tester_invite)).status_code, 200)
 
     async def test_only_stand_accounts_same_origin_and_no_arbitrary_ids(self):
         response = await self.api.post("invite", headers={"Origin": "https://other.local"})

@@ -15,8 +15,9 @@ import { profileSection } from '../../navigation/routes';
 import { useProfile } from '../../context/profile';
 import { useAppNav, useErrorHandler } from '../../navigation/appNav';
 import { api } from '../../utils/api';
+import { withStandLock } from '../auth/standSession';
 import { formatLeaves } from '../diary/utils';
-import { clearSession, currentUser, isStandalone, isTelegram, isTestSite } from '../../utils/platform';
+import { clearSession, currentUser, isGuest, isStandalone, isTelegram, isTestSite } from '../../utils/platform';
 import { useTheme } from '../../context/theme';
 import './profile-header.css';
 
@@ -92,6 +93,7 @@ function SettingsSection({ onOpen }) {
   const [isSavingReminder, setIsSavingReminder] = useState(false);
   const reminderRequest = useRef(false);
   const tgUser = currentUser() || { first_name: 'Пользователь', username: '' };
+  const guest = import.meta.env.BASE_URL === '/test/' && isGuest();
   const lightThemeBonus = profile.bonuses?.find(b => b.kind === 'light_theme' && !b.done);
 
   const themeHint = [
@@ -112,10 +114,14 @@ function SettingsSection({ onOpen }) {
   };
 
   // Выход только из этого браузера: сессия на сервере удаляется, приложение возвращается к экрану входа
-  const logout = () => WebApp.showConfirm('Выйти из аккаунта на этом устройстве?', async (confirmed) => {
+  const logout = () => WebApp.showConfirm(guest ? 'Выйти из гостевого профиля? Вернуться к этим данным не получится.' : 'Выйти из аккаунта на этом устройстве?', async (confirmed) => {
     if (!confirmed) return;
     try {
-      await api('/api/auth/logout', { method: 'POST' });
+      const endSession = () => api('/api/auth/logout', { method: 'POST' });
+      if (import.meta.env.BASE_URL === '/test/') {
+        await withStandLock(() => currentUser()?.id === tgUser.id && endSession());
+        if (currentUser()?.id !== tgUser.id) return;
+      } else await endSession();
       clearSession();
     } catch (error) {
       handleError(error, 'Не удалось завершить сеанс. Попробуй ещё раз.');
@@ -134,7 +140,7 @@ function SettingsSection({ onOpen }) {
         <MenuRow icon={Leaf} label="Светлая тема" hint={themeHint}>
           <Switch checked={preference === 'light'} label="Светлая тема" onClick={toggleTheme} />
         </MenuRow>
-        {tgUser.auth_provider !== 'password' && <MenuRow icon={Bell} label="Напоминания о дневнике" hint="Вечером, если за день не было записей">
+        {!isTestSite && tgUser.auth_provider !== 'password' && <MenuRow icon={Bell} label="Напоминания о дневнике" hint="Вечером, если за день не было записей">
           <Switch checked={!!profile?.diary_reminders} label="Напоминания о дневнике" onClick={toggleReminders} disabled={!profile || isSavingReminder} />
         </MenuRow>}
         {!isTestSite && !isStandalone && (
@@ -162,7 +168,9 @@ function SettingsSection({ onOpen }) {
           rel="noopener noreferrer"
           onClick={isTelegram ? (event) => { event.preventDefault(); WebApp.openLink(SITE_URL); } : undefined}
           className="font-semibold text-[var(--ui-text)] underline underline-offset-4"
-        >{SITE_HOST}</a>. {tgUser.auth_provider === 'password' ? 'Этот профиль не связан с Telegram.' : 'Вход через Telegram.'}
+        >{SITE_HOST}</a>. {guest
+          ? 'Гостевой профиль доступен 24 часа. После выхода вернуться в него нельзя.'
+          : tgUser.auth_provider === 'password' ? 'Этот профиль не связан с Telegram.' : 'Вход через Telegram.'}
       </p>
     </div>
   );
@@ -235,7 +243,7 @@ export default function ProfileTab({ request, active }) {
       {page === 'portrait' && <PortraitPage onBack={closePage} />}
       {page === 'offer' && <OfferPage onBack={closePage} />}
       {page === 'contacts' && <Page title="Контакты и реквизиты" onBack={closePage}><div className="ui-card"><ContactInformation /></div></Page>}
-      {page === 'install' && <InstallPage onBack={closePage} />}
+      {page === 'install' && !isTestSite && <InstallPage onBack={closePage} />}
       {page === 'referral' && profile?.is_partner && <ReferralPage onBack={closePage} />}
       {page === 'admin' && profile?.is_admin && (
         <Page title="Админ-панель" onBack={closePage}>

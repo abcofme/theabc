@@ -13,13 +13,14 @@ import DepthMotion from './components/DepthMotion';
 import { useProfile } from './context/profile';
 import { useTheme } from './context/theme';
 import LoginScreen from './features/auth/LoginScreen';
+import { openStand } from './features/auth/standSession';
 import InstallOffer from './features/install/InstallOffer';
 import BonusToast from './features/bonuses/BonusToast';
 import { markInstallOffered, shouldOfferInstall } from './features/install/offerTiming';
 import { overviewPath } from './features/diary/useDiary';
 import { dayKey } from './features/diary/utils';
 import { api, prefetch } from './utils/api';
-import { clearLegacySession, clearSession, getSession, isMobile, isStandalone, isTelegram, isTestSite, legacySessionToken, onSessionChange, onSessionChangeInAnotherTab, saveSession } from './utils/platform';
+import { clearLegacySession, clearSession, getSession, isGuest, isMobile, isStandalone, isTelegram, isTestSite, legacySessionToken, onSessionChange, onSessionChangeInAnotherTab, saveSession } from './utils/platform';
 import diaryIcon from './assets/navigation/diary-clay.webp';
 import testsIcon from './assets/navigation/tests-clay.webp';
 import profileIcon from './assets/navigation/profile-clay.webp';
@@ -139,11 +140,14 @@ function useBrowserSession() {
         if (!active || current !== revision) return;
         if (next) saveSession(next, { announce: false });
         else clearSession({ announce: false });
-      }).catch(() => {
-        if (active && current === revision && !getSession()) setNotice('Не удалось проверить вход. Проверь интернет и попробуй снова.');
+      }).catch(error => {
+        if (active && current === revision && !getSession()) {
+          setNotice(isTestSite && error.status === 429 ? error.message : 'Не удалось проверить вход. Проверь интернет и попробуй снова.');
+        }
       }).finally(() => { if (active && current === revision) setIsRestoring(false); });
     }
-    startup.current ??= restoreBrowserSession();
+    // Создаём гостя только при запуске. Выход из другой вкладки просто закрывает сеанс.
+    startup.current ??= isTestSite ? openStand(api, window.location.search) : restoreBrowserSession();
     applySession(startup.current);
     const unsubscribeTab = onSessionChangeInAnotherTab(() => {
       clearSession({ announce: false });
@@ -331,7 +335,9 @@ function Shell() {
       <TelegramChrome hideBrand={!!winter && !hasOverlay} />
       <div className="app-shell flex flex-col h-full font-sans bg-rose-950 relative">
         {isTestSite && <button className="shrink-0 text-xs text-center py-1 bg-rose-900 text-[var(--ui-secondary)]"
-          onClick={() => openPath('plan')}>Макет · Все 18 пунктов ›</button>}
+          onClick={() => openPath('plan')}>{isGuest()
+            ? 'Тестовые данные · Гость на 24 ч · 18 пунктов ›'
+            : 'Макет · Все 18 пунктов ›'}</button>}
         {pathPage && profile && <PathSheet initial={pathPage} close={() => openPath(null)} />}
         <main ref={mainRef} data-tab={activeTab} className={`app-main ${isNavHidden ? '' : 'app-main--with-nav'}`}>
           {!profile ? <ScreenState loading={!profileError} error={!!profileError} title={profileError ? 'Не удалось загрузить приложение' : 'Загружаем твои данные…'} onRetry={profileError ? refreshProfile : undefined} /> : <>

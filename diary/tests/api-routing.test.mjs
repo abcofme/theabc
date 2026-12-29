@@ -52,13 +52,16 @@ test('API, потоковые ответы и аватарки сохраняю�
 test('Тестовый стенд отправляет все типы запросов только в собственный API', async () => {
   const { client, calls } = fixture({ base: '/test/', telegram: false });
   await client.api('/api/auth/session');
+  await client.api('/api/auth/guest', { method: 'POST' });
   await client.api('/api/diary', { method: 'POST', body: { text: 'Пример' } });
   await client.apiStream('/api/reports/generate', {});
   await client.apiBlob('/api/avatar/1');
   assert.deepEqual(calls.map(call => call.url), [
-    'https://abcofme.ru/test/api/auth/session', 'https://abcofme.ru/test/api/diary',
+    'https://abcofme.ru/test/api/auth/session', 'https://abcofme.ru/test/api/auth/guest',
+    'https://abcofme.ru/test/api/diary',
     'https://abcofme.ru/test/api/reports/generate', 'https://abcofme.ru/test/api/avatar/1',
   ]);
+  assert.equal(calls[1].init.headers['X-ABC-Ember-Day'], format(new Date(), 'yyyy-MM-dd'));
 });
 
 test('Дата Огонька передаётся при загрузке профиля и правках на обеих площадках, включая Telegram', async () => {

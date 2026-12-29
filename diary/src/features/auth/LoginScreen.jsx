@@ -7,6 +7,7 @@ import { WinterHeader } from '../winter/WinterDecor';
 import DiaryTagline from '../diary/DiaryTagline';
 import { api } from '../../utils/api';
 import { isTestSite, saveSession } from '../../utils/platform';
+import { standUrl, withStandLock } from './standSession';
 import { PUBLIC_OFFER_TEXT } from '../legal/offer';
 
 const POLL_INTERVAL = 2000;
@@ -63,6 +64,11 @@ export default function LoginScreen({ notice }) {
   }, [isWaiting, login, requestCode]);
 
   const startWaiting = () => { setMessage(null); setIsWaiting(true); };
+  const openPlayground = () => {
+    // Ссылка с тем же #invite не перезагрузит страницу после выхода.
+    window.history.replaceState(window.history.state, '', standUrl(window.location.href));
+    window.location.reload();
+  };
 
   return (
     <div className="login-screen justify-start!">
@@ -77,9 +83,11 @@ export default function LoginScreen({ notice }) {
           <DiaryTagline />
         </div>
 
-        {isTestSite ? <div>
+        {isTestSite ? <div className="w-full">
           <h2 className="text-xl"><ClayText text="Тестовая версия" /></h2>
-          <p className="ui-secondary mt-2">Используй только вымышленные данные. Огонёк автоматически сопоставляет сохранённые записи за 7 дней и результаты тестов через Timeweb Cloud AI. Остальные ответы демонстрационные, списаний нет.</p>
+          <p className="ui-secondary mt-2">Гостевой профиль доступен 24 часа. Используй только вымышленные данные.</p>
+          {notice && <p className="ui-secondary mt-2" role="alert">{notice}</p>}
+          <button type="button" className="ui-button ui-button--secondary mt-3" onClick={openPlayground}>Открыть полигон</button>
         </div> : <div className="ui-segmented w-full" aria-label="Способ входа">
           <button type="button" aria-pressed={mode === 'telegram'} onClick={() => setMode('telegram')}>Telegram</button>
           <button type="button" aria-pressed={mode === 'password'} onClick={() => setMode('password')}>Логин и пароль</button>
@@ -132,7 +140,9 @@ function PasswordLogin() {
     setBusy(true);
     setError(null);
     try {
-      const session = await api('/api/auth/password', { method: 'POST', body: { username: username.trim(), password } });
+      const login = () => api('/api/auth/password', { method: 'POST', body: { username: username.trim(), password } });
+      const session = await (isTestSite ? withStandLock(login) : login());
+      if (isTestSite) window.history.replaceState(window.history.state, '', standUrl(window.location.href));
       setPassword('');
       saveSession(session);
     } catch (err) {
@@ -142,7 +152,9 @@ function PasswordLogin() {
 
   return <form onSubmit={submit} className="ui-card w-full text-left">
     <h2 className="text-lg font-semibold mb-2"><ClayText text="Вход по логину и паролю" /></h2>
-    <p className="ui-secondary mb-5">Отдельный профиль для работы в браузере.</p>
+    <p className="ui-secondary mb-5">{isTestSite
+      ? 'Для тестировщиков. Огонёк сопоставляет записи за 7 дней и результаты тестов через Timeweb Cloud AI.'
+      : 'Отдельный профиль для работы в браузере.'}</p>
     <label htmlFor="browser-login" className="ui-secondary block">Логин</label>
     <input id="browser-login" name="username" autoComplete="username" autoCapitalize="none" spellCheck={false} required maxLength={64} value={username} onChange={event => setUsername(event.target.value)} disabled={busy} className="ui-input mt-2 mb-4" />
     <label htmlFor="browser-password" className="ui-secondary block">Пароль</label>
