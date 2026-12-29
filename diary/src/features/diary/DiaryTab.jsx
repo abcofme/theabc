@@ -29,7 +29,7 @@ const JournalHeader = import.meta.env.BASE_URL === '/test/' ? lazy(() => import(
 const JournalDay = import.meta.env.BASE_URL === '/test/' ? lazy(() => import('./WeekProgress')) : null;
 
 // Дневник открывается на сегодняшнем дне: что произошло сегодня, ответ дневника и неделя вокруг.
-export default function DiaryTab({ today, winter, isMonthOpen, setIsMonthOpen, request }) {
+export default function DiaryTab({ active, covered, today, winter, isMonthOpen, setIsMonthOpen, request }) {
   const { profile } = useProfile();
   const { navigate } = useAppNav();
   const [reloadTick, setReloadTick] = useState(0);
@@ -118,6 +118,12 @@ export default function DiaryTab({ today, winter, isMonthOpen, setIsMonthOpen, r
     closeComposer(true);
   };
 
+  const placeholder = overviewStatus === 'loading' ? (
+    <ScreenState loading title="Загружаем записи…" />
+  ) : overviewStatus === 'error' ? (
+    <ScreenState error title="Не удалось загрузить дневник" onRetry={() => setReloadTick(t => t + 1)} />
+  ) : null;
+
   const composer = <>
     {!showComposer && (
       <button type="button" onClick={() => setIsComposerOpen(true)} className="ui-button ui-button--primary">
@@ -168,29 +174,26 @@ export default function DiaryTab({ today, winter, isMonthOpen, setIsMonthOpen, r
 
         <WeekStrip today={today} daysWithEntries={daysWithEntries} onSelect={selectDay} />
 
-        {overviewStatus === 'loading' ? (
-          <ScreenState loading title="Загружаем записи…" />
-        ) : overviewStatus === 'error' ? (
-          <ScreenState error title="Не удалось загрузить дневник" onRetry={() => setReloadTick(t => t + 1)} />
-        ) : (
-          <div className="flex flex-col gap-3.5">
-            {JournalDay ? <Suspense fallback={<div className="h-32" />}>
-              <JournalDay diary={diary} today={today} request={activeRequest} onEntry={showEntry}
-                onCheck={() => setPicking('step')} onPick={() => setPicking('tests')}>
-                {composer}
-              </JournalDay>
-            </Suspense> : <>
-              <DiaryStreak streak={streak} bonuses={profile.bonuses} />
+        {!JournalDay && placeholder ? placeholder : <div className="flex flex-col gap-3.5">
+          {JournalDay ? (
+            <JournalDay active={active} covered={covered || isMonthOpen || !!openDay || !!picking}
+              diary={diary} today={today} request={activeRequest} placeholder={placeholder} onEntry={showEntry}
+              onCheck={() => setPicking('step')} onPick={() => setPicking('tests')}>
               {composer}
-            </>}
+            </JournalDay>
+          ) : <>
+            <DiaryStreak streak={streak} bonuses={profile.bonuses} />
+            {composer}
+          </>}
+          {!placeholder && <>
             {todayEntries.length > 0 && (
               <EntryList entries={todayEntries} diary={diary} lock={lock} savedEntryId={savedEntryId} />
             )}
             {!(isTestSite && showComposer) && <AnalysisHint lock={lock} />}
             {!isTestSite && <AnalysisPath />}
             {winter && !question && !isTestSite && <WinterQuestion question={winter.question} />}
-          </div>
-        )}
+          </>}
+        </div>}
 
         {/* НЕДАВНИЕ ДНИ */}
         {recentDays.length > 0 && (

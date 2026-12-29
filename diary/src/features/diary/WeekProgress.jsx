@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { createPortal } from 'react-dom';
 import { ArrowLeft, ArrowRight, Check, ChevronRight, RefreshCw, PenLine, Sparkles, X } from '../../components/ClayIcon';
 import ClayText from '../../components/ClayText';
@@ -11,7 +11,9 @@ import { FEW_ENTRIES, formatDay, REPORT_TYPES } from '../reports/reportTypes';
 import { WeekReports, WeekExamples } from './WeekReports';
 import EmberLinks, { CardSources, EmberButton } from './EmberLinks';
 import useEmberLinks from './useEmberLinks';
-import { plural } from './utils';
+import { currentUser } from '../../utils/platform';
+import { dayKey, plural } from './utils';
+import { dailyCardDue, markDailyCardShown } from './dailyCardVisit';
 import { entriesLabel, weekProgress } from './reportWeek';
 import useJourney from '../path/useJourney';
 import { recentDays } from '../path/observations';
@@ -133,8 +135,15 @@ function CardIcon() {
   return <span className="day-card-icon" aria-hidden="true"><img src={star} alt="" /></span>;
 }
 
-function DailyCards({ week, today, onGo, onClose, compare, links }) {
+function listenVisibility(sync) {
+  document.addEventListener('visibilitychange', sync);
+  return () => document.removeEventListener('visibilitychange', sync);
+}
+const isVisible = () => !document.hidden;
+
+function DailyCards({ visible, week, today, onGo, onClose, compare, links }) {
   const { profile } = useProfile();
+  const owner = currentUser()?.id;
   const dialog = useRef(null);
   useBackHandler(true, onClose, { keepLayout: true });
   useLayoutEffect(() => {
@@ -143,6 +152,9 @@ function DailyCards({ week, today, onGo, onClose, compare, links }) {
     node.querySelector('h2').focus({ preventScroll: true });
     return () => node.close();
   }, []);
+  useLayoutEffect(() => {
+    if (visible && dialog.current?.open) markDailyCardShown(owner, today);
+  }, [owner, today, visible]);
   const deck = [...weekCards(week, profile, today), ...links.cards];
   const [history, setHistory] = useState(() => [compare && deck.find(c => c.id.startsWith('pair-'))?.id || 'day']);
   const card = deck.find(c => c.id === history.at(-1)) ?? deck[0];
@@ -219,14 +231,28 @@ function JournalActions({ onPick, onPath }) {
 
 const titles = { week: 'Моя неделя', cards: 'Карты дневника', sample: 'Примеры отчётов', links: 'Связи недели' };
 
-export default function JournalDay({ diary, today, onEntry, onCheck, onPick, request, children }) {
+export default function JournalDay({ active, covered, placeholder, diary, today, onEntry, onCheck, onPick, request, children }) {
   const { navigate, openPath } = useAppNav();
   const [page, setPage] = useState(null);
   const [handled, setHandled] = useState(null);
-  if (request?.weekPage && request.id !== handled && Object.hasOwn(titles, request.weekPage)) {
+  const openingWeek = request?.weekPage && request.id !== handled && Object.hasOwn(titles, request.weekPage);
+  if (openingWeek) {
     setHandled(request.id);
     setPage({ name: request.weekPage });
   }
+  // Вкладка остаётся смонтированной. Смена даты во время записи сама по себе
+  // не должна прерывать диалог, проверяем карту только на входе и при возврате.
+  const visible = useSyncExternalStore(listenVisibility, isVisible);
+  const visiting = active && visible;
+  const [wasVisiting, setWasVisiting] = useState(false);
+  if (visiting !== wasVisiting) {
+    setWasVisiting(visiting);
+    const direct = openingWeek || request?.checkStep || request?.question || request?.focus || request?.freshDraft;
+    if (visiting && !covered && !page && !direct && dailyCardDue(currentUser()?.id, dayKey(new Date()))) {
+      setPage({ name: 'cards' });
+    }
+  }
+
   const [type, setType] = useState(REPORT_TYPES[0]);
   const { log, task } = useJourney();
   const days = recentDays(log, today);
@@ -244,25 +270,27 @@ export default function JournalDay({ diary, today, onEntry, onCheck, onPick, req
   const screen = cardsOpen ? page.from : page;
   const follow = entry => { close(); onEntry(entry); };
   return <>
-    <section className="week-panel clay-raised-sm" aria-label="Прогресс за неделю">
-      <button type="button" className="week-summary" onClick={() => open('week')}>
-        <Meter data={data} />
-      </button>
-      {links.cards.length > 0 && <button className="week-pending" onClick={() => open('links')}>
-        <Sparkles size={20} />Огонёк заметил связь <ChevronRight size={15} />
-      </button>}
-      <div className="week-footer">
-        <button type="button" className="week-card-button" aria-haspopup="dialog" onClick={() => open('cards')}>
-          <CardIcon />Карта дня<ChevronRight size={14} />
+    {placeholder || <>
+      <section className="week-panel clay-raised-sm" aria-label="Прогресс за неделю">
+        <button type="button" className="week-summary" onClick={() => open('week')}>
+          <Meter data={data} />
         </button>
-        {hasStep && <button type="button" onClick={diary.pendingStep ? check : () => path('steps')}>
-          <img src={star} alt="" width="20" height="20" />Как прошёл шаг? <ChevronRight size={14} />
+        {links.cards.length > 0 && <button className="week-pending" onClick={() => open('links')}>
+          <Sparkles size={20} />Огонёк заметил связь <ChevronRight size={15} />
         </button>}
-      </div>
-    </section>
-    {children}
-    <JournalActions onPick={onPick} onPath={path} />
-    {screen && <Page key={screen.name} title={titles[screen.name]} onBack={back}>
+        <div className="week-footer">
+          <button type="button" className="week-card-button" aria-haspopup="dialog" onClick={() => open('cards')}>
+            <CardIcon />Карта дня<ChevronRight size={14} />
+          </button>
+          {hasStep && <button type="button" onClick={diary.pendingStep ? check : () => path('steps')}>
+            <img src={star} alt="" width="20" height="20" />Как прошёл шаг? <ChevronRight size={14} />
+          </button>}
+        </div>
+      </section>
+      {children}
+      <JournalActions onPick={onPick} onPath={path} />
+    </>}
+    {!placeholder && screen && <Page key={screen.name} title={titles[screen.name]} onBack={back}>
       <div className="week-page">
         {screen.name === 'week' && <WeekDetails data={data} today={today} pending={diary.pendingStep}
           open={open} onPath={path} onGo={go} onEntry={follow} onCheck={check} type={type} onSelect={setType} links={links} />}
@@ -270,7 +298,7 @@ export default function JournalDay({ diary, today, onEntry, onCheck, onPick, req
         {screen.name === 'sample' && <WeekExamples type={type} onSelect={setType} open={open} />}
       </div>
     </Page>}
-    {cardsOpen && <DailyCards week={data.week} today={today} onGo={go} onClose={back}
+    {active && cardsOpen && <DailyCards visible={visible} week={data.week} today={today} onGo={go} onClose={back}
       compare={screen?.name === 'week' && !links.cards.length} links={links} />}
   </>;
 }
