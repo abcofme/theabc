@@ -51,35 +51,65 @@
   min-width: 0;
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  justify-content: space-evenly;
+  gap: 12px;
 }
 .story-page[aria-hidden=true] { visibility: hidden; }
 .story-scene {
   display: flex;
   align-items: center;
-  flex-direction: column;
-  gap: 10px;
-  text-align: center;
+  gap: 12px;
 }
 .story-scene img {
-  width: 100%;
-  height: clamp(112px, 19cqb, 182px);
+  flex: none;
+  width: 40%;
+  height: clamp(75px, 14cqb, 132px);
   object-fit: contain;
   filter: drop-shadow(0 5px 3px var(--shadow, #33150638));
 }
-.story-scene h3 { font-size: clamp(19px, 5.9cqi, 25px); line-height: 1.2; text-wrap: balance; }
+.story-scene h3 { display: block; margin-top: 4px; font-size: clamp(19px, 5.85cqi, 25px); line-height: 1.2; text-wrap: balance; }
+.story-narrative { font-size: clamp(16px, 4.55cqi, 18px); line-height: 1.4; text-wrap: pretty; }
 .story-demo {
   display: flex;
   flex-direction: column;
-  flex: 1;
-  justify-content: center;
-  gap: 10px;
-  font-size: clamp(15px, 4.3cqi, 17px);
-  line-height: 1.38;
+  gap: 8px;
+  padding-top: 10px;
+  border-top: 1px solid var(--ui-border);
+  font-size: clamp(14px, 4.25cqi, 16px);
+  line-height: 1.36;
   text-wrap: pretty;
 }
-.story-demo > strong, .story-demo > div > strong { color: var(--ui-sage); }
-.story-demo > strong { font-size: 1.08em; }
+.story-demo h4 { color: var(--ui-sage); font-size: 1.08em; font-weight: 700; }
+.story-report-head { display: flex; align-items: baseline; justify-content: space-between; gap: 6px; }
+.story-demo .result-reader .result-content, .story-demo .result-reader .result-lead,
+.story-demo .result-reader .reply-lead { font: inherit; }
+.story-demo .result-section {
+  margin-top: 9px;
+  padding: 10px 12px;
+  border-color: var(--ui-border);
+  border-radius: 16px;
+  background: var(--ui-subtle);
+}
+.story-demo .result-section:first-child { margin-top: 0; }
+.story-demo .result-section p:last-child { margin-bottom: 0; }
+.story-demo .result-section > .result-heading {
+  font-size: 1.04em;
+  line-height: 1.25;
+  gap: 6px;
+  padding: 0;
+  border: none;
+  margin-bottom: 4px;
+}
+.story-demo .result-heading__leaf { width: 18px; height: 20px; }
+.story-demo .diary-reply, .story-demo .journey-reflection { padding-top: 0; margin-top: 0; border-top: none; }
+.story-demo .journey-reflection { gap: 8px; }
+.story-demo .journey-step { padding: 12px; }
+.story-demo .journey-step > strong { color: var(--ui-sage); }
+.story-demo .comparison { margin: 0 0 12px; }
+.story-demo .reply-sheet { cursor: auto; padding: 10px 12px; }
+.story-demo .reply-caption { margin-block: 6px; }
+.story-demo .reply-art { width: 36px; height: 36px; }
+.story-demo .reply-buttons { margin-top: 10px; }
 .story-answer, .story-answer span { display: flex; align-items: center; gap: 8px; }
 .story-answer { font-size: 14px; color: var(--ui-secondary); }
 .story-answer span {
@@ -96,7 +126,7 @@
   background: var(--day, var(--ui-inset));
   box-shadow: var(--clay-pressed);
 }
-.story-note .clay-icon { display: inline-block; margin-right: 7px; vertical-align: text-bottom; }
+.story-note .clay-icon { float: left; margin: 2px 7px 0 0; }
 .intro-story .story-switch {
   background: var(--ui-track);
   box-shadow: var(--clay-pressed);
@@ -112,7 +142,6 @@
   box-shadow: var(--clay-raised-sm);
   color: var(--ui-text);
 }
-.story-outcome { display: flex; gap: 8px; align-items: center; }
 .story-period { color: var(--ui-secondary); font-size: 14px; text-align: center; }
 .story-actions {
   display: grid;
@@ -124,13 +153,18 @@
 .story-actions .ui-button:only-child { grid-column: 1 / -1; }
 .story-actions .clay-icon { flex: none; }
 
-@container profile (max-height: 695px) {
+@container profile (max-height: 670px) {
   .story-page { gap: 10px; }
-  .story-scene { flex-direction: row; text-align: left; }
   .story-scene img { width: 34%; height: 76px; }
   .story-progress button { height: 28px; }
   .story-actions { margin-top: 12px; }
-  .story-demo { gap: 8px; }
+  .story-demo { gap: 7px; padding-top: 8px; font-size: 14px; }
+  .story-narrative { font-size: 15px; }
+  .story-demo .result-section { padding: 7px 10px; margin-top: 6px; }
+  .story-demo .reply-sheet { padding: 10px; }
+  .story-demo .reply-art { width: 28px; height: 28px; }
+  .story-demo .comparison-value { font-size: 14px; }
+  .story-dates { display: none; }
 }
 @container profile (max-width: 340px) or (max-height: 565px) {
   .intro-story-header { gap: 7px; }
@@ -139,18 +173,54 @@
   .story-demo { font-size: 14px; }
   .story-actions { grid-template-columns: 44px minmax(0, 1fr); gap: 7px; }
 }
-@container profile (max-height: 565px) {
+@container profile (max-height: 600px) {
   .intro-home .intro-story.ui-card { padding-block: 10px 12px; }
   .intro-story-portrait { width: 25px; }
-  .intro-story-header h2 { display: none; }
-  .intro-story-header p { color: var(--ui-text); font-weight: 600; }
+  .intro-story-header p { display: none; }
+  .story-scene h3 { margin-top: 0; font-size: 17px; }
+  .story-narrative { font-size: 14px; line-height: 1.35; }
+  .story-demo .reply-caption > strong { font-size: 15px; }
+  .story-demo .reply-buttons { margin-top: 6px; }
+  .story-demo .reply-buttons button { min-height: 36px; }
+  .story-demo .comparison { margin-bottom: 7px; }
+  .story-demo .result-section { padding: 5px 8px; }
+  .story-demo .result-section > .result-heading { margin-bottom: 1px; }
+  .story-period, .story-scene .ui-secondary { font-size: 13px; }
   .story-progress button { height: 24px; }
   .story-scene img { width: 26%; height: 48px; }
-  .story-scene h3 { font-size: 17px; }
   .story-page, .story-demo { gap: 5px; }
   .story-demo { line-height: 1.3; }
   .story-actions { margin-top: 9px; }
   .story-actions .ui-button { min-height: 44px; padding-block: 4px; }
+}
+@container profile (max-height: 498px) {
+  .story-demo .reply-caption { margin-block: 4px; }
+  .story-demo .reply-caption > strong { font-size: 14px; }
+  .story-demo .reply-art { width: 23px; height: 23px; }
+  .story-demo .reply-sheet { padding: 7px 9px; }
+  .story-demo .journey-step, .story-note { padding: 8px 10px; }
+  .story-demo .journey-step > * + * { margin-top: 4px; }
+  .story-demo .comparison-bar { margin-top: 4px; }
+  .story-demo .result-section { padding: 0; border: 0; background: none; }
+  .intro-story .story-switch button { min-height: 34px; }
+}
+@container profile (max-height: 455px) {
+  .intro-home .intro-story.ui-card { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 10px; padding: 8px 11px 10px; }
+  .intro-story-header > span, .intro-story-portrait, .story-scene .ui-secondary { display: none; }
+  .intro-story-header h2 { font-size: 14px; }
+  .story-pages, .story-actions { grid-column: 1 / -1; }
+  .story-page { gap: 3px; }
+  .story-scene { gap: 7px; }
+  .story-scene img { width: 18%; height: 32px; }
+  .story-scene h3 { font-size: 16px; }
+  .story-demo, .story-narrative { font-size: 13.5px; line-height: 1.26; }
+  .story-demo { padding-top: 5px; gap: 4px; }
+  .story-demo .reply-art { display: none; }
+  .story-demo .comparison-value { font-size: 13px; }
+  .story-demo .comparison-value strong { min-width: 46px; padding: 3px 6px; font-size: 14px; }
+  .story-demo .journey-reflection { gap: 4px; }
+  .story-demo .journey-step { padding: 5px 8px; }
+  .story-actions { margin-top: 6px; }
 }
 @media (prefers-reduced-motion: no-preference) {
   .story-page[aria-hidden=false] { animation: story-appear .2s ease-out; }

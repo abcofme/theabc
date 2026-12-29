@@ -1,95 +1,41 @@
 import { useRef, useState } from 'react';
-import { ArrowLeft, ArrowRight, Check, PenLine } from '../../components/ClayIcon';
+import { ArrowLeft, ArrowRight } from '../../components/ClayIcon';
 import ClayText from '../../components/ClayText';
-import { diaryTopic } from '../tests/diaryTopics';
+import { TestResult, Note, Reply, Step, Report } from './StoryExamples';
 import avatar from '../../assets/intro/anya-avatar.webp';
 import workday from '../../assets/intro/anya-evening.webp';
 import notebook from '../../assets/intro/diary-curious.webp';
 import diary from '../../assets/intro/anya-diary.webp';
 import morning from '../../assets/intro/anya-morning.webp';
 import friends from '../../assets/intro/anya-friends.webp';
-import '../diary/entry-game.css';
 import './intro-story.css';
 
-// У примера нет доступа к записям, оплате и прогрессу пользователя.
-const testId = 21; // «Помощь другим и свои планы», вопрос 401
-
-function TestResult() {
-  return <>
-    <p>Вы готовы пожертвовать своим свободным временем, чтобы помочь коллеге, который не справляется с работой?</p>
-    <div className="story-answer">Ответ Ани <span><Check size={15} /> Да</span></div>
-    <div><strong>Результат по 20 ответам</strong>
-      <p>Ты часто соглашаешься помочь, даже если придётся отложить свои дела.</p>
-    </div>
-  </>;
-}
-
-function Note() {
-  return <>
-    <strong>{diaryTopic(testId).question}</strong>
-    <blockquote className="story-note">
-      <PenLine size={17} />
-      Нет, но я весь день помогала коллегам с презентацией. Уже восемь вечера, а я опять ничего не сделала.
-    </blockquote>
-  </>;
-}
-
-function Switcher({ label, options, value, onChange }) {
-  return <div className="ui-segmented story-switch" role="group" aria-label={label}>
-    {options.map((option, i) => <button key={option} type="button" aria-pressed={i === value}
-      onClick={() => onChange(i)}>{option}</button>)}
-  </div>;
-}
-
-function Reply() {
-  const [part, setPart] = useState(0);
-  return <>
-    <div>
-      <div className="comparison-value"><span>Насколько реакция для тебя типична</span><strong>82%</strong></div>
-      <div className="comparison-bar" aria-hidden="true"><div style={{ width: '82%' }} /></div>
-    </div>
-    <Switcher label="Часть ответа" options={['Зеркало', 'Мои предположения']} value={part} onChange={setPart} />
-    <p>{part === 0
-      ? 'Ты пишешь «ничего не сделала». А ведь весь день помогала коллегам. В твоём списке сделанного этой работы как будто нет.'
-      : 'Возможно, тебе проще отложить своё дело, чем попросить коллег подождать. Или ты думала, что поможешь за пару минут.'}</p>
-  </>;
-}
-
-function Step() {
-  const [day, setDay] = useState(0);
-  return <>
-    <Switcher label="Шаг Ани" options={['Мой шаг', 'Как прошло']} value={day} onChange={setDay} />
-    {day === 0 ? <>
-      <p>Завтра утром уделю 15 минут своему проекту, прежде чем открыть рабочий чат.</p>
-      <div><strong>Что проверить после</strong><p>Хватит ли вечером сил на прогулку?</p></div>
-    </> : <>
-      <strong className="story-outcome"><Check size={18} /> Стало легче</strong>
-      <p>Успела набросать план проекта до первого сообщения. Вечером даже позвала подругу гулять.</p>
-    </>}
-  </>;
-}
-
-function Report() {
-  const [period, setPeriod] = useState(1);
-  const week = period === 0;
-  return <>
-    <Switcher label="Период отчёта" options={['Неделя', 'Месяц']} value={period} onChange={setPeriod} />
-    <div className="story-period">{week ? '24–30 июня · 5 записей' : '1–30 июня · 18 записей'}</div>
-    <div><strong>Что даёт силы</strong><p>{week
-      ? 'В среду и пятницу ты начала со своего проекта. В оба вечера вышла гулять.'
-      : 'В 6 из 8 дней, когда ты начинала со своего дела, хватало сил на прогулку.'}</p></div>
-    <div><strong>Что забирает силы</strong><p>{week
-      ? 'В четверг ты до ночи правила чужие слайды и отменила встречу.'
-      : 'Если утро начиналось с чата, свои дела чаще тянулись до ночи.'}</p></div>
-  </>;
-}
-
 const scenes = [
-  { title: 'Тест о помощи другим', image: workday, Demo: TestResult, next: 'К записи Ани' },
-  { title: 'Запись Ани', image: notebook, Demo: Note, next: 'Спросить у дневника' },
-  { title: 'Ответ дневника', image: diary, Demo: Reply, next: 'Что попробовать?' },
-  { title: 'Маленький шаг', image: morning, Demo: Step, next: 'К отчёту Ани' },
-  { title: 'Отчёт «Энергия»', image: friends, Demo: Report, next: 'Хочу разобраться в себе' },
+  {
+    title: 'Всего на пять минут', when: '1 июня · 17:30', image: workday,
+    body: 'Аня спешила к Лене. «Поможешь со слайдами?» — спросил коллега. Почти как в утреннем тесте.',
+    example: 'Тест о помощи другим', Demo: TestResult, next: 'Что было дальше?',
+  },
+  {
+    title: 'Два часа спустя', when: '1 июня · 19:30', image: notebook,
+    body: 'Лена прислала фото их скамейки у пруда. Аня всё ещё правила слайды. «Давай в другой раз», — ответила она и открыла дневник.',
+    example: 'Запись Ани', Demo: Note, next: 'Прочитать ответ',
+  },
+  {
+    title: 'Одно слово', when: '1 июня · 19:32', image: diary,
+    body: '«Я бы никогда не сказала Лене, что она весь вечер ничего не делала», — подумала Аня, перечитав ответ.',
+    Demo: Reply, next: 'На следующее утро',
+  },
+  {
+    title: 'Утро без чатов', when: '2 июня · 8:15', image: morning,
+    body: 'Аня поставила таймер на 15 минут и села рисовать. Когда он прозвенел, первый эскиз был готов.',
+    example: 'Маленький шаг', Demo: Step, next: 'Через месяц',
+  },
+  {
+    title: 'В семь у пруда', when: '30 июня · 18:55', image: friends,
+    body: 'В конце месяца Аня читала отчёт на той самой скамейке у пруда. На этот раз она пришла раньше Лены.',
+    Demo: Report, next: 'Хочу разобраться в себе',
+  },
 ];
 
 export default function IntroStory({ onStart }) {
@@ -100,7 +46,7 @@ export default function IntroStory({ onStart }) {
 
   function show(next) {
     if (next < 0 || next >= scenes.length || next === index) return;
-    if (root.current.querySelector('.story-switch:focus-within')) root.current.focus({ preventScroll: true });
+    if (root.current.querySelector('.story-demo:focus-within')) root.current.focus({ preventScroll: true });
     setIndex(next);
 
     // Если видна лишь часть истории, доводим её до края окна над нижним меню.
@@ -125,7 +71,7 @@ export default function IntroStory({ onStart }) {
   }
 
   function tap(event) {
-    if (event.target.closest('button') || !window.getSelection()?.isCollapsed) return;
+    if (event.target.closest('button, .reply-sheet') || !window.getSelection()?.isCollapsed) return;
     const { left, width } = event.currentTarget.getBoundingClientRect();
     show(index + (event.clientX - left < width / 2 ? -1 : 1));
   }
@@ -139,7 +85,7 @@ export default function IntroStory({ onStart }) {
     }}>
     <header className="intro-story-header">
       <img className="intro-story-portrait" src={avatar} alt="" width="44" height="44" />
-      <div><ClayText as="h2" text="Как это работает?" /><p className="ui-secondary">На примере Ани</p></div>
+      <div><ClayText as="h2" text="История Ани" /><p className="ui-secondary">Как работает «Азбука Я»</p></div>
       <span>{index + 1} из {scenes.length}</span>
     </header>
     <div className="story-progress" role="group" aria-label="Эпизоды истории">
@@ -147,15 +93,22 @@ export default function IntroStory({ onStart }) {
         aria-label={title} aria-current={i === index ? 'step' : undefined} onClick={() => show(i)} />)}
     </div>
     <div className="story-pages" aria-live="polite" aria-atomic="true" onClick={tap}
-      onTouchStart={event => { touch.current = event.touches.length === 1 ? event.touches[0] : null; }}
+      onTouchStart={event => { touch.current = event.touches.length === 1 && !event.target.closest('.reply-sheet') ? event.touches[0] : null; }}
       onTouchCancel={() => { touch.current = null; }} onTouchEnd={swipe}>
-      {scenes.map(({ title, image, Demo }, i) => (
+      {scenes.map(({ title, when, image, body, example, Demo }, i) => (
         <article className="story-page" key={title} inert={i !== index} aria-hidden={i !== index}>
           <div className="story-scene">
             <img src={image} alt="" width="180" height="135" draggable="false" />
-            <ClayText as="h3" text={title} />
+            <div>
+              <p className="ui-secondary">{when}</p>
+              <ClayText as="h3" text={title} />
+            </div>
           </div>
-          <div className="story-demo"><Demo /></div>
+          <p className="story-narrative">{body}</p>
+          <div className="story-demo">
+            {example && <h4>{example}</h4>}
+            <Demo />
+          </div>
         </article>
       ))}
     </div>
