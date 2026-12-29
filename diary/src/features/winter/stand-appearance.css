@@ -128,3 +128,14 @@
 :root .yarn .yarn-stage, :root .yarn .knot-board, :root .yarn .knot-win {
   background-color: color-mix(in srgb, var(--play-ink) 80%, #18292e);
 }
+
+/* Сохраняем целые слова в таблице результата на узких экранах. */
+:root .result-table table { min-width: 100%; table-layout: auto; }
+:root .result-table :is(td, th) {
+  word-break: normal;
+  overflow-wrap: normal;
+  hyphens: manual;
+  line-height: 1.38;
+  padding: 10px 8px;
+}
+:root .result-table :is(td, th):nth-child(2) { min-width: 6.2em; }

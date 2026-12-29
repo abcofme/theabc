@@ -3,12 +3,14 @@ import { Check, ChevronRight, Plus, Trash2 } from '../../components/ClayIcon';
 import Page from '../../components/Page';
 import ClayText from '../../components/ClayText';
 import Spinner from '../../components/Spinner';
+import Meetings from './Meetings';
+import { stageName } from './meetingLinks.js';
 import { useLeads } from './useLeads';
 import { newLead, nextSteps, noteLimit, stages } from './standCrm.js';
 import '../reports/compat/friends-lab.css';
 import './cabinet.css';
 
-function Editor({ initial, current, busy, close, save }) {
+function Editor({ initial, current, busy, close, save, openMeeting }) {
   const [item, set] = useState(initial);
   const [confirm, ask] = useState(false);
   const [error, warn] = useState('');
@@ -27,8 +29,10 @@ function Editor({ initial, current, busy, close, save }) {
   }
   return <Page title={initial.id ? 'Заявка' : 'Новая заявка'} onBack={close}>
     <form className="friends-stack stand-crm" onSubmit={e => { e.preventDefault(); submit(false); }}>
+      {item.meeting && <button className="ui-button ui-button--secondary" type="button" disabled={busy}
+        onClick={() => openMeeting(item.meeting)}>К встрече и чату</button>}
       <label>Имя или псевдоним
-        <input className="ui-input mt-2" value={item.name} autoComplete="off" disabled={busy} required
+        <input className="ui-input mt-2" value={item.name} autoComplete="off" disabled={busy || !!item.meeting} required
           maxLength={80} onChange={e => patch({ name: e.target.value })} />
       </label>
       <label>Тема
@@ -44,7 +48,7 @@ function Editor({ initial, current, busy, close, save }) {
       </fieldset>
       <label>Следующая встреча по Москве
         <input className="ui-input mt-2" type="datetime-local" value={item.date} min="2000-01-01T00:00"
-          max="2099-12-31T23:59" disabled={busy} onChange={e => patch({ date: e.target.value })} />
+          max="2099-12-31T23:59" disabled={busy || !!item.meeting} onChange={e => patch({ date: e.target.value })} />
       </label>
       <label>Следующий шаг
         <select className="ui-input mt-2" value={item.todo} disabled={busy} onChange={e => patch({ todo: e.target.value })}>
@@ -66,7 +70,7 @@ function Editor({ initial, current, busy, close, save }) {
           <Check size={18} /> Сохранить заявку
         </button>
         {item.id && (confirm ? <section className="ui-card friends-stack">
-          <p>Удалить заявку вместе с заметкой?</p>
+          <p>Удалить заявку вместе с заметкой?{item.meeting && ' Участник потеряет доступ к чату, его сообщения удалятся.'}</p>
           <button type="button" disabled={busy} className="ui-button ui-button--outline" onClick={() => submit(true)}>Да, удалить</button>
           <button type="button" disabled={busy} className="ui-button ui-button--quiet" onClick={() => ask(false)}>Оставить</button>
         </section> : <button className="ui-button ui-button--quiet" disabled={busy} type="button" onClick={() => ask(true)}>
@@ -81,6 +85,7 @@ export default function StandCrm({ owner }) {
   const { rows, busy, update, refresh, loadError } = useLeads(owner);
   const [filter, setFilter] = useState('Все');
   const [selected, select] = useState(null);
+  const [meetings, showMeetings] = useState(null);
   const [message, notify] = useState('');
   const filtered = (rows ?? []).filter(item => filter === 'Все' || item.stage === filter);
   const edit = item => { select(item); notify(''); };
@@ -93,6 +98,11 @@ export default function StandCrm({ owner }) {
   return <main className="app-shell h-full overflow-y-auto bg-rose-950">
     <div className="friends-stack stand-crm px-4 pb-10 pt-5">
       <h1 className="page-title"><ClayText text="Кабинет психолога" /></h1>
+      <button type="button" className="ui-button ui-button--secondary" onClick={() => showMeetings({})}>
+        Встречи и чаты
+      </button>
+      {meetings && <Meetings hosting initialMeeting={meetings.id} refreshLeads={refresh}
+        onBack={() => { showMeetings(null); refresh(); }} />}
       {loadError && <section className="ui-card friends-stack">
         <p role="alert">Не удалось обновить заявки.</p>
         <button type="button" className="ui-button ui-button--secondary" onClick={refresh}>Повторить</button>
@@ -113,13 +123,14 @@ export default function StandCrm({ owner }) {
           <span>
             <strong>{item.name}</strong>
             <small className="ui-secondary">{item.stage}{item.topic && ' · ' + item.topic}</small>
+            {item.registration && <small>{item.registration === 'pending' ? 'Подтверди запись' : stageName[item.registration]}</small>}
             {item.date && <small>{item.date.split('T')[0].split('-').reverse().join('.')} · {item.date.slice(11)} мск</small>}
             {item.todo && <small>{item.todo}</small>}
           </span>
           <ChevronRight size={17} />
         </button>)}
         {selected && <Editor initial={selected} current={rows.find(row => row.id === selected.id)}
-          busy={busy} close={() => { if (!busy) select(null); }} save={save} />}
+          openMeeting={id => { select(null); showMeetings({id}); }} busy={busy} close={() => { if (!busy) select(null); }} save={save} />}
       </>}
     </div>
   </main>;

@@ -1,3 +1,4 @@
+import useQuestions from '../quest/useQuestions';
 import { useId } from 'react';
 import { ChevronRight } from '../../components/ClayIcon';
 import ClayText from '../../components/ClayText';
@@ -23,10 +24,11 @@ export default function DiaryTopicBanner({ questions, testId, onClose, unlock = 
   const titleId = useId();
   const { today } = useTheme();
   const { navigate } = useAppNav();
+  const { rows, loading, guideKey } = useQuestions(testId, questions);
   if (!questions?.length) return null;
   const openDiary = question => {
     onClose();
-    navigate({ tab: 'diary', date: today, focus: { test_id: testId, question } });
+    navigate({ tab: 'diary', date: today, focus: { test_id: testId, question, guide_key:guideKey } });
   };
   return (
     <section className="ui-card journey-topics" aria-labelledby={titleId}>
@@ -37,7 +39,7 @@ export default function DiaryTopicBanner({ questions, testId, onClose, unlock = 
         </div>
         <DiaryTopicArt testId={unlock ? null : testId} />
       </div>
-      {questions.map(question => (
+      {loading ? <p role="status">Подбираю 4 вопроса по результату…</p> : rows.map(question => (
         <button key={question} type="button" className="ui-row" onClick={() => openDiary(question)}>
           <span className="flex-1">{question}</span><ChevronRight className="profile-tile__arrow" size={16} />
         </button>

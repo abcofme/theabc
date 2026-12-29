@@ -10,6 +10,8 @@ import { rememberMatch } from '../path/journey';
 import NextTestBanner from '../tests/NextTestBanner';
 import { DiaryTopicArt } from '../tests/DiaryTopicBanner';
 import { nextTestStep } from '../tests/testProgress';
+import useQuestions from './useQuestions';
+import { recommend, situation } from './context';
 import { preview, quizResult, readQuiz, saveQuiz, selection, suggestedTopic } from './quiz';
 import './quest.css';
 import './quiz.css';
@@ -28,10 +30,11 @@ function Topics({ concern, choose }) {
   </>;
 }
 
-function Result({ test, onQuestion, retake }) {
+function Result({ test, onQuestion, retake, concern, hint = 0 }) {
   const [expanded, expand] = useState(false);
   const { id, name, result_text: text, diary_questions: questions } = test;
   const summary = preview(text, name);
+  const { rows, loading, guideKey } = useQuestions(id, questions, concern, hint);
   return <>
     <section className="quiz-prize">
       <div className="quiz-heading">
@@ -48,8 +51,8 @@ function Result({ test, onQuestion, retake }) {
     </section>
     <h2 className="q-title quiz-ask">Что спросить у дневника?</h2>
     <div className="quiz-options">
-      {questions.map(question => <button type="button" key={question} className="q-option quiz-answer"
-        onClick={() => onQuestion({ testId: id, question })}>
+      {loading ? <p role="status" className="q-copy">Подбираю 4 вопроса по результату…</p> : rows.map(question => <button type="button" key={question} className="q-option quiz-answer"
+        onClick={() => onQuestion({ testId: id, question, guideKey })}>
         {question}<ChevronRight size={20} />
       </button>)}
     </div>
@@ -57,10 +60,14 @@ function Result({ test, onQuestion, retake }) {
 }
 
 export default function Quiz({ guide, active, onOpen, onRetake, incoming, clearResult }) {
-  const { run: { runId, concern }, onBack, onQuestion } = guide;
+  const { run: { runId, concern, hint }, onBack, onQuestion } = guide;
   const ownerId = currentUser()?.id;
   const { profile, refreshProfile } = useProfile();
-  const [state, setState] = useState(() => readQuiz(ownerId, runId, concern));
+  const context = situation(hint, concern);
+  const [state, setState] = useState(() => {
+    const saved = readQuiz(ownerId, runId, concern);
+    return { ...saved, topic: saved.topic ?? context.topic };
+  });
   const [showAll, list] = useState(false);
   const [folded, fold] = useState(false);
   const [handled, mark] = useState(null);
@@ -70,8 +77,8 @@ export default function Quiz({ guide, active, onOpen, onRetake, incoming, clearR
   const catalog = profile.categories.flatMap(c => c.tests);
   const { question, history, ranked, unclear } = selection(theme, state.answers, catalog);
   const selected = ranked?.find(item => item.id === state.selectedId);
-  const choosing = showAll || (unclear && !selected);
-  const match = choosing ? null : selected ?? ranked?.[0];
+  const choosing = showAll;
+  const match = choosing ? null : selected ?? recommend(ranked, history, context.test);
 
   // Выбор в обычном каталоге работает и при свёрнутой подсказке.
   if (incoming && handled !== incoming) {
@@ -125,7 +132,7 @@ export default function Quiz({ guide, active, onOpen, onRetake, incoming, clearR
     if (direct) return move(state);
     if (showAll) return list(false);
     if (!theme) return onBack();
-    if (selected && unclear) return move({ ...state, selectedId: null });
+    if (selected && unclear && !result) { list(true); return; }
     move({ topic: history.length ? state.topic : null, answers: state.answers.slice(0, history.length - 1) });
   };
   useBackHandler(active && !folded, back, { keepLayout: true });
@@ -144,13 +151,14 @@ export default function Quiz({ guide, active, onOpen, onRetake, incoming, clearR
     <div id={panelId} hidden={folded}>
       <div className="q-scene quiz-scene" key={stage + ':' + id}>
         {result ? result.diary_questions?.length ?
-          <Result test={result} onQuestion={question => { clearResult(); onQuestion(question); }} retake={() => onRetake(result)} />
+          <Result key={id} concern={concern} hint={hint} test={result} onQuestion={question => { clearResult(); onQuestion(question); }} retake={() => onRetake(result)} />
           : <button type="button" className="q-main" onClick={refreshProfile}>Обновить результат</button>
         : !theme ? <Topics concern={concern} choose={topic => move({ topic, answers: [] })} />
         : question ? <>
           <div className="quiz-count">
             <img src={illustrations[state.topic].image} alt="" draggable="false" />
             <span>{history.length + 1} из {totalQuestions}</span>
+            {history.length === 0 && <button className="q-link" onClick={back}>Другая тема</button>}
           </div>
           <h2 className="q-title quiz-prompt">{question.title}</h2>
           <div className="quiz-options">
@@ -171,10 +179,15 @@ export default function Quiz({ guide, active, onOpen, onRetake, incoming, clearR
         </> : <>
           <h2 className="q-title">{subjects[id][0]}</h2>
           <p className="q-copy">{subjects[id][1]}?</p>
+          <div className="q-bubble">
+            <b>{unclear ? 'Мой совет для начала' : 'Почему этот тест'}</b>
+            {match.reasons.length ? 'По твоим ответам ' + match.reasons.slice(0, 2).map(s => '«' + s + '»').join(' и ')
+              : context.topic === state.topic ? 'По теме «' + context.label + '»' : themes[state.topic].name}
+          </div>
           <NextTestBanner name={test.name} label="Пройти тест" progress={progress} onOpen={launch} />
         </>}
         <div className="quiz-nav">
-          <button type="button" className="q-link" onClick={back}><ArrowLeft size={17} />{direct ? 'К подбору' : 'Назад'}</button>
+          <button type="button" className="q-link" onClick={question && !history.length ? onBack : back}><ArrowLeft size={17} />{direct ? 'К подбору' : 'Назад'}</button>
           {!theme && !result && <button type="button" className="q-link" onClick={guide.pause}>Без подсказок</button>}
           {!result && question && <button type="button" className="q-link" onClick={() => answer(-1)}>Пока не знаю</button>}
           {!direct && match && ranked.length > 1 &&

@@ -4,20 +4,21 @@ import Spinner from '../../../components/Spinner';
 import { api } from '../../../utils/api';
 import { inviteUrl, roles } from './selection';
 import InviteModal from './InviteModal';
+import { deckFor, depths } from './conversationDeck';
 
-export function SendInvite({ role, onClose, onJoin }) {
+export function SendInvite({ role, card, onClose, onJoin }) {
   const [code, setCode] = useState(null);
   const link=code && inviteUrl(location.origin,code);
   const [failed, setFailed] = useState(false);
   const request = useRef(null);
   useEffect(() => {
     let active = true;
-    request.current ??= api('/api/test-friends/invite', { method: 'POST',body:{role} });
+    request.current ??= api('/api/test-friends/invite', { method: 'POST',body:{role,card} });
     request.current.then(({ token }) => {
       if (active) setCode(token);
     }).catch(() => { if (active) setFailed(true); });
     return () => { active = false; };
-  }, [role]);
+  }, [role,card]);
 
   useEffect(()=>{
     if (!code) return;
@@ -26,16 +27,18 @@ export function SendInvite({ role, onClose, onJoin }) {
       if(document.hidden)return;
       try {
         const {id}=await api('/api/test-friends/status',{method:'POST',body:{token:code}});
-        if(active && id) onJoin(id);
+        if(active && id) onJoin(id,card);
       } catch { /* Повторим при следующей проверке. */ }
     }
     const timer=setInterval(check,4500);
     document.addEventListener('visibilitychange',check);
     return ()=>{active=false;clearInterval(timer);document.removeEventListener('visibilitychange',check);};
-  },[code,onJoin]);
+  },[code,onJoin,card]);
 
   if (link) return <InviteModal link={link} onClose={onClose} title={role==='friend'?'Пригласить друга':'Пригласить партнёра'}
-    description="Отправь личную ссылку. После подтверждения вы сможете отвечать на карточки вдвоём. Для совместимости нужны оба портрета личности."
+    shareText={card && 'Давай ответим на вопрос вдвоём в «Азбуке Я»'}
+    description={card ? deckFor(card).questions[card.depth] + ' Отправь ссылку одному человеку. Вы станете друзьями и сможете получить общий отчёт.' :
+      'Отправь личную ссылку. После подтверждения вы сможете отвечать на карточки вдвоём. Для совместимости нужны оба портрета личности.'}
     caption="Одно приглашение · действует 24 часа" />;
   return <Modal title="Приглашение" onClose={onClose}>
     {failed ? <p role="alert">Не удалось создать ссылку. Проверь подключение и попробуй ещё раз.</p> : <Spinner />}
@@ -63,8 +66,8 @@ export function ReceiveInvite({ token, onClose, onJoin }) {
     if (busy) return;
     setBusy(true);
     try {
-      const { id, status } = await resolve(token, true);
-      if (status === 'accepted') onJoin(id);
+      const { id, status, card } = await resolve(token, true);
+      if (status === 'accepted') await onJoin(id,card);
       else setMessage('Заявка отправлена. Чтобы снова открыть общий отчёт, нужно подтверждение друга.');
     } catch (error) {
       setMessage(error.message);
@@ -73,7 +76,11 @@ export function ReceiveInvite({ token, onClose, onJoin }) {
   return <Modal title="Приглашение" onClose={onClose}>
     {message ? <p role="status">{message}</p> : sender ? <div className="ui-stack">
       <p><b>{sender.first_name || (sender.username ? '@' + sender.username : 'Пользователь Азбуки')}</b> приглашает тебя в пару для карточек и отчёта. Формат «{roles[sender.role]}».</p>
-      <p className="ui-secondary">Вы появитесь друг у друга в друзьях. Общий отчёт доступен обоим. Личные записи останутся у каждого в своём дневнике.</p>
+      {sender.card && <>
+        <b>{deckFor(sender.card).questions[sender.card.depth]}</b>
+        <p>Глубина «{depths[sender.card.depth]}». Вопрос можно будет пропустить.</p>
+      </>}
+      <p className="ui-secondary">Вы станете друзьями. Когда будут готовы оба портрета, каждый сможет получить общий отчёт. Дневники останутся личными.</p>
       <button className="ui-button ui-button--primary" disabled={busy} onClick={accept}>
         {busy ? 'Добавляю…' : 'Принять приглашение'}
       </button>

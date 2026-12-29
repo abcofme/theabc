@@ -61,13 +61,19 @@ const decks = [
   },
 ];
 
+export function deckFor(card) {
+  return decks.find(deck => deck.art === card?.topic && deck.questions[card.depth]);
+}
+
 export function pickConversation({ journey = {}, tests = [], compatibility = '' }) {
-  const preferred = Number(journey.testId);
+  const { quest = {} } = journey;
+  const preferred = Number(journey.testId || quest?.focus?.test_id);
   const theme = themes.find(t => t.name === journey.topic || t.ids.includes(preferred));
   const result = tests.find(t => t.passed && t.id === preferred)
     ?? tests.find(t => t.passed && (theme ? theme.ids.includes(t.id) : subjects[t.id]));
-  const concern = ['поддержка', 'тишина', 'отдых', 'самооценка'][journey.concern];
-  const context = [concern, journey.topic, journey.goal, result?.result_text, ...(result?.diary_questions || [])].join(' ');
+  const concern = ['поддержка', 'тишина', 'отдых', 'самооценка'][journey.concern ?? quest?.concern];
+  const context = [concern, journey.topic, journey.goal, journey.draft, quest?.focus?.question, quest?.action,
+    result?.result_text, ...(result?.diary_questions || [])].join(' ');
   // Заголовки отчётов фиксированные и сами по себе ничего не говорят о паре.
   const body = (compatibility || '').replace(/^#+.*$/gm, '');
   const ranked = decks.map(deck => {
@@ -77,7 +83,9 @@ export function pickConversation({ journey = {}, tests = [], compatibility = '' 
     return { ...deck, matched, points };
   // В отчёте начинаем с темы пары. Среди совпадений учитываем и личный маршрут.
   }).sort((a, b) => Number(!!b.matched) - Number(!!a.matched) || b.points - a.points);
-  return { ranked, result };
+  // Глубина всегда остаётся выбором обоих. Без подсказок предлагаем лёгкое начало.
+  const suggested = (quest?.after ?? quest?.before ?? quest?.tension) >= 4 ? 0 : result && ranked[0].matched ? 2 : result || ranked[0].matched ? 1 : 0;
+  return { ranked, result, suggested };
 }
 
 export function messageFor(deck, depth) {

@@ -17,7 +17,7 @@ import './conversation.css';
 
 const art = { care, everyday, friendship, future, memories };
 
-function Card({ deck, depth, next, index, total }) {
+function Card({ deck, depth, next, index, total, onPlay }) {
   const [notice, setNotice] = useState('');
   const text = messageFor(deck, depth);
   const copy = async () => {
@@ -39,8 +39,10 @@ function Card({ deck, depth, next, index, total }) {
       <h3>{deck.title}</h3>
       <p>{text}</p>
     </article>
+    {onPlay && <button type="button" className="ui-button ui-button--primary"
+      onClick={() => onPlay({ topic: deck.art, depth })}>Ответить вдвоём</button>}
     <div className="talk-moves">
-      {navigator.share && <button className="talk-key" onClick={share}><Send size={20} /> Поделиться</button>}
+      {navigator.share && <button className="talk-key" onClick={share}><Send size={20} /> Отправить текст</button>}
       <button className="talk-key" aria-label="Скопировать для друга" onClick={copy}>
         <Copy size={20} />{!navigator.share && 'Скопировать'}
       </button>
@@ -54,6 +56,7 @@ function Card({ deck, depth, next, index, total }) {
 function Tune({ tests, onPick, onClose }) {
   const { navigate } = useAppNav();
   const [unloaded, setUnloaded] = useState(false);
+  const [draft, setDraft] = useState('');
   const [theme, setTheme] = useState(null);
   const [history, setHistory] = useState([]);
   const top = useRef(null);
@@ -75,9 +78,9 @@ function Tune({ tests, onPick, onClose }) {
       {!unloaded ? <>
         <label>
           Что хочется выговорить?
-          <textarea rows={4} maxLength={1000} placeholder="Есть одна мысль…" />
+          <textarea rows={4} maxLength={1000} placeholder="Есть одна мысль…" value={draft} onChange={e => setDraft(e.target.value)} />
         </label>
-        <p className="talk-note">Черновик исчезнет на следующем шаге.</p>
+        <p className="talk-note">Черновик поможет подобрать тему. Его видишь только ты.</p>
         <button className="talk-key" onClick={() => setUnloaded(true)}>Выбрать тему</button>
       </> : !theme ? <>
         <h3>О чём думаешь сейчас?</h3>
@@ -93,18 +96,18 @@ function Tune({ tests, onPick, onClose }) {
         <h3>{subjects[best.id][0]}</h3>
         <p>{best.test.passed ? best.test.result_text : subjects[best.id][1]}</p>
         <button className="talk-key" onClick={() => onPick({
-          topic: theme.name, testId: best.id, goal: best.reasons[0],
+          topic: theme.name, testId: best.id, goal: best.reasons[0], draft,
         })}>{best.test.passed ? 'Подобрать по результату' : 'Подобрать по теме'}</button>
         {!best.test.passed && <button className="talk-key" onClick={() => {
           rememberMatch(theme.name, best.id, best.reasons[0]);
           navigate({ tab: 'tests', testId: best.id, resume: true });
         }}>Пройти тест</button>}
-      </> : <button className="talk-key" onClick={() => onPick({ topic: theme.name })}>Подобрать по теме</button>}
+      </> : <button className="talk-key" onClick={() => onPick({ topic: theme.name, draft })}>Подобрать по теме</button>}
     </div>
   </Page>;
 }
 
-function Deck({ content, onClose, initialDepth }) {
+function Deck({ content, onClose, initialDepth, onPlay }) {
   const { profile } = useProfile();
   const [journey, setJourney] = useState(() => readJourney());
   const [tuning, setTuning] = useState(false);
@@ -113,14 +116,14 @@ function Deck({ content, onClose, initialDepth }) {
   const top = useRef(null);
   const tests = profile.categories.flatMap(c => c.tests);
   const completed = tests.filter(test => test.passed && subjects[test.id]);
-  const { ranked, result } = pickConversation({ journey, tests, compatibility: content });
+  const { ranked, result, suggested } = pickConversation({ journey, tests, compatibility: content });
   const selected = ranked[index];
   const focus = subjects[journey.testId]?.[0] || themes.find(t => t.name === journey.topic)?.name;
   return <Page title="Идеи для разговора" onBack={onClose}>
     <div className="talk-game" ref={top}>
       <h2>О чём поговорим?</h2>
       <Depths active={depth} choose={setDepth} />
-      <Card key={depth + '-' + index} deck={selected} depth={depth}
+      <Card key={depth + '-' + index} deck={selected} depth={depth} onPlay={onPlay}
         next={() => setIndex((index + 1) % ranked.length)} index={index} total={ranked.length} />
       {completed.length > (result ? 1 : 0) && <label className="talk-result">Учесть результат теста
         <select value={result?.id || ''} onChange={event => {
@@ -135,6 +138,7 @@ function Deck({ content, onClose, initialDepth }) {
       </label>}
       <details className="talk-why">
         <summary>Как подобраны темы</summary>
+        <p>Для начала попробуйте «{depths[suggested]}». Глубину можно менять для каждого вопроса.</p>
         {content && <p>{ranked[0].matched
           ? 'В вашем отчёте есть подсказки для темы «' + ranked[0].title + '».'
           : 'Общих тем в отчёте не нашлось. Можно выбрать свою.'}</p>}
@@ -159,23 +163,23 @@ function Depths({ active, choose }) {
   </div>;
 }
 
-export default function Conversation({ content }) {
+export default function Conversation({ content, onPlay }) {
   const [turn, setTurn] = useState(null);
   const { profile } = useProfile();
-  const result = !content && pickConversation({
-    journey:readJourney(), tests:profile.categories.flatMap(category => category.tests),
-  }).result;
+  const { result, suggested } = pickConversation({
+    journey:readJourney(), tests:profile.categories.flatMap(category => category.tests), compatibility: content,
+  });
+  const play = onPlay && (card => { setTurn(null); onPlay(card); });
   return <section className="talk-launch">
     <div>
       <img src={friends} alt="" width="84" height="74" />
       <div>
-        <h3>{content || result ? 'Выбери глубину разговора' : 'Идеи для разговора'}</h3>
-        {result && <small>По тесту «{subjects[result.id]?.[0] || result.name}»</small>}
+        <h3>Карточки для двоих</h3>
+        <small>{content ? 'По совместимости' : result ? 'По тесту «' + (subjects[result.id]?.[0] || result.name) + '»' : 'Можно без портретов'}</small>
+        <small>Попробуйте «{depths[suggested]}»</small>
       </div>
     </div>
-    {content || result
-      ? <Depths choose={depth => setTurn({ initialDepth: depth })} />
-      : <button className="talk-key" onClick={() => setTurn({ initialDepth: 0 })}>Подобрать вопрос</button>}
-    {turn && <Deck content={content} {...turn} onClose={() => setTurn(null)} />}
+    <Depths choose={depth => setTurn({ initialDepth: depth })} />
+    {turn && <Deck content={content} {...turn} onPlay={play} onClose={() => setTurn(null)} />}
   </section>;
 }

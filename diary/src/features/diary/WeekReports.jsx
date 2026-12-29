@@ -5,7 +5,7 @@ import ResultContent from '../../components/ResultContent';
 import { useProfile } from '../../context/profile';
 import { reportLock } from '../reports/reportHelpers';
 import { REPORT_TYPES } from '../reports/reportTypes';
-import { standPriority } from './weekCards';
+import WeekGoal from './WeekGoal';
 import anya from '../../assets/intro/anya-morning.webp';
 import events from '../../assets/bonuses/report_repeating_events.webp';
 import reactions from '../../assets/bonuses/report_effective_reactions.webp';
@@ -129,25 +129,15 @@ export function WeekReports({ type, onSelect, data, today, onGo, open }) {
   const { profile } = useProfile();
   const lock = reportLock(profile);
   const count = data.week.length;
-  const values = stand && REPORT_TYPES.find(item => item.id === 'values');
-  const marked = stand && data.week.some(standPriority);
+  if (stand) return <WeekGoal week={data.week} today={today} onGo={onGo} guides={guides} />;
   return <section className="ui-card week-report">
-    {stand ? <div className="stand-week-values">
-      <button type="button" className="week-option-toggle" onClick={() => onGo(count
-        ? { tab: 'reports', section: 'reports', type: 'values', period: 'week' }
-        : { tab: 'diary', date: today, card: 'report-values', question: guides.values.question, compose: true })}>
-        <img src={guides.values.icon} width="42" height="42" alt="" />
-        <span><b>{values.shortTitle}</b><small>{marked ? 'Собрать отчёт за неделю' : count ? 'Отметить приоритет' : 'Сделать первую запись'}</small></span>
-        <ArrowRight size={20} />
-      </button>
-      {lock && <p className="ui-secondary mb-3">Для остальных четырёх — по тесту в каждой категории. {lock.progress}</p>}
-    </div> : <p className="ui-secondary">
+    <p className="ui-secondary">
       {!count ? 'Добавь первую запись или посмотри примеры Ани.'
         : data.remaining ? 'Можно начать с одной записи. Пять помогут заметить повторы.'
           : `Для сравнения доступны все записи за неделю (${count}).`}
       {lock && <span className="week-requirement"><Lock size={15} /> Для тем с замком нужны тесты</span>}
-    </p>}
-    {REPORT_TYPES.map(item => stand && item.id === 'values' ? null : <ReportOption key={item.id} item={item} expanded={type?.id === item.id}
+    </p>
+    {REPORT_TYPES.map(item => <ReportOption key={item.id} item={item} expanded={type?.id === item.id}
       lock={item.id === 'values' ? null : lock} hasEntries={count > 0}
       today={today} onSelect={onSelect} onGo={onGo} open={open} />)}
   </section>;

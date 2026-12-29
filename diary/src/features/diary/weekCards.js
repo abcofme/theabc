@@ -1,5 +1,6 @@
 import { diaryTopic } from '../tests/diaryTopics.js';
 import { FEW_ENTRIES } from '../reports/reportHelpers.js';
+import { reportGoal } from './standGoal.js';
 import { splitMemory, standSteps } from './standAttempts.js';
 
 const daily = [
@@ -167,21 +168,67 @@ export function standPriority(entry) {
   return entry.portrait_match_score < 0 ? null : entry.journey?.priority?.value?.trim();
 }
 
-// В знакомстве отчёт может появиться раньше пятой записи. Принять задание
-// тоже можно сразу, но уточнением считаем ответ человека, а не само принятие.
-export function standLevels(profile, week, log) {
+// Один приоритет уже даёт бесплатную сводку. Уровень «Отчёт» относится
+// к разбору дневника. После его создания не требуем списанные листики снова.
+export function standLevels(profile, week, log, premium = false) {
   const intro = profile?.intro ?? {};
-  const clarified = week.some(entry => {
-    const j = entry.journey;
-    return entry.addition?.trim() || j?.note?.trim() || j?.fit || j?.wish || j?.energy || standPriority(entry) || j?.outcome;
-  });
-  return [
-    Boolean(profile?.passed_tests > 0 || profile?.categories?.some(c => c.has_test_result || c.tests.some(t => t.passed))),
-    Boolean(intro.has_entry || week.length),
-    Boolean(clarified || intro.has_outcome || standSteps(Object.values(log ?? {})).some(row => row.outcome)),
-    week.length >= FEW_ENTRIES,
-    Boolean(intro.has_report),
+  const goal = reportGoal(profile, week, premium);
+  const attempted = week.some(e => (e.portrait_match_score ?? 0) >= 0
+    && ((e.journey?.outcome && e.journey?.attempted !== false) || splitMemory(e.addition).attempts.length))
+    || standSteps(Object.values(log ?? {})).some(row => row.action && row.outcome);
+  const levels = [
+    profile?.passed_tests > 0 || goal.tests.covered > 0,
+    intro.has_entry || week.length,
+    intro.has_outcome || attempted,
+    !goal.remaining && !goal.lock && (goal.available || intro.has_full_report),
+    intro.has_full_report,
   ];
+  return levels.map((_, i) => levels.slice(0, i + 1).every(Boolean));
+}
+
+// Данные для примера берём из тех же записей, что и для карт. Слова из
+// сохранённых кнопок не считаем темами или фактами из жизни человека.
+export function goalPreview(id, week) {
+  const notes = week.flatMap(entry => {
+    const { text } = splitMemory(entry.addition);
+    const note = describe({ ...entry, addition: text });
+    if (!note) return [];
+    const what = entry.event?.replace(/\s+/g, ' ').trim() || note.topics[0]?.[0] || 'Запись';
+    const title = what.length > 64 ? what.slice(0, 63).trim() + '…' : what;
+    return [{ ...note, title, reaction: entry.reaction?.trim() }];
+  });
+  const first = notes[0];
+  const topic = first?.topics[0]?.[0];
+  const link = topic ? ' на тему «' + topic + '»' : '';
+  let question;
+  let facts;
+  if (id === 'energy') {
+    const measured = notes.filter(e => e.journey?.energy);
+    const seen = new Set(measured.map(e => e.journey.energy));
+    question = !seen.has('Больше') ? 'Какое дело сегодня прибавило сил?'
+      : !seen.has('Меньше') ? 'А после какого дела сил стало меньше?'
+        : 'Как менялись силы после похожего дела в другой день?';
+    facts = measured.map(e => ({ ...e, detail: 'Сил стало ' + e.journey.energy.toLowerCase() }));
+  } else if (id === 'effective_reactions') {
+    const measured = notes.filter(e => e.journey?.step && e.journey.outcome && e.journey.attempted !== false);
+    const other = new Set(measured.map(e => e.journey.step)).size;
+    question = !other ? 'Вспомни эпизод' + link + '. Как ты отреагировал(а) и что было потом?'
+      : other === 1 ? 'Что вышло, когда в похожей ситуации ты действовал(а) иначе?'
+        : 'Какой из этих шагов пригодился ещё раз?';
+    facts = measured.map(e => ({ ...e, title: e.journey.step, detail: e.journey.outcome }));
+  } else if (id === 'competence') {
+    const wins = notes.filter(e => e.journey?.outcome === 'Стало легче' || e.reaction);
+    question = wins.length ? 'Где ещё пригодилось то же умение? Как это получилось?'
+      : 'С чем сегодня удалось справиться' + link + '? Какое умение помогло?';
+    facts = wins.map(e => ({ ...e, detail: e.journey?.outcome || e.reaction.slice(0, 64) }));
+  } else {
+    const pair = notes.find(e => e.topics.some(t => notes.some(n => n !== e && n.topics.includes(t))));
+    const theme = pair?.topics.find(t => notes.some(n => n !== pair && n.topics.includes(t)));
+    question = theme ? 'В двух записях есть тема «' + theme[0] + '». Что повторилось и что вышло иначе?'
+      : 'Вспомни ещё один случай' + link + '. Что произошло?';
+    facts = theme ? notes.filter(e => e.topics.includes(theme)).map(e => ({ ...e, detail: theme[0] })) : [];
+  }
+  return { question, facts: (facts.length ? facts : notes).slice(0, 2).map(({ id, date, title, detail }) => ({ id, date, title, detail })) };
 }
 
 // При неизвестной теме не придумываем название, но даём вернуться к событию.
@@ -194,7 +241,9 @@ export function standDeck(week, profile, today) {
     const { text, attempts } = splitMemory(entry.addition);
     const journey = { ...entry.journey };
     delete journey.test_id;
-    if (!journey.step && attempts.length) {
+    if (journey.step && journey.outcome && journey.attempted !== false) {
+      saved.set('step-' + entry.id, { step: journey.step, outcome: journey.outcome });
+    } else if (!journey.step && attempts.length) {
       const attempt = attempts.at(-1);
       saved.set('step-' + entry.id, attempt);
       Object.assign(journey, attempt);
@@ -248,11 +297,11 @@ export function standFirst(deck, today) {
 export function standPraise(card, count, stars) {
   if (card.ai || card.attempt) return '';
   if (card.id.startsWith('choices-')) return 'Вот и два выбора для сравнения!';
-  if (card.id.startsWith('pair-')) return 'Есть повтор! Сравним?';
+  if (card.id.startsWith('pair-')) return 'Есть общая тема! Сравним?';
   if (card.id === 'energy') return 'Есть две отметки о силах!';
   if (card.focus && card.entryIds?.length) return 'Общая тема с тестом';
   if (stars && card.id.startsWith('step-') && card.title === 'После шага') return 'Звезда за попытку твоя!';
-  if (count >= FEW_ENTRIES) return 'Ура, неделя собрана!';
+  if (count >= FEW_ENTRIES) return 'Есть пять записей за неделю!';
   if (stars) return stars === 1 ? 'Есть звезда за попытку!' : 'Звёзды за попытки твои!';
   if (card.focus) return 'Тест пройден!';
   if (count === 1 && card.entryIds) return 'Первая запись недели есть!';

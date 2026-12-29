@@ -10,6 +10,8 @@ import GenerationProgress from '../../../components/GenerationProgress';
 import { useErrorHandler } from '../../../navigation/appNav';
 import { api, apiStream } from '../../../utils/api';
 import { friendName } from './friends';
+import { currentUser } from '../../../utils/platform';
+import { reportText, sides } from './talkHelpers';
 import useRemoveFriend from './useRemoveFriend';
 import { formatLeaves } from '../../diary/utils';
 
@@ -36,7 +38,7 @@ function Choice({ options, value, onChange }) {
 
 // Друг: готовый анализ совместимости, форма для нового или почему он пока недоступен.
 // Пол спрашиваем, только если он нужен (партнерская совместимость) и еще не известен
-export default function FriendPage({ friend, myGender: knownMyGender, myPortrait, onBack, onChanged, onPortrait, relation }) {
+export default function FriendPage({ friend, myGender: knownMyGender, myPortrait, onBack, onChanged, onPortrait, relation, onPlay }) {
   const handleError = useErrorHandler();
   const { refreshProfile, profile, isPremium } = useProfile();
   const generating = useRef(false);
@@ -50,6 +52,8 @@ export default function FriendPage({ friend, myGender: knownMyGender, myPortrait
   const [type, setType] = useState(format);
   const [myGender, setMyGender] = useState(knownMyGender || '');
   const [friendGender, setFriendGender] = useState(friend.gender || '');
+  const [side, setSide] = useState(friend.report_side);
+  const me = Conversation && currentUser();
 
   useEffect(() => {
     if (!hasReport) return;
@@ -73,6 +77,7 @@ export default function FriendPage({ friend, myGender: knownMyGender, myPortrait
         friend_gender: needsGender ? friendGender : '',
       });
       setContent(data.content);
+      setSide(1);
       setMode('view');
       onChanged?.();
       refreshProfile();
@@ -87,12 +92,16 @@ export default function FriendPage({ friend, myGender: knownMyGender, myPortrait
   return (
     <Page title={name} onBack={onBack}>
       <div className="ui-stack">
+        {Conversation && mode !== 'generating' && mode !== 'loading' && <Suspense fallback={<Spinner />}>
+          <Conversation content={mode === 'view' ? content : null} onPlay={onPlay} />
+        </Suspense>}
         {!canCompare && !hasReport ? (
           <section className="ui-card">
             <div className="flex gap-3">
               <Lock size={18} className="shrink-0 mt-0.5 text-[var(--ui-secondary)]" />
               <p className="text-sm text-[var(--ui-secondary)] leading-relaxed">
-                {myPortrait
+                {Conversation ? (myPortrait ? 'Осталось дождаться второго портрета.' :
+                  'Для полного отчёта нужны оба портрета. В карточки можно играть уже сейчас.') : myPortrait
                   ? `Совместимость откроется, когда у ${name} появится портрет личности.`
                   : 'Совместимость откроется, когда у вас обоих будет портрет личности.'}
               </p>
@@ -109,10 +118,11 @@ export default function FriendPage({ friend, myGender: knownMyGender, myPortrait
           </section>
         ) : mode === 'view' && content ? (
           <>
-            <ResultContent content={content} contents={false} variant="document" clayHeadings />
-            {Conversation && <Suspense fallback={<Spinner />}>
-              <Conversation content={content} />
-            </Suspense>}
+            {Conversation && <div className="ui-card" aria-label="Участники отчёта">
+              {sides(side, me?.first_name || (me?.username && '@' + me.username), name)
+                .map((label, index) => <p key={index} className="font-bold wrap-anywhere">{index ? '②' : '①'} {label}</p>)}
+            </div>}
+            <ResultContent content={Conversation ? reportText(content) : content} contents={false} variant="document" clayHeadings />
             {canCompare && (
               <button onClick={() => setMode('form')} className="ui-button ui-button--outline">
                 Пересчитать совместимость

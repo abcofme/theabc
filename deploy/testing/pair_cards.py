@@ -1,4 +1,4 @@
-"""Стенд сохраняет существующие таблицы карточек и ограничение на тестовые логины."""
+"""У полигона свои таблицы для колод и предложенных вопросов."""
 
 from contextlib import asynccontextmanager
 
@@ -7,6 +7,7 @@ from sqlalchemy import MetaData
 from backend.api.routers import pair_cards
 from backend.database import engine
 from backend.database.models import pair_card_tables
+from deploy.testing import talks
 
 schema = MetaData()
 pairs, cards = pair_card_tables(schema, prefix="test_")
@@ -16,6 +17,7 @@ pairs, cards = pair_card_tables(schema, prefix="test_")
 async def card_lifespan(app):
     async with engine.begin() as conn:
         await conn.run_sync(schema.create_all, checkfirst=True)
+        await conn.run_sync(talks.schema.create_all, checkfirst=True)
     yield
 
 

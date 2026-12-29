@@ -126,6 +126,8 @@ export default function DiaryTab({ active, covered, today, winter, isMonthOpen, 
     <ScreenState error title="Не удалось загрузить дневник" onRetry={() => setReloadTick(t => t + 1)} />
   ) : null;
 
+  const visibleEntries = guide?.run.stage === 'answer'
+    ? todayEntries.filter(row => row.id !== guide.run.entryId) : todayEntries;
   const composer = guide && DiaryGuide ? (
     <Suspense fallback={<ScreenState loading />}>
       <DiaryGuide guide={guide} active={active} covered={diaryCovered} today={today} diary={diary} />
@@ -174,10 +176,10 @@ export default function DiaryTab({ active, covered, today, winter, isMonthOpen, 
             {composer}
           </JournalDay>
           {!placeholder && <>
-            {todayEntries.length > 0 && (
+            {visibleEntries.length > 0 && (
               <section className="mt-2">
                 <h2 className="ui-section-label mb-3"><ClayText text="Записи за сегодня" /></h2>
-                <EntryList entries={todayEntries} diary={diary} lock={lock} savedEntryId={savedEntryId} />
+                <EntryList entries={visibleEntries} diary={guide ? { ...diary, guideEntryId:guide.run.entryId } : diary} lock={lock} savedEntryId={savedEntryId} />
               </section>
             )}
             {!guide && !showComposer && <AnalysisHint lock={lock} />}
@@ -215,7 +217,7 @@ export default function DiaryTab({ active, covered, today, winter, isMonthOpen, 
 
       {checking && <Page title="Моё задание" onBack={closeTask}>
         <div className="journey-picker">
-          <ReplyStep key={checking.id} entry={checking} diary={diary} showStep onFinished={closeTask} />
+          <ReplyStep key={checking.id} entry={checking} diary={diary} showStep onFinished={action => { if (action !== 'attempt') closeTask(); }} />
           <button type="button" className="ui-button ui-button--quiet" onClick={closeTask}>В дневник</button>
         </div>
       </Page>}

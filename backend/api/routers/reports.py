@@ -20,6 +20,7 @@ from backend.database.models import BehavioralReport, ContentLog, DiaryEntry
 from backend.diary_text import format_diary_entry
 from backend.diary_journey import report_notes
 from backend.token_usage import complete_charge
+from settings import settings
 
 router = APIRouter()
 
@@ -372,6 +373,14 @@ async def generate_report(
     if not ai_url or not ai_token:
         raise HTTPException(status_code=500, detail="AI сервис не настроен")
 
+    if settings.POSTGRES_DB == "theabc_preview" and user_data.get("auth_provider") == "browser":
+        report_prompt += (
+            "\n\nОграничения данных. Известна только календарная дата каждой записи. Время её создания, "
+            "показатели сна и утренние отметки не переданы. Не называй записи утренними или вечерними, "
+            "не делай выводов о времени суток по порядку записей. План на утро не является итогом. "
+            "О выполнении шага суди только по словам автора или отметке «Как прошло». Не приписывай другим "
+            "людям мысли или чувства. Случаи с одинаковой темой могут быть разными ситуациями."
+        )
     check_prompt_size(report_prompt, GENDER_NEUTRAL_RULE)
     task = await start_ai_job(session, user_id, "report", lambda charged: _generate_report_bg(
         user_id, req.report_type, report_title, report_prompt, start_d, end_d, ai_url, ai_token, entry_count, charged,

@@ -1,6 +1,6 @@
 // В постоянном прогрессе нет ни свободного текста, ни отметок приоритета.
 // Вопрос приходит из каталога. Содержимое записи читаем только из дневника.
-export const stages = ['start','thought','pause','insight','quiz','record','step','return','week'];
+export const stages = ['start','thought','pause','insight','quiz','record','answer','step','return','week'];
 export function newRun() {
   return { runId: crypto.randomUUID(), stage: 'start' };
 }
@@ -39,7 +39,7 @@ export function compareRows(rows, id) {
 
 export function contrast(before, after) {
   if (after === before) return 'Пока без перемен. Какую мысль хочется проверить?';
-  return after < before ? 'Стало чуть спокойнее. Что помогло?' : 'Напряжение выросло. Можно сделать паузу.';
+  return after < before ? 'При мысли о шаге стало спокойнее.' : 'Напряжение выросло. Можно сделать паузу.';
 }
 
 export const themes = [

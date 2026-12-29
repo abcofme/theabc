@@ -180,7 +180,7 @@ function EntryEditor({ initial, draftKey, question, focus, cardQuestion, rows = 
   const price = profile.prices.diary_answer;
   const offerChoice = askBeforeAnalysis && !initial;
   const lock = offerChoice ? analysisLock(profile) : null;
-  const canAsk = !guide && (offerChoice ? !lock : !focus || isPremium || profile.balance >= price);
+  const canAsk = (!guide || offerChoice) && (offerChoice ? !lock : !focus || isPremium || profile.balance >= price);
   const saveLabel = offerChoice ? 'Сохранить запись' : 'Просто сохранить';
   const showPrice = offerChoice ? lock?.action !== 'tests' : focus && !isPremium;
 
@@ -225,7 +225,7 @@ function EntryEditor({ initial, draftKey, question, focus, cardQuestion, rows = 
   const label = <ClayText as="label" htmlFor={fieldId} text={title || heading} className="text-lg text-balance" />;
   const save = (
     <button type="button" disabled={!canSubmit} onClick={() => handleSubmit(canAsk)} className="ui-button ui-button--primary flex-1 text-balance">
-      {isSubmitting ? 'Сохраняю…' : canAsk || guide ? submitLabel : saveLabel}
+      {isSubmitting ? 'Сохраняю…' : guide && canAsk ? 'Получить ответ' : canAsk || guide ? submitLabel : saveLabel}
     </button>
   );
   return (
@@ -253,7 +253,10 @@ function EntryEditor({ initial, draftKey, question, focus, cardQuestion, rows = 
           {!text && !dialogue && <span aria-hidden="true" className="ui-input invisible whitespace-pre-wrap">{placeholder}</span>}
         </div>
       </DictationField>
-      {guide ? dialogue.controls({ locked }) : dialogue && <div className="dialog-actions">
+      {guide ? <>
+        {canAsk && <button type="button" className="ui-button ui-button--secondary" disabled={!canSubmit} onClick={() => handleSubmit(false)}>
+          Сохранить бесплатно без ответа</button>}
+        {dialogue.controls({ locked, canAsk })}</> : dialogue && <div className="dialog-actions">
         {canAsk && <button type="button" disabled={!canSubmit} onClick={() => handleSubmit(false)}>Сохранить без ответа</button>}
         {onCancel && <button type="button" disabled={locked} onClick={onCancel}>Позже</button>}
         {onOtherQuestion && <button type="button" disabled={locked} onClick={onOtherQuestion}>К другим вопросам</button>}

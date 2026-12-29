@@ -8,6 +8,7 @@ export default function useEmberLinks(week, today) {
   const owner = currentUser()?.id;
   const eligible = week.filter(e => Number.isFinite(e.portrait_match_score) && e.portrait_match_score >= 0);
   const hasEntries = !!owner && eligible.length > 0;
+  const [request, retrySearch] = useState(0);
   const [result, setResult] = useState(null);
   const tests = (profile?.categories ?? []).flatMap(c => c.tests).filter(t => t.passed);
   // Ключ живёт только в памяти. После правок старые карточки исчезают сразу,
@@ -45,7 +46,7 @@ export default function useEmberLinks(week, today) {
       clearTimeout(timer);
       window.removeEventListener('online', online);
     };
-  }, [hasEntries, owner, revision, today]);
+  }, [hasEntries, owner, revision, today, request]);
 
   const current = hasEntries && result?.revision === revision ? result : null;
   const cards = [];
@@ -55,5 +56,5 @@ export default function useEmberLinks(week, today) {
     if (sources.some(e => !e) || (card.testId && !test)) continue;
     cards.push({ ...card, test, dates: [...new Set(sources.map(e => e.date))], ai: true });
   }
-  return { cards, status: hasEntries ? current?.status ?? 'loading' : 'insufficient' };
+  return { cards, retry: () => { setResult(null); retrySearch(n => n + 1); }, status: hasEntries ? current?.status ?? 'loading' : 'insufficient' };
 }

@@ -8,6 +8,8 @@ import { useAppNav } from '../../navigation/appNav';
 import { api } from '../../utils/api';
 import { overviewPath } from '../diary/useDiary';
 import { weekProgress } from '../diary/reportWeek';
+import { reportGoal, selectedGoal } from '../diary/standGoal';
+import { REPORT_TYPES } from '../reports/reportTypes';
 import { standLevels } from '../diary/weekCards';
 import { FEW_ENTRIES } from '../reports/reportHelpers';
 import { Say } from './Pause';
@@ -21,10 +23,10 @@ import './path.css';
 const stand = import.meta.env.BASE_URL === '/test/';
 
 export function Levels({ open, go, today }) {
-  const { profile } = useProfile();
+  const { profile, isPremium } = useProfile();
   const [records, setRecords] = useState(null);
   const [error, fail] = useState(false);
-  const { log } = useJourney();
+  const { log, reportGoal: selected } = useJourney();
   useEffect(() => {
     let stop = false;
     Promise.all([api(overviewPath(today)), import.meta.env.BASE_URL === '/test/' ? null : api('/api/journey')]).then(([res, history]) => {
@@ -34,17 +36,21 @@ export function Levels({ open, go, today }) {
     return () => { stop = true; };
   }, [today]);
   const entries = records?.week ?? [];
-  const done = stand ? standLevels(profile, entries, log)
+  const goal = stand && reportGoal(profile, entries, isPremium);
+  const type = stand && selectedGoal(REPORT_TYPES, selected);
+  const plan = { tab: 'diary', date: today, weekPage: 'week', weekSection: 'reports' };
+  const done = stand ? standLevels(profile, entries, log, isPremium)
     : levels({ ...profile, intro: records?.history ?? profile.intro }, entries, Object.values(log ?? {}).some(day => day.outcome));
   const order = stand ? [
     ['Первый тест', 'Выбрать тему', { tab: 'tests' }],
     ['Запись в дневнике', 'Написать или надиктовать', { tab: 'diary', date: today, compose: true }],
-    ['Уточнение или итог', records?.pending ? 'Как прошёл шаг?' : 'Отметить приоритет или итог шага',
+    ['Попробовать шаг', records?.pending ? 'Как прошёл шаг?' : 'Уточнить задачу и отметить итог',
       records?.pending ? { tab: 'diary', date: today, checkStep: true }
         : { tab: 'diary', date: today, weekPage: 'week', weekSection: 'steps' }],
-    ['Моя неделя', 'Записей за 7 дней · ' + entries.length + ' из ' + FEW_ENTRIES, { tab: 'diary', date: today, weekPage: 'week' }],
-    ['Первый отчёт', done[4] ? 'Открыть отчёты' : '«Мои ценности» · один приоритет',
-      done[4] ? { tab: 'reports', section: 'reports' } : { tab: 'reports', section: 'reports', type: 'values', period: 'week' }],
+    ['Моя неделя', 'Записи · ' + entries.length + '/' + FEW_ENTRIES + ' · Категории · ' + goal.tests.covered + '/' + goal.tests.total, plan],
+    ['Отчёт по дневнику', done[4] ? 'Открыть отчёты' : type.shortTitle + ' · ' + goal.status,
+      done[4] ? { tab: 'reports', section: 'reports' } : goal.available
+        ? { tab: 'reports', section: 'reports', type: type.id, period: 'week' } : plan],
   ] : [
     ['Узнать себя', 'Пройти тест по своей теме', 'picker'],
     ['Заметить событие', 'Написать или надиктовать запись', 'diary'],
@@ -64,8 +70,12 @@ export function Levels({ open, go, today }) {
       onClick={() => stand ? go(action) : action === 'pending' ? go({ tab: 'diary', date: today, checkStep: true }) : open(action)}>
       <b>{done[i] ? <Check size={18} /> : i + 1}</b><span>{title}<small>{label}</small></span><ChevronRight size={17} />
     </button>)}</div>
-    <p className="ui-secondary">{stand ? 'Пять записей помогут увидеть повторы. Первый отчёт можно собрать раньше.'
+    <p className="ui-secondary">{stand ? 'Четвёртый уровень — пять записей за неделю, по тесту в каждой категории и листики на отчёт. Собрать отчёт можно и с одной записью.'
       : 'Пять записей — ориентир для сравнения за неделю. Каждый отчёт можно открыть, как только выполнены его условия.'}</p>
+    {stand && <button className="ui-button ui-button--secondary"
+      onClick={() => go({ tab: 'reports', section: 'reports', type: 'values', period: 'week' })}>
+      Мои ценности · без листиков
+    </button>}
     {import.meta.env.BASE_URL === '/test/' &&
       <button className="ui-button ui-button--secondary" onClick={() => open('track')}>Сон и состояние</button>}
   </>;
@@ -77,12 +87,12 @@ export function Steps({ today, open, go, quest, pending }) {
   const current = task && !choosing ? task : null;
   const [topic, select] = useState(concern ?? 0);
   const choose = action => {
-    setJourney({ task: { action, day: today } });
+    setJourney({ task: { action, day: today, ...(stand && { concern: topic }) } });
     change(false);
   };
   function complete(outcome) {
     setJourney({ task: { ...current, outcome } });
-    recordDay(today, { outcome, action: current.action, ...(import.meta.env.BASE_URL === '/test/' ? { entryId: null } : {}) });
+    recordDay(today, { outcome, action: current.action, ...(import.meta.env.BASE_URL === '/test/' ? { entryId: null, concern: current.concern ?? topic } : {}) });
   }
   if (stand && current?.entryId && current.entryId === run?.entryId && !current.outcome) {
     return <>
@@ -104,7 +114,10 @@ export function Steps({ today, open, go, quest, pending }) {
       <button className="ui-button ui-button--secondary" onClick={() => change(true)}>Выбрать другой шаг</button>
     </div> : current ? <section className="ui-card pause-card">
       <strong className="pause-note">{current.action}</strong>
-      {current.outcome ? <p role="status">Твоя отметка · {current.outcome}. Что хочется запомнить?</p> : <>
+      {current.outcome ? <p role="status">Твоя отметка · {current.outcome}. Что хочется запомнить?</p> : stand && !current.attempted ? <>
+        <button className="ui-button ui-button--primary" onClick={() => setJourney({ task: { ...current, attempted: true } })}>Уже попробовал(а)</button>
+        <button className="ui-button ui-button--quiet" onClick={() => go({ tab: 'diary', date: today })}>Вернуться позже</button>
+      </> : <>
         <b>Как стало после попытки?</b>
         {['Стало легче', 'Без перемен', 'Стало труднее'].map(s =>
           <button key={s} onClick={() => complete(s)} className="pause-option">{s}<ChevronRight size={16} /></button>)}

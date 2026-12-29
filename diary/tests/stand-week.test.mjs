@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { standDeck, standFirst, standLevels, standObservation, standPraise } from '../src/features/diary/weekCards.js';
+import { goalPreview, standDeck, standFirst, standLevels, standObservation, standPraise } from '../src/features/diary/weekCards.js';
 import { addAttempt, attemptText, splitMemory, standAttempts, standSteps } from '../src/features/diary/standAttempts.js';
 
 const today = '2026-12-29';
@@ -73,12 +73,12 @@ test('Реальный повтор виден в обзоре. Случайны
   const card = standFirst(deck, today);
   assert.deepEqual(card.entryIds, [1, 2]);
   assert.match(standObservation(deck), /В двух записях.*Просьба/);
-  assert.match(standPraise(card, 2, 0), /повтор/);
+  assert.match(standPraise(card, 2, 0), /общая тема/);
   const unique = standDeck([{ ...entry, event: 'Сверкнула молния' }], null, today);
   assert.equal(standObservation(unique), '');
   assert.deepEqual(standFirst(unique, today).entryIds, [1]);
   assert.doesNotMatch(JSON.stringify(unique), /молния/);
-  assert.match(standPraise(standFirst(unique, today), 5, 0), /неделя собрана/);
+  assert.match(standPraise(standFirst(unique, today), 5, 0), /пять записей/);
   assert.match(standPraise(standFirst(unique, today), 3, 1), /звезда/);
 });
 
@@ -92,17 +92,38 @@ test('Приоритеты сравниваются только по совпа
   assert.equal(standFirst(blocked, today).id, 'day');
 });
 
-test('Принятие шага не равно уточнению. Ранний отчёт не закрывает четвёртый уровень', () => {
+test('Уровни идут по порядку, без попытки или с одной отметкой приоритета нет звезды и завершённой недели', () => {
   const taken = { ...entry, journey: { reviewed: true, step: 'Отдохнуть' } };
-  assert.deepEqual(standLevels(profile, [taken]), [true, true, false, false, false]);
-  for (const change of [{ addition: 'Дополнение' }, { journey: { priority: { value: 'Помощь' } } },
-    { journey: { note: 'Уточнение' } }, { journey: { outcome: 'Без перемен' } }]) {
-    assert.ok(standLevels(profile, [{ ...taken, ...change }])[2]);
+  const full = { ...profile, prices: { report: 20 }, balance: 20 };
+  for (const change of [{}, { addition: 'Дополнение' }, { journey: { priority: { value: 'Помощь' } } },
+    { journey: { note: 'Уточнение' } }, { journey: { attempted: true } }]) {
+    assert.deepEqual(standLevels(full, Array(5).fill({ ...taken, ...change })), [true, true, false, false, false]);
   }
-  const history = { ...profile, intro: { has_report: true } };
-  assert.deepEqual(standLevels(history, Array(4).fill(entry)), [true, true, false, false, true]);
-  assert.deepEqual(standLevels(history, Array(5).fill(entry), { [today]: { action: 'Пауза', outcome: 'Стало легче' } }),
-    [true, true, true, true, true]);
+  const done = { ...entry, journey: { step: 'Отдохнуть', outcome: 'Без перемен', attempted: true } };
+  const history = { ...full, intro: { has_report: true } };
+  assert.deepEqual(standLevels(history, Array(4).fill(done)), [true, true, true, false, false]);
+  const week = Array(5).fill(done);
+  assert.deepEqual(standLevels(history, week), [true, true, true, true, false]);
+  assert.deepEqual(standLevels({ ...full, balance: 19 }, week), [true, true, true, false, false]);
+  assert.deepEqual(standLevels({ ...full, categories: [...full.categories, { tests: [{}] }] }, week), [true, true, true, false, false]);
+  assert.deepEqual(standLevels({ ...full, categories: [] }, week), [false, false, false, false, false]);
+  assert.deepEqual(standLevels({ ...full, balance: 0, intro: { has_full_report: true } }, Array(5).fill(entry),
+    { [today]: { action: 'Пауза', outcome: 'Стало легче' } }), [true, true, true, true, true]);
+});
+
+test('Для разных отчётов берутся свои наблюдения и вопросы, без скрытых записей и вымышленных примеров', () => {
+  const attempt = { ...entry, journey: { step: 'Открыть окно', outcome: 'Стало легче', energy: 'Больше' } };
+  const week = [attempt, prior, { ...entry, id: 8, event: 'Личное', portrait_match_score: -1 }];
+  const energy = goalPreview('energy', week);
+  assert.match(energy.question, /меньше/);
+  assert.equal(energy.facts.length, 1);
+  assert.equal(energy.facts[0].detail, 'Сил стало больше');
+  const reaction = goalPreview('effective_reactions', week);
+  assert.equal(reaction.facts[0].title, attempt.journey.step);
+  assert.equal(reaction.facts[0].detail, attempt.journey.outcome);
+  assert.equal(standDeck(week, profile, today).find(c => c.attempt)?.attempt.step, attempt.journey.step);
+  assert.match(goalPreview('repeating_events', week).question, /Просьба/);
+  assert.deepEqual(goalPreview('competence', []).facts, []);
 });
 
 test('Самостоятельный шаг переживает сохранение связанного в тот же день и не дублируется', () => {

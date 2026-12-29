@@ -50,7 +50,7 @@ function FriendRow({ user, caption, onClick, children }) {
 }
 
 // Раздел «Совместимость с друзьями»: приглашение по личной ссылке, заявки, друзья и анализ совместимости
-export default function CompatibilitySection({ onChoose, onRefresh, onJoin }) {
+export default function CompatibilitySection({ onChoose, onRefresh, onJoin, onPlay }) {
   const { navigate } = useAppNav();
   const handleError = useErrorHandler();
   const [data, setData] = useState(null);
@@ -109,6 +109,7 @@ export default function CompatibilitySection({ onChoose, onRefresh, onJoin }) {
 
   return (
     <div className="flex flex-col gap-6">
+      {Conversation && <Suspense fallback={<Spinner />}><Conversation onPlay={onPlay}/></Suspense>}
       {!hasContacts && introduction}
 
       {hasRequests && (
@@ -170,7 +171,6 @@ export default function CompatibilitySection({ onChoose, onRefresh, onJoin }) {
         )}
         {portraitHint}
       </section>}
-      {Conversation && <Suspense fallback={<Spinner />}><Conversation /></Suspense>}
       {isInviteOpen && (SendInvite
         ? <SendInvite role="friend" onClose={closeInvite} onJoin={onJoin} />
         : <InviteModal link={data.invite_link} onClose={closeInvite} />)}

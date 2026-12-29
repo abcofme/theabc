@@ -10,12 +10,12 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from backend.api.common import get_session
 from backend.api.limits import RequestLimits
-from backend.api.routers import auth, diary, friends, portrait, profile, reports, tests, values
+from backend.api.routers import auth, diary, friends, portrait, profile, reports, tests
 from backend.api.security import require_same_origin, validate_twa_data
 from backend.database import engine
 from backend.database.models import BehavioralReport, ContentLog, DiaryEntry, User
 from backend.ember import EmberRequest
-from deploy.testing import cabinet, guests
+from deploy.testing import cabinet, guests, guide, values
 from deploy.testing.campfire import CampRequest
 from deploy.testing.ember import analyze, fireside, schedule
 from deploy.testing.invitations import invitation_router
@@ -56,6 +56,7 @@ app = FastAPI(openapi_url=None, docs_url=None, redoc_url=None, lifespan=lifespan
 app.dependency_overrides[validate_twa_data] = stand_user
 app.add_middleware(RequestLimits)
 app.include_router(cabinet.router)
+app.include_router(guide.router)
 app.include_router(invitation_router())
 app.include_router(pair_cards_router(None))
 
@@ -119,6 +120,10 @@ async def test_profile(
 ):
     user_id = user_data["id"]
     result = await profile.get_profile(user_data=user_data, session=session)
+    for category in result["categories"]:
+        for test in category["tests"]:
+            if test.get("result_text"):
+                test["result_text"] = guide.test_wording(test["result_text"])
     result["bonuses"] = [bonus for bonus in result["bonuses"] if bonus["kind"] != "install_app"]
 
     # Момент ответа остаётся в журнале после удаления записи. Уточнения и отказ от
@@ -127,6 +132,10 @@ async def test_profile(
         ContentLog.user_id == user_id, ContentLog.kind == "diary_answer",
     ).scalar_subquery()
     has_report = select(BehavioralReport.id).where(BehavioralReport.user_id == user_id).exists()
+    has_full_report = select(BehavioralReport.id).where(
+        BehavioralReport.user_id == user_id, BehavioralReport.title != "Мои ценности",
+    ).exists()
+    planned = DiaryEntry.journey["planned"].as_boolean().is_(True)
     step = DiaryEntry.journey["step"].as_string().is_not(None)
     outcome = DiaryEntry.journey["outcome"].as_string().is_not(None)
     row = (await session.execute(
@@ -136,7 +145,8 @@ async def test_profile(
             (func.count().filter(step) > 0).label("has_step"),
             (func.count().filter(outcome) > 0).label("has_outcome"),
             has_report.label("has_report"),
-            (func.count().filter(step, ~outcome, DiaryEntry.portrait_match_score >= 0) > 0).label("pending_step"),
+            has_full_report.label("has_full_report"),
+            (func.count().filter(step, ~outcome, (DiaryEntry.portrait_match_score >= 0) | planned) > 0).label("pending_step"),
         ).select_from(DiaryEntry).where(DiaryEntry.user_id == user_id)
     )).mappings().one()
     first_at = row["first_answer_at"]

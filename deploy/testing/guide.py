@@ -1,0 +1,166 @@
+"""Подбор вопросов и одна проверка действия на запись, только для /test/."""
+import asyncio
+import hashlib
+import json
+import re
+from typing import Literal
+
+from fastapi import APIRouter, Depends, HTTPException, Request
+from pydantic import BaseModel, Field
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from backend.analysis_results import load_analysis_test_results
+from backend.api.common import AI_MODEL, get_session
+from backend.api.routers import diary
+from backend.api.security import require_same_origin, validate_twa_data
+from backend.redis_db import async_redis
+from deploy.testing import guests
+from deploy.testing.ember import _request
+
+router = APIRouter(prefix="/api/guide", dependencies=[Depends(require_same_origin)])
+CONCERNS = ("стресс", "трудно уснуть", "мало сил", "повторяющиеся мысли")
+TOPICS = ("", "переписка", "спор", "разговор", "сроки", "работа", "усталость", "решение", "сон", "самооценка")
+OUTCOMES = ("Стало легче", "Без перемен", "Стало труднее")
+
+
+def test_wording(text):
+    if not text:
+        return text
+    return text.replace(
+        "Окружающие уважают вас, но бессознательно боятся: ваша эмоциональная броня лишает людей "
+        "возможности почувствовать рядом с вами уют и расслабление.",
+        "Возможно, в некоторых разговорах тебе трудно показать свои чувства. "
+        "Вспомни, с кем тебе легко расслабиться и что этому помогает.",
+    )
+
+
+class Interest(BaseModel):
+    test_id: int = Field(gt=0, lt=2**31, strict=True)
+    concern: int | None = Field(default=None, ge=0, le=3, strict=True)
+    topic: int = Field(ge=0, lt=len(TOPICS), strict=True)
+
+
+async def latest(session, owner, test_id):
+    results = await load_analysis_test_results(session, owner, require_all_categories=False)
+    for result in results:
+        if result.test_id == test_id:
+            return result
+    raise HTTPException(409, "Выбери вопрос из нового результата.")
+
+
+def parse_questions(text):
+    if not isinstance(text, str):
+        return []
+    try:
+        questions = json.loads(text.strip().removeprefix("```json").removesuffix("```"))
+    except ValueError:
+        return []
+    if not isinstance(questions, list) or len(questions) != 4 or any(
+        not isinstance(q, str) or not 12 <= len(q) <= 135 or not q.endswith("?")
+        or q.count("?") != 1 or re.search(r"[<>{}\n]|диагноз|расстройств|https?:", q, re.I)
+        for q in questions
+    ):
+        return []
+    return questions if len(set(questions)) == 4 else []
+
+
+@router.post("/questions")
+async def questions(data: Interest, request: Request, user=Depends(validate_twa_data), session=Depends(get_session)):
+    owner = user["id"]
+    result = await latest(session, owner, data.test_id)
+    key = hashlib.sha256(f"{result.progress_id}/{data.concern}/{data.topic}".encode()).hexdigest()
+    slot = f"guide:{owner}:{result.progress_id}:{key}"
+    cached = await async_redis.get(slot)
+    if cached:
+        return {"guide_key": key, "questions": json.loads(cached)}
+    await guests.limit(request, "guide", 20, 90, 60)
+    # Отправляем только готовый результат и две метки. Черновик остаётся в браузере.
+    concern = CONCERNS[data.concern] if data.concern is not None else "понять свой результат"
+    messages = [
+        {"role": "system", "content": (
+            "Ты помогаешь вести личный дневник. Верни только JSON-массив из четырёх разных коротких "
+            "вопросов на русском от первого лица, до 95 символов каждый, каждый заканчивается знаком вопроса. "
+            "Первый о ситуации и теме запроса, второй о связи с результатом теста, третий о возможном исключении, "
+            "четвёртый о небольшом действии. Простой язык без оценок и предположений о других людях. "
+            "Результат теста — гипотеза, не факт. Не ставь диагнозов, не выдумывай событий."
+        )},
+        {"role": "user", "content": json.dumps({
+            "запрос": concern, "ситуация": TOPICS[data.topic] or concern,
+            "тест": result.name, "результат": test_wording(result.text)[:1500],
+        }, ensure_ascii=False)},
+    ]
+    try:
+        async with asyncio.timeout(12):
+            response = await _request({"model": AI_MODEL, "messages": messages, "max_tokens": 550}, "v1/chat/completions")
+            rows = parse_questions(response["choices"][0]["message"]["content"])
+    except (TimeoutError, HTTPException, TypeError, KeyError, IndexError):
+        rows = []
+    if not rows:
+        return {"questions": []}  # В интерфейсе останутся четыре вопроса из результата.
+    encoded = json.dumps(rows, ensure_ascii=False)
+    if not await async_redis.set(slot, encoded, ex=604800, nx=True):
+        rows = json.loads(await async_redis.get(slot) or encoded)
+    return {"guide_key": key, "questions": rows}
+
+
+async def checked_question(session, owner, focus):
+    test_id, key = focus.get("test_id"), focus.get("guide_key")
+    if type(test_id) is not int or not isinstance(key, str) or not re.fullmatch("[0-9a-f]{64}", key):
+        raise HTTPException(400, "Выбери вопрос из результата.")
+    result = await latest(session, owner, test_id)
+    saved = await async_redis.get(f"guide:{owner}:{result.progress_id}:{key}")
+    if not saved or focus.get("question") not in json.loads(saved):
+        raise HTTPException(409, "Выбери вопрос из нового результата.")
+    return {"test_id": test_id, "question": focus["question"]}
+
+
+class Step(diary.Reflection):
+    action: Literal["take", "plan", "attempt", "finish", "defer"]
+    concern: int | None = Field(default=None, ge=0, le=3)
+    step: str = Field(default="", max_length=220)
+
+
+def update_step(entry, data):
+    current = dict(entry.journey or {})
+    if current.get("outcome") or (entry.portrait_match_score is not None and entry.portrait_match_score < 0):
+        raise HTTPException(409, "Шаг уже закрыт или для этой записи нужно уточнение.")
+    if data.action in {"take", "plan"}:
+        if current.get("step"):
+            raise HTTPException(409, "Здесь уже есть шаг. Открой его в дневнике.")
+        choice = diary.suggested_step(entry) if data.action == "take" else {
+            "step": data.step.strip(), "check": "Как тебе после шага?",
+        }
+        if not choice or not choice["step"]:
+            raise HTTPException(409, "Выбери доступный шаг.")
+        if data.action == "take":
+            notes = {key: getattr(data, key) for key in ("fit", "wish", "energy", "note") if key in data.model_fields_set}
+            if any(notes.values()):
+                current.update(notes, reviewed=True)
+        current.update(choice, planned=True, attempted=False)
+        if data.concern is not None:
+            current["concern"] = data.concern
+    elif not current.get("step"):
+        raise HTTPException(409, "Сначала прими задание.")
+    elif data.action == "attempt":
+        current["attempted"] = True
+    elif data.action == "defer":
+        for key in ("step", "check", "planned", "attempted", "concern"):
+            current.pop(key, None)
+    elif current.get("attempted") and data.outcome in OUTCOMES:
+        current["outcome"] = data.outcome
+    else:
+        raise HTTPException(409, "Сначала отметь попытку и выбери итог.")
+    return current
+
+
+@router.post("/step/{entry_id}")
+async def step(entry_id: int, data: Step, user=Depends(validate_twa_data), session: AsyncSession = Depends(get_session)):
+    entry = await diary._entry_for_addition(session, user["id"], entry_id)
+    if data.version != entry.updated_at.isoformat():
+        raise HTTPException(409, "Запись обновилась. Проверь шаг ещё раз.")
+    if diary.has_active_ai_job(user["id"]):
+        raise HTTPException(409, "Дождись ответа дневника и повтори.")
+    entry.journey = update_step(entry, data)
+    await session.commit()
+    await session.refresh(entry)
+    return diary._serialize_diary_entry(entry)

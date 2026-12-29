@@ -2,9 +2,13 @@ import { useState, useEffect, useRef } from 'react';
 import { PERIODS, formatDay } from './reportTypes';
 import { dayKey } from '../diary/utils';
 import { api } from '../../utils/api';
+import ValuesCompare from './ValuesCompare';
+import { validPairs } from './priorityMatches';
 import { PriorityEditor } from './PriorityEditor';
 import { useProfile } from '../../context/profile';
 import { useAppNav } from '../../navigation/appNav';
+
+const stand = import.meta.env.BASE_URL === '/test/';
 
 function PeriodRows({ params, onCreated }) {
   const { refreshProfile } = useProfile();
@@ -13,6 +17,8 @@ function PeriodRows({ params, onCreated }) {
   const [error, setError] = useState('');
   const [retry, setRetry] = useState(0);
   const [saving, setSaving] = useState(false);
+  const [chosen, select] = useState([]);
+  const [pending, setPending] = useState(null);
   const busy = useRef(false);
   useEffect(() => {
     let active = true;
@@ -31,19 +37,24 @@ function PeriodRows({ params, onCreated }) {
       question: 'Вспомни недавний выбор. Что для тебя в этот момент было важнее всего, какие были приоритеты?',
     })}>Записать в дневник</button>
   </>;
+  const comparisons = stand ? validPairs(chosen, rows) : [];
   const count = rows.filter(r => r.value).length;
   async function generate() {
-    if (busy.current || !count) return;
+    if (busy.current || !count || pending) return;
     busy.current = true;
     setSaving(true);
     setError('');
     try {
       const report = await api('/api/values', { method: 'POST',
-        body: { ...Object.fromEntries(new URLSearchParams(params)), report_type: 'values' } });
+        body: { ...Object.fromEntries(new URLSearchParams(params)), report_type: 'values', ...(stand && { comparisons }) } });
       refreshProfile();
       onCreated(report);
     } catch (e) {
       setError(e.message || 'Не удалось собрать отчёт.');
+      if (stand && e.status === 409) {
+        select([]);
+        setRows(null);
+      }
     } finally {
       busy.current = false;
       setSaving(false);
@@ -51,16 +62,22 @@ function PeriodRows({ params, onCreated }) {
   }
   return <>
     <p aria-live="polite">Приоритеты в записях · {count} из {rows.length}</p>
-    <p className="ui-secondary">Проверь ответы и темы ниже. Сравню похожие ситуации и покажу, где менялся твой выбор.</p>
+    {stand ? <>
+      <p className="ui-secondary">{count > 1 ? 'Для сравнения подтверди пару. Можно собрать и просто список приоритетов.'
+        : 'Отметь, что было важнее всего. Для сравнения нужны два ответа.'}</p>
+      <ValuesCompare rows={rows} pairs={comparisons} onChange={select} disabled={saving || !!pending} />
+    </> : <p className="ui-secondary">Проверь ответы и темы ниже. Сравню похожие ситуации и покажу, где менялся твой выбор.</p>}
     {error && <span role="alert">{error}</span>}
-    <button className="ui-button ui-button--primary" onClick={generate} disabled={!count || saving}>
+    <button className="ui-button ui-button--primary" onClick={generate} disabled={!count || saving || !!pending}>
       {saving ? 'Собираю отчёт…' : 'Сформировать отчёт'}
     </button>
     <p className="ui-muted">Без списания листиков. В истории сохранится отдельный отчёт с выдержками из отмеченных записей.</p>
     {rows.map(row => <div key={row.id} className="priority-row">
       <b>{formatDay(row.date)}</b>
       <span>{row.event}</span>
-      <PriorityEditor row={row} onSaved={next => setRows(prev => prev.map(x => x.id === next.id ? next : x))} />
+      <PriorityEditor row={row} onBusy={stand ? busy => setPending(busy ? row.id : null) : null}
+        disabled={stand && (saving || (!!pending && pending !== row.id))}
+        onSaved={next => setRows(prev => prev.map(x => x.id === next.id ? next : x))} />
     </div>)}
   </>;
 }

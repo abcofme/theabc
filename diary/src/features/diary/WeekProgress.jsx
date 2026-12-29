@@ -19,7 +19,7 @@ import { dailyCardDue, markDailyCardShown } from './dailyCardVisit';
 import { weekProgress } from './reportWeek';
 import { standAttempts, standSteps } from './standAttempts';
 import useJourney from '../path/useJourney';
-import { recentDays } from '../path/observations';
+import { morningReturn, recentDays } from '../path/observations';
 import { drawCard, standDeck, standFirst, standPraise, weekCards } from './weekCards';
 import { CardIcon, Meter } from './WeekMeter';
 import star from '../../assets/ember/star.webp';
@@ -151,6 +151,8 @@ export default function JournalDay({ active, covered, placeholder, diary, today,
     setHandled(request.id);
     setPage({ name: request.weekPage, section: request.weekSection });
   }
+  const { log, task, quest } = useJourney();
+  const morning = stand && morningReturn(log, today, task, diary.entries, new Date().getHours());
   // Вкладка остаётся смонтированной. Смена даты во время записи сама по себе
   // не должна прерывать диалог, проверяем карту только на входе и при возврате.
   const visible = useSyncExternalStore(listenVisibility, isVisible);
@@ -158,19 +160,20 @@ export default function JournalDay({ active, covered, placeholder, diary, today,
   const [wasVisiting, setWasVisiting] = useState(false);
   if (visiting !== wasVisiting) {
     setWasVisiting(visiting);
-    const direct = guided || openingWeek || request?.checkStep || request?.question || request?.focus || request?.freshDraft || (stand && request?.compose);
+    const direct = morning || guided || openingWeek || request?.checkStep || request?.question || request?.focus || request?.freshDraft || (stand && request?.compose);
     if (visiting && !covered && !page && !direct && dailyCardDue(currentUser()?.id, dayKey(new Date()))) {
       setPage({ name: 'cards' });
     }
   }
 
-  const { log, task, quest } = useJourney();
   const days = recentDays(log, today);
   const steps = stand ? standSteps(days)
     : days.filter(day => day.action && day.outcome).reverse();
   const data = { ...weekProgress(diary.entries, today), steps };
   const links = useEmberLinks(data.week, today);
-  const currentTask = task && !task.outcome && days.some(d => d.day === task.day) ? task : null;
+  const inDiary = stand && task?.entryId && (diary.pendingStep?.id === task.entryId
+    || diary.entries.some(e => e.id === task.entryId && e.journey?.outcome));
+  const currentTask = !inDiary && task && !task.outcome && days.some(d => d.day === task.day) ? task : null;
   const hasStep = diary.pendingStep || currentTask;
   const close = () => setPage(null);
   const go = target => { close(); navigate(target); };
@@ -208,6 +211,10 @@ export default function JournalDay({ active, covered, placeholder, diary, today,
           </button>}
         </div>
       </section>
+      {morning && !(guided && quest?.stage === 'insight' && quest.resting) && <button type="button" className="stand-morning ui-row" onClick={() => path('morning')}>
+        <img src={moon} alt="" width="50" height="50" />
+        <span><b>Как спалось?</b><small>{morning}</small></span><ChevronRight size={20} />
+      </button>}
       {children}
       {stand && <JournalActions onPick={onPick} onPath={path} onEvening={onEvening} onPause={onPause} />}
     </>}

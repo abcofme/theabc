@@ -40,7 +40,7 @@ function GuidedDialog({ Editor, guide, ...props }) {
       <input type="checkbox" className="ui-checkbox" checked={keep} onChange={event => toggle(event.target.checked)} />
       Запомнить текст в этой вкладке до записи
     </label> : null,
-    controls: ({ locked }) => <>
+    controls: ({ locked, canAsk }) => <>
       {thought ? <>
         <fieldset className="stand-tension" disabled={locked}>
           <legend>Какое сейчас напряжение?</legend>
@@ -54,12 +54,13 @@ function GuidedDialog({ Editor, guide, ...props }) {
           {guide.note.trim() ? 'Разгрузить голову' : 'Продолжить без текста'}
         </button>
       </> : stale ? <p className="dialog-price" role="alert">Результат теста изменился. Можно сохранить вопрос и текст без связи с тестом.</p>
+        : canAsk ? null
         : <p className="dialog-price">Бесплатно. Ответ можно запросить позже.</p>}
       <button type="button" disabled={locked} className="ui-button ui-button--quiet stand-note-back"
         onClick={onBack}>{thought ? 'Другая тема' : 'Назад'}</button>
     </>,
   };
-  return <Editor {...props} focus={focus} dialogue={dialogue} quick askBeforeAnalysis={false}
+  return <Editor {...props} focus={focus} dialogue={dialogue} quick askBeforeAnalysis={!thought && !stale}
     submitLabel={stale ? 'Без теста' : 'Сохранить в дневник'} />;
 }
 

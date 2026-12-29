@@ -15,6 +15,7 @@ from backend.database.patterns.result import result_for_points
 from backend.diary_questions import diary_questions
 from backend.telegram.views.hardcoded_tests import get_hardcoded_test_result
 from backend.progress import lock_user_progress, save_test_progress
+from settings import settings
 
 router = APIRouter()
 
@@ -128,6 +129,9 @@ async def submit_test(
         save_test_progress(session, progress)
         await session.commit()
 
+        if settings.POSTGRES_DB == "theabc_preview" and user_data.get("auth_provider") == "browser":
+            from deploy.testing.guide import test_wording
+            result_text = test_wording(result_text)
         return {
             "result": result_text, "bonus_amount": bonus_amount, "saved": True, "first_test": not history,
             "diary_questions": diary_questions(test_id, result_obj),

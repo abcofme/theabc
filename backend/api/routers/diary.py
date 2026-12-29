@@ -127,7 +127,9 @@ async def get_diary_overview(
 
     return {
         "entries": [_serialize_diary_entry(e) for e in entries],
-        **({"pending_step": await pending_step(session, user_id)} if include_pending_step else {}),
+        **({"pending_step": await pending_step(
+            session, user_id, stand=settings.POSTGRES_DB == "theabc_preview" and user_data.get("auth_provider") == "browser",
+        )} if include_pending_step else {}),
         **await diary_streaks(session, user_id, today_date, timezone),
     }
 
@@ -181,7 +183,13 @@ async def create_diary_entry(
         raise HTTPException(400, "Оценка должна быть целым числом.")
 
     # Не тратим награду за эту запись на автоматический ответ, если до неё листиков не хватало.
-    focus = await checked_focus(session, user_id, data.get("focus"))
+    raw = data.get("focus")
+    if (settings.POSTGRES_DB == "theabc_preview" and user_data.get("auth_provider") == "browser"
+            and isinstance(raw, dict) and "guide_key" in raw):
+        from deploy.testing.guide import checked_question
+        focus = await checked_question(session, user_id, raw)
+    else:
+        focus = await checked_focus(session, user_id, raw)
     if not focus and "dialogue_question" in data:
         # Это реплика интерфейса. Не дописываем её к словам человека и не выдаём за вопрос из теста.
         focus = {"dialogue": _diary_text(data["dialogue_question"], "Нужен вопрос дневника.", 600)}
@@ -343,6 +351,9 @@ async def reflect_on_entry(
     entry = await _entry_for_addition(session, user_data["id"], entry_id)
     if has_active_ai_job(user_data["id"]):
         raise HTTPException(409, "Дождись завершения текущего разбора и сохрани отметки ещё раз.")
+    if (settings.POSTGRES_DB == "theabc_preview" and user_data.get("auth_provider") == "browser"
+            and data.action == "finish" and not (entry.journey or {}).get("attempted")):
+        raise HTTPException(409, "Сначала отметь попытку.")
     apply_reflection(entry, data)
     await session.commit()
     await session.refresh(entry)
@@ -595,6 +606,12 @@ async def _run_reaction_analysis(
             GENDER_NEUTRAL_RULE,
             tests_context,
         ))
+        if settings.POSTGRES_DB == "theabc_preview":
+            system_prompt += (
+                "\nНе приписывай окружающим чувства или мотивы по тесту. То, что записано как план, "
+                "может ещё не случиться. Время создания записи неизвестно. В «Зеркале» начни с наблюдения "
+                "о конкретных словах автора, а не с предложения пройти ещё тесты."
+            )
         messages = [
             {"role": "system", "content": system_prompt},
             {"role": "user", "content": user_message},

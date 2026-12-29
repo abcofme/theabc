@@ -7,6 +7,7 @@ import GenerationProgress from '../../components/GenerationProgress';
 import { PERIODS, formatDay, periodLabel } from './reportTypes';
 import { FEW_ENTRIES, entriesLevel, reportLock, reportExcerpt } from './reportHelpers';
 import { dayKey, plural } from '../diary/utils';
+import { formatLeaves } from '../diary/utils';
 import { useProfile } from '../../context/profile';
 import { useAppNav, useErrorHandler } from '../../navigation/appNav';
 import { api, apiStream } from '../../utils/api';
@@ -80,7 +81,7 @@ function NewReportForm({ type, onBack, onCreated, isGenerating, onGeneratingChan
     }
   };
 
-  if (isGenerating) return <section className="ui-card"><GenerationProgress text="Отчет формируется…" /><p className="ui-secondary text-center">Можно вернуться к другим делам. Когда отчет будет готов, он появится здесь, а бот пришлет сообщение.</p></section>;
+  if (isGenerating) return <section className="ui-card"><GenerationProgress text="Отчет формируется…" /><p className="ui-secondary text-center">{import.meta.env.BASE_URL === '/test/' ? 'Можно продолжить. Готовый отчёт сохранится в «Отчётах».' : 'Можно вернуться к другим делам. Когда отчет будет готов, он появится здесь, а бот пришлет сообщение.'}</p></section>;
   return (
     <section className="ui-card flex flex-col gap-4" aria-labelledby={`${periodId}-title`}>
       <h3 id={`${periodId}-title`} className="text-lg leading-6 font-semibold"><ClayText text="Новый отчет" /></h3>
@@ -109,7 +110,7 @@ function NewReportForm({ type, onBack, onCreated, isGenerating, onGeneratingChan
       )}
       {count !== null && count > 0 && count < FEW_ENTRIES && <p className="ui-secondary flex gap-2"><AlertTriangle size={16} className="shrink-0 mt-0.5 text-orange-400" />Записей мало — отчет может получиться неточным.</p>}
       <button type="button" onClick={generate} disabled={!!incomplete || !!invalidRange || count === null || count === 0 || countError === countKey} className="ui-button ui-button--primary">
-        {canAfford ? 'Сформировать отчет' : bonusesOnly ? 'Посмотреть бонусы' : 'Пополнить баланс'}
+        {canAfford ? import.meta.env.BASE_URL === '/test/' && !isPremium ? 'Сформировать отчёт · ' + formatLeaves(profile.prices.report) : 'Сформировать отчет' : bonusesOnly ? 'Посмотреть бонусы' : 'Пополнить баланс'}
       </button>
       {!canAfford ? <p className="ui-secondary text-center">На отчет не хватает листиков. {bonusesOnly ? 'Их можно получить за тесты и бонусы.' : 'Пополни баланс или подключи Premium.'}</p>
         : !isPremium && <p className="ui-muted text-center">Оплачивается с баланса</p>}

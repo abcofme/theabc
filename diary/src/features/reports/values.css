@@ -42,3 +42,28 @@
 .reply-sheet .priority-editor { margin-block: 8px 12px; }
 .priority-sample summary { cursor: pointer; font-weight: 650; padding: 6px 0; }
 .priority-sample p { margin-top: 8px; line-height: 1.45; }
+.values-compare {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+  padding: 14px;
+  background: var(--ui-inset);
+  border-radius: 22px;
+  box-shadow: var(--clay-pressed);
+  overflow-wrap: anywhere;
+}
+.values-compare h4 { font-size: 19px; font-weight: 750; }
+.values-compare select { width: 100%; text-overflow: ellipsis; font-size: 16px; }
+.values-event, .values-event b { display: block; margin-top: 5px; }
+.values-pair {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  text-align: left;
+  gap: 9px;
+  padding: 10px;
+  border-radius: 14px;
+  background: var(--play-paper);
+  color: var(--play-ink);
+  font-size: 15px;
+}

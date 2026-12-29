@@ -51,3 +51,9 @@
   font-size: 15px;
 }
 .sleep-action time { color: var(--ui-secondary); white-space: nowrap; }
+.sleep-body small {
+  display: block;
+  color: var(--ui-secondary);
+  font-size: 13px;
+  line-height: 1.3;
+}

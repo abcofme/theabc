@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react';
 import { currentUser } from '../../utils/platform';
 import { readJourney, recordDay, setJourney } from '../path/journey';
+import { hintFor } from './context';
 import { newRun, noteKey, readNote, resumeRun, writeNote } from './route';
 
 // Навигация приложения остаётся у Shell. Здесь только состояние реплик в дневнике и тестах.
@@ -55,16 +56,16 @@ export default function useStandGuide(today, navigate, visible, setVisible) {
 
   const settle = ({ action, after }) => {
     const { before, concern } = run;
-    recordDay(today, { before, after, concern, lastMark:'after', ...(concern === 1 ? { night:true } : {}) });
+    recordDay(today, { before, after, concern, lastMark:'after', ...(concern === 1 ? { night:true, nightAction:action } : {}) });
     next('insight', { action, after, day:today }, { before, after, concern, topic:null, testId:null, goal:action });
   };
-  const onSaved = entryId => {
+  const onSaved = (entryId, analyze) => {
     onNote('', false);
     allow(false);
-    next('record', { entryId });
+    next(analyze ? 'answer' : 'record', { entryId });
   };
-  const onQuestion = ({testId,question}) => next('record', { focus:{ test_id:testId, question } });
+  const onQuestion = ({testId,question,guideKey}) => next('record', { focus:{ test_id:testId, question, guide_key:guideKey } });
   const pause = () => { setVisible(false); setJourney({ guideHidden:true }); };
   return { run, note, onNote, keep, toggle, lost, next, settle, onBack, onSaved, onQuestion, restart,
-    onNext:fields => next('pause', fields), pause, visible };
+    onNext:fields => next('pause', { ...fields, hint:hintFor(note), action:null, after:null }), pause, visible };
 }

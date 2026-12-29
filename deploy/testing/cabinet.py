@@ -2,31 +2,17 @@
 
 from datetime import datetime
 from typing import Literal
-from uuid import UUID, uuid4
+from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Response
 from pydantic import BaseModel, ConfigDict, Field, field_validator
-from sqlalchemy import BigInteger, Column, DateTime, ForeignKey, Integer, MetaData, String, Table, Uuid, func, select
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from backend.api.common import get_session
 from backend.api.security import require_same_origin, validate_twa_data
-from backend.database.models import User
-
-schema = MetaData()
-leads = Table(
-    "cabinet_leads", schema,
-    Column("id", Uuid, primary_key=True, default=uuid4),
-    Column("owner_id", BigInteger, ForeignKey(User.id, ondelete="CASCADE"), index=True, nullable=False),
-    Column("created_at", DateTime(timezone=True), server_default=func.now(), nullable=False),
-    Column("revision", Integer, default=1, nullable=False),
-    Column("name", String(80), nullable=False),
-    Column("topic", String(160), nullable=False),
-    Column("stage", String(16), nullable=False),
-    Column("date", String(16), nullable=False),
-    Column("todo", String(160), nullable=False),
-    Column("note", String(280), nullable=False),
-)
+from deploy.testing.cabinet_tables import leads, participants, schema as schema
+from deploy.testing.consultations import router as consultations
 
 
 class Lead(BaseModel):
@@ -62,12 +48,14 @@ def private(response: Response):
 
 
 router = APIRouter(prefix="/api/cabinet", dependencies=[Depends(private)])
+router.include_router(consultations)
 columns = (leads.c.id, leads.c.revision, *(leads.c[key] for key in Lead.model_fields))
 
 
 @router.get("")
 async def list_leads(user: dict = Depends(validate_twa_data), db: AsyncSession = Depends(get_session)):
-    rows = await db.execute(select(*columns).where(leads.c.owner_id == user["id"])
+    rows = await db.execute(select(*columns, participants.c.meeting, participants.c.stage.label("registration"))
+                            .outerjoin(participants, participants.c.lead == leads.c.id).where(leads.c.owner_id == user["id"])
                             .order_by(leads.c.created_at.desc(), leads.c.id))
     return [dict(row) for row in rows.mappings()]
 
@@ -96,6 +84,10 @@ async def edit_lead(lead_id: UUID, data: EditLead, user: dict = Depends(validate
                     db: AsyncSession = Depends(get_session)):
     match = await checked_row(db, user["id"], lead_id, data.revision)
     values = data.model_dump()
+    if await db.scalar(select(participants.c.id).where(participants.c.lead == lead_id)):
+        # Заметки и рабочий статус видны только ведущему. Имя и время берём из записи на встречу.
+        for key in ("name", "date"):
+            values.pop(key)
     values["revision"] += 1
     result = await db.execute(leads.update().where(match).values(**values).returning(*columns))
     row = dict(result.mappings().one())

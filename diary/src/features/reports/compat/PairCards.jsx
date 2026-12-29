@@ -8,6 +8,7 @@ import Spinner from '../../../components/Spinner';
 import { api } from '../../../utils/api';
 import { friendName } from './friends';
 import { roles } from './selection';
+import { comparison } from './talkHelpers';
 import { cardDecks } from './cardDecks';
 import { deckPath, decksFor, startIndex, tally } from './cardProgress';
 import './cards.css';
@@ -144,6 +145,7 @@ function AnswerPage({person,role,deck,onChange,close}) {
           <div className="duo-status"><b><Check size={18}/> Оба ответа открыты</b></div>
           <div><small>Ты</small><p>{response.mine}</p></div>
           <div><small>{name}</small><p>{response.other}</p></div>
+          {stand && <div><small>Ваши ответы</small><p>{comparison(response)}</p></div>}
         </section> : <>
           {response.waiting && <div className="duo-peer"><b>{name} · ответ уже есть</b><Locked waiting/></div>}
           {response.mine ? <div className="duo-peer" role="status">

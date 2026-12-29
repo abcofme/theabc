@@ -1,4 +1,6 @@
-import { useLayoutEffect, useRef } from 'react';
+import Answer from './Answer';
+import { api } from '../../utils/api';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useBackHandler } from '../../navigation/backStack';
 import { ideas } from '../path/observations';
 import EntryForm from '../diary/EntryForm';
@@ -14,6 +16,18 @@ export default function DiaryGuide({ guide, today, active, diary, covered }) {
   const { run, next, settle, onBack, onSaved, restart, lost } = guide;
   const { stage, entryId, concern, focus } = run;
   const panel = useRef(null);
+  const recent = diary.entries.find(item => item.id === entryId);
+  const [older, setOlder] = useState(null);
+  const entry = recent || (older?.id === entryId ? older : null);
+  const missing = entryId && !recent && stage !== 'week' && diary.overviewStatus !== 'loading';
+  useEffect(() => {
+    if (!missing) return;
+    let live = true;
+    api('/api/diary/' + entryId)
+      .then(data => { if (live) setOlder(data); })
+      .catch(e => { if (live) setOlder({ missing:entryId, removed:e.status === 404 }); });
+    return () => { live = false; };
+  }, [entryId, missing, stage, diary.overviewStatus]);
   const writing = stage === 'thought' || (stage === 'record' && !entryId);
   useBackHandler(active && !covered && (writing || ['pause','insight'].includes(stage)), onBack, { keepLayout: true });
   useLayoutEffect(() => {
@@ -50,7 +64,7 @@ export default function DiaryGuide({ guide, today, active, diary, covered }) {
 
   const save = async (text, options) => {
     const id = await diary.addEntry(today, text, options, { guided:true });
-    onSaved(id);
+    onSaved(id, options?.analyze);
   };
   return <section className="ui-card dialog-box quest" ref={panel} aria-label="Подсказки дневника" data-stage={stage}>
     {lost && <p className="ui-secondary" role="alert">Текст доступен до обновления страницы.</p>}
@@ -61,9 +75,17 @@ export default function DiaryGuide({ guide, today, active, diary, covered }) {
       onSubmit={save} />}
     {stage === 'pause' && <Pause run={run} next={settle} back={onBack} />}
     {stage === 'insight' && <Insight run={run} today={today} next={next} back={onBack} />}
-    {stage === 'record' && entryId && <Mark concern={concern} entryId={entryId} onDone={() => next('step')} />}
-    {['step','return','week'].includes(stage) &&
+    {entryId && !entry && stage !== 'week' && <div className="q-scene">
+      {older?.missing === entryId ? <>
+        <p>{older.removed ? 'Эта запись удалена.' : 'Не удалось загрузить запись.'}</p>
+        <button className="q-option" onClick={restart}>Новая мысль</button>
+        <button className="q-link" onClick={guide.pause}>К дневнику</button>
+      </> : <p role="status">Открываю запись…</p>}
+    </div>}
+    {stage === 'answer' && entry && <Answer entry={entry} diary={diary} next={next} pause={guide.pause} />}
+    {stage === 'record' && entry && <Mark concern={concern} entryId={entryId} onDone={() => next('step')} />}
+    {(stage === 'week' || (entry && ['step','return'].includes(stage))) &&
       <Finish key={stage} run={run} today={today} next={next} restart={restart} pause={guide.pause}
-        onUpdate={diary.loadOverview} active={active} />}
+        diary={diary} entry={entry} active={active} />}
   </section>;
 }

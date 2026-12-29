@@ -5,6 +5,7 @@ import ClayText from '../../components/ClayText';
 import ResultContent from '../../components/ResultContent';
 import GenerationProgress from '../../components/GenerationProgress';
 import { useTheme } from '../../context/theme';
+import { formatLeaves } from '../diary/utils';
 import { useProfile, portraitState } from '../../context/profile';
 import { plural } from '../diary/utils';
 import { useAppNav, useErrorHandler } from '../../navigation/appNav';
@@ -114,7 +115,7 @@ function ScaleCode({ className, children }) {
 const portraitComponents = { pre: ({ children }) => <>{children}</>, code: ScaleCode };
 
 export default function PortraitPage({ onBack }) {
-  const { profile, refreshProfile, generatePortrait, isGeneratingPortrait } = useProfile();
+  const { profile, isPremium, refreshProfile, generatePortrait, isGeneratingPortrait } = useProfile();
   const { navigate } = useAppNav();
   const handleError = useErrorHandler();
   const state = portraitState(profile);
@@ -161,7 +162,7 @@ export default function PortraitPage({ onBack }) {
           </article> : portrait ? <ResultContent content={content} titles={['Портрет личности', 'Мой портрет личности']} components={portraitComponents} contents={false} variant="document" clayHeadings /> : state === 'ready' ? <section className="ui-card portrait-action">
             <ClayText as="h3" text="Все тесты пройдены" />
             <p>Теперь можно собрать результаты в портрет и прочитать разбор по категориям.</p>
-            <button type="button" onClick={generate} className="ui-button ui-button--primary"><Wand2 size={20} />Сформировать портрет</button>
+            <button type="button" onClick={generate} className="ui-button ui-button--primary"><Wand2 size={20} />Сформировать портрет{import.meta.env.BASE_URL === '/test/' && !isPremium && ' · ' + formatLeaves(profile.prices.portrait)}</button>
           </section> : <PortraitTests profile={profile} onOpenTests={toTests} />}
           {portrait && <button type="button" onClick={remove} className="ui-button ui-button--quiet"><Trash2 size={18} />Удалить портрет</button>}
         </>}

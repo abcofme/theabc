@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react';
 import { Check, ChevronRight } from '../../components/ClayIcon';
 import ClayText from '../../components/ClayText';
-import { analysisTestProgress, useProfile } from '../../context/profile';
-import { FEW_ENTRIES, reportLock } from '../reports/reportHelpers';
+import { GoalHint } from './WeekGoal';
+import useWeekGoal from './useWeekGoal';
+import { FEW_ENTRIES } from '../reports/reportHelpers';
 import { entriesLabel, starsLabel, weekRange } from './reportWeek';
 import { standAttempts } from './standAttempts';
 import { standPriority } from './weekCards';
@@ -31,10 +32,9 @@ function Flame({ empty, celebrate }) {
 }
 
 function StandReports({ week, today, onGo, onReports }) {
-  const { profile } = useProfile();
-  const { covered, total } = analysisTestProgress(profile ?? {});
+  const { type, goal } = useWeekGoal(week);
+  const { covered, total } = goal.tests;
   const marked = week.some(standPriority);
-  const lock = reportLock(profile);
   const write = () => onGo({ tab: 'diary', date: today, compose: true });
   return <span className="stand-week-reports">
     <button type="button" onClick={!week.length ? write : () => onGo({
@@ -44,10 +44,10 @@ function StandReports({ week, today, onGo, onReports }) {
       <span><b>Мои ценности</b><small>{!week.length ? 'Запись и приоритет' : marked ? 'Можно собрать' : 'Отметить приоритет'}</small></span>
       <ChevronRight size={16} />
     </button>
-    <button type="button" onClick={lock ? () => onGo(lock.target) : week.length ? onReports : write}>
-      <img src={reports} alt="" width="34" height="34" />
-      <span><b>Ещё 4 отчёта</b><small>{lock ? 'Тест в каждой категории' : week.length ? 'Выбрать отчёт' : 'Добавить запись'}</small></span>
-      {total > 0 && <b aria-label={`Пройдено категорий тестов ${covered} из ${total}`}>{covered}/{total}</b>}
+    <button type="button" onClick={onReports}>
+      <img src={type.image || reports} alt="" width="34" height="34" />
+      <span><b>{type.shortTitle}</b><small>{goal.status} · Сменить цель</small></span>
+      {!goal.lock && total > 0 && <b aria-label={`Пройдено категорий тестов ${covered} из ${total}`}>{covered}/{total}</b>}
       <ChevronRight size={16} />
     </button>
   </span>;
@@ -80,8 +80,8 @@ export function Meter({ data, today, onGo, onReports }) {
         <b>{remaining ? `${count} / ${FEW_ENTRIES}` : <Check size={18} />}</b>
       </span>
       {stand ? <span className="week-meter__hint stand-week-hint">
-        <span>{remaining ? today ? 'Ещё ' + entriesLabel(remaining) + ' для сравнения' : entriesLabel(FEW_ENTRIES) + ' для сравнения'
-          : entriesLabel(count) + (today ? ' · цель достигнута' : ' · готово!')}</span>
+        {today ? <span>{remaining ? 'Ещё ' + entriesLabel(remaining) + ' для сравнения' : entriesLabel(count) + ' для сравнения'}</span>
+          : <GoalHint week={week} />}
         {stars > FEW_ENTRIES && <b aria-label={starsLabel(stars)}><img alt="" src={star} width="19" height="19" />{stars}</b>}
       </span> : <span className="week-meter__hint">{hint}</span>}
     </span>

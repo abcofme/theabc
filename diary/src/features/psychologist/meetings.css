@@ -1,0 +1,61 @@
+.meetings {
+  max-width: 470px;
+  margin-inline: auto;
+  overflow-wrap: anywhere;
+}
+.meetings h3 {
+  font-size: 19px;
+  font-weight: 800;
+  line-height: 1.22;
+}
+.meetings label { display: block; font-weight: 650; min-width: 0; }
+.meetings .ui-input { font-size: 16px; font-weight: 450; width: 100%; min-width: 0; }
+.meetings .ui-segmented > button { padding-inline: 5px; }
+.meetings .booking-consent { display: flex; gap: 12px; align-items: flex-start; font-size: 15px; }
+.meetings .booking-consent input { flex: none; width: 24px; height: 24px; }
+.support-heading, .meeting-tile {
+  display: grid;
+  align-items: center;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 12px;
+}
+.support-heading img { width: clamp(44px, 16vw, 72px); }
+.meeting-tile { text-align: left; grid-template-columns: 28px minmax(0, 1fr) 20px; }
+.meeting-tile small, .meeting-tile b, .support-heading small { display: block; font-size: 14px; }
+.meeting-tile strong { font-size: 17px; }
+.meeting-tile b:not(:empty) { margin-top: 6px; }
+.meetings .support-rules, .support-error, .support-confirm {
+  font-size: 15px;
+  padding: 14px;
+  border-radius: 20px;
+}
+.support-error, .support-confirm { background: var(--ui-card); border: 1px solid currentColor; }
+.support-confirm > div, .support-history { display: flex; gap: 8px; margin-top: 8px; }
+.support-confirm > div > *, .support-history > * { flex: 1; }
+.support-rules p { margin-top: 5px; }
+.meeting-thread {
+  max-height: min(52dvh, 550px);
+  padding: 10px 0;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  overflow-y: auto;
+  gap: 12px;
+}
+.meeting-bubble {
+  position: relative;
+  flex: none;
+  padding: 12px 16px;
+  max-width: 94%;
+  min-width: min(144px, 100%);
+  border-radius: 22px 22px 22px 7px;
+  background: #fff1d2;
+  color: #4b2c13;
+  line-height: 1.35;
+}
+.meeting-bubble[data-mine="true"] { align-self: flex-end; background: #c5ebff; color: #123954; border-radius: 22px 22px 7px 22px; }
+.meeting-bubble small { display: block; font-weight: 700; font-size: 13px; padding-right: 28px; }
+.meeting-bubble p { white-space: pre-wrap; margin-top: 6px; }
+.meeting-bubble button { position: absolute; top: 0; right: 0; display: grid; place-items: center; width: 42px; height: 42px; }
+.support-compose { display: grid; grid-template-columns: minmax(0, 1fr) 56px; gap: 10px; align-items: end; }
+.meetings .support-compose .ui-button { padding: 0; min-height: 56px; }

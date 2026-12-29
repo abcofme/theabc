@@ -27,13 +27,14 @@ function StepLink({ saved, onOpen }) {
 // После принятия он возвращает шаг в journey вместо suggestion.
 export default function ReplyStep({ entry, diary, onOpen, showStep, onFinished }) {
   const saved = entry.journey ?? {};
+  const stand = import.meta.env.BASE_URL === '/test/';
   const task = saved.step ? saved : entry.suggestion;
   const panel = useRef(null);
   const saving = useRef(false);
   const [busy, setBusy] = useState(false);
   const [deferred, setDeferred] = useState(false);
   const [error, setError] = useState('');
-  if (!task?.step || !entry.version || !diary?.reflect) return null;
+  if (entry.id === diary?.guideEntryId || !task?.step || !entry.version || !diary?.reflect) return null;
   if (onOpen) return <StepLink saved={saved} onOpen={onOpen} />;
 
   const save = async (action, outcome) => {
@@ -70,11 +71,14 @@ export default function ReplyStep({ entry, diary, onOpen, showStep, onFinished }
     </div>
     {showStep && <div className="reply-step__text">{task.step}</div>}
     {!saved.outcome && (saved.step ? <>
-      <div className="reply-step__check">{task.check || 'Как тебе после шага?'}</div>
+      {stand && !saved.attempted ?
+        <button type="button" className="ui-button ui-button--primary" disabled={busy}
+          onClick={() => save('attempt')}>Отметить попытку</button>
+        : <><div className="reply-step__check">{task.check || 'Как тебе после шага?'}</div>
       <div role="group" aria-label="Как стало после шага?" className="reply-step__outcomes">
         {outcomes.map(outcome => <button key={outcome} type="button" className="ui-button ui-button--secondary"
           disabled={busy} onClick={() => save('finish', outcome)}>{outcome}</button>)}
-      </div>
+      </div></>}
       <button type="button" className="ui-button ui-button--quiet" disabled={busy}
         onClick={() => save('defer')}>Отложить шаг</button>
     </> : <button type="button" className="ui-button ui-button--primary" disabled={busy}

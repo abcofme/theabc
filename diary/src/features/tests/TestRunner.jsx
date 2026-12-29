@@ -42,7 +42,7 @@ export default function TestRunner(props) {
   const { theme, winter } = useTheme();
   preload(symbolSprite(theme), { as: 'image' });
   const image = categoryStyle?.image;
-  const { profile, refreshProfile, generatePortrait, isGeneratingPortrait } = useProfile();
+  const { profile, isPremium, refreshProfile, generatePortrait, isGeneratingPortrait } = useProfile();
   const { navigate } = useAppNav();
   const handleError = useErrorHandler();
   const [saved] = useState(() => readTestProgress(ownerId, test.id));
@@ -280,7 +280,7 @@ export default function TestRunner(props) {
                 <div className="mt-6 border-t border-[var(--ui-text)]/10 pt-6">
                   <p className="text-sm text-[var(--ui-secondary)] mt-2">Все тесты пройдены — можно сформировать портрет личности.</p>
                   <button onClick={makePortrait} disabled={isGeneratingPortrait} className="ui-button ui-button--primary mt-4">
-                    <Wand2 size={20} /> {isGeneratingPortrait ? 'Портрет формируется…' : 'Сформировать портрет'}
+                    <Wand2 size={20} /> {isGeneratingPortrait ? 'Портрет формируется…' : 'Сформировать портрет' + (import.meta.env.BASE_URL === '/test/' && !isPremium ? ' · ' + formatLeaves(profile.prices.portrait) : '')}
                   </button>
                 </div>
               ) : null}

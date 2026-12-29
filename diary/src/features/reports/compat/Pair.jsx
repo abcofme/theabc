@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import Avatar from '../../../components/Avatar';
 import ClayText from '../../../components/ClayText';
 import { Check, ChevronDown, ChevronRight, Heart, Plus, UserPlus, Users } from '../../../components/ClayIcon';
@@ -24,6 +24,10 @@ const stand = import.meta.env.BASE_URL === '/test/';
 const InviteModal = lazyScreen(() => import('./InviteModal'));
 const SendInvite = stand ? lazyScreen(() => import('./PairInvite').then(m => ({ default: m.SendInvite }))) : null;
 const ReceiveInvite = stand ? lazyScreen(() => import('./PairInvite').then(m => ({ default: m.ReceiveInvite }))) : null;
+const Conversation = stand ? lazy(() => import('./Conversation')) : null;
+const Inbox = stand ? lazy(() => import('./SharedTalk').then(m => ({ default: m.Inbox }))) : null;
+const Offer = stand ? lazyScreen(() => import('./SharedTalk').then(m => ({ default: m.Offer }))) : null;
+const SharedTalk = stand ? lazyScreen(() => import('./SharedTalk')) : null;
 
 function Face({ person, name = friendName(person) }) {
   const src = person.photo_url && `/api/avatar/${person.id}`;
@@ -92,15 +96,15 @@ export default function Pair({ active, selected, select, onPortrait, request, ha
     } catch { if(current.current===job) setFailed(true); }
     finally { if(current.current===job) current.current=null; }
   },[]);
-  const join=useCallback(async id=>{
+  const join=useCallback(async (id,card)=>{
     const people=await load();
     if(!people) return;
     const person=people.find(f=>f.id===id);
     setToken(null);
     if(person) {
       select(choiceFor(person));
-      show(null);
-      plan({});
+      show(card ? 'talk' : null);
+      plan(card ? { person, card } : {});
     }
   },[load,select]);
   useEffect(()=>{
@@ -196,9 +200,18 @@ export default function Pair({ active, selected, select, onPortrait, request, ha
     plan({format});
     show('choose');
   }
-  function invite(format) {
-    plan({format});
+  function invite(format,card) {
+    plan({format,card});
     show('invite');
+  }
+  function offer(card,person) {
+    plan({card,person});
+    show('offer');
+  }
+  function open(person,card) {
+    select(choiceFor(person));
+    plan({person,card});
+    show('talk');
   }
   function fromList(user) {
     const friend=friends.find(f=>f.id===user?.id && f.friendship_id===user.friendship_id) || user;
@@ -222,6 +235,9 @@ export default function Pair({ active, selected, select, onPortrait, request, ha
       <Person key={partner?.id||'empty'} person={partner} animate={active && !depth} onClick={()=>show('role')}/>
     </div>
     {failed && <button className="ui-button ui-button--secondary" type="button" onClick={load}>Обновить список друзей</button>}
+    {stand && friends.some(f=>f.talks?.length) && <Suspense fallback={null}>
+      <Inbox friends={friends} partner={partner} onOpen={open}/>
+    </Suspense>}
     {incoming.map(f=><button key={f.id} type="button" className="pair-call" onClick={()=>pick(f,f.role)}>
       <Layers size={18}/><span><b>{friendName(f)}</b> · Твой ход в карточках ({f.waiting})</span><ArrowRight size={16}/>
     </button>)}
@@ -234,15 +250,21 @@ export default function Pair({ active, selected, select, onPortrait, request, ha
       </div>
       <p className="pair-hook">{role==='friend'?'На чём держится ваша дружба и чем вы дополняете друг друга?':'В чём вы понимаете друг друга без слов, а где по-разному проявляете любовь?'}</p>
       <button type="button" className="ui-button ui-button--primary pair-action" onClick={action}>Узнать совместимость</button>
+      {stand && <Suspense fallback={null}><Conversation onPlay={card=>offer(card,partner)}/></Suspense>}
       {active && <PairCards key={partner.id+'-'+partner.friendship_id+'-'+role} person={partner} role={role} onChange={load}/>}
     </>:<>
       <p className="pair-hook">{partner?'Кто этот человек для тебя?':'С кем хочешь узнать совместимость?'}</p>
       <RoleChoices choose={format=>chooseRole(format,partner)}/>
+      {stand ? <Suspense fallback={null}><Conversation onPlay={card=>offer(card,partner)}/></Suspense> :
       <button className="pair-preview" type="button" onClick={action}>
         <span className="pair-preview-art"><img alt="" src={preview}/></span>
         <span><b>Карточки для двоих</b><small>20 вопросов в каждой теме. Ответы открываются, когда ответили оба.</small></span><ChevronRight size={18}/>
-      </button>
+      </button>}
     </>}
+    {stand && dialog==='offer' && <Offer card={choice.card} person={choice.person} friends={friends}
+      onInvite={invite} onJoin={join} onClose={close}/>}
+    {stand && dialog==='talk' && <SharedTalk person={choice.person} card={choice.card}
+      onClose={()=>{close();load();}}/>}
     {dialog==='role' && <Modal title={choice.person?friendName(choice.person):'Кого выберем?'} onClose={close}>
       <div className="pair-setup">
         <RoleChoices active={choice.person?.role} choose={format=>chooseRole(format,choice.person)}/>
@@ -281,16 +303,17 @@ export default function Pair({ active, selected, select, onPortrait, request, ha
       </div>
     </Modal>}
     {dialog==='invite' && (stand
-      ? <SendInvite role={choice.format} onClose={close} onJoin={join}/>
+      ? <SendInvite role={choice.format} card={choice.card} onClose={close} onJoin={join}/>
       : <InviteModal link={data.invite_link} title={choice.format==='partner'?'Пригласить партнёра':'Пригласить друга'}
         description="Отправь личную ссылку. Когда вы появитесь друг у друга в друзьях, выбери человека в списке. Карточки доступны сразу, а для совместимости нужны оба портрета личности."
         onClose={()=>{show('choose');load();}}/>)}
     {dialog==='friends' && <Page title="Друзья" onBack={()=>{close();load();}}>
-      <Friends onChoose={fromList} onRefresh={load} onJoin={join}/>
+      <Friends onChoose={fromList} onRefresh={load} onJoin={join} onPlay={offer}/>
     </Page>}
-    {stand && token && <ReceiveInvite token={token} onClose={()=>setToken(null)} onJoin={join} />}
+    {stand && token && <ReceiveInvite key={token} token={token} onClose={()=>setToken(null)} onJoin={join} />}
     {dialog==='report' && partner && role &&
       <FriendPage key={partner.id+'-'+role} friend={partner} relation={role} myGender={data.my_gender}
+        onPlay={card=>offer(card,partner)}
         myPortrait={data.current_user_has_portrait} onBack={close} onChanged={load}
         onPortrait={()=>{close();onPortrait();}}/>}
   </section>;

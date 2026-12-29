@@ -126,7 +126,7 @@ const components = { article: ReplyCards };
 export default function EntryGame({ entry, pending, diary }) {
   const root = useRef(null);
   const wasPending = useRef(pending);
-  const task = diary?.reflect && entry.version && Number.isFinite(entry.portrait_match_score) && entry.portrait_match_score >= 0 &&
+  const task = diary?.guideEntryId !== entry.id && diary?.reflect && entry.version && Number.isFinite(entry.portrait_match_score) && entry.portrait_match_score >= 0 &&
     (entry.suggestion?.step || entry.journey?.step) ? { entry, diary } : null;
   useLayoutEffect(() => {
     if (wasPending.current && !pending) {

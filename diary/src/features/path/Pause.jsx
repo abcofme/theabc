@@ -7,7 +7,7 @@ import DictationField from '../diary/DictationField';
 import { entryDraftKey, readDraft, saveDraft } from '../diary/drafts';
 import { illustrations } from '../diary/topicArt';
 import { themes } from '../diary/picker';
-import { concerns, dailyMark, ideas, insight, measures, nightPairs, recentDays } from './observations';
+import { concerns, dailyMark, ideas, insight, measures, morningReturn, nightPairs, recentDays, sleepSummary } from './observations';
 import { PauseComparison } from './Marks';
 import { readJourney, recordDay, setJourney } from './journey';
 import useJourney from './useJourney';
@@ -17,6 +17,7 @@ import joy from '../../assets/intro/diary-joy.webp';
 import { format, parseISO } from 'date-fns';
 import { ru } from 'date-fns/locale';
 
+const stand = import.meta.env.BASE_URL === '/test/';
 const tension = ['tension', 'Какое сейчас напряжение?', 'Спокойно', 'Сильное'];
 
 function Scale({ labels, value, onSet }) {
@@ -76,8 +77,8 @@ export function Pause({ night, choose, open, go, close }) {
   useLayoutEffect(() => { root.current?.closest('.overflow-y-auto')?.scrollTo(0, 0); }, [step]);
   const finish = () => {
     const action = topic[idea];
-    const current = setJourney({ before, after, concern, goal: action, task: { action, day: today } });
-    const recorded = recordDay(today, { before, after, concern, lastMark: 'after', ...(evening ? { night: true } : {}) });
+    const current = setJourney({ before, after, concern, goal: action, task: { action, day: today, ...(stand && { concern }) } });
+    const recorded = recordDay(today, { before, after, concern, lastMark: 'after', ...(evening && { night: true, ...(stand && { nightAction: action }) }) });
     if (!current || !recorded) setWarning('Отметки доступны до закрытия страницы.');
     window.dispatchEvent(new Event('pause-finished'));
     setStep(2);
@@ -159,10 +160,12 @@ export function Pause({ night, choose, open, go, close }) {
 
 export function Morning({ open }) {
   const { today } = useTheme();
-  const previous = readJourney().log?.[today];
+  const { log, task } = readJourney();
+  const previous = log?.[today];
+  const yesterday = stand && morningReturn(log, today, task, [], 12);
   const [marks, set] = useState(() => Object.fromEntries(measures.filter(([key]) => previous?.[key]).map(([key]) => [key, previous[key]])));
   return <>
-    <Say image={moon} title="Как начался твой день?"><p>Отметь сон и всё, чем хочется поделиться.</p></Say>
+    <Say image={moon} title="Как начался твой день?"><p>{yesterday || 'Отметь сон и всё, чем хочется поделиться.'}</p></Say>
     <section className="ui-card pause-card">
       {measures.map(row => <Scale key={row[0]} labels={row} value={marks[row[0]]} onSet={n => set({ ...marks, [row[0]]: n })} />)}
     </section>
@@ -180,7 +183,7 @@ export function Tracker({ open, go }) {
   const tensionSelected = metric === 'after';
   const latest = tensionSelected && days.filter(d => d.before && d.after).at(-1);
   const shown = tensionSelected ? view : metric;
-  const pairs = nightPairs(log, today);
+  const pairs = !stand && nightPairs(log, today);
   const total = days.filter(d => d[metric]).length;
   return <>
     <Say image={metric === 'sleep' ? moon : joy} title="Как прошла неделя">
@@ -195,7 +198,7 @@ export function Tracker({ open, go }) {
         <b>{d[shown] ?? '–'}</b>
         <i style={{ height: (d[shown] || 0) * 21 + 4 }} /><span>{format(parseISO(d.day), 'd EEEEEE', { locale: ru })}</span>
       </div>)}</div>
-      {metric === 'sleep' && <p className="ui-secondary">{pairs.count
+      {metric === 'sleep' && <p className="ui-secondary">{stand ? sleepSummary(log, today) : pairs.count
         ? 'Сон после вечерней разгрузки в среднем ' + pairs.paired + ' из 5. За 30 дней по всем отметкам — ' + pairs.all + '. Пар «вечер и утро» — ' + pairs.count + '. Это наблюдение, без вывода о причинах.'
         : 'Отметь сон на следующее утро после разгрузки. Тогда можно будет сопоставить вечер и утро.'}</p>}
     </section>

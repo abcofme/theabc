@@ -7,10 +7,11 @@ import { useProfile } from '../../context/profile';
 import { formatDay } from '../reports/reportTypes';
 import { EmberButton } from './EmberLinks';
 import { CardIcon, Meter } from './WeekMeter';
+import useWeekGoal from './useWeekGoal';
 import { WeekReports } from './WeekReports';
 import { entriesLabel, groupWeekDays, starsLabel } from './reportWeek';
 import { standAttempts } from './standAttempts';
-import { situationLabel, standDeck, standFirst, standLevels, standObservation, standPriority, weekCards, weekPrompt } from './weekCards';
+import { goalPreview, situationLabel, standDeck, standFirst, standLevels, standObservation, standPriority, weekCards, weekPrompt } from './weekCards';
 import star from '../../assets/ember/star.webp';
 import diaryFace from '../../assets/intro/diary-curious.webp';
 import diarySmile from '../../assets/intro/diary-joy.webp';
@@ -95,12 +96,13 @@ function WeekOverview({ week, today, links, open, hasStep, onStep, onGo, onEntry
 
 function StandOverview({ week, today, links, open, onGo, onEntry, onStep, onPath, pending, task, attempts, log, suggestion }) {
   const { profile } = useProfile();
-  const done = standLevels(profile, week, log);
+  const { type, goal, isPremium } = useWeekGoal(week);
+  const done = standLevels(profile, week, log, isPremium);
   const deck = standDeck(week, profile, today);
   const card = standFirst(deck, today);
   const observation = standObservation(deck);
   const priority = week.some(standPriority);
-  const showValues = () => onGo({ tab: 'reports', section: 'reports', type: 'values', period: 'week' });
+  const hint = goalPreview(type.id, week).question;
   const write = () => onGo({
     tab: 'diary', date: today, compose: true, card: card.id, question: card.question, focus: card.focus,
   });
@@ -110,15 +112,18 @@ function StandOverview({ week, today, links, open, onGo, onEntry, onStep, onPath
       : priority ? 'Главное отмечено!' : week.length ? 'За неделю — ' + entriesLabel(week.length) : done[0] ? 'Тест пройден!' : 'Давай знакомиться!';
   function next() {
     if (pending || task) return [pending?.journey?.step || task?.action, 'Как прошёл шаг?', onStep];
-    if (priority && !done[4]) return ['Сверим твой выбор в первом отчёте?', 'Мои ценности', showValues];
     if (!done[0]) return ['Выбери тему, чтобы получить вопрос для дневника.', 'Выбрать тест', () => onGo({ tab: 'tests' })];
     if (!week.length) return [card.question, 'Записать ответ', write];
     if (suggestion && !attempts) return [suggestion.suggestion.step, 'К заданию в записи', () => onEntry(suggestion)];
-    if (!done[2]) return ['Что было важнее всего в этот момент?', 'Уточнить приоритет', showValues];
-    if (!attempts) return ['Попробуй один шаг. Звезда за любой итог.', 'Выбрать шаг', onStep];
-    if (!done[3]) return [card.question, 'Ответить в дневнике', write];
-    if (!priority && !done[4]) return ['Для первого отчёта хватит одного приоритета.', 'Отметить приоритет', showValues];
-    return ['Сравним события недели?', 'Открыть отчёты', () => onGo({ tab: 'reports', section: 'reports' })];
+    if (!done[2]) return ['Попробуй один шаг. Звезда за любой итог.', 'Выбрать шаг', onStep];
+    if (goal.remaining) return [hint, 'Записать для сравнения', () => onGo({
+      tab: 'diary', date: today, card: 'report-' + type.id, compose: true, question: hint,
+    })];
+    if (goal.lock) return ['Для отчёта «' + type.shortTitle + '» нужен тест в каждой категории.', goal.lock.action, () => onGo(goal.lock.target)];
+    if (done[4]) return ['Сравним события недели?', 'Открыть отчёты', () => onGo({ tab: 'reports', section: 'reports' })];
+    if (goal.missing) return ['На отчёт не хватает листиков · ' + goal.missing, 'Как получить листики', () => onGo({ tab: 'profile', page: 'bonuses' })];
+    return ['Хочешь посмотреть, что получилось?', 'К отчёту «' + type.shortTitle + '»',
+      () => onGo({ tab: 'reports', section: 'reports', type: type.id, period: 'week' })];
   }
   const [text, action, handle] = next();
   return <>
@@ -160,11 +165,11 @@ function WeekSteps({ outcomes, steps, count, today, pending, task, onCheck, onEn
         <img src={ember} alt="" width="42" height="42" />
         <span><b>Что попробовать</b><small>{suggestion.suggestion.step}</small></span><ChevronRight size={16} />
       </button>}
-      <button type="button" className="ui-row" onClick={() => onPath('steps')}>
+      {(!stand || !pending || task) && <button type="button" className="ui-row" onClick={() => onPath('steps')}>
         <img src={star} alt="" width="34" height="34" />
         <span><b>{stand && task ? 'Как прошёл шаг?' : 'Маленький шаг'}</b><small>{task?.action || 'Выбрать, что попробовать сегодня'}</small></span>
         <ChevronRight size={16} />
-      </button>
+      </button>}
       {stand && canClarify && <button type="button" className="ui-row" onClick={() => onGo({
         tab: 'reports', section: 'reports', type: 'values', period: 'week',
       })}>
@@ -220,7 +225,7 @@ export default function WeekDetails({ data, today, links, pending, task, section
   }
   return <>
     <div className="week-panel clay-raised-sm" ref={header}><Meter data={data} today={today}
-      onGo={onGo} onReports={section === 'reports' ? null : () => onGo({ tab: 'reports', section: 'reports' })} /></div>
+      onGo={onGo} onReports={section === 'reports' ? null : stand ? () => select('reports') : () => onGo({ tab: 'reports', section: 'reports' })} /></div>
     <div className="ui-segmented week-sections" role="group" aria-label="Раздел недели">
       {sections.map(([key, title]) => <button type="button" key={key} aria-pressed={section === key}
         onClick={() => select(key)}>

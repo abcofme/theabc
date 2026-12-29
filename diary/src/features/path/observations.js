@@ -59,3 +59,35 @@ export function levels(profile, entries, marked = false, report = false) {
     Boolean(entries.length >= FEW_ENTRIES || report || intro.has_report), Boolean(intro.has_report || report),
   ];
 }
+
+// Утро относится только к непосредственно предшествующему вечеру.
+// Отсутствие отметки о паузе не доказывает, что человек её не делал.
+export function morningGroups(log, today, count = 7) {
+  const range = recentDays(log, today, count + 1);
+  const paired = [], unpaired = [];
+  range.slice(1).forEach((row, i) => {
+    if (valid(row.sleep)) (range[i].night === true ? paired : unpaired).push(row);
+  });
+  return { paired, unpaired };
+}
+
+export function morningReturn(log, today, task, entries, hour) {
+  const [last, current] = recentDays(log, today, 2);
+  if (valid(current.sleep)) return null;
+  const fromEntry = entries.find(e => e.date === last.day && e.journey?.concern === 1
+    && e.journey?.step && (e.portrait_match_score ?? 0) >= 0);
+  const nightly = last.night === true;
+  if (!nightly && !fromEntry && !(hour < 12 && (log?.[last.day] || entries.some(e => e.date === last.day)))) return null;
+  const action = last.nightAction || fromEntry?.journey.step
+    || (nightly && task?.day === last.day && task.action)
+    || (nightly && last.action);
+  return action ? 'Вчера перед сном · ' + action : nightly ? 'Вчера была вечерняя разгрузка' : 'Отметь сон по шкале от 1 до 5';
+}
+
+export function sleepSummary(log, today) {
+  const { paired, unpaired } = morningGroups(log, today, 30);
+  const score = rows => rows.length ? avg(rows.map(row => row.sleep)).toLocaleString('ru-RU') + ' из 5 (' + rows.length + ')' : 'нет отметок';
+  if (!paired.length && !unpaired.length) return 'Отметь сон утром после разгрузки и в другие дни, чтобы сравнить оценки.';
+  return 'Сон за 30 дней. После разгрузки — ' + score(paired) + '. Без отметки о разгрузке — ' + score(unpaired)
+    + '. В скобках число утренних оценок.' + (paired.length && unpaired.length ? ' По ним нельзя судить о причинах.' : '');
+}

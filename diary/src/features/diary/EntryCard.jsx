@@ -27,7 +27,9 @@ function Reply({ text }) {
 }
 
 // Дополнение к сохранённой записи: что вспомнилось позже или о чём спросил дневник
-function AdditionForm({ entryId, canAnswer, onSubmit, onClose }) {
+function AdditionForm({ entry, canAnswer, onSubmit, onClose }) {
+  const entryId = entry.id;
+  const [priorityBusy, setPriorityBusy] = useState(false);
   const owner = currentUser()?.id || 'current';
   const draftKey = `addition:${entryId}`;
   const [text, setText] = useState(() => readTextDraft(owner, draftKey));
@@ -54,7 +56,7 @@ function AdditionForm({ entryId, canAnswer, onSubmit, onClose }) {
   }, []);
 
   const submit = async () => {
-    if (isSubmitting || !text.trim()) return;
+    if (isSubmitting || priorityBusy || !text.trim()) return;
     setIsSubmitting(true);
     try {
       await onSubmit(text.trim());
@@ -83,10 +85,13 @@ function AdditionForm({ entryId, canAnswer, onSubmit, onClose }) {
           className="ui-input resize-none"
         />
       </DictationField>
+      {StandPriority && !entry.journey?.priority?.value && (entry.portrait_match_score ?? 0) >= 0 && <Suspense fallback={<span>Ищу приоритет…</span>}>
+        <StandPriority entry={entry} onBusy={setPriorityBusy} disabled={isSubmitting || dictation.busy} />
+      </Suspense>}
       {canAnswer && <p className="ui-muted">Дневник перечитает запись вместе с дополнением и ответит заново</p>}
       <div className="flex gap-3">
-        <button type="button" onClick={onClose} disabled={isSubmitting} className="ui-button ui-button--outline w-auto!">Позже</button>
-        <button type="button" onClick={submit} disabled={!text.trim() || isSubmitting || dictation.busy} className="ui-button ui-button--primary flex-1">
+        <button type="button" onClick={onClose} disabled={isSubmitting || priorityBusy} className="ui-button ui-button--outline w-auto!">Позже</button>
+        <button type="button" onClick={submit} disabled={!text.trim() || isSubmitting || dictation.busy || priorityBusy} className="ui-button ui-button--primary flex-1">
           {isSubmitting ? 'Сохраняю…' : canAnswer ? 'Отправить дневнику' : 'Сохранить'}
         </button>
       </div>
@@ -103,7 +108,7 @@ export default function EntryCard({ entry, analysis, onDelete, onRetry, onEdit, 
   const canAdd = onAddition && ['done', 'idle', 'locked'].includes(analysis);
   const addition = canAdd && (adding ? (
     <AdditionForm
-      entryId={entry.id}
+      entry={entry}
       canAnswer={analysis !== 'locked'}
       onSubmit={onAddition}
       onClose={() => setAdding(false)}

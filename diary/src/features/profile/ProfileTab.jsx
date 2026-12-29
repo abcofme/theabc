@@ -25,6 +25,7 @@ import './profile-header.css';
 const WebApp = window.Telegram.WebApp;
 const ReferralPage = lazyScreen(() => import('../referrals/ReferralCabinet'));
 const AdminPanel = lazyScreen(() => import('../admin/AdminPanel'));
+const Meetings = import.meta.env.BASE_URL === '/test/' ? lazyScreen(() => import('../psychologist/Meetings')) : null;
 const OfferPage = import.meta.env.BASE_URL === '/test/' ? null : lazyScreen(() => import('../legal/OfferPage'));
 const PortraitPage = lazyScreen(() => import('./PortraitPage'));
 const ProfileHome = import.meta.env.BASE_URL === '/test/' ? lazyScreen(() => import('./IntroHome'))
@@ -247,13 +248,15 @@ export default function ProfileTab({ request, active }) {
         art="gift" onClick={() => openBilling('gifts')} />}
       <ProfileTile title="Бонусы" caption={bonusStatus}
         art="bonuses" onClick={() => openPage('bonuses')} />
+      {Meetings && <ProfileTile title="Психолог и группы" caption="Запись, чаты и помощь"
+        art="friends" onClick={() => openPage('help')} />}
       <ProfileTile title="Настройки" caption={isTestSite ? 'Имя, баланс и оформление' : 'Подписка и тема оформления'}
         art="settings" onClick={() => setRoute({ section: 'settings' })} />
     </div>
   );
   return (
     <div className="app-screen profile-screen ui-stack" lang="ru">
-      <div className="profile-home" inert={!!section || page === 'bonuses' || page === 'portrait'}>
+      <div className="profile-home" inert={!!section || !!Meetings && page === 'help' || page === 'bonuses' || page === 'portrait'}>
         <ProfileHome active={active} resetId={route?.showIntro ? route.id : null} ProfileHeader={ProfileHeader} menu={menu}
           onSettings={() => setRoute({ section: 'settings' })} />
       </div>
@@ -268,6 +271,7 @@ export default function ProfileTab({ request, active }) {
         </Page>
       )}
       {page === 'portrait' && <PortraitPage onBack={closePage} />}
+      {Meetings && page === 'help' && <Meetings onBack={closePage} />}
       {OfferPage && page === 'offer' && <OfferPage onBack={closePage} />}
       {page === 'contacts' && <Page title="Контакты и реквизиты" onBack={closePage}><div className="ui-card"><ContactInformation /></div></Page>}
       {page === 'install' && !isTestSite && <InstallPage onBack={closePage} />}

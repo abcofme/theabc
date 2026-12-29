@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { sleepAndSteps } from '../src/features/reports/sleepWeek.js';
-import { ideas } from '../src/features/path/observations.js';
+import { ideas, morningReturn, sleepSummary } from '../src/features/path/observations.js';
 
 const today = '2027-01-07';
 const step = { action: ideas[0][1], concern: 0, outcome: 'Без перемен', entryId: 5 };
@@ -61,4 +61,40 @@ test('шаги по одной теме видны вместе даже в од
     [step.action, [{ day: today, outcome: 'Без перемен' }, { day: '2027-01-02', outcome: 'Стало труднее' }]],
   ]);
   assert.equal(data.activity.filter(Boolean).length, 3);
+});
+
+test('В сравнении утр каждая оценка относится к одной группе, пропуски не занижают среднюю', () => {
+  const data = sleepAndSteps({
+    '2026-12-31': { night: true }, '2027-01-01': { sleep: 5, contact: 2 },
+    '2027-01-02': { sleep: 1, energy: 1 }, '2027-01-03': { sleep: 3, contact: 5 },
+  }, today);
+  assert.equal(data.paired, 1);
+  assert.equal(data.unpaired, 2);
+  assert.deepEqual(data.scores.map(r => [r.paired, r.pairedCount, r.unpaired, r.unpairedCount]),
+    [[5, 1, 2, 2], [null, 0, 1, 1], [null, 0, null, 0], [2, 1, 5, 1]]);
+});
+
+test('Сравнение включает задания дневника, не удваивает сохранённый локально шаг и пропускает чужие периоды', () => {
+  const current = { id: 7, date: today, journey: { step: 'Открыть окно', outcome: 'Стало легче', concern: 0 } };
+  const done = { id: 5, date: today, journey: { step: step.action, outcome: 'Стало труднее', concern: 0 } };
+  const data = sleepAndSteps({ [today]: step }, today, [
+    current, done, { ...current, id: 8, date: '2026-12-31' }, { ...current, id: 9, portrait_match_score: -2 },
+    { ...current, id: 12, journey: { step: 'Пока думаю' } },
+  ]);
+  assert.equal(data.topics.length, 1);
+  assert.deepEqual(data.topics[0].actions, [
+    ['Открыть окно', [{ day: today, outcome: 'Стало легче', source: 'Дневник' }]],
+    [step.action, [{ day: today, outcome: 'Стало труднее', source: 'Дневник' }]],
+  ]);
+});
+
+test('Вчерашняя разгрузка показывается до оценки сна, даже при смене года и задания', () => {
+  const log = { '2026-12-31': { night: true, nightAction: 'Отложить почту', action: 'Другое дело' } };
+  const next = '2027-01-01';
+  assert.match(morningReturn(log, next, null, [], 10), /Отложить почту/);
+  log[next] = { sleep: 5 };
+  assert.equal(morningReturn(log, next, null, [], 10), null);
+  assert.match(sleepSummary(log, next), /5 из 5 \(1\)/);
+  assert.match(sleepSummary(log, next), /Без отметки о разгрузке — нет отметок/);
+  assert.equal(morningReturn({}, next, null, [], 10), null);
 });

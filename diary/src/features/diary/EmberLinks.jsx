@@ -87,7 +87,9 @@ export default function EmberLinks({ links, week, today, onGo, open }) {
       </picture>
       {card && <p className="ui-secondary">Предположение ИИ · {card.dates.map(formatDay).join(' · ')}</p>}
       <ClayText as="h3" text={card?.title ?? title} />
-      <p>{card?.context ?? description}</p>
+      <p>{card?.context ?? (import.meta.env.BASE_URL === '/test/' && status === 'insufficient'
+        ? 'Сначала получи ответ дневника. Я сравню запись с результатом теста или с другой разобранной записью за неделю.'
+        : description)}</p>
       {card && <>
         <CardSources card={card} week={week} />
         <strong>{card.question}</strong>
@@ -96,6 +98,8 @@ export default function EmberLinks({ links, week, today, onGo, open }) {
     {card && <button className="ui-button ui-button--primary" onClick={write}><PenLine size={17} /> Ответить в дневнике</button>}
     {cards.length > 1 && <button className="ui-button ui-button--secondary"
       onClick={() => setSelected(cards[(index + 1) % cards.length].id)}>Другая связь · {index + 1} из {cards.length}</button>}
+    {import.meta.env.BASE_URL === '/test/' && status === 'error' &&
+      <button className="ui-button ui-button--primary" onClick={links.retry}>Повторить поиск</button>}
     {!card && status !== 'loading' && <button className="ui-button ui-button--secondary" onClick={() => open('cards')}>Открыть карту дня</button>}
     <p className="ui-secondary">Огонёк с помощью ИИ сравнивает результаты тестов и записи за 7 дней, на которые дневник уже ответил. Дополнительные листики за поиск связей не списываются.</p>
   </div>;

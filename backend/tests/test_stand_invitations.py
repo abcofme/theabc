@@ -141,12 +141,29 @@ class StandInvitations(unittest.IsolatedAsyncioTestCase):
 
     async def test_report_type_without_invented_aliases(self):
         self.db.execute.return_value.all.return_value = [(-12, -11, "partner"), (-11, -13, "friendly")]
-        data = {"friends": [{"id": -12}, {"id": -13}], "invite_link": "skip"}
+        data = {"friends": [{"id": -12, "friendship_id": 1}, {"id": -13, "friendship_id": 2}], "invite_link": "skip"}
         with patch.object(invitations, "get_friends", return_value=data):
             result = await self.api.get("https://test.local/api/test-friends")
         self.assertEqual(result.json(), {
             "friends": [
-                {"id": -12, "report_type": "partner"},
-                {"id": -13, "report_type": "friendly"},
+                {"id": -12, "friendship_id": 1, "report_type": "partner", "report_side": 2, "talks": []},
+                {"id": -13, "friendship_id": 2, "report_type": "friendly", "report_side": 1, "talks": []},
             ],
         })
+
+    async def test_link_carries_only_selected_editorial_question(self):
+        card = {"topic": "care", "depth": 2}
+        for invalid in [dict(card, depth=3), dict(card, depth=True), dict(card, topic="personal"),
+                        dict(card, draft="private")]:
+            response = await self.api.post("invite", json={"role": "friend", "card": invalid})
+            self.assertEqual(response.status_code, 422)
+        link = (await self.api.post("invite", json={"role": "friend", "card": card})).json()
+        self.assertEqual(list(link), ["token"])
+        self.user_id = -12
+        preview = await self.api.post("resolve", json=link)
+        self.assertEqual(preview.json()["card"], card)
+        self.db.add.assert_not_called()
+        with patch.object(invitations.talks, "offer") as offer:
+            accepted = await self.api.post("resolve", json={**link, "accept": True})
+            self.assertEqual(accepted.json(), {"id": -11, "status": "accepted", "card": card})
+            offer.assert_awaited_once_with(self.db, 72, -11, invitations.talks.Card(**card))

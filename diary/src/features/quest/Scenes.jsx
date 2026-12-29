@@ -5,6 +5,7 @@ import { Question } from '../diary/DialogTurns';
 import { ideas, recentDays } from '../path/observations';
 import { readJourney } from '../path/journey';
 import { formatDay } from '../reports/reportTypes';
+import { situation } from './context';
 import { themes, contrast } from './route';
 import sleep from '../../assets/intro/diary-night.webp';
 import work from '../../assets/intro/topic-work.webp';
@@ -15,20 +16,35 @@ import brain from '../../assets/icons/brain.webp';
 const themeArt = [work, moon, fire, brain];
 
 export function Start({ choose, pause }) {
+  const [more, toggle] = useState(false);
   return <div className="q-scene q-start">
     <Question active prompt="Что у тебя на уме?">
-      <small>Найдём шаг на сегодня. Завтра сверим итог.</small>
+      <small>За пару минут найдём шаг. Завтра проверим, как он сработал.</small>
     </Question>
     <div className="q-grid">
       {themes.map(({ title }, i) => <button key={title} className="q-tile" onClick={() => choose(i)}>
         <img src={themeArt[i]} alt="" />{title}
       </button>)}
     </div>
-    <button className="q-link" type="button" onClick={pause}>Писать без подсказок <ChevronRight size={16} /></button>
+    <div className="q-buttons">
+      <button className="q-link" type="button" aria-expanded={more} onClick={() => toggle(!more)}>
+        {more ? 'Свернуть' : 'Что получу?'}
+      </button>
+      <button className="q-link" type="button" onClick={pause}>Писать без подсказок <ChevronRight size={16} /></button>
+    </div>
+    {more && <ol className="q-preview">
+      <li><b>Сейчас</b>Сравни напряжение до выбора шага и при мысли о нём.</li>
+      <li><b>Завтра</b>Отметь, как прошла попытка. Любой итог пригодится.</li>
+      <li><b>За неделю</b>Увидишь в отчёте, что повторяется и какие действия помогают.</li>
+      <li>Записи бесплатны. За тесты получишь листики на ответы и отчёты.</li>
+    </ol>}
   </div>;
 }
 
 export function Pause({ run, next, back }) {
+  const custom = situation(run.hint, run.concern).action;
+  const steps = ideas[run.concern].slice(1);
+  if (custom) steps.unshift(custom);
   const [action, choose] = useState(run.action);
   const [after, mark] = useState(run.after);
   const { openPath } = useAppNav();
@@ -36,14 +52,14 @@ export function Pause({ run, next, back }) {
     <Question active prompt={themes[run.concern].cue}>
       <small>{action ? 'Представь свой шаг.' : 'Выбери один шаг.'}</small>
     </Question>
-    {ideas[run.concern].slice(1).map(text =>
+    {steps.map(text =>
       <button key={text} className="q-option" aria-pressed={action === text} onClick={() => {
         if (action !== text) mark(null);
         choose(text);
       }}>{text}{text === action && <Check size={23} strokeWidth={3} />}</button>)}
     {action && <>
       <fieldset className="stand-tension">
-        <legend>А теперь какое напряжение?</legend>
+        <legend>Какое напряжение при мысли о шаге?</legend>
         <div>{[1,2,3,4,5].map(n => <button className="clay-raised-sm" key={n} aria-pressed={after === n} onClick={() => mark(n)}>{n}</button>)}</div>
         <span><small>Спокойно</small><small>Сильное</small></span>
       </fieldset>
@@ -57,8 +73,8 @@ export function Pause({ run, next, back }) {
 }
 
 export function Score({ run }) {
-  return <div className="q-score" aria-label="Напряжение до и после">
-    <span>До<b>{run.before}</b></span><ArrowRight size={23} /><span>После<b>{run.after}</b></span>
+  return <div className="q-score" aria-label="Напряжение до выбора и при мысли о шаге">
+    <span>Вначале<b>{run.before}</b></span><ArrowRight size={23} /><span>При мысли о шаге<b>{run.after}</b></span>
   </div>;
 }
 
@@ -72,16 +88,26 @@ export function Insight({ run, today, next, back }) {
       <h2 className="q-title">{run.day < today ? 'Доброе утро!' : 'До утра!'}</h2></div>
     <p className="q-copy">Вечернее напряжение · {run.before} → {run.after}</p>
     <div className="q-bubble"><b>Мой шаг</b>{run.action}</div>
-    <button className="ui-button ui-button--primary" onClick={() => openPath('morning')}>Отметить сон и силы <ArrowRight /></button>
+    {run.day < today
+      ? <button className="ui-button ui-button--primary" onClick={() => openPath('morning')}>Отметить сон и силы <ArrowRight /></button>
+      : <p className="q-copy">Утром здесь можно будет отметить сон и силы.</p>}
     <button className="q-link" onClick={back}>Продолжить путь</button>
   </div>;
   return <div className="q-scene">
-    <Question active prompt={contrast(run.before, run.after)} />
+    <Question active prompt={contrast(run.before, run.after)}>
+      <small>Это первая отметка. Сам шаг ещё предстоит проверить.</small>
+    </Question>
     <Score run={run} />
+    <small className="ui-secondary">{[
+      'После попытки проверим, стало ли спокойнее.',
+      'Утром сравним вечернее напряжение, сон и запас сил.',
+      'Завтра отметим, удалось ли сберечь силы.',
+      'Завтра проверим, легче ли переключиться.',
+    ][run.concern]}</small>
     {previous && <small className="ui-secondary">В прошлый раз · {formatDay(previous.day)} · {previous.before} → {previous.after}</small>}
     <div className="q-bubble"><b>Мой шаг</b>{run.action}</div>
     <button className="ui-button ui-button--primary" onClick={() => next('quiz')}>Подобрать тест <ArrowRight size={20} /></button>
-    <p className="ui-muted">5 вопросов для подбора</p>
+    <p className="ui-muted">5 вопросов о том, что тебе сейчас важно</p>
     {night && <button className="q-option" onClick={() => next('insight', { resting:true })}>Отложить до утра</button>}
     <div className="q-buttons">
       <button className="q-link" onClick={back}>Изменить шаг</button>

@@ -8,10 +8,10 @@ const stand = import.meta.env.BASE_URL === '/test/';
 const INVITE_TEXT = 'Давай узнаем нашу совместимость в «Азбуке Я»';
 
 // Личная ссылка: друг открывает её — и вы сразу появляетесь друг у друга в друзьях
-export default function InviteModal({ link, onClose, title, description, caption }) {
+export default function InviteModal({ link, onClose, title, description, caption, shareText }) {
   const share = async () => {
     if (stand) {
-      try { await navigator.share({ text: INVITE_TEXT, url: link }); }
+      try { await navigator.share({ text: shareText || INVITE_TEXT, url: link }); }
       catch (error) {
         if (error.name !== 'AbortError') WebApp.showAlert('Не удалось поделиться. Скопируй ссылку.');
       }

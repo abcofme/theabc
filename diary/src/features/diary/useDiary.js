@@ -96,9 +96,10 @@ export default function useDiary(today) {
   const addEntry = useCallback(async (date, text, options, mode) => {
     let res;
     if (import.meta.env.BASE_URL === '/test/' && mode?.guided) {
-      const body = recordBody({ today: date, note: text, focus: options?.focus, question: options?.dialogue_question });
-      const entry = await saveRecord(api, body);
-      res = { id: entry.id, entry };
+      const body = recordBody({ today: date, note: text, focus: options?.focus, analyze: options?.analyze, question: options?.dialogue_question });
+      let started = false;
+      const entry = await saveRecord(api, body, () => { started = true; });
+      res = { id: entry.id, entry, analysis_started: started };
     } else {
       res = await api('/api/diary', { method: 'POST', body: { date, text, ...options, timezone: localZone() } });
     }
@@ -111,12 +112,14 @@ export default function useDiary(today) {
 
   const reflect = useCallback(async (entry, values) => {
     try {
-      const saved = await api(`/api/diary/${entry.id}/reflection`, {
+      const step = import.meta.env.BASE_URL === '/test/' && ['plan','take','attempt','finish','defer'].includes(values.action);
+      const saved = await api(step ? '/api/guide/step/' + entry.id : `/api/diary/${entry.id}/reflection`, {
         method: 'POST', body: { ...values, version: entry.version },
       });
       upsert([saved]);
       window.dispatchEvent(new Event('diary:changed'));
       await loadOverview();
+      return saved;
     } catch (error) {
       if (error.status === 409 || error.status === 404) await loadOverview();
       throw error;

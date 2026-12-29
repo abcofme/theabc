@@ -26,6 +26,7 @@ export function useLeads(owner) {
 
   useEffect(() => {
     const first = setTimeout(refresh, 0);
+    const incoming = setInterval(refresh, 15000);
     // В соседнюю вкладку отправляется только сигнал, заявки она запрашивает сама.
     if (typeof BroadcastChannel === 'function') {
       channel.current = new BroadcastChannel('azbuka-test:cabinet:' + owner);
@@ -35,6 +36,7 @@ export function useLeads(owner) {
     window.addEventListener('focus', refresh);
     return () => {
       clearTimeout(first);
+      clearInterval(incoming);
       pending.current = null;
       channel.current?.close();
       channel.current = null;
