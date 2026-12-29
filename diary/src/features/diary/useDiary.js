@@ -134,8 +134,9 @@ export default function useDiary(today) {
   }, [upsert, startWaiting]);
 
   // Дополнение не меняет запись: дописывается к ней, и дневник отвечает заново, если может
-  const addAddition = useCallback(async (entry, text) => {
-    const res = await api(`/api/diary/${entry.id}/addition`, { method: 'POST', body: { text } });
+  const addAddition = useCallback(async (entry, text, analyze = true) => {
+    const body = import.meta.env.BASE_URL === '/test/' ? { text, analyze } : { text };
+    const res = await api(`/api/diary/${entry.id}/addition`, { method: 'POST', body });
     upsert([res.entry ?? (res.analysis_started
       ? { ...entry, addition: res.addition, portrait_match_score: null, portrait_match_explanation: null }
       : { ...entry, addition: res.addition })]);

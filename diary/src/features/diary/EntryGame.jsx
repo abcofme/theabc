@@ -43,6 +43,12 @@ function ReplyCards({ children }) {
   const touch = useRef(null);
 
   const cards = Children.toArray(children).filter(isValidElement);
+  // В некоторых ответах рекомендации пройти ещё тесты идут перед «Зеркалом».
+  // Сначала показываем личный вывод, вводная часть доступна последней.
+  if (import.meta.env.BASE_URL === '/test/' && cards.length > 1 && !cards[0].props['data-reply-title']
+      && /^зеркало:?$/iu.test(cards[1].props['data-reply-title']?.trim())) {
+    cards.push(cards.shift());
+  }
   let stepIndex = task ? cards.findLastIndex(item =>
     /^могу предложить попробовать:?$/iu.test(item.props['data-reply-title']?.trim())
   ) : -1;

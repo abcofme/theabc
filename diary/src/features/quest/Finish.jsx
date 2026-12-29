@@ -108,7 +108,7 @@ export function Finish({ run, next, today, restart, pause, diary, entry, active 
     Отметить приоритет <ArrowRight size={16} /></button>;
   if (week) return <div className="q-scene q-finish">
     <div className="q-heading"><img src={spark} alt="" /><h2 className="q-title">Звезда за попытку!</h2></div>
-    <p className="q-copy">{action} · {saved.outcome || run.outcome}</p>
+    <p className="q-copy">{action}<br /><strong>{saved.outcome || run.outcome}</strong></p>
     {previous && <div className="q-bubble"><b>В прошлый раз · {formatDay(previous.day)}</b>
       {previous.action} · {previous.outcome}</div>}
     <Observation own={own} pair={pair} same={same} />

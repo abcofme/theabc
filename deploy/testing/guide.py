@@ -9,7 +9,12 @@ from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel, Field
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from backend.analysis_results import load_analysis_test_results
+from sqlalchemy import select
+
+from backend.analysis_results import has_test_result, load_analysis_test_results
+from backend.database.models import Progress
+from backend.database.patterns.result import result_for_points
+from backend.diary_questions import diary_questions
 from backend.api.common import AI_MODEL, get_session
 from backend.api.routers import diary
 from backend.api.security import require_same_origin, validate_twa_data
@@ -23,15 +28,70 @@ TOPICS = ("", "переписка", "спор", "разговор", "сроки"
 OUTCOMES = ("Стало легче", "Без перемен", "Стало труднее")
 
 
+# Подменяем только восемь конкретных трактовок. Обе исходные шкалы и
+# численный результат сохраняются, ярлык из каталога в заголовок не попадает.
+READINGS = {
+    "Магнетический лидер (Высокая уверенность + Высокая открытость)": (
+        "Высокая уверенность и высокая открытость",
+        "По ответам тебе может быть легко начать разговор, прямо высказать своё мнение и поделиться чувствами. "
+        "Полезно замечать, в каком темпе другому человеку комфортно включаться в беседу.",
+        "После своей мысли спроси «А как это для тебя?» и дай собеседнику время ответить.",
+    ),
+    "Настороженная тень (Низкая уверенность + Низкая открытость)": (
+        "Низкая уверенность и низкая открытость",
+        "По ответам тебе может требоваться время, чтобы освоиться, заговорить и решить, чем хочется поделиться. "
+        "В знакомой обстановке это может даваться легче.",
+        "Выбери спокойный разговор с близким человеком и начни с одной небольшой просьбы. Заметь, что помогло её произнести.",
+    ),
+    "Непреступная крепость (Высокая уверенность + Низкая открытость)": (
+        "Высокая уверенность и низкая открытость",
+        "По ответам тебе может быть легко обозначить позицию, а личные переживания чаще хочется оставить при себе. "
+        "В разных разговорах тебе может подходить разная степень близости.",
+        "В безопасном разговоре попробуй добавить к своему решению одну фразу о том, почему оно тебе важно.",
+    ),
+    "Уязвимый эмпат (Низкая уверенность + Высокая открытость)": (
+        "Низкая уверенность и высокая открытость",
+        "По ответам тебе может быть проще говорить о чувствах, чем отстаивать свои пожелания. "
+        "В моменты несогласия бывает полезно заранее решить, что хочется донести.",
+        "Перед разговором закончи две фразы «Я чувствую…» и «Мне бы хотелось…». Попробуй произнести их вместе.",
+    ),
+    "Замкнутый молчун (Низкая активность + Низкое внимание)": (
+        "Низкая активность и низкое внимание",
+        "По ответам в разговоре тебе бывает трудно и включиться в обсуждение, и удерживать нить беседы. "
+        "Обрати внимание, как это меняется в зависимости от темы и запаса сил.",
+        "Выбери одну деталь в рассказе собеседника и задай о ней короткий уточняющий вопрос.",
+    ),
+    "Идеальный собеседник (Высокая активность + Высокое внимание)": (
+        "Высокая активность и высокое внимание",
+        "По ответам ты часто включаешься в разговор и замечаешь детали в словах другого человека. "
+        "Иногда может быть полезно уточнить, какого отклика он сейчас ждёт.",
+        "Прежде чем поделиться своим опытом, спроси «Хочешь обсудить решение или тебе важнее, чтобы я выслушал?»",
+    ),
+    "Навязчивый оратор (Высокая активность + Низкое внимание)": (
+        "Высокая активность и низкое внимание",
+        "По ответам тебе может быть легко предлагать темы и развивать свои мысли. "
+        "Когда уже хочется ответить, часть слов собеседника может ускользнуть.",
+        "Перед ответом сделай паузу и коротко перескажи услышанное. Спроси, верно ли удалось понять главную мысль.",
+    ),
+    "Чуткий слушатель (Низкая активность + Высокое внимание)": (
+        "Низкая активность и высокое внимание",
+        "По ответам тебе может быть привычно внимательно следить за рассказом другого человека и реже брать слово. "
+        "Иногда собственные мысли так и остаются невысказанными.",
+        "В следующем разговоре откликнись на одну деталь и добавь «У меня есть мысль об этом. Поделиться?»",
+    ),
+}
+
+
 def test_wording(text):
     if not text:
         return text
-    return text.replace(
-        "Окружающие уважают вас, но бессознательно боятся: ваша эмоциональная броня лишает людей "
-        "возможности почувствовать рядом с вами уют и расслабление.",
-        "Возможно, в некоторых разговорах тебе трудно показать свои чувства. "
-        "Вспомни, с кем тебе легко расслабиться и что этому помогает.",
-    )
+    # В анализе перед интерпретацией есть строка с баллами, в профиле её нет.
+    header = re.match(r"^(?:Баллы?: [0-9]+\s+)?", text).group()
+    body = text[len(header):].lstrip()
+    for title, (scales, reading, advice) in READINGS.items():
+        if body.startswith(title) and body[len(title):].lstrip().startswith(":"):
+            return f"{header}{scales}\n\n{reading}\n\n**Что попробовать**\n\n{advice}"
+    return text
 
 
 class Interest(BaseModel):
@@ -64,6 +124,40 @@ def parse_questions(text):
     return questions if len(set(questions)) == 4 else []
 
 
+# Вопросы строятся только по уже выбранным меткам, без текста черновика.
+SCENES = ("", "в переписке", "во время спора", "в разговоре", "при приближении срока",
+          "на работе", "в моменты усталости", "при принятии решения", "перед сном", "в своей самооценке")
+FEELINGS = ("когда испытываю стресс", "когда мне трудно уснуть", "когда у меня мало сил",
+            "когда мысли ходят по кругу")
+SCENE_WORDS = ("", "переписк|сообщени|чат", "спор|конфликт", "разговор|бесед", "срок|дедлайн",
+               "работ", "устал", "решени|выбор", "сон|сном|засну", "самооцен")
+FEELING_WORDS = ("стресс|напряж", "усну|засну|спать|бессон", "мало сил|нет сил|устал|энерги",
+                 "по кругу|повторяющ|навязчив|снова и снова")
+
+
+def contextual(data, rows):
+    if data.concern is None and not data.topic:
+        return rows
+    if rows and (not data.topic or re.search(SCENE_WORDS[data.topic], rows[0], re.I)) and (
+        data.concern is None or re.search(FEELING_WORDS[data.concern], rows[0], re.I)
+    ):
+        return rows
+    scene = " " + SCENES[data.topic] if data.topic else ""
+    feeling = ", " + FEELINGS[data.concern] if data.concern is not None else ""
+    question = f"Что я замечаю{scene}{feeling}?"
+    return [question, *[q for q in rows if q != question][-3:]]
+
+
+async def bank_questions(session, owner, result):
+    progress = await session.scalar(select(Progress).where(
+        Progress.id == result.progress_id, Progress.user_id == owner, Progress.test_id == result.test_id,
+    ))
+    if not progress or not has_test_result(progress.hardcode_value, progress.value):
+        raise HTTPException(409, "Выбери вопрос из нового результата.")
+    match = None if progress.hardcode_value else await session.scalar(result_for_points(result.test_id, progress.value))
+    return diary_questions(result.test_id, match)
+
+
 @router.post("/questions")
 async def questions(data: Interest, request: Request, user=Depends(validate_twa_data), session=Depends(get_session)):
     owner = user["id"]
@@ -90,13 +184,18 @@ async def questions(data: Interest, request: Request, user=Depends(validate_twa_
         }, ensure_ascii=False)},
     ]
     try:
-        async with asyncio.timeout(12):
+        async with asyncio.timeout(5):
             response = await _request({"model": AI_MODEL, "messages": messages, "max_tokens": 550}, "v1/chat/completions")
             rows = parse_questions(response["choices"][0]["message"]["content"])
     except (TimeoutError, HTTPException, TypeError, KeyError, IndexError):
         rows = []
     if not rows:
-        return {"questions": []}  # В интерфейсе останутся четыре вопроса из результата.
+        if data.concern is None and not data.topic:
+            return {"questions": []}  # В интерфейсе останутся четыре вопроса из результата.
+        bank = await bank_questions(session, owner, result)
+        rows = [*contextual(data, []), *bank[:3]]
+    else:
+        rows = contextual(data, rows)
     encoded = json.dumps(rows, ensure_ascii=False)
     if not await async_redis.set(slot, encoded, ex=604800, nx=True):
         rows = json.loads(await async_redis.get(slot) or encoded)

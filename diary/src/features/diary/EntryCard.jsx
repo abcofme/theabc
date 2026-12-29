@@ -1,3 +1,5 @@
+import { useProfile } from '../../context/profile';
+import { formatLeaves } from './utils';
 import ClayText from '../../components/ClayText';
 import { lazy, Suspense, useState, useEffect, useLayoutEffect, useRef, useId } from 'react';
 import { Trash2, Activity, PenLine, Leaf, Plus } from '../../components/ClayIcon';
@@ -27,7 +29,7 @@ function Reply({ text }) {
 }
 
 // Дополнение к сохранённой записи: что вспомнилось позже или о чём спросил дневник
-function AdditionForm({ entry, canAnswer, onSubmit, onClose }) {
+function AdditionForm({ entry, canAnswer, onSubmit, onClose, cost }) {
   const entryId = entry.id;
   const [priorityBusy, setPriorityBusy] = useState(false);
   const owner = currentUser()?.id || 'current';
@@ -55,11 +57,11 @@ function AdditionForm({ entry, canAnswer, onSubmit, onClose }) {
     field?.setSelectionRange(field.value.length, field.value.length);
   }, []);
 
-  const submit = async () => {
+  const submit = async analyze => {
     if (isSubmitting || priorityBusy || !text.trim()) return;
     setIsSubmitting(true);
     try {
-      await onSubmit(text.trim());
+      await onSubmit(text.trim(), analyze);
       saveTextDraft(owner, draftKey, '');
       WebApp.HapticFeedback?.notificationOccurred('success');
       onClose();
@@ -88,19 +90,24 @@ function AdditionForm({ entry, canAnswer, onSubmit, onClose }) {
       {StandPriority && !entry.journey?.priority?.value && (entry.portrait_match_score ?? 0) >= 0 && <Suspense fallback={<span>Ищу приоритет…</span>}>
         <StandPriority entry={entry} onBusy={setPriorityBusy} disabled={isSubmitting || dictation.busy} />
       </Suspense>}
-      {canAnswer && <p className="ui-muted">Дневник перечитает запись вместе с дополнением и ответит заново</p>}
+      {canAnswer && <p className="ui-muted">Дневник перечитает запись вместе с дополнением и ответит заново{cost}</p>}
       <div className="flex gap-3">
         <button type="button" onClick={onClose} disabled={isSubmitting || priorityBusy} className="ui-button ui-button--outline w-auto!">Позже</button>
-        <button type="button" onClick={submit} disabled={!text.trim() || isSubmitting || dictation.busy || priorityBusy} className="ui-button ui-button--primary flex-1">
+        <button type="button" onClick={() => submit(canAnswer)} disabled={!text.trim() || isSubmitting || dictation.busy || priorityBusy} className="ui-button ui-button--primary flex-1">
           {isSubmitting ? 'Сохраняю…' : canAnswer ? 'Отправить дневнику' : 'Сохранить'}
         </button>
       </div>
+      {StandPriority && canAnswer && <button type="button" className="ui-button ui-button--secondary"
+        disabled={!text.trim() || isSubmitting || dictation.busy || priorityBusy} onClick={() => submit(false)}>
+        Дополнить бесплатно без ответа</button>}
     </div>
   );
 }
 
 // analysis: pending | done | ask | idle | locked (см. analysisState)
 export default function EntryCard({ entry, analysis, onDelete, onRetry, onEdit, onAddition, diary }) {
+  const { profile, isPremium } = useProfile();
+  const cost = StandPriority && !isPremium ? ' · ' + formatLeaves(profile.prices.diary_answer) : '';
   const [adding, setAdding] = useState(false);
   const [showPriority, setPriority] = useState(false);
   const dialogue = !entry.reaction && (entry.journey?.question || entry.journey?.dialogue);
@@ -109,6 +116,7 @@ export default function EntryCard({ entry, analysis, onDelete, onRetry, onEdit, 
   const addition = canAdd && (adding ? (
     <AdditionForm
       entry={entry}
+      cost={cost}
       canAnswer={analysis !== 'locked'}
       onSubmit={onAddition}
       onClose={() => setAdding(false)}
@@ -176,7 +184,7 @@ export default function EntryCard({ entry, analysis, onDelete, onRetry, onEdit, 
           onClick={onRetry}
           className="ui-button ui-button--secondary mt-4"
         >
-          <Activity size={16} /> Получить ответ дневника
+          <Activity size={16} /> Получить ответ дневника{cost}
         </button>
       )}
 

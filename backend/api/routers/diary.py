@@ -411,7 +411,13 @@ async def add_diary_addition(
         entry.portrait_match_explanation = None
         await session.commit()
 
-    analysis_started = await _start_reaction_analysis(user_id, entry.id, session, follow_up, prepare=prepare)
+    save_only = (settings.POSTGRES_DB == "theabc_preview" and user_data.get("auth_provider") == "browser"
+                 and data.get("analyze") is False)
+    if save_only and has_active_ai_job(user_id):
+        raise HTTPException(409, "Дождись ответа дневника и сохрани дополнение.")
+    analysis_started = not save_only and await _start_reaction_analysis(
+        user_id, entry.id, session, follow_up, prepare=prepare,
+    )
     if not analysis_started:
         entry.addition = addition
         entry.portrait_match_score, entry.portrait_match_explanation = previous

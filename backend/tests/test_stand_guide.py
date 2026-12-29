@@ -68,3 +68,67 @@ class QuestionsTests(unittest.IsolatedAsyncioTestCase):
             result.progress_id = 48
             with self.assertRaises(HTTPException):
                 await guide.checked_question(None, 5, focus)
+
+    async def test_timeout_keeps_context_real_scales_and_owner_check(self):
+        result = SimpleNamespace(test_id=3, progress_id=47, text='Баллы: 607', name='Уверенность')
+        progress = SimpleNamespace(value=607, hardcode_value=None)
+        match = SimpleNamespace(name='Результат', range_from=606, range_to=610)
+        session = SimpleNamespace(scalar=AsyncMock(side_effect=[progress, match]))
+        data = guide.Interest(test_id=3, topic=1, concern=1)
+        cache = {}
+        def store(slot, encoded, **kwargs):
+            cache[slot] = encoded
+            return True
+
+        with patch.object(guide, "latest", AsyncMock(return_value=result)), \
+                patch.object(guide.guests, "limit", AsyncMock()), \
+                patch.object(guide.async_redis, "get", AsyncMock(side_effect=cache.get)), \
+                patch.object(guide.async_redis, "set", AsyncMock(side_effect=store)), \
+                patch.object(guide, "_request", AsyncMock(side_effect=TimeoutError)) as request:
+            answer = await guide.questions(data, None, {"id": 5}, session)
+            rows = answer["questions"]
+            self.assertIn("переписке", rows[0])
+            self.assertIn("трудно уснуть", rows[0])
+            self.assertEqual(rows[1:], guide.diary_questions(3, match)[:3])
+            self.assertEqual(guide.parse_questions(json.dumps(rows)), rows)
+            self.assertEqual(await guide.questions(data, None, {"id": 5}, session), answer)
+            self.assertEqual(request.await_count, 1)
+            for question in rows:
+                focus = dict(test_id=3, guide_key=answer["guide_key"], question=question)
+                self.assertEqual((await guide.checked_question(session, 5, focus))["question"], question)
+                with self.assertRaises(HTTPException):
+                    await guide.checked_question(session, 6, focus)
+
+    def test_context_is_explicit_even_after_an_unrelated_ai_response(self):
+        rows = [f"Что я могу сделать в случае {n}?" for n in range(4)]
+        for concern in [None, 0, 1, 2, 3]:
+            for topic in range(len(guide.TOPICS)):
+                data = guide.Interest(test_id=11, topic=topic, concern=concern)
+                result = guide.contextual(data, rows)
+                self.assertEqual(rows[1:], result[1:])
+                self.assertEqual(guide.parse_questions(json.dumps(result)), result)
+                if topic:
+                    self.assertIn(guide.SCENES[topic], result[0])
+                if concern is not None:
+                    self.assertIn(guide.FEELINGS[concern], result[0])
+        data = guide.Interest(test_id=11, topic=1, concern=0)
+        rows[0] = "Как я замечаю стресс в переписке?"
+        self.assertEqual(guide.contextual(data, rows), rows)
+
+    def test_eight_interpretations_keep_both_scales_and_specific_advice(self):
+        self.assertEqual(len(guide.READINGS), 8)
+        advice = set()
+        for title, (scales, reading, step) in guide.READINGS.items():
+            raw = title + ":\nИсходное описание.\nЕщё одна строка."
+            text = guide.test_wording(raw)
+            self.assertNotIn(title.split(" (")[0], text)
+            self.assertNotIn("Исходное", text)
+            self.assertIn(scales, text)
+            self.assertIn(reading, text)
+            self.assertIn(step, text)
+            self.assertEqual(guide.test_wording("Баллы: 607\n" + raw), "Баллы: 607\n" + text)
+            self.assertEqual(guide.test_wording(text), text)
+            advice.add(step)
+        self.assertEqual(len(advice), 8)
+        other = "Другой тест (Высокая активность + Низкое внимание): описание"
+        self.assertEqual(guide.test_wording(other), other)

@@ -18,7 +18,7 @@ export default function Answer({ entry, diary, next, pause }) {
     <button className="ui-button ui-button--primary" onClick={pause}>Вернуться к записи</button>
   </div>;
   return <div className="q-scene">
-    <h2 className="q-title">{pending ? 'Запись сохранена' : 'Ответ дневника'}</h2>
+    {pending && <h2 className="q-title">Запись сохранена</h2>}
     {pending || entry.portrait_match_score != null
       ? <EntryGame entry={entry} pending={pending} />
       : <>
