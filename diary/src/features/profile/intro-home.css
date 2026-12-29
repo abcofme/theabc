@@ -37,11 +37,16 @@
 .intro-book {
   flex: none;
   width: clamp(82px, 26cqi, 112px);
-  height: auto;
-  filter: drop-shadow(0 6px 6px #260d1524);
-  animation: intro-float 5s ease-in-out infinite;
+  aspect-ratio: 7 / 8;
+  border-radius: 22px;
+  cursor: pointer;
+  touch-action: manipulation;
 }
-@keyframes intro-float { 50% { transform: translateY(-4px) rotate(2deg); } }
+.intro-book img {
+  width: 100%;
+  filter: drop-shadow(0 6px 6px #260d1524);
+}
+.intro-book img[hidden] { display: none; }
 [data-winter] .app-overlay:has(.intro-story, .journey-picker) > .page-header::after {
   background: url('../../assets/intro/diary-curious.webp') center / contain no-repeat;
 }
@@ -119,7 +124,4 @@
   .intro-choice .clay-text { font-size: 13px; }
   .intro-book { width: 65px; }
   .intro-greeting p, .intro-topics p { margin-top: 3px; font-size: 13px; }
-}
-@media (prefers-reduced-motion: reduce) {
-  .intro-book { animation: none; }
 }

@@ -14,10 +14,7 @@ import TestPicker from '../diary/TestPicker';
 import ProfileArt from './ProfileArt';
 import IntroStory from './IntroStory';
 import { introStage } from './introStage';
-import welcome from '../../assets/intro/diary-welcome.webp';
-import curious from '../../assets/intro/diary-curious.webp';
-import wink from '../../assets/intro/diary-wink.webp';
-import joy from '../../assets/intro/diary-joy.webp';
+import DiaryMascot from './DiaryMascot';
 import './intro-home.css';
 
 const captions = ['Самооценка и выбор', 'Общение и близкие', 'Силы и отдых', 'Дело и призвание'];
@@ -76,13 +73,13 @@ export default function IntroHome({ header, menu, onSettings, active }) {
     root.current.closest('.app-main')?.scrollTo({ top: 0 });
   };
   const prompts = {
-    new: [welcome, 'Привет! Я твой дневник', 'Расскажи, что волнует тебя сейчас. Вместе заметим, куда уходят силы.'],
-    saved: [wink, 'Запись сохранена', 'Пройди первый тест. Потом можно вернуться к записи и попросить меня о разборе.'],
-    resume: [curious, 'Продолжим тест?', 'Твои ответы сохранены на этом устройстве. После теста я смогу ответить на запись.'],
-    tested: [wink, user.first_name + ', мы уже знакомы!', 'Расскажи о ситуации из жизни. Посмотрим, как в ней проявляется то, что показал тест.'],
-    answered: [joy, 'Как у тебя дела?', 'Запиши, что изменилось после нашего разговора. Из таких наблюдений складывается твой отчёт.'],
-    active: [welcome, 'Как проходит день?', 'Что сегодня прибавило тебе сил, а что забрало?'],
-    pending: [curious, 'Как прошёл шаг?', 'Отметь, что изменилось. Я сохраню это вместе с записью.'],
+    new: ['welcome', 'Привет! Я твой дневник', 'Расскажи, что волнует тебя сейчас. Вместе заметим, куда уходят силы.'],
+    saved: ['wink', 'Запись сохранена', 'Пройди первый тест. Потом можно вернуться к записи и попросить меня о разборе.'],
+    resume: ['curious', 'Продолжим тест?', 'Твои ответы сохранены на этом устройстве. После теста я смогу ответить на запись.'],
+    tested: ['wink', user.first_name + ', мы уже знакомы!', 'Расскажи о ситуации из жизни. Посмотрим, как в ней проявляется то, что показал тест.'],
+    answered: ['joy', 'Как у тебя дела?', 'Запиши, что изменилось после нашего разговора. Из таких наблюдений складывается твой отчёт.'],
+    active: ['welcome', 'Как проходит день?', 'Что сегодня прибавило тебе сил, а что забрало?'],
+    pending: ['curious', 'Как прошёл шаг?', 'Отметь, что изменилось. Я сохраню это вместе с записью.'],
   };
   const [book, title, body] = prompts[pending ? 'pending' : stage] || [];
   const action = pending
@@ -111,7 +108,7 @@ export default function IntroHome({ header, menu, onSettings, active }) {
     {!full && expanded && menu}
     {!skipped && <>
       <div className="intro-greeting">
-        <img className="intro-book" width="315" height="360" alt="" src={book} draggable="false" />
+        <DiaryMascot key={book} initial={book} active={active && topic === null} />
         <div><ClayText as={full ? 'h2' : 'h1'} text={title} /><p>{body}</p></div>
       </div>
       <button className="ui-button ui-button--primary intro-action" type="button" onClick={action[1]}>
