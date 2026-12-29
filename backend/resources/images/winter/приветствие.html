@@ -225,14 +225,14 @@ function frame(ms){
   if(!reduce.matches)requestAnimationFrame(frame)
   if(ms-last<32)return
   last=ms
-  let t=ms/1000
+  let t=ms/12000,angle=t*2*Math.PI
   c.clearRect(0,0,400,270)
   for(let [x,y] of [[11,45],[31,32],[66,26],[84,9],[389,45],[369,32],[334,26],[316,9]]){
-    dot(x,y,17+10*sin(3*t+x),glow)
+    dot(x,y,17+10*sin(6*angle+x),glow)
     dot(x,y,4.2,'#fffed9')
   }
   for(let [x,y] of [[64,140],[329,201]]){
-    at(x,y,t*.32*(x>200?-1:1))
+    at(x,y,angle*(x>200?-2:2)/3)
     for(let i=0;i<6;i++){
       draw(flake,ice,5)
       c.rotate(Math.PI/3)
@@ -240,14 +240,14 @@ function frame(ms){
     c.restore()
   }
   for(let [x,y] of [[78,214],[340,132]]){
-    at(x,y,0,1+.28*sin(3*t+x))
+    at(x,y,0,1+.28*sin(6*angle+x))
     draw(star,shine)
     draw(star,'#fff39c66',1)
     c.restore()
   }
   for(let i=0;i<26;i++){
-    let f=(i*i*.031+i*.37+t*(.07+i%4*.013))%1
-    dot((i*93)%400+9*sin(i+t),68+f*195,(i%3+.8)*sin(f*3.14),'#fff9')
+    let f=(i*i*.031+i*.37+t*(1+i%2))%1
+    dot((i*93)%400+9*sin(i+2*angle),68+f*195,(i%3+.8)*sin(f*Math.PI),'#fff9')
   }
 }
 frame(0)

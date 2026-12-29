@@ -54,7 +54,7 @@ async def _try_cached_media(
 async def send_cached_media(
     bot_id: int, path: PurePath, send: Callable[[str | FSInputFile], Awaitable[MediaResult]]
 ) -> MediaResult:
-    """Загрузить изображение или видео один раз и повторно отправлять через Telegram file_id."""
+    """Загрузить фото, видео или анимацию один раз и повторно отправлять через Telegram file_id."""
     path = Path(path)
     stat = path.stat()
     digest = await to_thread(_content_digest, path, stat.st_mtime_ns, stat.st_ctime_ns, stat.st_size)
@@ -75,7 +75,8 @@ async def send_cached_media(
 
         result = await send(FSInputFile(path))
         if isinstance(result, Message):
-            cached_media = result.video
+            # Для sendAnimation нужен file_id анимации, даже если Telegram также вернул document.
+            cached_media = result.video or result.animation
             if result.photo:
                 cached_media = max(result.photo, key=lambda photo: photo.width * photo.height)
             if cached_media:

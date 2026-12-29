@@ -12,7 +12,9 @@ from aiogram.exceptions import TelegramBadRequest, TelegramNetworkError, Telegra
 from aiogram.fsm.context import FSMContext
 from aiogram.fsm.storage.base import StorageKey
 from aiogram.fsm.storage.memory import MemoryStorage
-from aiogram.methods import AnswerCallbackQuery, DeleteMessage, EditMessageCaption, EditMessageMedia, SendPhoto, SendWidget
+from aiogram.methods import (
+    AnswerCallbackQuery, DeleteMessage, EditMessageCaption, EditMessageMedia, SendAnimation, SendPhoto, SendWidget,
+)
 from aiogram.types import CallbackQuery, Chat, Message, User, Widget
 from aiogram.utils.i18n import I18n
 
@@ -105,6 +107,7 @@ class TelegramWebAppTest(unittest.IsolatedAsyncioTestCase):
 
         now = datetime(2027, 1, 1 if winter else 15, tzinfo=timezone.utc)
         self.enterContext(patch.object(start, "banner_path", partial(start.banner_path, now=now)))
+        self.enterContext(patch.object(start, "_widget_retry_after", 0.0))
         self.enterContext(patch.object(start, "send_cached_media", cached_media))
         self.enterContext(patch.object(start, "schedule_message_edition", new_callable=AsyncMock))
         self.enterContext(patch.object(start, "delete_pending_messages", new_callable=AsyncMock))
@@ -187,15 +190,42 @@ class TelegramWebAppTest(unittest.IsolatedAsyncioTestCase):
         self.assertEqual((delete.chat_id, delete.message_id), (42, 8))
         start.schedule_message_edition.assert_awaited_with(self.user, home)
 
-    async def test_rejected_winter_widget_uses_cached_photo_with_same_buttons(self):
+    async def test_widget_restriction_uses_animation_until_next_probe(self):
+        start = self._intro(winter=True)
+        refusal = TelegramBadRequest(method=SendWidget, message="Bad Request: INPUT_MEDIA_WIDGET_NOT_ALLOWED")
+        self.session.side_effect = [refusal, self.message, True, self.message, True, self.message]
+        with patch.object(start, "monotonic", return_value=100) as now:
+            await self._start(start)
+            now.return_value = 699
+            await self._click(start, "main_menu")
+            now.return_value = 700
+            await self._start(start)
+        widget, animation, answer, home, delete, retry = [call.args[1] for call in self.session.await_args_list]
+        self.assertIsInstance(widget, SendWidget)
+        self.assertIsInstance(animation, SendAnimation)
+        self.assertEqual(animation.animation, "cached-приветствие.mp4")
+        self.assertEqual(animation.reply_markup, widget.reply_markup)
+        self.assertIsInstance(answer, AnswerCallbackQuery)
+        self.assertEqual(home, animation)
+        self.assertIsInstance(delete, DeleteMessage)
+        self.assertEqual(retry, widget)
+        with start.WINTER_WELCOME.with_suffix(".mp4").open("rb") as movie:
+            self.assertEqual(movie.read(8)[4:], b"ftyp")
+
+    async def test_rejected_widget_and_animation_use_cached_photo_with_same_buttons(self):
         start = self._intro(winter=True)
         for error in (TelegramBadRequest, TelegramNotFound):
             with self.subTest(error=error):
                 self.session.reset_mock()
-                self.session.side_effect = [error(method=SendWidget, message="widget unavailable"), self.message]
+                self.session.side_effect = [
+                    error(method=SendWidget, message="widget unavailable"),
+                    TelegramBadRequest(method=SendAnimation, message="animation unavailable"),
+                    self.message,
+                ]
                 await self._start(start)
-                widget, photo = [call.args[1] for call in self.session.await_args_list]
+                widget, animation, photo = [call.args[1] for call in self.session.await_args_list]
                 self.assertIsInstance(widget, SendWidget)
+                self.assertIsInstance(animation, SendAnimation)
                 self.assertIsInstance(photo, SendPhoto)
                 self.assertEqual(photo.photo, "cached-приветствие.jpg")
                 self.assertIsNone(photo.caption)

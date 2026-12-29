@@ -2,11 +2,12 @@ from contextlib import suppress
 from datetime import datetime
 import html
 from pathlib import Path, PurePath
+from time import monotonic
 
 from aiogram.exceptions import TelegramAPIError, TelegramBadRequest, TelegramNotFound
 from aiogram.filters import Command, CommandObject, CommandStart, StateFilter
 from aiogram.fsm.context import FSMContext
-from aiogram.methods import EditMessageCaption, SendPhoto, SendWidget
+from aiogram.methods import EditMessageCaption, SendAnimation, SendPhoto, SendWidget
 from aiogram.types import Message, CallbackQuery, FSInputFile, InlineKeyboardButton, InlineKeyboardMarkup, InputMediaPhoto, InputMediaVideo
 from aiogram.utils.i18n import gettext
 from loguru import logger
@@ -81,6 +82,42 @@ CONTACT_PROMPTS = {
     "Подбор обучения": "Напиши, какое направление тебя интересует и чему ты хочешь научиться.",
 }
 contact_isolation = dp.storage.create_isolation()
+_widget_retry_after = 0.0
+
+
+async def send_winter_welcome(chat_id: int, keyboard: InlineKeyboardMarkup) -> Message | None:
+    global _widget_retry_after
+    if monotonic() >= _widget_retry_after:
+        try:
+            widget_html, letters = winter_welcome_widget()
+            return await bot(SendWidget(
+                chat_id=chat_id,
+                html=widget_html,
+                public_data=letters,
+                width=400,
+                # Подпись видна и в старых клиентах. Внизу стрелки указывают на кнопку.
+                caption="Все тесты бесплатны.",
+                show_caption_above_media=True,
+                reply_markup=keyboard,
+            ))
+        except FileNotFoundError:
+            logger.exception("Не найден файл виджета приветствия")
+        except (TelegramBadRequest, TelegramNotFound) as exc:
+            # Ограничение для обычных ботов, даже в личных чатах (tdlib/telegram-bot-api#947).
+            if "INPUT_MEDIA_WIDGET_NOT_ALLOWED" in exc.message:
+                _widget_retry_after = monotonic() + 600
+            logger.warning("Telegram отклонил виджет приветствия, отправляем анимацию: {}", exc.message)
+
+    async def animate(file: str | FSInputFile) -> Message:
+        return await bot(SendAnimation(
+            chat_id=chat_id, animation=file, width=800, height=1000, duration=12, reply_markup=keyboard,
+        ))
+
+    try:
+        return await send_cached_media(bot.id, WINTER_WELCOME.with_suffix(".mp4"), animate)
+    except (FileNotFoundError, TelegramBadRequest, TelegramNotFound) as exc:
+        logger.warning("Анимация приветствия недоступна, отправляем фото: {}", exc)
+        return None
 
 
 async def send_section_card(user: User, image: PurePath, caption: str | None, keyboard: InlineKeyboardMarkup) -> Message:
@@ -93,25 +130,7 @@ async def send_section_card(user: User, image: PurePath, caption: str | None, ke
             reply_markup=keyboard,
         ))
 
-    msg = None
-    if image == WINTER_WELCOME:
-        try:
-            widget_html, letters = winter_welcome_widget()
-            msg = await bot(SendWidget(
-                chat_id=user.id,
-                html=widget_html,
-                public_data=letters,
-                width=400,
-                # Подпись видна и в старых клиентах. Внизу стрелки указывают на кнопку.
-                caption="Все тесты бесплатны.",
-                show_caption_above_media=True,
-                reply_markup=keyboard,
-            ))
-            logger.info("Telegram принял виджет приветствия")
-        except FileNotFoundError:
-            logger.exception("Не найден файл виджета приветствия, отправляем фото")
-        except (TelegramBadRequest, TelegramNotFound) as exc:
-            logger.warning("Telegram отклонил виджет приветствия, отправляем фото: {}", exc.message)
+    msg = await send_winter_welcome(user.id, keyboard) if image == WINTER_WELCOME else None
     if msg is None:
         msg = await send_cached_media(bot.id, image, send)
     await schedule_message_edition(user, msg)

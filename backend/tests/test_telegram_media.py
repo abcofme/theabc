@@ -7,7 +7,7 @@ from unittest.mock import patch
 
 from aiogram.exceptions import TelegramBadRequest
 from aiogram.methods import SendPhoto
-from aiogram.types import FSInputFile, Message, PhotoSize
+from aiogram.types import Animation, Document, FSInputFile, Message, PhotoSize
 
 for key, value in {
     "BOT_TOKEN": "test-only-token", "WEB_APP_URL": "http://localhost", "ACCOUNT_ID": "test",
@@ -69,6 +69,18 @@ class TelegramMediaTests(unittest.IsolatedAsyncioTestCase):
         self.path.write_bytes(b"other version")
         await media.send_cached_media(1, self.path, self.send)
         self.assertIsInstance(self.calls[-1], FSInputFile)
+
+    async def test_mp4_animation_reuses_animation_id_instead_of_document_id(self):
+        path = self.path.with_suffix(".mp4")
+        path.write_bytes(b"animation")
+        self.message = Message.model_construct(
+            animation=Animation(file_id="animated", file_unique_id="a", width=400, height=500, duration=6),
+            document=Document(file_id="document", file_unique_id="d"),
+        )
+        await media.send_cached_media(1, path, self.send)
+        await media.send_cached_media(1, path, self.send)
+        self.assertIsInstance(self.calls[0], FSInputFile)
+        self.assertEqual(self.calls[1:], ["animated"])
 
     async def test_rejected_file_id_is_replaced_with_a_fresh_upload(self):
         await media.send_cached_media(1, self.path, self.send)
