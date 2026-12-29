@@ -7,7 +7,8 @@ import DictationField from '../diary/DictationField';
 import { entryDraftKey, readDraft, saveDraft } from '../diary/drafts';
 import { illustrations } from '../diary/topicArt';
 import { themes } from '../diary/picker';
-import { concerns, ideas, insight, measures, nightPairs, recentDays } from './observations';
+import { concerns, dailyMark, ideas, insight, measures, nightPairs, recentDays } from './observations';
+import { PauseComparison } from './Marks';
 import { readJourney, recordDay, setJourney } from './journey';
 import useJourney from './useJourney';
 import moon from '../../assets/intro/diary-night.webp';
@@ -59,6 +60,7 @@ export function Pause({ night, choose, open, go, close }) {
   const [concern, setConcern] = useState(night ? 1 : null);
   const [before, setBefore] = useState(null);
   const [after, setAfter] = useState(null);
+  const [view, setView] = useState('after');
   const [note, setNote] = useState('');
   const [fact, setFact] = useState('');
   const [another, setAnother] = useState('');
@@ -75,7 +77,7 @@ export function Pause({ night, choose, open, go, close }) {
   const finish = () => {
     const action = topic[idea];
     const current = setJourney({ before, after, concern, goal: action, task: { action, day: today } });
-    const recorded = recordDay(today, { before, after, concern, ...(evening ? { night: true } : {}) });
+    const recorded = recordDay(today, { before, after, concern, lastMark: 'after', ...(evening ? { night: true } : {}) });
     if (!current || !recorded) setWarning('Отметки доступны до закрытия страницы.');
     window.dispatchEvent(new Event('pause-finished'));
     setStep(2);
@@ -136,9 +138,13 @@ export function Pause({ night, choose, open, go, close }) {
         <p>Напряжение до и после</p><b className="pause-delta">{before} → {after} из 5</b>
       </Say>
       <div className="ui-card pause-card" role="status">
-        <strong>{insight(before, after)}</strong>
-        <p className="pause-note">Мой шаг · {topic[idea]}</p>
-        <p className="ui-secondary">{evening ? 'Завтра отметь, как спалось. Сравним с этим вечером.' : 'Вернись к шагу, когда попробуешь. Сможешь отметить, как всё прошло.'}</p>
+        <PauseComparison before={before} after={after} view={view} onChange={setView} />
+        {view === 'before' ? <p className="pause-note">{note.trim() || concerns[concern]}</p> : <>
+          <strong>Что заметил дневник</strong>
+          <p>{insight(before, after)}</p>
+          <p className="pause-note">Мой шаг · {topic[idea]}</p>
+          <p className="ui-secondary">{evening ? 'Завтра отметь, как спалось. Сравним с этим вечером.' : 'Вернись к шагу, когда попробуешь. Сможешь отметить, как всё прошло.'}</p>
+        </>}
       </div>
       {warning && <p role="alert">{warning}</p>}
       {evening && <button className="ui-button ui-button--primary" onClick={close}>На сегодня всё</button>}
@@ -160,16 +166,20 @@ export function Morning({ open }) {
     <section className="ui-card pause-card">
       {measures.map(row => <Scale key={row[0]} labels={row} value={marks[row[0]]} onSet={n => set({ ...marks, [row[0]]: n })} />)}
     </section>
-    <button className="ui-button ui-button--primary" disabled={!marks.sleep} onClick={() => { recordDay(today, marks); open('track'); }}>Сохранить отметки</button>
+    <button className="ui-button ui-button--primary" disabled={!marks.sleep} onClick={() => { recordDay(today, { ...marks, lastMark: 'sleep' }); open('track'); }}>Сохранить отметки</button>
   </>;
 }
 
 export function Tracker({ open, go }) {
   const { today } = useTheme();
   const { log } = useJourney();
-  const [metric, select] = useState('sleep');
+  const [metric, select] = useState(() => dailyMark(log?.[today]).metric);
+  const [view, setView] = useState('after');
   const [reset, ask] = useState(false);
   const days = recentDays(log, today);
+  const tensionSelected = metric === 'after';
+  const latest = tensionSelected && days.filter(d => d.before && d.after).at(-1);
+  const shown = tensionSelected ? view : metric;
   const pairs = nightPairs(log, today);
   const total = days.filter(d => d[metric]).length;
   return <>
@@ -179,15 +189,19 @@ export function Tracker({ open, go }) {
     <section className="ui-card pause-card">
       <div className="pause-pills">{[...measures, ['after', '', '', '', 'Напряжение']].map(([id,,,, name]) =>
         <button key={id} onClick={() => select(id)} aria-pressed={metric === id}>{name}</button>)}</div>
+      {latest && <PauseComparison before={latest.before} after={latest.after} view={view} onChange={setView}
+        day={latest.day === today ? 'Сегодня' : format(parseISO(latest.day), 'd MMMM', { locale: ru })} />}
       <div className="pause-chart">{days.map(d => <div key={d.day}>
-        <b>{metric === 'after' && d.before ? d.before + '→' : ''}{d[metric] ?? '–'}</b>
-        <i style={{ height: (d[metric] || 0) * 21 + 4 }} /><span>{format(parseISO(d.day), 'd EEEEEE', { locale: ru })}</span>
+        <b>{d[shown] ?? '–'}</b>
+        <i style={{ height: (d[shown] || 0) * 21 + 4 }} /><span>{format(parseISO(d.day), 'd EEEEEE', { locale: ru })}</span>
       </div>)}</div>
       {metric === 'sleep' && <p className="ui-secondary">{pairs.count
         ? 'Сон после вечерней разгрузки в среднем ' + pairs.paired + ' из 5. За 30 дней по всем отметкам — ' + pairs.all + '. Пар «вечер и утро» — ' + pairs.count + '. Это наблюдение, без вывода о причинах.'
         : 'Отметь сон на следующее утро после разгрузки. Тогда можно будет сопоставить вечер и утро.'}</p>}
     </section>
-    <button className="ui-button ui-button--primary" onClick={() => open('morning')}>Отметить состояние</button>
+    {tensionSelected && !latest
+      ? <button className="ui-button ui-button--primary" onClick={() => open('pause')}>Выговориться</button>
+      : <button className="ui-button ui-button--primary" onClick={() => open('morning')}>Отметить состояние</button>}
     <button className="ui-button ui-button--secondary" onClick={() => open('night')}>Разгрузиться перед сном</button>
     <button className="ui-button ui-button--secondary" onClick={() => go({ tab: 'profile', section: 'reports' })}>Все отчёты</button>
     <p className="ui-muted">Хранится на этом устройстве до 90 дней с отметками.</p>

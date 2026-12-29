@@ -1,0 +1,10 @@
+.mark-score { display: flex; align-items: center; gap: 10px; }
+.mark-score > div { display: flex; gap: 4px; flex: 1; }
+.mark-score span {
+  flex: 1;
+  height: 10px;
+  border-radius: 6px;
+  background: var(--ui-track);
+  box-shadow: var(--clay-pressed);
+}
+.mark-score [data-lit=true] { background: var(--ui-sage); box-shadow: var(--clay-raised-sm); }

@@ -103,16 +103,6 @@
 }
 .story-demo .result-heading__leaf { width: 18px; height: 20px; }
 .story-demo .diary-reply { padding-top: 0; margin-top: 0; border-top: none; }
-.story-score { display: flex; align-items: center; gap: 10px; }
-.story-score > div { display: flex; gap: 4px; flex: 1; }
-.story-score span {
-  flex: 1;
-  height: 10px;
-  border-radius: 6px;
-  background: var(--ui-track);
-  box-shadow: var(--clay-pressed);
-}
-.story-score [data-lit=true] { background: var(--ui-sage); box-shadow: var(--clay-raised-sm); }
 .story-demo .ui-button { padding: 6px 10px; font-size: inherit; }
 .story-demo .journey-step { padding: 12px; }
 .story-demo .journey-step > strong { color: var(--ui-sage); }
@@ -138,17 +128,17 @@
   box-shadow: var(--clay-pressed);
 }
 .story-note .clay-icon { float: left; margin: 2px 7px 0 0; }
-.intro-story .story-switch {
+.intro-story .mark-switch {
   background: var(--ui-track);
   box-shadow: var(--clay-pressed);
 }
-.intro-story .story-switch button {
+.intro-story .mark-switch button {
   min-height: 40px;
   padding: 5px;
   line-height: 1.2;
   text-wrap: balance;
 }
-.intro-story .story-switch button[aria-pressed=true] {
+.intro-story .mark-switch button[aria-pressed=true] {
   background: var(--card, var(--color-rose-900));
   box-shadow: var(--clay-raised-sm);
   color: var(--ui-text);
@@ -213,7 +203,7 @@
   .story-demo .journey-step > * + * { margin-top: 4px; }
   .story-demo .comparison-bar { margin-top: 4px; }
   .story-demo .result-section { padding: 0; border: 0; background: none; }
-  .intro-story .story-switch button { min-height: 34px; }
+  .intro-story .mark-switch button { min-height: 34px; }
 }
 @container profile (max-height: 455px) {
   .intro-home .intro-story.ui-card { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 10px; padding: 8px 11px 10px; }

@@ -1,6 +1,15 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { insight, levels, nightPairs, recentDays } from '../src/features/path/observations.js';
+import { dailyMark, insight, levels, nightPairs, recentDays } from '../src/features/path/observations.js';
+
+test('заголовок и график открывают последнюю отметку, включая утро и паузу в один день', () => {
+  const marks = { sleep: 4, before: 5, after: 3 };
+  assert.deepEqual(dailyMark(), { metric: 'sleep', hint: 'Сон и состояние' });
+  assert.deepEqual(dailyMark({ after: 3 }), dailyMark());
+  assert.deepEqual(dailyMark(marks), { metric: 'after', hint: 'Напряжение 5 → 3' });
+  assert.deepEqual(dailyMark({ ...marks, lastMark: 'after' }), dailyMark(marks));
+  assert.deepEqual(dailyMark({ ...marks, lastMark: 'sleep' }), { metric: 'sleep', hint: 'Сон · 4 из 5' });
+});
 
 test('недельный дневник сохраняет пропуски, порядок и границу года', () => {
   const days = recentDays({ '2026-12-30': { energy: 4 } }, '2027-01-02');

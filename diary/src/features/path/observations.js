@@ -20,6 +20,15 @@ const valid = n => Number.isInteger(n) && n > 0 && n <= 5;
 const avg = values => values.length ? Math.round(values.reduce((sum, n) => sum + n, 0) * 10 / values.length) / 10 : null;
 const date = d => format(d, 'yyyy-MM-dd');
 
+// Заголовок дневника и открытый график показывают одну и ту же отметку за день.
+export function dailyMark(row) {
+  const sleep = valid(row?.sleep);
+  if (valid(row?.before) && valid(row.after) && (!sleep || row.lastMark !== 'sleep')) {
+    return { metric: 'after', hint: `Напряжение ${row.before} → ${row.after}` };
+  }
+  return { metric: 'sleep', hint: sleep ? `Сон · ${row.sleep} из 5` : 'Сон и состояние' };
+}
+
 export function recentDays(log, today, count = 7) {
   return Array.from({ length: count }, (_, i) => {
     const day = date(subDays(parseISO(today), count - 1 - i));

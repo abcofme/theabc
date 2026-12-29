@@ -18,7 +18,7 @@
   filter: drop-shadow(0 4px 3px #721f1138);
 }
 .week-meter__body { display: grid; gap: 4px; padding: 5px 0; }
-.week-meter__title, .week-meter__line, .week-pending, .week-completed, .week-shortcuts button {
+.week-meter__title, .week-meter__line, .week-pending, .week-progress-tools button {
   display: flex;
   align-items: center;
   gap: 6px;
@@ -34,30 +34,35 @@
   box-shadow: inset 0 2px 2px #fff9, inset 0 -2px 2px #ad310a70;
 }
 .week-meter__hint { font-size: clamp(13px, 4cqi, 15px); text-wrap: pretty; }
-.week-shortcuts {
-  margin: 0 10px;
-  border-top: 1px solid var(--ui-border);
-  display: grid;
-  grid-template-columns: 46fr 54fr;
-}
-.week-shortcuts button {
-  justify-content: center;
-  min-height: 47px;
-  padding: 4px 1px 6px;
-  font-weight: 650;
-  font-size: clamp(13px, 4cqi, 16px);
-  text-wrap: balance;
-}
-.week-shortcuts img { width: clamp(24px, 9cqi, 36px); height: 32px; object-fit: contain; }
-.week-pending, .week-completed {
+.week-pending {
   width: calc(100% - 24px);
   margin: 0 12px 8px;
   font-size: 14px;
   justify-content: center;
   font-weight: 600;
+  min-height: 40px;
+  border-top: 1px solid var(--ui-border);
 }
-.week-pending { min-height: 44px; border-radius: 16px; background: var(--ui-inset); box-shadow: var(--clay-raised-sm); }
-.week-pending:active, .week-shortcuts button:active, .week-summary:active { opacity: .7; }
+.week-summary .week-meter { grid-template-columns: clamp(56px, 20cqi, 80px) minmax(0, 1fr); padding: 5px 15px 5px 6px; gap: 8px; }
+.week-summary .week-meter__body { gap: 3px; }
+.week-summary .week-meter__hint { color: var(--ui-secondary); }
+@media (max-height: 650px) {
+  .week-summary .week-meter { grid-template-columns: 50px minmax(0, 1fr); padding-block: 0; }
+  .week-summary .week-meter__hint { display: none; }
+}
+.week-progress-tools { display: flex; padding: 10px 0; gap: 8px; border-top: 1px solid var(--ui-border); }
+.week-progress-tools button {
+  flex: 1;
+  justify-content: center;
+  font-size: clamp(13px, 4.3cqi, 15px);
+  font-weight: 650;
+  min-height: 44px;
+  padding: 5px;
+  background: var(--ui-inset);
+  border-radius: 16px;
+  box-shadow: var(--clay-raised-sm);
+}
+.week-pending:active, .week-progress-tools button:active, .week-summary:active { opacity: .7; }
 .week-page, .week-report, .week-deck { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
 .week-page { max-width: 470px; margin-inline: auto; line-height: 1.38; overflow-wrap: anywhere; }
 .week-page h3 { font-size: clamp(18px, 5vw, 22px); }
@@ -147,7 +152,4 @@
   .week-question img { height: 72px; }
   .week-question strong { padding-top: 10px; }
 }
-.week-panel .week-shortcuts { grid-template-columns: 1.25fr 1.48fr .85fr; margin-inline: 5px; }
-.week-panel .week-shortcuts button { font-size: clamp(12px,3.8cqi,15px); gap: 3px; }
-.week-panel .week-shortcuts img { width: clamp(23px,7cqi,31px); }
 .week-small-steps { display: flex; gap: 5px; align-items: center; font-size: 13px; font-weight: 650; }

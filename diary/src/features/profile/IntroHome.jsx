@@ -15,7 +15,6 @@ import ProfileArt from './ProfileArt';
 import IntroStory from './IntroStory';
 import { introStage } from './introStage';
 import DiaryMascot from './DiaryMascot';
-import night from '../../assets/intro/diary-night.webp';
 import { readDemoAccess, trialDays } from '../billing/previewPlans';
 import useJourney from '../path/useJourney';
 import './intro-home.css';
@@ -34,7 +33,7 @@ export default function IntroHome({ header, menu, onSettings, active, resetId })
   const [previewId, preview] = useState(null);
   const showingIntro = resetId != null && previewId !== resetId;
   const [access, updateAccess] = useState(() => readDemoAccess(user.id));
-  const { task, log, after } = useJourney();
+  const { after } = useJourney();
   useEffect(() => {
     const update = () => updateAccess(readDemoAccess(user.id));
     window.addEventListener('preview-access', update);
@@ -139,18 +138,6 @@ export default function IntroHome({ header, menu, onSettings, active, resetId })
       root.current.closest('.app-main')?.scrollTo({ top: top - 12 });
       topics.current.focus({ preventScroll: true });
     }} />
-    <div className="intro-routines">
-      <button type="button" onClick={() => openPath('night')}>
-        <img src={night} alt="" />Перед сном</button>
-      <button type="button" onClick={() => openPath('track')}>Мои отметки
-        <small>{log?.[today]?.sleep ? 'Сон · ' + log[today].sleep + ' из 5' : 'Сон и состояние'}</small></button>
-    </div>
-    <div className="intro-paths">
-      <button type="button" onClick={() => openPath('levels')}>Мои 5 уровней</button>
-      <button type="button" onClick={() => openPath('steps')}>{task && !task.outcome ? 'Как прошёл шаг?' : 'Маленький шаг'}</button>
-      {!firstVisit && <button type="button" onClick={() => openPath('pause')}>Выговориться</button>}
-      <button type="button" onClick={() => openPath('method')}>Как это работает</button>
-    </div>
     <button className="intro-benefit" type="button" onClick={openBilling}>
       {access ? access.title + ' · Пример в макете' : 'Завтра сравни два дня. С Premium можно получать ответы и отчёты без листиков.'}
       <b>{access ? 'Открыть подписку' : 'Попробовать ' + trialDays + ' день бесплатно'} ›</b>

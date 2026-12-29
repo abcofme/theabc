@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { Score, Switcher, PauseComparison } from '../path/Marks';
 import { Check, PenLine } from '../../components/ClayIcon';
 import ResultContent from '../../components/ResultContent';
 import EntryGame from '../diary/EntryGame';
@@ -55,20 +56,11 @@ const reports = {
   },
 };
 
-function Score({ label, score }) {
-  return <div className="story-score">
-    <strong>{label} · {score} из 5</strong>
-    <div aria-hidden="true">{[1, 2, 3, 4, 5].map(n => <span key={n} data-lit={n <= score} />)}</div>
-  </div>;
-}
-
 export function Pause() {
   const [view, setView] = useState('after');
   const before = view === 'before';
   return <>
-    <Switcher label="Напряжение Ани" options={[['before', 'До паузы'], ['after', 'После паузы']]}
-      value={view} onChange={setView} />
-    <Score label="Напряжение" score={before ? 5 : 3} />
+    <PauseComparison label="Напряжение Ани" before={5} after={3} view={view} onChange={setView} />
     {before ? <div className="story-note">«Три просьбы в чате. Боюсь, что всех подведу, если не отвечу сегодня».</div>
       : <><strong>Что заметил дневник</strong>
         <p>Напряжение снизилось с 5 до 3. Ты решила ответить утром. А что тебе самой хотелось бы успеть завтра?</p></>}
@@ -138,13 +130,6 @@ export function Note() {
 
 export function Reply() {
   return <EntryGame entry={entry} />;
-}
-
-function Switcher({ label, options, value, onChange }) {
-  return <div className="ui-segmented story-switch" role="group" aria-label={label}>
-    {options.map(([id, name]) => <button key={id} type="button" aria-pressed={id === value}
-      onClick={() => onChange(id)}>{name}</button>)}
-  </div>;
 }
 
 export function Step() {

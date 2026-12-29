@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
-import { ArrowRight, Check, ChevronRight, RefreshCw, PenLine } from '../../components/ClayIcon';
+import { ArrowRight, Check, ChevronRight, RefreshCw, PenLine, MessageCircle, Sparkles } from '../../components/ClayIcon';
 import ClayText from '../../components/ClayText';
 import Page from '../../components/Page';
+import Modal from '../../components/Modal';
 import { useAppNav } from '../../navigation/appNav';
 import { useProfile } from '../../context/profile';
 import { FEW_ENTRIES, formatDay, REPORT_TYPES } from '../reports/reportTypes';
@@ -21,7 +22,8 @@ import star from '../../assets/ember/star.webp';
 import diaryFace from '../../assets/intro/diary-curious.webp';
 import diarySmile from '../../assets/intro/diary-joy.webp';
 import moon from '../../assets/intro/diary-night.webp';
-import report from '../../assets/bonuses/all_tests.webp';
+import anya from '../../assets/intro/anya-avatar.webp';
+import book from '../../assets/tests/diary-answers.webp';
 import './week-progress.css';
 
 function Flame({ empty, celebrate }) {
@@ -40,15 +42,15 @@ function Flame({ empty, celebrate }) {
 function Meter({ data, detail }) {
   const { week, outcomes, remaining, steps } = data;
   const count = week.length;
-  const label = count ? situationLabel(week[0]) : '';
-  const topic = label === 'Запись' ? 'Ещё' : label + ' · ещё';
-  const hint = !count ? 'Запиши первое событие'
-    : remaining ? `${topic} ${entriesLabel(remaining)}` : `${entriesLabel(count)} за 7 дней`;
+  const label = detail && count ? situationLabel(week[0]) : '';
+  const topic = label && label !== 'Запись' ? label + ' · ещё' : 'Ещё';
+  const hint = !count ? 'Добавь первую запись'
+    : remaining ? `${topic} ${entriesLabel(remaining)}${detail ? '' : ' для отчётов'}` : `${entriesLabel(count)} за 7 дней`;
   return <span className="week-meter">
     <Flame key={count + '-' + outcomes.length} empty={!count} celebrate={steps.length > 0 || outcomes.length > 0 || (detail && count > 0)} />
     <span className="week-meter__body">
       <span className="week-meter__title">
-        <ClayText text="Для всех отчётов" />
+        <ClayText text={detail ? 'Для всех отчётов' : 'Моя неделя'} />
         {!detail && <ChevronRight size={17} />}
       </span>
       <span className="week-meter__line">
@@ -64,13 +66,15 @@ function Meter({ data, detail }) {
         <b>{remaining ? `${count} / ${FEW_ENTRIES}` : <Check size={18} />}</b>
       </span>
       <span className="week-meter__hint">{hint}</span>
-      {steps.length > 0 && <span className="week-small-steps"><img src={star} alt="" width="22" height="22" />
+      {detail && outcomes.length > 0 && <span className="week-small-steps"><img src={star} alt="" width="22" height="22" />
+        {outcomes.length} {plural(outcomes.length, ['звезда', 'звезды', 'звёзд'])} за задания недели</span>}
+      {detail && steps.length > 0 && <span className="week-small-steps"><img src={star} alt="" width="22" height="22" />
         Шаги за неделю · {steps.length}</span>}
     </span>
   </span>;
 }
 
-function WeekDetails({ data, today, pending, open, onEntry, onCheck, onGo, type, onSelect, links }) {
+function WeekDetails({ data, today, pending, open, onPath, onEntry, onCheck, onGo, type, onSelect, links }) {
   const { profile } = useProfile();
   const { week, outcomes, remaining } = data;
   const last = outcomes[0];
@@ -84,6 +88,10 @@ function WeekDetails({ data, today, pending, open, onEntry, onCheck, onGo, type,
   return <>
     <div className="week-panel clay-raised-sm">
       <Meter data={data} detail />
+      <div className="week-progress-tools">
+        <button type="button" onClick={() => onPath('levels')}>Мои 5 уровней <ChevronRight size={14} /></button>
+        <button type="button" onClick={() => onPath('steps')}>Маленький шаг <ChevronRight size={14} /></button>
+      </div>
       <div className="week-guide">
         <img src={last || !remaining ? diarySmile : diaryFace} width="68" height="68" alt="" />
         <p>{message}</p>
@@ -154,9 +162,35 @@ function DailyCards({ week, today, onGo, compare, links }) {
   </div>;
 }
 
+function JournalActions({ open, onPick, onPath }) {
+  const [more, setMore] = useState(false);
+  const items = [
+    [diaryFace, 'Карта дня', 'Вопрос для размышления', () => open('cards')],
+    [book, 'Подобрать тест', 'О чём думаешь?', onPick],
+    [anya, 'История Ани', 'От первой паузы до отчёта', () => onPath('story')],
+    [diarySmile, 'Как это работает', 'О разгрузке и маленьких шагах', () => onPath('method')],
+  ];
+  return <>
+    <div className="journal-actions" role="group" aria-label="Действия дневника">
+      <button type="button" onClick={() => onPath('pause')}><MessageCircle size={21} />Выговориться</button>
+      <button type="button" onClick={() => onPath('night')}><img src={moon} alt="" width="30" height="30" />Перед сном</button>
+      <button type="button" aria-haspopup="dialog" aria-expanded={more} onClick={() => setMore(true)}>Ещё</button>
+    </div>
+    {more && <Modal title="Ещё в дневнике" onClose={() => setMore(false)}>
+      <div className="journal-more">
+        {items.map(([art, title, caption, choose]) => <button type="button" key={title} className="ui-row"
+          onClick={() => { setMore(false); choose(); }}>
+          <img src={art} alt="" width="44" height="44" />
+          <span>{title}<small>{caption}</small></span><ChevronRight size={18} />
+        </button>)}
+      </div>
+    </Modal>}
+  </>;
+}
+
 const titles = { week: 'Моя неделя', cards: 'Карты дневника', sample: 'Примеры отчётов', links: 'Связи недели' };
 
-export default function WeekProgress({ diary, today, onEntry, onCheck, request }) {
+export default function JournalDay({ diary, today, onEntry, onCheck, onPick, request, children }) {
   const { navigate, openPath } = useAppNav();
   const [page, setPage] = useState(null);
   const [handled, setHandled] = useState(null);
@@ -165,36 +199,38 @@ export default function WeekProgress({ diary, today, onEntry, onCheck, request }
     setPage({ name: request.weekPage });
   }
   const [type, setType] = useState(REPORT_TYPES[0]);
-  const { log } = useJourney();
-  const steps = recentDays(log, today).filter(day => day.action && day.outcome).reverse();
+  const { log, task } = useJourney();
+  const days = recentDays(log, today);
+  const steps = days.filter(day => day.action && day.outcome).reverse();
   const data = { ...weekProgress(diary.entries, today), steps };
   const links = useEmberLinks(data.week, today);
-  const count = data.outcomes.length;
+  const hasStep = diary.pendingStep || (task && !task.outcome && days.some(d => d.day === task.day));
   const close = () => setPage(null);
   const go = target => { close(); navigate(target); };
+  const path = target => { close(); openPath(target); };
   const check = () => { close(); onCheck(); };
-  const open = target => setPage({ name: target, from: page?.name });
-  const back = page?.from ? () => setPage({ name: page.from }) : close;
+  const open = target => setPage(page?.from?.name === target ? page.from : { name: target, from: page });
+  const back = () => setPage(page.from ?? null);
   const follow = entry => { close(); onEntry(entry); };
   return <>
     <section className="week-panel clay-raised-sm" aria-label="Прогресс за неделю">
       <button type="button" className="week-summary" onClick={() => open('week')}>
         <Meter data={data} />
-        {count > 0 && <span className="week-completed">{count} {plural(count, ['звезда', 'звезды', 'звёзд'])} за задания недели</span>}
       </button>
-      {diary.pendingStep && <button className="week-pending" onClick={check}>Как прошло задание? <ChevronRight size={15} /></button>}
-      <EmberButton links={links} open={open} />
-      <div className="week-shortcuts">
-        <button onClick={() => open('cards')}><img src={diaryFace} alt="" /> Карта дня</button>
-        <button onClick={() => open('sample')}><img src={report} alt="" /> Примеры Ани</button>
-        <button onClick={() => openPath('track')}><img src={moon} alt="" /> Сон</button>
-      </div>
+      {hasStep && <button className="week-pending" onClick={diary.pendingStep ? check : () => path('steps')}>
+        <img src={star} alt="" width="20" height="20" />Как прошёл шаг? <ChevronRight size={15} />
+      </button>}
+      {links.cards.length > 0 && <button className="week-pending" onClick={() => open('links')}>
+        <Sparkles size={20} />Огонёк заметил связь <ChevronRight size={15} />
+      </button>}
     </section>
+    {children}
+    <JournalActions open={open} onPick={onPick} onPath={path} />
     {page && <Page key={page.name} title={titles[page.name]} onBack={back}>
       <div className="week-page">
         {page.name === 'week' && <WeekDetails data={data} today={today} pending={diary.pendingStep}
-          open={open} onGo={go} onEntry={follow} onCheck={check} type={type} onSelect={setType} links={links} />}
-        {page.name === 'cards' && <DailyCards week={data.week} today={today} onGo={go} compare={page.from === 'week' && !links.enabled} links={links} />}
+          open={open} onPath={path} onGo={go} onEntry={follow} onCheck={check} type={type} onSelect={setType} links={links} />}
+        {page.name === 'cards' && <DailyCards week={data.week} today={today} onGo={go} compare={page.from?.name === 'week' && !links.enabled} links={links} />}
         {page.name === 'links' && <EmberLinks week={data.week} today={today} onGo={go} open={open} links={links} />}
         {page.name === 'sample' && <WeekExamples type={type} onSelect={setType} open={open} />}
       </div>

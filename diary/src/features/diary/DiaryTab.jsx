@@ -25,7 +25,8 @@ import './diary-today.css';
 import './journey.css';
 
 const TestPicker = lazyScreen(() => import('./TestPicker'));
-const WeekProgress = import.meta.env.BASE_URL === '/test/' ? lazy(() => import('./WeekProgress')) : null;
+const JournalHeader = import.meta.env.BASE_URL === '/test/' ? lazy(() => import('./JournalHeader')) : null;
+const JournalDay = import.meta.env.BASE_URL === '/test/' ? lazy(() => import('./WeekProgress')) : null;
 
 // Дневник открывается на сегодняшнем дне: что произошло сегодня, ответ дневника и неделя вокруг.
 export default function DiaryTab({ today, winter, isMonthOpen, setIsMonthOpen, request }) {
@@ -117,10 +118,40 @@ export default function DiaryTab({ today, winter, isMonthOpen, setIsMonthOpen, r
     closeComposer(true);
   };
 
+  const composer = <>
+    {!showComposer && (
+      <button type="button" onClick={() => setIsComposerOpen(true)} className="ui-button ui-button--primary">
+        <Plus size={20} /> {isTestSite ? 'Новый диалог' : 'Записать событие'}
+      </button>
+    )}
+    {showComposer && (
+      <div className={isTestSite ? 'ui-card dialog-box' : 'ui-card winter-composer'}>
+        <EntryForm
+          key={focus || card || activeRequest?.freshDraft ? request.id : today}
+          cardQuestion={card ? question : undefined}
+          askBeforeAnalysis={isTestSite}
+          scrollRequestId={compose ? request.id : undefined}
+          scrollToDialog={isComposerOpen === true}
+          quick={!!focus || (!question && !todayEntries.length)}
+          rows={winter ? 4 : 6}
+          draftKey={draftKey}
+          question={question}
+          focus={focus}
+          onOtherQuestion={focus ? () => navigate({ tab: 'tests', testId: focus.test_id }) : undefined}
+          onSubmit={addToday}
+          onCancel={question || (todayEntries.length > 0 && isComposerOpen !== 'initial') ? () => closeComposer() : undefined}
+        />
+        {isTestSite && <AnalysisHint lock={lock} />}
+      </div>
+    )}
+  </>;
+
   return (
     <>
-      <div className="app-screen diary-today flex flex-col flex-1" style={winter && isMonthOpen ? { display: 'none' } : undefined}>
-        <header className="progress-header diary-header">
+      <div className="app-screen diary-today flex flex-col flex-1" data-journal={isTestSite || undefined} style={winter && isMonthOpen ? { display: 'none' } : undefined}>
+        {JournalHeader ? <Suspense fallback={<div className="h-16" />}>
+          <JournalHeader today={today} winter={winter} onCalendar={() => setIsMonthOpen(true)} />
+        </Suspense> : <header className="progress-header diary-header">
           <div>
             {winter && <WinterBrand />}
             <h1 className="screen-title"><ClayText text="Сегодня" /></h1>
@@ -133,7 +164,7 @@ export default function DiaryTab({ today, winter, isMonthOpen, setIsMonthOpen, r
             onClick={() => setPicking('tests')}>
             <img src={diaryBook} alt="" draggable="false" className="progress-banner__art" />
           </ProgressBanner>
-        </header>
+        </header>}
 
         <WeekStrip today={today} daysWithEntries={daysWithEntries} onSelect={selectDay} />
 
@@ -143,34 +174,15 @@ export default function DiaryTab({ today, winter, isMonthOpen, setIsMonthOpen, r
           <ScreenState error title="Не удалось загрузить дневник" onRetry={() => setReloadTick(t => t + 1)} />
         ) : (
           <div className="flex flex-col gap-3.5">
-            {WeekProgress ? <Suspense fallback={<div className="h-32" />}>
-              <WeekProgress diary={diary} today={today} request={activeRequest} onEntry={showEntry} onCheck={() => setPicking('step')} />
-            </Suspense> : <DiaryStreak streak={streak} bonuses={profile.bonuses} />}
-            {!showComposer && (
-              <button type="button" onClick={() => setIsComposerOpen(true)} className="ui-button ui-button--primary">
-                <Plus size={20} /> {isTestSite ? 'Новый диалог' : 'Записать событие'}
-              </button>
-            )}
-            {showComposer && (
-              <div className={isTestSite ? 'ui-card dialog-box' : 'ui-card winter-composer'}>
-                <EntryForm
-                  key={focus || card || activeRequest?.freshDraft ? request.id : today}
-                  cardQuestion={card ? question : undefined}
-                  askBeforeAnalysis={isTestSite}
-                  scrollRequestId={compose ? request.id : undefined}
-                  scrollToDialog={isComposerOpen === true}
-                  quick={!!focus || (!question && !todayEntries.length)}
-                  rows={winter ? 4 : 6}
-                  draftKey={draftKey}
-                  question={question}
-                  focus={focus}
-                  onOtherQuestion={focus ? () => navigate({ tab: 'tests', testId: focus.test_id }) : undefined}
-                  onSubmit={addToday}
-                  onCancel={question || (todayEntries.length > 0 && isComposerOpen !== 'initial') ? () => closeComposer() : undefined}
-                />
-                {isTestSite && <AnalysisHint lock={lock} />}
-              </div>
-            )}
+            {JournalDay ? <Suspense fallback={<div className="h-32" />}>
+              <JournalDay diary={diary} today={today} request={activeRequest} onEntry={showEntry}
+                onCheck={() => setPicking('step')} onPick={() => setPicking('tests')}>
+                {composer}
+              </JournalDay>
+            </Suspense> : <>
+              <DiaryStreak streak={streak} bonuses={profile.bonuses} />
+              {composer}
+            </>}
             {todayEntries.length > 0 && (
               <EntryList entries={todayEntries} diary={diary} lock={lock} savedEntryId={savedEntryId} />
             )}
