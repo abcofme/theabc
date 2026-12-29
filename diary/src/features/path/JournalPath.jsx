@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import { Check, ChevronRight } from '../../components/ClayIcon';
 import Page from '../../components/Page';
+import { lazyScreen } from '../../components/lazyScreen';
 import { useProfile } from '../../context/profile';
 import { useTheme } from '../../context/theme';
 import { useAppNav } from '../../navigation/appNav';
@@ -102,11 +103,28 @@ export function Steps({ today, open, go, quest, pending }) {
   </>;
 }
 
-// Только действия из прогресса дневника. Меню демонстрации доступно на стенде.
+const Yarn = lazyScreen(() => import('./yarn/Yarn'));
+const Island = lazyScreen(() => import('./island/Island'));
+
+// Одинаковый переход из «Клубка» на остров и обратно в обеих версиях.
+export function JournalGame({ today, initial = 'yarn', close }) {
+  const [mode, setMode] = useState(initial);
+  const back = mode === initial ? close : () => setMode(initial);
+  return <Page key={mode} title="Выговориться" onBack={back}>
+    <div className="path-screen">
+      {mode === 'yarn'
+        ? <Yarn key={today} today={today} back={back} island={() => setMode('island')} />
+        : <Island key={today} today={today} back={back} />}
+    </div>
+  </Page>;
+}
+
+// Меню демонстрации и остальные экспериментальные режимы остаются на стенде.
 export default function JournalPath({ initial, close }) {
   const { today } = useTheme();
   const { navigate } = useAppNav();
   const [page, setPage] = useState(initial.name);
+  if (initial === 'yarn') return <JournalGame today={today} close={close} />;
   const go = target => { close(); navigate(target); };
   const open = key => {
     if (key === 'steps') return setPage('steps');

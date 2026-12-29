@@ -25,26 +25,6 @@
   scroll-margin-bottom: 72px;
 }
 .journal-header { margin-bottom: var(--journal-gap); }
-.journal-header > .winter-brand { margin: 0 0 1px; font-size: 15px; }
-.journal-header > .winter-brand img { width: 24px; }
-.journal-date {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 5px;
-  width: 100%;
-  min-height: 42px;
-}
-.journal-date .clay-text { font-size: clamp(21px, 6.7cqi, 31px); line-height: 1.15; }
-.journal-date > span:last-child {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  white-space: nowrap;
-  font-size: clamp(13px, 3.95cqi, 16px);
-  font-weight: 600;
-  color: var(--ui-secondary);
-}
 .journal-body .dialog-price { text-wrap: balance; }
 .journal-header .calendar-week { margin: 5px 0 0; }
 .journal-header .calendar-week .calendar-day { min-height: 52px; }
@@ -97,7 +77,6 @@
 @media (max-height: 690px) {
   .diary-header .winter-brand { margin-bottom: 4px; }
   .diary-header .progress-banner__progress { width: clamp(78px, 13.5dvh, 94px); }
-  .journal-header > .winter-brand { display: none; }
   .journal-header .calendar-week .calendar-day { min-height: 46px; }
   .diary-today[data-journal] .dialog-editor .dialog-question { grid-template-columns: 58px minmax(0, 1fr); gap: 10px; }
   .diary-today[data-journal] .dialog-editor .dialog-bubble { font-size: 15px; line-height: 1.25; padding: 6px 10px; }

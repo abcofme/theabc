@@ -172,7 +172,6 @@ export default function JournalDay({ active, covered, placeholder, diary, today,
   const follow = entry => { close(); onEntry(entry); };
   return <>
     {placeholder || <>
-      {!playground && children}
       <section className="week-panel clay-raised-sm" aria-label="Прогресс за неделю">
         <button type="button" className="week-summary" onClick={() => open('week')}>
           <Meter data={data} />
@@ -190,10 +189,8 @@ export default function JournalDay({ active, covered, placeholder, diary, today,
           </button>}
         </div>
       </section>
-      {playground && <>
-        {children}
-        <JournalActions onPick={onPick} onPath={path} />
-      </>}
+      {children}
+      {playground && <JournalActions onPick={onPick} onPath={path} />}
     </>}
     {!placeholder && screen && <Page key={screen.name} title={titles[screen.name]} onBack={back}>
       <div className="week-page">
