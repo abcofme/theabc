@@ -14,13 +14,14 @@ import ProfileTile from './ProfileTile';
 import ReportsSection from '../reports/ReportsSection';
 import CompatibilitySection from '../reports/compat/CompatibilitySection';
 import { profileSection } from '../../navigation/routes';
-import { useProfile, portraitState } from '../../context/profile';
+import { useProfile } from '../../context/profile';
 import { useAppNav, useErrorHandler } from '../../navigation/appNav';
 import { api } from '../../utils/api';
 import { formatLeaves } from '../diary/utils';
 import { clearSession, currentUser, isStandalone, isTelegram, isTestSite } from '../../utils/platform';
 import { useTheme } from '../../context/theme';
 import './profile-header.css';
+import PortraitTile from './PortraitTile';
 
 const WebApp = window.Telegram.WebApp;
 const ReferralPage = lazyScreen(() => import('../referrals/ReferralCabinet'));
@@ -31,13 +32,6 @@ const IntroHome = import.meta.env.BASE_URL === '/test/' ? lazyScreen(() => impor
 // Тот же дневник в браузере: адрес сайта, с которого открыт мини-апп
 const SITE_URL = isTestSite ? window.location.origin + '/test/' : window.location.origin;
 const SITE_HOST = window.location.host;
-
-const PORTRAIT_CAPTIONS = {
-  tests: (p) => `${p.passed_tests} из ${p.total_tests} тестов`,
-  ready: () => 'Можно создать',
-  outdated: () => 'Можно обновить',
-  done: () => 'Читать разбор',
-};
 
 function MenuRow({ icon: Icon, label, hint, onClick, children }) {
   const Tag = onClick ? 'button' : 'div';
@@ -177,7 +171,7 @@ function SettingsSection({ onOpen }) {
 
 export default function ProfileTab({ request, active }) {
   const { preference, toggleTheme } = useTheme();
-  const { profile, isGeneratingPortrait } = useProfile();
+  const { profile } = useProfile();
   const { navigate, openBilling } = useAppNav();
   const [route, setRoute] = useState(null);
   const [handledRequest, setHandledRequest] = useState(null);
@@ -197,7 +191,7 @@ export default function ProfileTab({ request, active }) {
   }
 
   const page = route?.page;
-  const section = route && !route.returnTo ? profileSection(route) : null;
+  const section = route && !route.returnTo && !(isTestSite && page === 'portrait') ? profileSection(route) : null;
   const openPage = page => setRoute({ page });
   const goHome = () => setRoute(null);
   const closePage = () => {
@@ -219,8 +213,8 @@ export default function ProfileTab({ request, active }) {
         art="gift" onClick={() => openBilling('gifts')} />
       <ProfileTile title="Бонусы" caption={bonusStatus}
         art="bonuses" onClick={() => openPage('bonuses')} />
-      <ProfileTile title="Отчёты" caption="Портрет личности и анализ записей"
-        art="reports" onClick={() => setRoute({ section: 'reports' })} />
+      {!isTestSite && <ProfileTile title="Отчёты" caption="Портрет личности и анализ записей"
+        art="reports" onClick={() => setRoute({ section: 'reports' })} />}
       <ProfileTile title="Друзья" caption={isTestSite ? 'Карточки, совместимость и чат' : 'Приглашения и совместимость'}
         art="friends" onClick={() => setRoute({ section: 'compatibility' })} />
       <ProfileTile title="Настройки" caption="Подписка и тема оформления"
@@ -234,16 +228,9 @@ export default function ProfileTab({ request, active }) {
           onSettings={() => setRoute({ section: 'settings' })} /> : <><ProfileHeader />{menu}</>}
       </div>
 
-      <ReportsSection request={route} active={section === 'reports'} onBack={goHome}>
-        <ProfileTile
-          title="Портрет личности"
-          caption={isGeneratingPortrait ? 'Формируется…' : PORTRAIT_CAPTIONS[portraitState(profile)](profile)}
-          completed={profile.passed_tests}
-          total={profile.total_tests}
-          art="portrait"
-          onClick={() => openPage('portrait')}
-        />
-      </ReportsSection>
+      {!isTestSite && <ReportsSection request={route} active={section === 'reports'} onBack={goHome}>
+        <PortraitTile onClick={() => openPage('portrait')} />
+      </ReportsSection>}
       {section === 'compatibility' && (
         <Page title="Друзья" onBack={goHome}><CompatibilitySection /></Page>
       )}

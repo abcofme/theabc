@@ -1,6 +1,21 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { profileSection, readDeepLink } from '../src/navigation/routes.js';
+import { profileSection, readDeepLink, readStandLink, standTarget } from '../src/navigation/routes.js';
+
+test('Отдельная вкладка отчётов есть только в макете, прежние ссылки и период сохраняются', () => {
+  for (const search of ['?tab=reports', '?tab=reports&section=compatibility', '?tab=profile&section=reports',
+    '?tab=reports&report=24', '?tab=reports&section=career']) {
+    assert.equal(readStandLink(search).tab, 'reports');
+    assert.equal(readDeepLink(search).tab, 'profile');
+  }
+  assert.equal(readStandLink('?tab=reports&report=24').report, '24');
+  assert.equal(readStandLink('').tab, 'profile');
+  assert.equal(readStandLink('?tab=profile&page=portrait').page, 'portrait');
+  assert.equal(readStandLink('?tab=profile&page=friends').section, 'compatibility');
+  const weekly = { tab: 'profile', section: 'reports', period: 'week', type: 'energy' };
+  assert.deepEqual(standTarget(weekly), { ...weekly, tab: 'reports' });
+  assert.equal(standTarget({ tab: 'profile', page: 'admin', section: 'reports' }).tab, 'profile');
+});
 
 test('Обычный запуск открывает тесты, напоминание — дневник', () => {
   for (const search of ['', '?source=app', '?tab=tests', '?tab=unknown']) {

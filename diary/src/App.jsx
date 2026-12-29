@@ -5,7 +5,7 @@ import ProfileProvider from './context/ProfileProvider';
 import BackStackProvider from './navigation/BackStackProvider';
 import { useBackDepth } from './navigation/backStack';
 import { AppNavContext } from './navigation/appNav';
-import { readDeepLink } from './navigation/routes';
+import { readDeepLink, readStandLink, standTarget } from './navigation/routes';
 import ScreenState from './components/ScreenState';
 import { lazyScreen } from './components/lazyScreen';
 import TelegramChrome from './components/TelegramChrome';
@@ -23,6 +23,7 @@ import { clearLegacySession, clearSession, getSession, isMobile, isStandalone, i
 import diaryIcon from './assets/navigation/diary-clay.webp';
 import testsIcon from './assets/navigation/tests-clay.webp';
 import profileIcon from './assets/navigation/profile-clay.webp';
+import reportsIcon from './assets/navigation/reports-clay.webp';
 import './components/clay-navigation.css';
 
 const WebApp = window.Telegram.WebApp;
@@ -33,12 +34,14 @@ const PathSheet = import.meta.env.BASE_URL === '/test/' ? lazyScreen(() => impor
 const ReceiveGift = lazyScreen(() => import('./features/billing/ReceiveGift'));
 const loadDiary = () => import('./features/diary/DiaryTab');
 const loadProfile = () => import('./features/profile/ProfileTab');
+const loadReports = import.meta.env.BASE_URL === '/test/' ? () => import('./features/reports/ReportsTab') : null;
 
 const initialHandoff = isTestSite ? null : readBrowserHandoff();
 
 const TABS = [
   { id: 'tests', label: 'Тесты', icon: testsIcon, Screen: TestsTab },
   { id: 'diary', label: 'Дневник', icon: diaryIcon, Screen: lazy(loadDiary), load: loadDiary },
+  ...(loadReports ? [{ id: 'reports', label: 'Отчёты', icon: reportsIcon, Screen: lazy(loadReports), load: loadReports }] : []),
   { id: 'profile', label: 'Я', icon: profileIcon, Screen: lazy(loadProfile), load: loadProfile },
 ];
 
@@ -241,8 +244,8 @@ function Shell() {
   const { profile, profileError, refreshProfile } = useProfile();
   const { preference, today, winter } = useTheme();
   const [isMonthOpen, setIsMonthOpen] = useState(false);
-  const [request, setRequest] = useState(() => readDeepLink(window.location.search,
-    isTestSite ? undefined : WebApp.initDataUnsafe?.start_param, isTestSite ? 'profile' : 'tests'));
+  const [request, setRequest] = useState(() => isTestSite ? readStandLink(window.location.search)
+    : readDeepLink(window.location.search, WebApp.initDataUnsafe?.start_param));
   const [activeTab, setActiveTab] = useState(request.tab);
   // Вкладка загружается при открытии и остаётся смонтированной, чтобы сохранить её состояние.
   const [mountedTabs, setMountedTabs] = useState(() => [request.tab]);
@@ -307,7 +310,8 @@ function Shell() {
     if (mainRef.current) mainRef.current.scrollTop = scrollTops.current[activeTab] || 0;
   }, [activeTab, winterMonth]);
 
-  const navigate = useCallback((target) => {
+  const navigate = useCallback((destination) => {
+    const target = isTestSite ? standTarget(destination) : destination;
     if (target.section || target.showIntro) scrollTops.current[target.tab] = 0;
     selectTab(target.tab);
     setRequest(previous => ({

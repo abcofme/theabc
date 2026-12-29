@@ -15,6 +15,7 @@ from backend.api.routers import auth, diary, friends, portrait, profile, reports
 from backend.api.security import require_same_origin, validate_twa_data
 from backend.database.models import BehavioralReport, ContentLog, DiaryEntry
 from deploy.testing.ember import EmberRequest, analyze, schedule
+from deploy.testing.invitations import invitation_router
 from deploy.testing.values import router as values_router
 from settings import settings
 
@@ -42,6 +43,7 @@ app.state.test_dialogue = True
 diary.MAX_ACTIVE_DICTATIONS = 1
 app.add_middleware(RequestLimits)
 app.include_router(values_router)
+app.include_router(invitation_router(a["id"] for a in accounts.values()))
 
 
 def browser_result(result):
@@ -149,6 +151,18 @@ async def example_answer(request: Request):
         )
     elif prompt.startswith(portrait.PORTRAIT_PROMPT):
         answer = json.dumps({"lead": "Пример раздела портрета", "interpretation": "Здесь появится описание по результатам тестов."})
+    elif any(prompt.startswith(text) for text in friends.COMPATIBILITY_PROMPTS.values()):
+        answer = (
+            "**Пример совместимости.** Представьте, что после трудного дня один из вас ищет поддержки, "
+            "а другой сразу предлагает решение.\n\n"
+            "## В чём вы дополняете друг друга\n\nОдин замечает настроение, второй быстро находит выход. "
+            "Вместе можно и выговориться, и выбрать, что делать дальше.\n\n"
+            "## К чему нужно быть терпеливыми\n\nСовет в первые минуты может прозвучать как критика, "
+            "даже если за ним стоит забота.\n\n"
+            "## Возможные общие цели\n\nПопробуйте выделять десять минут вечером на разговор без телефонов.\n\n"
+            "## Как восстанавливать отношения\n\nНачните с вопроса «Тебе сейчас хочется, чтобы я выслушал, "
+            "или подумаем вместе, как решить проблему?»"
+        )
     else:
         answer = (
             "## Пример отчёта\nЭто демонстрационный текст для проверки оформления и истории отчётов. "

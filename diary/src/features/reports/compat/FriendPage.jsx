@@ -36,7 +36,7 @@ function Choice({ options, value, onChange }) {
 
 // Друг: готовый анализ совместимости, форма для нового или почему он пока недоступен.
 // Пол спрашиваем, только если он нужен (партнерская совместимость) и еще не известен
-export default function FriendPage({ friend, myGender: knownMyGender, myPortrait, onBack, onChanged }) {
+export default function FriendPage({ friend, myGender: knownMyGender, myPortrait, onBack, onChanged, onPortrait }) {
   const handleError = useErrorHandler();
   const { refreshProfile } = useProfile();
   const generating = useRef(false);
@@ -96,16 +96,17 @@ export default function FriendPage({ friend, myGender: knownMyGender, myPortrait
   return (
     <Page title={name} onBack={onBack}>
       <div className="ui-stack">
-        {Conversation && mode !== 'loading' && mode !== 'generating' &&
-          <Suspense fallback={<Spinner />}><Conversation content={content} /></Suspense>}
         {!canCompare && !friend.has_compatibility ? (
-          <section className="ui-card flex gap-3">
-            <Lock size={18} className="shrink-0 mt-0.5 text-[var(--ui-secondary)]" />
-            <p className="text-sm text-[var(--ui-secondary)] leading-relaxed">
-              {myPortrait
-                ? `Совместимость откроется, когда у ${name} появится портрет личности.`
-                : 'Совместимость откроется, когда у вас обоих будет портрет личности.'}
-            </p>
+          <section className="ui-card">
+            <div className="flex gap-3">
+              <Lock size={18} className="shrink-0 mt-0.5 text-[var(--ui-secondary)]" />
+              <p className="text-sm text-[var(--ui-secondary)] leading-relaxed">
+                {myPortrait
+                  ? `Совместимость откроется, когда у ${name} появится портрет личности.`
+                  : 'Совместимость откроется, когда у вас обоих будет портрет личности.'}
+              </p>
+            </div>
+            {!myPortrait && onPortrait && <button className="ui-button ui-button--primary mt-3" onClick={onPortrait}>Собрать мой портрет</button>}
           </section>
         ) : mode === 'loading' ? (
           <Spinner />
@@ -147,11 +148,13 @@ export default function FriendPage({ friend, myGender: knownMyGender, myPortrait
               disabled={!canSubmit}
               className="ui-button ui-button--primary"
             >
-              Узнать совместимость
+              {onPortrait ? 'Сравнить портреты' : 'Узнать совместимость'}
             </button>
           </section>
         )}
 
+        {Conversation && mode !== 'loading' && mode !== 'generating' &&
+          <Suspense fallback={<Spinner />}><Conversation content={content} /></Suspense>}
         <button onClick={remove} className="ui-button ui-button--quiet">
           <UserMinus size={16} /> Удалить из друзей
         </button>

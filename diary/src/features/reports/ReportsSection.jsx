@@ -89,24 +89,20 @@ export default function ReportsSection({ request, active, onBack, children }) {
     if (viewReport) setViewReport(null);
     return null;
   }
+  const catalog = (
+    <div className="app-screen ui-stack">
+      {children}
+      {loadError ? (
+        <ScreenState error title="Не удалось загрузить отчеты" onRetry={loadReports} />
+      ) : (
+        <ReportsCatalog reports={reports} jobs={jobs} active={active}
+          onOpenType={setOpenType} onOpenReport={openReport} />
+      )}
+    </div>
+  );
   return (
     <>
-      <Page title="Отчёты" onBack={onBack}>
-        <div className="app-screen ui-stack">
-          {children}
-          {loadError ? (
-            <ScreenState error title="Не удалось загрузить отчеты" onRetry={loadReports} />
-          ) : (
-            <ReportsCatalog
-              reports={reports}
-              jobs={jobs}
-              active={active}
-              onOpenType={setOpenType}
-              onOpenReport={openReport}
-            />
-          )}
-        </div>
-      </Page>
+      {onBack ? <Page title="Отчёты" onBack={onBack}>{catalog}</Page> : catalog}
 
       {openType && (
         <ReportTypePage

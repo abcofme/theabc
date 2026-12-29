@@ -43,7 +43,7 @@ function Pose({ name, animate, onFinish }) {
   </>;
 }
 
-export default function DiaryMascot({ initial, active }) {
+export default function DiaryMascot({ initial, active, decorative = false }) {
   const [pose, setPose] = useState(initial);
   const next = useRef(initial === 'wink' ? 1 : 0);
   const reduceMotion = useSyncExternalStore(listenMotion, readMotion);
@@ -52,7 +52,7 @@ export default function DiaryMascot({ initial, active }) {
     setPose(reactions[next.current]);
     next.current = (next.current + 1) % reactions.length;
   }
-  return <button type="button" className="intro-book" aria-label="Изменить настроение дневника" onClick={react}>
-    <Pose key={pose + animate} name={pose} animate={animate} onFinish={setPose} />
-  </button>;
+  const image = <Pose key={pose + animate} name={pose} animate={animate} onFinish={setPose} />;
+  if (decorative) return <span className="intro-book" aria-hidden="true">{image}</span>;
+  return <button type="button" className="intro-book" aria-label="Изменить настроение дневника" onClick={react}>{image}</button>;
 }

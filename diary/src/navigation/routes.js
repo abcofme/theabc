@@ -25,3 +25,16 @@ export function profileSection({ page, section, report, type }) {
   if (['reports', 'general', 'career', 'mine'].includes(section)) return 'reports';
   return section === 'settings' ? 'settings' : null;
 }
+
+// В макете каталог живёт в нижнем меню. Старые переходы из дневника и бонусов
+// сохраняют тип, период и номер отчёта. «Друзья» по-прежнему открывают сообщество.
+export function standTarget(target) {
+  return target.tab === 'profile' && !target.page && profileSection(target) === 'reports'
+    ? { ...target, tab: 'reports' } : target;
+}
+
+export function readStandLink(search) {
+  const link = readDeepLink(search, undefined, 'profile');
+  if (new URLSearchParams(search).get('tab') === 'reports' && !link.page) return { ...link, tab: 'reports' };
+  return standTarget(link);
+}
