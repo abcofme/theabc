@@ -1,3 +1,4 @@
+import { reportDate } from './reportHelpers';
 import repeatingEventsImage from '../../assets/reports/repeating-events-handmade.webp';
 import reactionsImage from '../../assets/reports/my-reactions-handmade.webp';
 import energyImage from '../../assets/reports/energy-handmade.webp';
@@ -88,7 +89,10 @@ export const PERIODS = [
 
 export { FEW_ENTRIES } from './reportHelpers';
 
-export const formatDay = (iso) => new Date(iso?.length === 10 ? `${iso}T00:00:00` : iso).toLocaleDateString('ru-RU', { day: 'numeric', month: 'short' });
+export function formatDay(value) {
+  const iso = reportDate(value);
+  return new Date(iso?.length === 10 ? `${iso}T00:00:00` : iso).toLocaleDateString('ru-RU', { day: 'numeric', month: 'short' });
+}
 
 // «12 сент. — 12 окт.» или «за все время»
 export const periodLabel = (report) => (report.period_start

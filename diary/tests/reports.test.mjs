@@ -37,3 +37,18 @@ test('У всех личных отчётов общий порог: по одн
   assert.match(lock.progress, /1 из 2/);
   assert.equal(reportLock(withCategories(temperament, career, empty)), null);
 });
+
+test('на полигоне время отчёта переводится из UTC, границы периода остаются календарными', async () => {
+  const { reportDate } = await import('../src/features/reports/reportHelpers.js');
+  const previous = process.env.TZ;
+  try {
+    process.env.TZ = 'Europe/Moscow';
+    assert.equal(reportDate('2026-12-29T21:03:00.527832', true), '2026-12-30');
+    assert.equal(reportDate('2026-12-29T21:03:00Z', true), '2026-12-30');
+    assert.equal(reportDate('2026-12-29T21:03:00+03:00', true), '2026-12-29');
+    assert.equal(reportDate('2026-12-29', true), '2026-12-29');
+  } finally {
+    if (previous == null) delete process.env.TZ;
+    else process.env.TZ = previous;
+  }
+});
