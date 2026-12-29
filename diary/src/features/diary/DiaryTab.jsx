@@ -100,6 +100,7 @@ export default function DiaryTab({ active, covered, today, winter, isMonthOpen, 
       setOpenDay(entry.date);
       return;
     }
+    if (guide?.run.stage === 'answer' && guide.run.entryId === entry.id) guide.pause();
     requestAnimationFrame(() => document.getElementById(`diary-entry-${entry.id}`)?.scrollIntoView({ block: 'start' }));
   };
 

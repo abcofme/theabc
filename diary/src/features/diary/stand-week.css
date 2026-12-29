@@ -73,7 +73,6 @@
 .stand-week-draw .week-prompt b { font-size: 18px; }
 .stand-week-voice .week-footer button { font-size: 15px; }
 .stand-week-draw .week-prompt, .stand-week-draw .ember-caption { border-bottom: 1px solid var(--ui-border); }
-.stand-card-icon.day-card-icon { background: var(--ui-action); }
 .stand-source-step { display: block; border-top: 1px solid var(--ui-border); margin-top: 10px; padding-top: 10px; }
 .stand-source-step b { margin-top: 4px; }
 

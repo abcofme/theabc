@@ -51,7 +51,7 @@ export default function EntryList({ entries, diary, lock, savedEntryId }) {
   return (
     <div className="flex flex-col gap-3">
       {entries.map((entry) => editingId === entry.id ? (
-        <div key={entry.id} className="ui-card">
+        <div key={entry.id} id={import.meta.env.BASE_URL === '/test/' ? `diary-entry-${entry.id}` : undefined} className="ui-card">
           <EntryForm
             initial={entry}
             draftKey={`edit:${entry.id}`}

@@ -17,11 +17,11 @@ import { currentUser } from '../../utils/platform';
 import { dayKey, plural } from './utils';
 import { dailyCardDue, markDailyCardShown } from './dailyCardVisit';
 import { weekProgress } from './reportWeek';
-import { standAttempts, standSteps } from './standAttempts';
+import { standSteps } from './standAttempts';
 import useJourney from '../path/useJourney';
 import { morningReturn, recentDays } from '../path/observations';
-import DayDraw from './DayDraw';
-import { drawCard, standDeck, standFirst, weekCards } from './weekCards';
+import { lazyScreen } from '../../components/lazyScreen';
+import { drawCard, weekCards } from './weekCards';
 import { CardIcon, Meter } from './WeekMeter';
 import star from '../../assets/ember/star.webp';
 import diarySmile from '../../assets/intro/diary-joy.webp';
@@ -30,7 +30,7 @@ import book from '../../assets/tests/diary-answers.webp';
 import './week-progress.css';
 
 const stand = import.meta.env.BASE_URL === '/test/';
-if (stand) import('./day-draw.css');
+const DayMap = stand ? lazyScreen(() => import('./DayMap')) : null;
 
 function listenVisibility(sync) {
   document.addEventListener('visibilitychange', sync);
@@ -46,7 +46,7 @@ function listenCompact(sync) {
   return () => shortScreen.removeEventListener('change', sync);
 }
 
-function DailyCards({ visible, week, today, onGo, onClose, initialCard, links, stars }) {
+function DailyCards({ visible, week, today, onGo, onClose, initialCard, links }) {
   const { profile } = useProfile();
   const compact = useSyncExternalStore(listenCompact, readCompact);
   const owner = currentUser()?.id;
@@ -61,10 +61,9 @@ function DailyCards({ visible, week, today, onGo, onClose, initialCard, links, s
   useLayoutEffect(() => {
     if (visible && dialog.current?.open) markDailyCardShown(owner, today);
   }, [owner, today, visible]);
-  const deck = [...(stand ? standDeck : weekCards)(week, profile, today), ...links.cards];
-  // Пока человек не листал колоду, можно дождаться данных из дневника.
-  const [history, setHistory] = useState(() => initialCard ? [initialCard] : stand ? [] : ['day']);
-  const card = deck.find(c => c.id === history.at(-1)) ?? (stand ? standFirst(deck, today) : deck[0]);
+  const deck = [...weekCards(week, profile, today), ...links.cards];
+  const [history, setHistory] = useState(() => initialCard ? [initialCard] : ['day']);
+  const card = deck.find(c => c.id === history.at(-1)) ?? deck[0];
   const previous = history.length > 1 ? () => setHistory(history.slice(0, -1)) : null;
   const answer = () => onGo({
     tab:'diary', date:today, card:card.id, question:card.question, focus:card.focus, compose:true,
@@ -75,11 +74,9 @@ function DailyCards({ visible, week, today, onGo, onClose, initialCard, links, s
     window.Telegram.WebApp.HapticFeedback?.selectionChanged();
   }
   return createPortal(
-    <dialog ref={dialog} className={stand ? 'day-dialog draw-screen' : 'day-dialog'} aria-label="Карта дня"
+    <dialog ref={dialog} className="day-dialog" aria-label="Карта дня"
       onCancel={e => { e.preventDefault(); onClose(); }}
       onClick={e => { if (e.target === e.currentTarget) onClose(); }}>
-      {stand ? <DayDraw card={card} week={week} stars={stars} today={today} visible={visible}
-        draw={draw} previous={previous} answer={answer} close={onClose} /> :
       <div className="day-card">
         <header>
           {compact ? mascot : <CardIcon />}
@@ -104,7 +101,7 @@ function DailyCards({ visible, week, today, onGo, onClose, initialCard, links, s
             <button type="button" className="ui-button ui-button--quiet" onClick={draw}><RefreshCw size={17} /> Другая карта</button>
           </div>
         </footer>
-      </div>}
+      </div>
     </dialog>, document.body,
   );
 }
@@ -134,7 +131,7 @@ function JournalActions({ onPick, onPath, onEvening, onPause }) {
   </>;
 }
 
-const titles = { week: 'Моя неделя', cards: 'Карты дневника', links: 'Связи недели', ...(!stand && { sample: 'Примеры отчётов' }) };
+const titles = { week: 'Моя неделя', cards: stand ? 'Карта дня' : 'Карты дневника', links: 'Связи недели', ...(!stand && { sample: 'Примеры отчётов' }) };
 
 export default function JournalDay({ active, covered, placeholder, diary, today, onEntry, onCheck, onPick, request, children, guided, onEvening, onPause }) {
   const { navigate, openPath } = useAppNav();
@@ -155,7 +152,7 @@ export default function JournalDay({ active, covered, placeholder, diary, today,
   if (visiting !== wasVisiting) {
     setWasVisiting(visiting);
     const direct = morning || guided || openingWeek || request?.checkStep || request?.question || request?.focus || request?.freshDraft || (stand && request?.compose);
-    if (visiting && !covered && !page && !direct && dailyCardDue(currentUser()?.id, dayKey(new Date()))) {
+    if (!stand && visiting && !covered && !page && !direct && dailyCardDue(currentUser()?.id, dayKey(new Date()))) {
       setPage({ name: 'cards' });
     }
   }
@@ -221,7 +218,10 @@ export default function JournalDay({ active, covered, placeholder, diary, today,
         {!stand && screen.name === 'sample' && <WeekExamples type={screen.type ?? REPORT_TYPES[0]} onSelect={selectReport} open={open} />}
       </div>
     </Page>}
-    {active && cardsOpen && <DailyCards visible={visible} week={data.week} today={today} onGo={go} onClose={back}
-      initialCard={page.cardId} links={links} stars={stand && standAttempts(data).count} />}
+    {active && cardsOpen && (stand ? !placeholder && <DayMap key={today} day={today}
+      entries={diary.entries} onClose={back} onEntry={follow}
+      onWrite={() => go({ tab:'diary', date:today, compose:true, freshDraft:true })} onPrompt={go} />
+      : <DailyCards visible={visible} week={data.week} today={today} onGo={go} onClose={back}
+        initialCard={page.cardId} links={links} />)}
   </>;
 }

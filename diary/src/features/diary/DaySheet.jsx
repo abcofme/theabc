@@ -1,14 +1,28 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { format, parseISO } from 'date-fns';
 import { ru } from 'date-fns/locale';
 import { Plus } from '../../components/ClayIcon';
 import Page from '../../components/Page';
 import EntryList, { AnalysisHint } from './EntryList';
 import EntryForm from './EntryForm';
+import { lazyScreen } from '../../components/lazyScreen';
+import star from '../../assets/ember/star.webp';
+
+const DayMap = import.meta.env.BASE_URL === '/test/' ? lazyScreen(() => import('./DayMap')) : null;
 
 // Прошлый день: его записи и возможность дописать то, что не успел
 export default function DaySheet({ day, entries, diary, lock, onNavigate, onClose, linkedEntryId }) {
   const date = parseISO(day);
+  const [mapOpen, showMap] = useState(false);
+  const editor = useRef(null);
+  const follow = entry => {
+    showMap(false);
+    if (!entry) setComposing(true);
+    requestAnimationFrame(() => {
+      const target = entry ? document.getElementById('diary-entry-' + entry.id) : editor.current;
+      target?.scrollIntoView({ block:'start' });
+    });
+  };
   const [composing, setComposing] = useState(false);
   const [savedEntryId, setSavedEntryId] = useState(linkedEntryId);
 
@@ -20,7 +34,9 @@ export default function DaySheet({ day, entries, diary, lock, onNavigate, onClos
 
   return (
     <Page title={format(date, 'd MMMM yyyy, EEEEEE', { locale: ru })} onBack={onClose}>
-      <div className="mb-4">
+      {DayMap && <button type="button" aria-haspopup="dialog" className="ui-button ui-button--secondary mb-3"
+        onClick={() => showMap(true)}><img alt="" src={star} width="25" height="25" />Карта дня</button>}
+      <div className="mb-4" ref={editor}>
         {entries.length === 0 || composing ? <div className="ui-card dialog-box">
           <EntryForm pastDay draftKey={`new:${day}`} onSubmit={add} onCancel={entries.length > 0 ? () => setComposing(false) : undefined} />
           <AnalysisHint lock={lock} onNavigate={onNavigate} />
@@ -35,6 +51,8 @@ export default function DaySheet({ day, entries, diary, lock, onNavigate, onClos
         </section>
       )}
 
+      {DayMap && mapOpen && <DayMap day={day} entries={entries} onClose={() => showMap(false)}
+        onEntry={follow} onWrite={() => follow(null)} />}
     </Page>
   );
 }

@@ -142,11 +142,16 @@ function StandOverview({ week, today, links, open, onGo, onEntry, onStep, onPath
       </div>
     </article>
     <section className="ui-card week-highlight stand-week-draw">
-      <button className="week-prompt" type="button" aria-haspopup="dialog" onClick={() => open('cards', { cardId: card.id })}>
-        <img alt="" src={diaryFace} width="70" height="80" />
-        <span><small>Карта дня</small><b>{card.title === 'Карта дня' ? 'Новый вопрос' : card.title}</b>
-          <span className="week-next">Вытянуть карту <ChevronRight size={14} /></span></span>
+      <button className="week-prompt" type="button" aria-haspopup="dialog" onClick={() => open('cards')}>
+        <img alt="" src={star} width="64" height="64" />
+        <span><b>Карта дня</b>
+          <span className="week-next">События за сегодня <ChevronRight size={14} /></span></span>
       </button>
+      {week.length > 0 && <button className="week-prompt" type="button" onClick={write}>
+        <img alt="" src={diaryFace} width="70" height="80" />
+        <span><small>Вопрос недели</small><b>{card.question}</b>
+          <span className="week-next">Ответить в дневнике <ChevronRight size={14} /></span></span>
+      </button>}
       <EmberButton links={links} open={open} />
     </section>
     {week.length > 0 && <WeekEvents week={week} today={today} onGo={onGo} onEntry={onEntry} />}

@@ -1,0 +1,95 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { dayOverview, matchesDayRow } from '../src/features/diary/dayOverview.js';
+import { attemptText } from '../src/features/diary/standAttempts.js';
+
+const day = '2026-12-30';
+const entry = { id: 8, date: day, event: 'Мы обсудили\nпланы.' };
+
+test('карта пустого дня не содержит событий соседних дат, итогов и подсказок', () => {
+  const prior = { ...entry, date: '2026-12-29',
+    journey: { step: 'Задать вопрос', outcome: 'Стало легче', finished_on: day, priority: { value: 'Свобода' } } };
+  const later = { ...entry, date: '2026-12-31' };
+  const empty = { rows: [], topics: [], priorities: [], steps: [] };
+  assert.deepEqual(dayOverview([], day), empty);
+  assert.deepEqual(dayOverview([prior, null, later], day), empty);
+});
+
+test('идентификатор определяет порядок, старый формат записи и переносы строк сохраняются', () => {
+  const early = Object.freeze({ ...entry, version: '2026-12-31',
+    reaction: 'Было легко', addition: 'Ещё один\nабзац.\n\nИ второй.', journey: { note: 'Получилось!' } });
+  const late = Object.freeze({ id: 11, date: day, version: '2026-12-30', event: '☀️' });
+  const list = Object.freeze([late, early]);
+  const { rows } = dayOverview(list, day);
+  assert.deepEqual(rows.map(row => row.id), [8, 11]);
+  assert.equal(rows[0].entry, early);
+  assert.equal(rows[0].event, entry.event);
+  assert.equal(rows[0].reaction, early.reaction);
+  assert.equal(rows[0].addition, early.addition);
+  assert.equal(rows[0].note, early.journey.note);
+  assert.deepEqual(rows[1], { id: 11, entry: late, event: '☀️', reaction: '', addition: '', note: '',
+    topics: [], priority: '', steps: [] });
+});
+
+test('темы основаны на словах записи, реакции и заметок, включая короткие ответы', () => {
+  const single = { ...entry, event: 'Сон', reaction: 'Устал.', addition: 'Решение принято.',
+    journey: { note: 'Прогулка', question: 'Работа?', dialogue: 'Семья?', test_id: 20,
+      check: 'Отдых?', wish: 'Помощь', energy: 'Нет сил' },
+    portrait_match_explanation: 'Обсуждение просьбы.', portrait_match_score: 72,
+    suggestion: { step: 'Написать другу в чат' } };
+  const { rows, steps, topics } = dayOverview([single], day);
+  assert.deepEqual(topics.map(t => t.label), ['Прогулка', 'Сон', 'Выбор', 'Усталость']);
+  assert.deepEqual(steps, []);
+  for (const word of ['семья', 'работа', 'помощь', 'отдых', 'просьбы', '72', 'чат', 'нет сил']) {
+    assert.equal(matchesDayRow(rows[0], word), false);
+  }
+});
+
+test('явная тема идёт первой, повторы тем и приоритетов объединены без потери ссылок', () => {
+  const first = { ...entry, event: 'Дедлайн. Коллега попросил о помощи.',
+    journey: { priority: { topic: 'работа', value: 'Учёба' } } };
+  const second = { ...entry, id: 10, event: 'В офисе коллеги.', journey: { priority: { topic: 'Общее дело', value: ' учеба. ' } } };
+  const third = { ...entry, id: 12, event: 'OK', journey: { priority: { topic: 'Личное', value: 'Время' } } };
+  const fourth = { ...entry, id: 13, event: '☀️', journey: { priority: { topic: 'Старая тема', value: '' } } };
+  const { rows, topics, priorities } = dayOverview([third, second, first, fourth], day);
+  assert.deepEqual(rows[0].topics, ['работа', 'Просьба', 'Помощь']);
+  assert.deepEqual(rows[1].topics, ['Общее дело', 'Работа']);
+  assert.deepEqual(rows[2].topics, ['Личное']);
+  assert.deepEqual(rows[3].topics, []);
+  assert.deepEqual(topics[0], { label: 'работа', entryIds: [8, 10] });
+  assert.equal(topics.length, 5);
+  assert.deepEqual(priorities, [{ label: 'Учёба', entryIds: [8, 10] }, { label: 'Время', entryIds: [12] }]);
+});
+
+test('личные дополнения, прошлые попытки и принятый шаг не подменяют друг друга', () => {
+  const step = 'Отложить рабочую переписку до утра';
+  const lines = ['Сегодня ясно.', attemptText(step, 'Без перемен'), 'Завтра выходной.', attemptText(step, 'Стало легче')];
+  const saved = { ...entry, event: 'Утро.', addition: lines.join('\n\n'), journey: { step, outcome: 'Стало легче' } };
+  const planned = { ...entry, id: 12, journey: { step: 'Уточнить время', attempted: false } };
+  const { rows, steps } = dayOverview([planned, saved], day);
+  assert.equal(rows[0].addition, 'Сегодня ясно.\n\nЗавтра выходной.');
+  assert.deepEqual(rows[0].topics, ['Отдых']);
+  assert.deepEqual(steps, [{ entryId: 8, step, outcome: 'Без перемен' },
+    { entryId: 8, step, outcome: 'Стало легче' }, { entryId: 12, step: 'Уточнить время', outcome: '' }]);
+  assert.equal(matchesDayRow(rows[0], 'после попытки'), false);
+  assert.equal(matchesDayRow(rows[0], 'стало легче'), true);
+});
+
+test('служебный отказ и чувствительные записи сохраняются в хронологии вне автоматических выводов', () => {
+  const details = { step: 'Обсудить ситуацию', outcome: 'Стало легче', priority: { topic: 'Работа', value: 'Сроки' } };
+  const hidden = { ...entry, portrait_match_score: -1, journey: details };
+  const pending = { ...entry, id: 9, addition: 'Не хочу жить.', journey: details };
+  const { rows, topics, priorities, steps } = dayOverview([hidden, pending], day);
+  assert.deepEqual(rows.map(row => row.entry), [hidden, pending]);
+  assert.deepEqual([topics, priorities, steps], [[], [], []]);
+});
+
+test('поиск понимает ё, произвольные пробелы и переносы, не меняет исходный текст', () => {
+  const { rows: [row] } = dayOverview([{ ...entry, reaction: 'ВСЁ хорошо.',
+    journey: { note: 'Обещали позвонить.', priority: { topic: 'Личное', value: 'Спокойствие' } } }], day);
+  for (const query of ['  обсудили    планы ', 'все ХОРОШО', 'позвонить', 'спокойствие', 'ЛИЧНОЕ', '   ']) {
+    assert.equal(matchesDayRow(row, query), true);
+  }
+  assert.equal(matchesDayRow(row, 'не было'), false);
+  assert.equal(row.reaction, 'ВСЁ хорошо.');
+});

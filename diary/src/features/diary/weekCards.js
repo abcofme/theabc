@@ -36,13 +36,25 @@ const themes = [
   ['Усталость', / (устал|устаю|устат|нет сил |сил нет |выгор|вымот)/, [6, 5], 'Как ты замечаешь, что силы на исходе?'],
 ];
 
-function describe(entry) {
+function classify(entry) {
   if (!entry || entry.portrait_match_score < 0) return null;
   const text = ' ' + [entry.event, entry.reaction, entry.addition, entry.journey?.note]
     .join(' ').toLowerCase().replaceAll('ё', 'е').replace(/[^а-я]+/g, ' ') + ' ';
   // До разбора нет серверной отметки. При явном сигнале опасности пропускаем запись целиком.
-  if (!text.trim() || /суицид|самоубий|самоповреж|селфхарм|умереть| убить |убью|насили|избиен|избил|бьет меня|меня бьют|не хочу жить|не хочется жить|покончить с собой|вскрыть вены|вред себе|себе вред/.test(text)) return null;
-  return { id: entry.id, date: entry.date, journey: entry.journey, topics: themes.filter(([, pattern]) => pattern.test(text)) };
+  if (/суицид|самоубий|самоповреж|селфхарм|умереть| убить |убью|насили|избиен|избил|бьет меня|меня бьют|не хочу жить|не хочется жить|покончить с собой|вскрыть вены|вред себе|себе вред/.test(text)) return null;
+  return { text, topics: themes.filter(([, pattern]) => pattern.test(text)) };
+}
+
+function describe(entry) {
+  const found = classify(entry);
+  if (!found?.text.trim()) return null;
+  return { id: entry.id, date: entry.date, journey: entry.journey, topics: found.topics };
+}
+
+// Пустой список оставляет место теме, которую указал автор. null исключает
+// запись из тематических сопоставлений, сохраняя её в хронологии.
+export function situationTopics(entry) {
+  return classify(entry)?.topics.map(([label]) => label) ?? null;
 }
 
 export function situationLabel(entry) {

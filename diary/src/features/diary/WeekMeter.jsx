@@ -103,5 +103,6 @@ export function Meter({ data, today, onGo, onReports }) {
 }
 
 export function CardIcon() {
-  return <span className={stand ? 'day-card-icon stand-card-icon' : 'day-card-icon'} aria-hidden="true"><img src={star} alt="" /></span>;
+  if (stand) return <img src={star} alt="" width="24" height="24" draggable="false" />;
+  return <span className="day-card-icon" aria-hidden="true"><img src={star} alt="" /></span>;
 }
