@@ -1,4 +1,5 @@
-import { apiHeaders, clearSession, getSession, onSessionChange } from './platform';
+import { format } from 'date-fns';
+import { apiHeaders, clearSession, getSession, isTestSite, onSessionChange } from './platform';
 
 // Страница и API используют один домен: путь выбирает сервер при входе, а не проба скорости.
 // Это сохраняет выбранный путь и в браузере, и в Telegram, включая потоковые ответы и аватарки.
@@ -27,6 +28,11 @@ export async function api(path, { method = 'GET', body, headers: extraHeaders } 
   const raw = body instanceof Blob;
   const session = getSession();
   const headers = { ...apiHeaders(), ...extraHeaders };
+  // Семь дней огонька считаются по местной дате, как в прогресс-баре.
+  if (isTestSite && session && (path === '/api/test-profile' ||
+      (method !== 'GET' && /^\/api\/(?:diary|tests|analyze-reaction)(?:\/|$)/.test(path)))) {
+    headers['X-ABC-Ember-Day'] = format(new Date(), 'yyyy-MM-dd');
+  }
   if (body !== undefined) headers['Content-Type'] = raw ? body.type || 'application/octet-stream' : 'application/json';
 
   const res = await fetch(endpoint(path), {

@@ -10,8 +10,8 @@ import './ember-links.css';
 export function EmberButton({ links, open }) {
   const first = links.cards[0];
   const labels = {
-    off: 'Найти связи с ИИ', loading: 'Огонёк ищет связи…', insufficient: 'Как найти связь?',
-    ready: 'Наблюдения огонька', error: 'Повторить поиск связей', limit: 'Поиск на паузе',
+    loading: 'Огонёк ищет связи…', insufficient: 'Как огонёк ищет связи?',
+    ready: 'Наблюдения огонька', error: 'Поиск временно недоступен', limit: 'Поиск на паузе',
   };
   return <button type="button" className="ember-open" onClick={() => open('links')}>
     <Sparkles size={24} />
@@ -40,16 +40,15 @@ export function CardSources({ card, week }) {
 }
 
 const messages = {
-  off: ['Что связывает разные дни?', 'Иногда в споре с коллегой и в разговоре с другом повторяется один и тот же выбор. Я поищу такие моменты и покажу, где их заметил.'],
   loading: ['Сравниваю ситуации…', 'Можно вернуться к дневнику. Если найду связь, покажу её рядом с огоньком.'],
   insufficient: ['Нужно немного больше', 'Для сравнения нужны две записи за последние семь дней или одна запись и содержательный результат теста.'],
   ready: ['Пока не вижу связи', 'Мне пока не на что уверенно опереться. Вспомни ещё один момент, когда всё получилось иначе, чем обычно.'],
-  error: ['Анализ не завершился', 'Попробуй ещё раз немного позже. Дневник и обычные карты доступны.'],
+  error: ['Анализ не завершился', 'Вернусь к поиску при следующей записи или открытии дневника.'],
   limit: ['На сегодня всё', 'Продолжу искать новые связи завтра. Сейчас можно открыть карту дня.'],
 };
 
 export default function EmberLinks({ links, week, today, onGo, open }) {
-  const { cards, enabled, status, toggle } = links;
+  const { cards, status } = links;
   const [selected, setSelected] = useState(null);
   const index = Math.max(0, cards.findIndex(c => c.id === selected));
   const card = cards[index];
@@ -69,17 +68,10 @@ export default function EmberLinks({ links, week, today, onGo, open }) {
         <strong>{card.question}</strong>
       </>}
     </section>
-    {!enabled ? <>
-      <p className="ui-secondary">Если включить поиск, огонёк будет передавать в Timeweb Cloud AI записи за 7 дней, в том числе сохранённые без ответа, и результаты тестов. Используй вымышленные данные. Отключить поиск можно здесь.</p>
-      <button className="ui-button ui-button--primary" onClick={() => toggle(true)}>Включить ИИ огонька</button>
-    </> : <>
-      {card && <button className="ui-button ui-button--primary" onClick={write}><PenLine size={17} /> Ответить в дневнике</button>}
-      {cards.length > 1 && <button className="ui-button ui-button--secondary"
-        onClick={() => setSelected(cards[(index + 1) % cards.length].id)}>Другая связь · {index + 1} из {cards.length}</button>}
-      {status === 'error' && <button className="ui-button ui-button--primary" onClick={links.retry}>Попробовать снова</button>}
-      {!card && status !== 'loading' && <button className="ui-button ui-button--secondary" onClick={() => open('cards')}>Открыть карту дня</button>}
-      <p className="ui-secondary">Когда записи или результаты тестов изменятся, я снова поищу связи. Мои предположения можно оспорить.</p>
-      <button className="ui-button ui-button--quiet" onClick={() => toggle(false)}>Отключить ИИ огонька</button>
-    </>}
+    {card && <button className="ui-button ui-button--primary" onClick={write}><PenLine size={17} /> Ответить в дневнике</button>}
+    {cards.length > 1 && <button className="ui-button ui-button--secondary"
+      onClick={() => setSelected(cards[(index + 1) % cards.length].id)}>Другая связь · {index + 1} из {cards.length}</button>}
+    {!card && status !== 'loading' && <button className="ui-button ui-button--secondary" onClick={() => open('cards')}>Открыть карту дня</button>}
+    <p className="ui-secondary">Я ищу связи в фоне через Timeweb Cloud AI. Сравниваю результаты тестов и записи за 7 дней, включая сохранённые без ответа. Используй только вымышленные данные.</p>
   </div>;
 }

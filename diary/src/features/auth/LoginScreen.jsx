@@ -79,7 +79,7 @@ export default function LoginScreen({ notice }) {
 
         {isTestSite ? <div>
           <h2 className="text-xl"><ClayText text="Тестовая версия" /></h2>
-          <p className="ui-secondary mt-2">Используй вымышленные данные. Записи хранятся отдельно. У огонька можно включить ИИ. Остальные ответы демонстрационные, реальные списания отключены.</p>
+          <p className="ui-secondary mt-2">Используй только вымышленные данные. Огонёк автоматически сопоставляет сохранённые записи за 7 дней и результаты тестов через Timeweb Cloud AI. Остальные ответы демонстрационные, списаний нет.</p>
         </div> : <div className="ui-segmented w-full" aria-label="Способ входа">
           <button type="button" aria-pressed={mode === 'telegram'} onClick={() => setMode('telegram')}>Telegram</button>
           <button type="button" aria-pressed={mode === 'password'} onClick={() => setMode('password')}>Логин и пароль</button>

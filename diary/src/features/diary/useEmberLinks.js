@@ -3,61 +3,50 @@ import { useProfile } from '../../context/profile';
 import { api } from '../../utils/api';
 import { currentUser } from '../../utils/platform';
 
-const request = (today, enabled) => api('/api/ember/links', { method: 'POST', body: { today, enabled } });
-
-function consent(key) {
-  try { return localStorage.getItem(key) === 'on'; } catch { return false; }
-}
-
 export default function useEmberLinks(week, today) {
   const { profile } = useProfile();
   const owner = currentUser()?.id;
-  const key = `ember:timeweb:v1:${owner}`;
-  const [preference, setPreference] = useState(() => consent(key) ? key : null);
-  const enabled = !!owner && preference === key;
+  const hasEntries = !!owner && week.length > 0;
   const [result, setResult] = useState(null);
-  const [retry, setRetry] = useState(0);
   const tests = (profile?.categories ?? []).flatMap(c => c.tests).filter(t => t.passed);
-  // Ключ живёт только в памяти. На сервер идут дата и согласие. После правок
-  // старые карточки исчезают сразу, даже когда предыдущий запрос ещё в пути.
-  const revision = JSON.stringify([key, today, retry,
-    week.map(e => [e.id, e.version, e.event, e.reaction, e.addition, e.journey?.outcome, e.portrait_match_score < 0]),
+  // Ключ живёт только в памяти. После правок старые карточки исчезают сразу,
+  // даже когда предыдущий запрос ещё в пути.
+  const revision = JSON.stringify([owner, today,
+    week.map(e => [e.id, e.date, e.event, e.reaction, e.addition, e.journey?.note,
+      e.journey?.step, e.journey?.outcome, e.portrait_match_score < 0]),
     tests.map(t => [t.id, t.result_text]),
   ]);
-  useEffect(() => {
-    const updated = e => {
-      if (e.key === key || e.key === null) setPreference(consent(key) ? key : null);
-    };
-    window.addEventListener('storage', updated);
-    return () => window.removeEventListener('storage', updated);
-  }, [key]);
 
   useEffect(() => {
-    if (!enabled) return;
+    if (!hasEntries) return;
     let active = true;
-    const timer = setTimeout(async () => {
-      if (currentUser()?.id !== owner) return;
+    let timer;
+    const read = async (retry = true) => {
+      if (!active || currentUser()?.id !== owner) return;
       try {
-        const answer = await request(today, true);
+        const answer = await api('/api/ember/links', { method: 'POST', body: { today } });
         if (active) setResult({ ...answer, revision });
       } catch (error) {
-        if (active) setResult({ status: error.status === 429 ? 'limit' : 'error', revision });
+        if (!active) return;
+        if (!error.status && !navigator.onLine) {
+          window.addEventListener('online', online, { once: true });
+        } else if (retry && (error.status === 409 || error.status >= 500 || !error.status)) {
+          timer = setTimeout(() => read(false), error.status === 409 ? 500 : 16000);
+          return;
+        }
+        setResult({ status: error.status === 429 ? 'limit' : 'error', revision });
       }
-    }, 350);
-    return () => { active = false; clearTimeout(timer); };
-  }, [enabled, owner, revision, today]);
+    };
+    const online = () => read();
+    timer = setTimeout(read, 350);
+    return () => {
+      active = false;
+      clearTimeout(timer);
+      window.removeEventListener('online', online);
+    };
+  }, [hasEntries, owner, revision, today]);
 
-  const toggle = value => {
-    try {
-      if (value) localStorage.setItem(key, 'on');
-      else localStorage.removeItem(key);
-    } catch { /* Без доступа к хранилищу разрешение действует до закрытия страницы. */ }
-    setPreference(value ? key : null);
-    setResult(null);
-    if (!value) request(today, false).catch(() => {});
-  };
-
-  const current = enabled && result?.revision === revision ? result : null;
+  const current = hasEntries && result?.revision === revision ? result : null;
   const cards = [];
   for (const card of current?.cards ?? []) {
     const sources = card.entryIds.map(id => week.find(e => e.id === id));
@@ -65,8 +54,5 @@ export default function useEmberLinks(week, today) {
     if (sources.some(e => !e) || (card.testId && !test)) continue;
     cards.push({ ...card, test, dates: [...new Set(sources.map(e => e.date))], ai: true });
   }
-  return {
-    enabled, toggle, cards, retry: () => setRetry(n => n + 1),
-    status: !enabled ? 'off' : current?.status ?? 'loading',
-  };
+  return { cards, status: hasEntries ? current?.status ?? 'loading' : 'insufficient' };
 }

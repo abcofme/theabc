@@ -21,10 +21,18 @@ class EmberTests(unittest.IsolatedAsyncioTestCase):
         self.load = self.enterContext(patch.object(ember, "load_week", return_value=self.data))
         self.generate = self.enterContext(patch.object(ember, "request_cards", return_value=[{"entryIds": [12]}]))
         self.budget = self.enterContext(patch.object(ember, "reserve"))
-        for name in ("_locks", "_cache", "_generation"):
+        for name in ("_locks", "_cache", "_generation", "_pending", "_cooldown"):
             self.enterContext(patch.object(ember, name, {}))
+        self.enterContext(patch.object(ember, "_workers", set()))
+        self.jobs = []
+        self.enterContext(patch.object(ember, "run_in_background", self.start_job))
 
-    async def test_no_consent_no_call_and_no_arbitrary_inputs(self):
+    def start_job(self, coro):
+        task = asyncio.create_task(coro)
+        self.jobs.append(task)
+        return task
+
+    async def test_legacy_disable_and_no_arbitrary_inputs(self):
         with self.assertRaises(ValidationError):
             ember.EmberRequest(today=self.day, enabled=True, user_id=-2, entries=[])
         with self.assertRaises(ValidationError):
@@ -34,6 +42,58 @@ class EmberTests(unittest.IsolatedAsyncioTestCase):
             await ember.analyze(-2, ember.EmberRequest(today=self.day - timedelta(days=10), enabled=True))
         self.load.assert_not_called()
         self.generate.assert_not_called()
+
+    async def test_background_on_change_without_open_diary(self):
+        for _ in range(3):
+            ember.schedule(-2, self.day.isoformat())
+        self.assertEqual(len(self.jobs), 1)
+        self.generate.assert_not_called()
+        await self.jobs[0]
+        self.generate.assert_awaited_once()
+        self.assertIn(-2, ember._cache)
+        result = await ember.analyze(-2, ember.EmberRequest(today=self.day))
+        self.assertEqual(result["status"], "ready")
+        self.budget.assert_awaited_once_with(-2)
+        self.assertFalse(ember._workers)
+
+    async def test_missing_invalid_or_cancelled_day_does_not_generate(self):
+        for day in (None, "invalid", (self.day + timedelta(days=2)).isoformat()):
+            ember.schedule(-2, day)
+        self.assertFalse(self.jobs)
+        ember.schedule(-2, self.day.isoformat())
+        ember.forget(-2)
+        await self.jobs[0]
+        self.load.assert_not_called()
+
+    async def test_edit_while_background_job_running_rechecks_latest_sources(self):
+        edited = {**self.data, "tests": [{"id": 3, "text": "Пересданный тест"}]}
+
+        def generate(data):
+            if data is self.data:
+                self.load.return_value = edited
+                ember.schedule(-2, self.day.isoformat())
+            return [{"title": data["tests"][0]["text"]}]
+
+        self.generate.side_effect = generate
+        ember.schedule(-2, self.day.isoformat())
+        await self.jobs[0]
+        self.assertEqual(len(self.jobs), 1)
+        self.assertEqual(self.generate.await_count, 2)
+        result = await ember.analyze(-2, self.req)
+        self.assertEqual(result["cards"][0]["title"], "Пересданный тест")
+        self.assertFalse(ember._pending)
+
+    async def test_failed_background_and_foreground_share_cooldown(self):
+        self.generate.side_effect = HTTPException(503)
+        ember.schedule(-2, self.day.isoformat())
+        await self.jobs[0]
+        with self.assertRaises(HTTPException) as ctx:
+            await ember.analyze(-2, self.req)
+        self.assertEqual(ctx.exception.status_code, 503)
+        self.budget.assert_awaited_once_with(-2)
+        self.generate.side_effect = None
+        self.data["entries"][0]["text"] = "Новая запись"
+        self.assertEqual((await ember.analyze(-2, self.req))["status"], "ready")
 
     async def test_sources_and_contacts(self):
         def entry(text, score=None):

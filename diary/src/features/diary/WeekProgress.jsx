@@ -80,7 +80,7 @@ function WeekDetails({ data, today, pending, open, onPath, onEntry, onCheck, onG
   const { profile } = useProfile();
   const { week, outcomes, remaining } = data;
   const last = outcomes[0];
-  const repeated = !links.enabled && weekCards(week, profile, today).find(c => c.id.startsWith('pair-'));
+  const repeated = !links.cards.length && weekCards(week, profile, today).find(c => c.id.startsWith('pair-'));
   const message = last ? `Поздравляю! Звезда за попытку. Я добавил к записи от ${formatDay(last.date)} твою отметку «${last.journey.outcome}». Учту её в отчётах вместе с заданием.`
     : links.cards.length ? 'Нашёл кое-что интересное. Проверь, похоже ли это на твой опыт.'
     : repeated ? `${repeated.context} Поздравляю, есть что сравнить! Похоже на закономерность?`
@@ -272,6 +272,6 @@ export default function JournalDay({ diary, today, onEntry, onCheck, onPick, req
       </div>
     </Page>}
     {cardsOpen && <DailyCards week={data.week} today={today} onGo={go} onClose={back}
-      compare={screen?.name === 'week' && !links.enabled} links={links} />}
+      compare={screen?.name === 'week' && !links.cards.length} links={links} />}
   </>;
 }

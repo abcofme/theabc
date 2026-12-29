@@ -2,19 +2,21 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
+import { format } from 'date-fns';
 
 const source = readFileSync(new URL('../src/utils/api.js', import.meta.url), 'utf8')
   .replace(/^import .* from '\.\/platform';\n/m, '')
+  .replace(/^import .* from 'date-fns';\n/m, '')
   .replaceAll('import.meta.env.VITE_DIRECT_API_URL', '"https://direct.abcofme.ru"')
   .replace(/^export /gm, '');
 
-function fixture({ origin = 'https://abcofme.ru', base = '/', telegram = true, fetcher = () => new Response('{"ok":true}') } = {}) {
+function fixture({ origin = 'https://abcofme.ru', base = '/', telegram = true, session = null, fetcher = () => new Response('{"ok":true}') } = {}) {
   const calls = [];
   const context = vm.createContext({
     window: { location: { origin } }, isTelegram: telegram,
-    Blob, AbortController, setTimeout, clearTimeout,
+    Blob, AbortController, setTimeout, clearTimeout, format, isTestSite: base === '/test/',
     apiHeaders: () => ({ Authorization: 'test-session' }),
-    getSession: () => null, clearSession() {}, onSessionChange() {},
+    getSession: () => session, clearSession() {}, onSessionChange() {},
     fetch: async (path, init) => {
       calls.push({ url: new URL(path, origin).href, init });
       return fetcher(path, init);
@@ -57,6 +59,21 @@ test('Тестовый стенд отправляет все типы запр�
     'https://abcofme.ru/test/api/auth/session', 'https://abcofme.ru/test/api/diary',
     'https://abcofme.ru/test/api/reports/generate', 'https://abcofme.ru/test/api/avatar/1',
   ]);
+});
+
+test('Локальная дата для огонька уходит только с профилем и изменениями на стенде после входа', async () => {
+  for (const [base, session] of [['/', {}], ['/test/', null], ['/test/', {}]]) {
+    const { client, calls } = fixture({ base, session, telegram: false });
+    await client.api('/api/test-profile');
+    await client.api('/api/diary', { method: 'POST' });
+    await client.api('/api/diary/1', { method: 'PATCH' });
+    await client.api('/api/tests/1/submit', { method: 'POST' });
+    await client.api('/api/tests/1/progress', { method: 'DELETE' });
+    await client.api('/api/diary/overview');
+    await client.api('/api/auth/logout', { method: 'POST' });
+    const day = base === '/test/' && session ? format(new Date(), 'yyyy-MM-dd') : undefined;
+    assert.deepEqual(calls.map(c => c.init.headers['X-ABC-Ember-Day']), [day, day, day, day, day, undefined, undefined]);
+  }
 });
 
 test('Сетевая ошибка не отправляет запрос на другой маршрут и не повторяет POST', async () => {

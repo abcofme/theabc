@@ -3,6 +3,7 @@
 import asyncio
 import hashlib
 import json
+import logging
 import os
 import re
 from datetime import date, datetime, timedelta, timezone
@@ -13,6 +14,7 @@ from pydantic import BaseModel, ConfigDict, StrictBool
 from sqlalchemy import select
 
 from backend.analysis_results import load_analysis_test_results
+from backend.api.common import run_in_background
 from backend.database import async_session
 from backend.database.models import DiaryEntry
 from backend.diary_journey import report_notes
@@ -22,7 +24,7 @@ from backend.redis_db import async_redis
 class EmberRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
     today: date
-    enabled: StrictBool
+    enabled: StrictBool = True  # Старые вкладки ещё могут прислать явное отключение.
 
 
 _sensitive = re.compile(
@@ -108,11 +110,52 @@ async def reserve(user_id):
 _cache: dict[int, tuple[str, list]] = {}
 _locks: dict[int, asyncio.Lock] = {}
 _generation: dict[int, int] = {}
+_pending: dict[int, date] = {}
+_workers: set[int] = set()
+_cooldown: dict[int, tuple[str, float]] = {}
+
+
+def schedule(user_id: int, local_day: str | None):
+    # Дата приходит только от новой версии стенда. У старых вкладок остаётся
+    # прежнее поведение. Не запускаем обход всех профилей по расписанию.
+    if not local_day:
+        return
+    try:
+        today = date.fromisoformat(local_day)
+    except ValueError:
+        return
+    if abs((today - datetime.now(timezone.utc).date()).days) > 1:
+        return
+    _pending[user_id] = today
+    if user_id not in _workers:
+        _workers.add(user_id)
+        run_in_background(_refresh(user_id))
+
+
+async def _refresh(user_id: int):
+    # Сохранение и обновление профиля часто приходят вместе. Правки во время
+    # генерации оставляют одну заявку на проверку самого свежего состояния.
+    try:
+        while user_id in _pending:
+            await asyncio.sleep(0.4)
+            today = _pending.pop(user_id, None)
+            if today:
+                try:
+                    await analyze(user_id, EmberRequest(today=today))
+                except HTTPException:
+                    # Лимит, изменение источников или недоступный ИИ не мешают записи.
+                    pass
+                except Exception as exc:
+                    logging.getLogger(__name__).warning("Ember refresh failed (%s)", type(exc).__name__)
+    finally:
+        _workers.discard(user_id)
 
 
 def forget(user_id):
     _generation[user_id] = _generation.get(user_id, 0) + 1
     _cache.pop(user_id, None)
+    _pending.pop(user_id, None)
+    _cooldown.pop(user_id, None)
 
 
 async def analyze(user_id: int, request: EmberRequest):
@@ -133,10 +176,22 @@ async def analyze(user_id: int, request: EmberRequest):
         _cache.pop(user_id, None)
         if not data["entries"] or len(data["entries"]) + len(data["tests"]) < 2:
             return {"status": "insufficient", "cards": []}
+        # Отказ провайдера не должен порождать повторный вызов из параллельной
+        # проверки карточек в интерфейсе. Изменённые материалы можно разбирать сразу.
+        loop = asyncio.get_running_loop()
+        failed = _cooldown.get(user_id)
+        if failed and failed[0] == key and loop.time() < failed[1]:
+            raise HTTPException(503)
+        _cooldown.pop(user_id, None)
         await reserve(user_id)
         if generation != _generation.get(user_id, 0):
             raise HTTPException(409)
-        cards = await request_cards(data)
+        try:
+            cards = await request_cards(data)
+        except HTTPException as exc:
+            if exc.status_code == 503 and generation == _generation.get(user_id, 0):
+                _cooldown[user_id] = key, loop.time() + 15
+            raise
         # Запись могли дополнить или удалить, пока шёл анализ.
         if key != fingerprint(await load_week(user_id, request.today)) or generation != _generation.get(user_id, 0):
             raise HTTPException(409)
@@ -145,7 +200,7 @@ async def analyze(user_id: int, request: EmberRequest):
             for i, card in enumerate(cards)
         ]
         _cache[user_id] = key, result
-        asyncio.get_running_loop().call_later(6 * 3600, _expire, user_id, key)
+        loop.call_later(6 * 3600, _expire, user_id, key)
         return {"status": "ready", "cards": result}
 
 

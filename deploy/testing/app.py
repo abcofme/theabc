@@ -14,7 +14,7 @@ from backend.api.limits import RequestLimits
 from backend.api.routers import auth, diary, friends, portrait, profile, reports, tests
 from backend.api.security import require_same_origin, validate_twa_data
 from backend.database.models import BehavioralReport, ContentLog, DiaryEntry
-from deploy.testing.ember import EmberRequest, analyze
+from deploy.testing.ember import EmberRequest, analyze, schedule
 from deploy.testing.values import router as values_router
 from settings import settings
 
@@ -29,7 +29,8 @@ if (
 accounts = json.loads(os.environ["TEST_ACCOUNTS"])
 if not accounts or any(type(a["id"]) is not int or not -(2**53) < a["id"] < -1 for a in accounts.values()):
     raise RuntimeError("Не настроены тестовые учётные записи")
-if len({a["id"] for a in accounts.values()}) != len(accounts):
+account_ids = frozenset(a["id"] for a in accounts.values())
+if len(account_ids) != len(accounts):
     raise RuntimeError("Для каждого логина нужен отдельный профиль")
 
 # На стенде ai_endpoint() и обработчик примеров работают в одном процессе.
@@ -65,15 +66,29 @@ async def session_info(request: Request, session: AsyncSession = Depends(get_ses
 
 app.post("/api/auth/logout", dependencies=[Depends(require_same_origin)])(auth.logout)
 
+
+async def after_change(request: Request, user_data: dict = Depends(validate_twa_data)):
+    # После успешной записи в БД. Ожидание модели не блокирует HTTP-ответ.
+    yield
+    if request.method not in {"POST", "PATCH", "DELETE"} or request.url.path.endswith(("/transcribe", "/rating")):
+        return
+    if user_data["id"] in account_ids:
+        schedule(user_data["id"], request.headers.get("X-ABC-Ember-Day"))
+
+
 # Нет платежей, администрирования, Telegram-входа, рассылок и заявок на вывод.
 for module in (profile, tests, diary, reports, portrait, friends):
-    app.include_router(module.router)
+    app.include_router(module.router, dependencies=[Depends(after_change)] if module in (diary, tests) else [])
 
 
 @app.get("/api/test-profile")
-async def test_profile(user_data: dict = Depends(validate_twa_data), session: AsyncSession = Depends(get_session)):
+async def test_profile(
+    request: Request,
+    user_data: dict = Depends(validate_twa_data),
+    session: AsyncSession = Depends(get_session),
+):
     user_id = user_data["id"]
-    if user_id not in {account["id"] for account in accounts.values()}:
+    if user_id not in account_ids:
         raise HTTPException(403)
     result = await profile.get_profile(user_data=user_data, session=session)
 
@@ -97,13 +112,15 @@ async def test_profile(user_data: dict = Depends(validate_twa_data), session: As
     )).mappings().one()
     first_at = row["first_answer_at"]
     result["intro"] = {**row, "first_answer_at": first_at.isoformat() + "Z" if first_at else None}
+    if row["has_entry"]:
+        schedule(user_id, request.headers.get("X-ABC-Ember-Day"))
     return result
 
 
 @app.post("/api/ember/links", dependencies=[Depends(require_same_origin)])
 async def ember_links(req: EmberRequest, user_data: dict = Depends(validate_twa_data)):
     user_id = user_data["id"]
-    if user_id not in {account["id"] for account in accounts.values()}:
+    if user_id not in account_ids:
         raise HTTPException(403)
     return await analyze(user_id, req)
 
