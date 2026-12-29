@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { ArrowLeft, ArrowRight, Check, ChevronRight, RefreshCw, PenLine, MessageCircle, Sparkles, X } from '../../components/ClayIcon';
+import { ArrowLeft, ArrowRight, Check, ChevronRight, RefreshCw, PenLine, Sparkles, X } from '../../components/ClayIcon';
 import ClayText from '../../components/ClayText';
 import Page from '../../components/Page';
 import Modal from '../../components/Modal';
@@ -202,7 +202,6 @@ function JournalActions({ onPick, onPath }) {
   ];
   return <>
     <div className="journal-actions" role="group" aria-label="Действия дневника">
-      <button type="button" onClick={() => onPath('pause')}><MessageCircle size={21} />Выговориться</button>
       <button type="button" onClick={() => onPath('night')}><img src={moon} alt="" width="30" height="30" />Перед сном</button>
       <button type="button" aria-haspopup="dialog" aria-expanded={more} onClick={() => setMore(true)}>Ещё</button>
     </div>

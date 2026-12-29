@@ -21,6 +21,7 @@ import star from '../../assets/ember/star.webp';
 import './path.css';
 
 const Lab = lazyScreen(() => import('./Lab'));
+const Pond = lazyScreen(() => import('./pond/Pond'));
 
 const checklist = [
   ['Знакомство с дневником', 'Первый экран и пример результата', 'home'],
@@ -33,7 +34,7 @@ const checklist = [
   ['Для кого Азбука', 'Интересы, примеры чтения и предложения', 'audience'],
   ['О чём думаешь?', '4 темы, 5 вопросов и выбор из 20 тестов', 'picker'],
   ['Что спросить у дневника?', 'Четыре вопроса по результату теста', 'questions'],
-  ['Разгрузить голову', 'Заметить мысль, оценить напряжение', 'pause'],
+  ['Выговориться', 'Прыгнуть по кувшинкам и разобрать свой день', 'pond'],
   ['Три месяца с Аней', 'История с примерами настоящих функций', 'story'],
   ['Сон и состояние', 'Вечер, утро и сравнение по дням', 'night'],
   ['Что беспокоит', 'Стресс, сон, усталость и мысли', 'method'],
@@ -43,7 +44,8 @@ const checklist = [
   ['Цена и пробный период', 'Конкуренты, расчёт и примерка Premium', 'pricing'],
 ];
 const titles = Object.fromEntries([...checklist.map(([name,, id]) => [id, name]),
-  ['plan', 'Все 18 пунктов'], ['track', 'Мои отметки'], ['morning', 'Доброе утро'], ['night', 'Перед сном'],
+  ['plan', 'Все 18 пунктов'], ['track', 'Сон и состояние'], ['morning', 'Доброе утро'], ['night', 'Перед сном'],
+  ['pause', 'Разгрузить голову'],
   ['levels', 'Глубина знакомства'], ['questions', 'После теста'], ['quest', 'Задание от огонька']]);
 
 function Levels({ open, go, today }) {
@@ -78,7 +80,7 @@ function Levels({ open, go, today }) {
       <b>{done[i] ? <Check size={18} /> : i + 1}</b><span>{title}<small>{label}</small></span><ChevronRight size={17} />
     </button>)}</div>
     <p className="ui-secondary">Пять записей — ориентир для сравнения за неделю. Каждый отчёт можно открыть, как только выполнены его условия.</p>
-    <button className="ui-button ui-button--secondary" onClick={() => open('track')}>Мои отметки и сон</button>
+    <button className="ui-button ui-button--secondary" onClick={() => open('track')}>Сон и состояние</button>
   </>;
 }
 
@@ -155,7 +157,7 @@ function Questions({ open, close, go, today }) {
 export default function PathSheet({ initial, close }) {
   const { today } = useTheme();
   const { navigate, openBilling } = useAppNav();
-  const [stack, set] = useState([['levels', 'pause', 'night', 'track', 'morning', 'steps',
+  const [stack, set] = useState([['levels', 'pond', 'pause', 'night', 'track', 'morning', 'steps',
     'quest', 'questions', 'story', 'review', 'audience', 'pricing', 'method', 'picker'].includes(initial) ? initial : 'plan']);
   const [topic, pick] = useState(undefined);
   const page = stack.at(-1);
@@ -188,6 +190,7 @@ export default function PathSheet({ initial, close }) {
           </button>)}</div>
         <button className="ui-button ui-button--primary" onClick={() => open('diary')}>Открыть диалог <ArrowRight size={18} /></button>
       </>}
+      {page === 'pond' && <Pond today={today} go={go} back={back} />}
       {['pause','night'].includes(page) && <Pause night={page === 'night'} {...props} />}
       {page === 'track' && <Tracker {...props} />}
       {page === 'morning' && <Morning {...props} />}
@@ -202,7 +205,7 @@ export default function PathSheet({ initial, close }) {
           <p>Бессонница · оставь одну мысль до утра. Утром отметь сон и ясность.</p>
           <p>Негативные мысли · отдели факты от догадки и подбери другую формулировку.</p>
         </div>
-        <button className="ui-button ui-button--primary" onClick={() => open('pause')}>Выговориться</button>
+        <button className="ui-button ui-button--primary" onClick={() => open('pond')}>Выговориться</button>
         <button className="ui-button ui-button--secondary" onClick={() => open('night')}>Подготовиться ко сну</button>
         <Method />
       </>}

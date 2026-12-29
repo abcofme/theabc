@@ -200,7 +200,7 @@ export function Tracker({ open, go }) {
         : 'Отметь сон на следующее утро после разгрузки. Тогда можно будет сопоставить вечер и утро.'}</p>}
     </section>
     {tensionSelected && !latest
-      ? <button className="ui-button ui-button--primary" onClick={() => open('pause')}>Выговориться</button>
+      ? <button className="ui-button ui-button--primary" onClick={() => open('pause')}>Разгрузить голову</button>
       : <button className="ui-button ui-button--primary" onClick={() => open('morning')}>Отметить состояние</button>}
     <button className="ui-button ui-button--secondary" onClick={() => open('night')}>Разгрузиться перед сном</button>
     <button className="ui-button ui-button--secondary" onClick={() => go({ tab: 'profile', section: 'reports' })}>Все отчёты</button>

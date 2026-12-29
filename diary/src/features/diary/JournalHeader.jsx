@@ -4,14 +4,11 @@ import { ChevronDown } from '../../components/ClayIcon';
 import ClayText from '../../components/ClayText';
 import { useAppNav } from '../../navigation/appNav';
 import { WinterBrand } from '../winter/WinterDecor';
-import { dailyMark } from '../path/observations';
-import useJourney from '../path/useJourney';
+import frog from '../../assets/pond/frog.webp';
 import './journal.css';
 
 export default function JournalHeader({ today, winter, onCalendar }) {
   const { openPath } = useAppNav();
-  const { log } = useJourney();
-  const { hint } = dailyMark(log?.[today]);
 
   return <header className="journal-header">
     <div>
@@ -23,9 +20,9 @@ export default function JournalHeader({ today, winter, onCalendar }) {
         </button>
       </h1>
     </div>
-    <button type="button" className="journal-marks clay-raised-sm" onClick={() => openPath('track')}>
-      <span className="journal-bars" aria-hidden="true"><i /><i /><i /></span>
-      <span>Мои отметки<small>{hint}</small></span>
+    <button type="button" className="journal-pond clay-raised-sm" onClick={() => openPath('pond')}>
+      <img src={frog} alt="" width="42" height="42" />
+      <span>Выговориться<small>Игра на пруду</small></span>
     </button>
   </header>;
 }
