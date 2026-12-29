@@ -271,7 +271,7 @@ export default function ProfileTab({ request, active }) {
         </Page>
       )}
       {page === 'portrait' && <PortraitPage onBack={closePage} />}
-      {Meetings && page === 'help' && <Meetings onBack={closePage} />}
+      {Meetings && page === 'help' && <Meetings key={route.id ?? 'profile'} onBack={closePage} />}
       {OfferPage && page === 'offer' && <OfferPage onBack={closePage} />}
       {page === 'contacts' && <Page title="Контакты и реквизиты" onBack={closePage}><div className="ui-card"><ContactInformation /></div></Page>}
       {page === 'install' && !isTestSite && <InstallPage onBack={closePage} />}

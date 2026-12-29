@@ -367,6 +367,18 @@ function Shell() {
       id: previous.id + 1,
     }));
   }, [selectTab, activeTab]);
+  useEffect(() => {
+    if (!isTestSite) return;
+    // Повторная вставка ссылки в открытой вкладке меняет только фрагмент.
+    // Браузер в таком случае не запускает обычную загрузку приложения.
+    const openMeeting = () => {
+      if (!/^#help=[A-Za-z0-9_-]{32}$/.test(location.hash)) return;
+      setPathPage(null);
+      navigate({ tab:'profile', page:'help' });
+    };
+    window.addEventListener('hashchange', openMeeting);
+    return () => window.removeEventListener('hashchange', openMeeting);
+  }, [navigate]);
   const guide = useGuide(today, navigate, journey, showJourney);
   const guideTab = guide?.run.stage === 'quiz' ? 'tests' : 'diary';
   const openPath = useCallback(name => {
