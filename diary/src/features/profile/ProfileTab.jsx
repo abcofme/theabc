@@ -18,7 +18,7 @@ import { useProfile, portraitState } from '../../context/profile';
 import { useAppNav, useErrorHandler } from '../../navigation/appNav';
 import { api } from '../../utils/api';
 import { formatLeaves } from '../diary/utils';
-import { clearSession, currentUser, isStandalone, isTelegram } from '../../utils/platform';
+import { clearSession, currentUser, isStandalone, isTelegram, isTestSite } from '../../utils/platform';
 import { useTheme } from '../../context/theme';
 import './profile-header.css';
 
@@ -27,8 +27,9 @@ const ReferralPage = lazyScreen(() => import('../referrals/ReferralCabinet'));
 const AdminPanel = lazyScreen(() => import('../admin/AdminPanel'));
 const OfferPage = lazyScreen(() => import('../legal/OfferPage'));
 const PortraitPage = lazyScreen(() => import('./PortraitPage'));
+const IntroHome = import.meta.env.BASE_URL === '/test/' ? lazyScreen(() => import('./IntroHome')) : null;
 // Тот же дневник в браузере: адрес сайта, с которого открыт мини-апп
-const SITE_URL = window.location.origin;
+const SITE_URL = isTestSite ? window.location.origin + '/test/' : window.location.origin;
 const SITE_HOST = window.location.host;
 
 const PORTRAIT_CAPTIONS = {
@@ -143,7 +144,7 @@ function SettingsSection({ onOpen }) {
         {tgUser.auth_provider !== 'password' && <MenuRow icon={Bell} label="Напоминания о дневнике" hint="Вечером, если за день не было записей">
           <Switch checked={!!profile?.diary_reminders} label="Напоминания о дневнике" onClick={toggleReminders} disabled={!profile || isSavingReminder} />
         </MenuRow>}
-        {!isStandalone && (
+        {!isTestSite && !isStandalone && (
           <MenuRow
             icon={Download}
             label="Приложение на телефон"
@@ -211,22 +212,25 @@ export default function ProfileTab({ request, active }) {
     navigate(target);
   };
 
+  const menu = (
+    <div className="profile-menu" role="group" aria-label="Разделы вкладки «Я»">
+      <ProfileTile title="Подарить Premium" caption={giftHint}
+        art="gift" onClick={() => openBilling('gifts')} />
+      <ProfileTile title="Бонусы" caption={bonusStatus}
+        art="bonuses" onClick={() => openPage('bonuses')} />
+      <ProfileTile title="Отчёты" caption="Портрет личности и анализ записей"
+        art="reports" onClick={() => setRoute({ section: 'reports' })} />
+      <ProfileTile title="Друзья" caption="Приглашения и совместимость"
+        art="friends" onClick={() => setRoute({ section: 'compatibility' })} />
+      <ProfileTile title="Настройки" caption="Подписка и тема оформления"
+        art="settings" onClick={() => setRoute({ section: 'settings' })} />
+    </div>
+  );
   return (
     <div className="app-screen profile-screen ui-stack" lang="ru">
       <div className="profile-home" inert={!!section || page === 'bonuses' || page === 'portrait'}>
-        <ProfileHeader />
-        <div className="profile-menu" role="group" aria-label="Разделы вкладки «Я»">
-          <ProfileTile title="Подарить Premium" caption={giftHint}
-            art="gift" onClick={() => openBilling('gifts')} />
-          <ProfileTile title="Бонусы" caption={bonusStatus}
-            art="bonuses" onClick={() => openPage('bonuses')} />
-          <ProfileTile title="Отчёты" caption="Портрет личности и анализ записей"
-            art="reports" onClick={() => setRoute({ section: 'reports' })} />
-          <ProfileTile title="Друзья" caption="Приглашения и совместимость"
-            art="friends" onClick={() => setRoute({ section: 'compatibility' })} />
-          <ProfileTile title="Настройки" caption="Подписка и тема оформления"
-            art="settings" onClick={() => setRoute({ section: 'settings' })} />
-        </div>
+        {IntroHome ? <IntroHome active={active} header={<ProfileHeader />} menu={menu}
+          onSettings={() => setRoute({ section: 'settings' })} /> : <><ProfileHeader />{menu}</>}
       </div>
 
       <ReportsSection request={route} active={section === 'reports'} onBack={goHome}>

@@ -1,0 +1,127 @@
+"""Закрытая копия приложения. Запускается только отдельным проектом Compose."""
+import json
+import os
+import secrets
+
+from fastapi import Depends, FastAPI, HTTPException, Request, Response
+from fastapi.staticfiles import StaticFiles
+from sqlalchemy import func, select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from backend.api.common import get_session
+from backend.api.limits import RequestLimits
+from backend.api.routers import auth, diary, friends, portrait, profile, reports, tests
+from backend.api.security import require_same_origin, validate_twa_data
+from backend.database.models import BehavioralReport, ContentLog, DiaryEntry
+from settings import settings
+
+if (
+    settings.POSTGRES_HOST != "test-db" or settings.POSTGRES_DB != "theabc_test"
+    or settings.REDIS_HOST != "test-redis" or settings.yookassa_configured
+    or settings.TIMEWEB_AI_URL != "http://127.0.0.1:8000/fixtures"
+):
+    raise RuntimeError("Для тестового приложения нужны отдельные службы")
+
+# Порядок задаётся при создании стенда. Имена и хеши паролей не входят в сборку.
+accounts = json.loads(os.environ["TEST_ACCOUNTS"])
+if not accounts or any(type(a["id"]) is not int or not -(2**53) < a["id"] < -1 for a in accounts.values()):
+    raise RuntimeError("Не настроены тестовые учётные записи")
+if len({a["id"] for a in accounts.values()}) != len(accounts):
+    raise RuntimeError("Для каждого логина нужен отдельный профиль")
+
+# На стенде ai_endpoint() и обработчик примеров работают в одном процессе.
+# Адрес клиента может прийти через прокси, поэтому проверяем и одноразовый для запуска ключ.
+settings.TIMEWEB_AI_TOKEN = secrets.token_urlsafe(32)
+
+app = FastAPI(openapi_url=None, docs_url=None, redoc_url=None)
+app.add_middleware(RequestLimits)
+
+
+def browser_result(result):
+    result["user"].update(auth_provider="password", avatar_kind="logo")
+    return result
+
+
+@app.post("/api/auth/password", dependencies=[Depends(require_same_origin)])
+async def login(req: auth.PasswordLogin, request: Request, response: Response, session: AsyncSession = Depends(get_session)):
+    # Даже для неизвестного имени проверяем хеш и учитываем попытку в общем лимите.
+    name = req.username if req.username in accounts else next(iter(accounts))
+    account = accounts[name]
+    return browser_result(await auth.password_session(
+        req, request, response, session, login=name, password_hash=account["hash"], user_id=account["id"],
+    ))
+
+
+@app.get("/api/auth/session")
+async def session_info(request: Request, session: AsyncSession = Depends(get_session)):
+    return browser_result(await auth.browser_session(request, session))
+
+
+app.post("/api/auth/logout", dependencies=[Depends(require_same_origin)])(auth.logout)
+
+# Нет платежей, администрирования, Telegram-входа, рассылок и заявок на вывод.
+for module in (profile, tests, diary, reports, portrait, friends):
+    app.include_router(module.router)
+
+
+@app.get("/api/test-profile")
+async def test_profile(user_data: dict = Depends(validate_twa_data), session: AsyncSession = Depends(get_session)):
+    user_id = user_data["id"]
+    if user_id not in {account["id"] for account in accounts.values()}:
+        raise HTTPException(403)
+    result = await profile.get_profile(user_data=user_data, session=session)
+
+    # Момент ответа остаётся в журнале после удаления записи. Уточнения и отказ от
+    # разбора туда не попадают. Для остальных действий учитываем текущее состояние.
+    first_answer = select(func.min(ContentLog.created_at)).where(
+        ContentLog.user_id == user_id, ContentLog.kind == "diary_answer",
+    ).scalar_subquery()
+    has_report = select(BehavioralReport.id).where(BehavioralReport.user_id == user_id).exists()
+    step = DiaryEntry.journey["step"].as_string().is_not(None)
+    outcome = DiaryEntry.journey["outcome"].as_string().is_not(None)
+    row = (await session.execute(
+        select(
+            first_answer.label("first_answer_at"),
+            (func.count() > 0).label("has_entry"),
+            (func.count().filter(step) > 0).label("has_step"),
+            (func.count().filter(outcome) > 0).label("has_outcome"),
+            has_report.label("has_report"),
+            (func.count().filter(step, ~outcome, DiaryEntry.portrait_match_score >= 0) > 0).label("pending_step"),
+        ).select_from(DiaryEntry).where(DiaryEntry.user_id == user_id)
+    )).mappings().one()
+    first_at = row["first_answer_at"]
+    result["intro"] = {**row, "first_answer_at": first_at.isoformat() + "Z" if first_at else None}
+    return result
+
+
+@app.post("/fixtures/chat/completions")
+async def example_answer(request: Request):
+    # Обрабатывает только внутренние вызовы приложения. Текст пользователя не пересылается.
+    if not request.client or request.client.host != "127.0.0.1" or not secrets.compare_digest(
+        request.headers.get("authorization", "").encode(), f"Bearer {settings.TIMEWEB_AI_TOKEN}".encode(),
+    ):
+        raise HTTPException(404)
+    messages = (await request.json())["messages"]
+    prompt = messages[0]["content"]
+    if prompt.startswith(diary.DIARY_ANALYSIS_PROMPT):
+        answer = (
+            "75\n===\n## Зеркало\n\n"
+            "**Это пример ответа.** На тестовом стенде я не анализирую твою запись.\n\n"
+            "## Мои предположения\n\n"
+            "- **Возможно,** короткая пауза поможет заметить, какая мысль сейчас важнее.\n\n"
+            "## Что можно дополнить\n\nЧто для тебя в этот момент было важнее всего?\n\n"
+            "## Могу предложить попробовать\n\n**Сделай короткую паузу и запиши одну мысль.**\n\n"
+            "## Что проверить после\n\n*Что изменилось после паузы?*"
+        )
+    elif prompt.startswith(portrait.PORTRAIT_PROMPT):
+        answer = json.dumps({"lead": "Пример раздела портрета", "interpretation": "Здесь появится описание по результатам тестов."})
+    else:
+        answer = (
+            "## Пример отчёта\nЭто демонстрационный текст для проверки оформления и истории отчётов. "
+            "На тестовом стенде записи не отправляются на анализ.\n\n"
+            "## Что можно проверить\nОткрой отчёт ещё раз и проверь, что он появился в истории."
+        )
+    return {"choices": [{"message": {"role": "assistant", "content": answer}, "finish_reason": "stop"}]}
+
+
+app.mount("/", StaticFiles(directory="/srv/ui", html=True))

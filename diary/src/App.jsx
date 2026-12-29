@@ -19,7 +19,7 @@ import { markInstallOffered, shouldOfferInstall } from './features/install/offer
 import { overviewPath } from './features/diary/useDiary';
 import { dayKey } from './features/diary/utils';
 import { api, prefetch } from './utils/api';
-import { clearLegacySession, clearSession, getSession, isMobile, isStandalone, isTelegram, legacySessionToken, onSessionChange, onSessionChangeInAnotherTab, saveSession } from './utils/platform';
+import { clearLegacySession, clearSession, getSession, isMobile, isStandalone, isTelegram, isTestSite, legacySessionToken, onSessionChange, onSessionChangeInAnotherTab, saveSession } from './utils/platform';
 import diaryIcon from './assets/navigation/diary-clay.webp';
 import testsIcon from './assets/navigation/tests-clay.webp';
 import profileIcon from './assets/navigation/profile-clay.webp';
@@ -31,7 +31,7 @@ const ReceiveGift = lazyScreen(() => import('./features/billing/ReceiveGift'));
 const loadDiary = () => import('./features/diary/DiaryTab');
 const loadProfile = () => import('./features/profile/ProfileTab');
 
-const initialHandoff = readBrowserHandoff();
+const initialHandoff = isTestSite ? null : readBrowserHandoff();
 
 const TABS = [
   { id: 'tests', label: 'Тесты', icon: testsIcon, Screen: TestsTab },
@@ -238,14 +238,15 @@ function Shell() {
   const { profile, profileError, refreshProfile } = useProfile();
   const { preference, today, winter } = useTheme();
   const [isMonthOpen, setIsMonthOpen] = useState(false);
-  const [request, setRequest] = useState(() => readDeepLink(window.location.search, WebApp.initDataUnsafe?.start_param));
+  const [request, setRequest] = useState(() => readDeepLink(window.location.search,
+    isTestSite ? undefined : WebApp.initDataUnsafe?.start_param, isTestSite ? 'profile' : 'tests'));
   const [activeTab, setActiveTab] = useState(request.tab);
   // Вкладка загружается при открытии и остаётся смонтированной, чтобы сохранить её состояние.
   const [mountedTabs, setMountedTabs] = useState(() => [request.tab]);
   const [billingPage, setBillingPage] = useState(['billing', 'gifts', 'gift'].includes(request.page) ? request.page : null);
   // Пришли по ссылке на установку из Telegram — страница установки и так откроется, окно не нужно
-  const [isInstallOfferOpen, setIsInstallOfferOpen] = useState(() => shouldOfferInstall() && request.page !== 'install');
-  useEffect(() => { if (shouldOfferInstall()) markInstallOffered(); }, []);
+  const [isInstallOfferOpen, setIsInstallOfferOpen] = useState(() => !isTestSite && shouldOfferInstall() && request.page !== 'install');
+  useEffect(() => { if (!isTestSite && shouldOfferInstall()) markInstallOffered(); }, []);
   const depth = useBackDepth();
   const isKeyboardOpen = useKeyboardOpen();
   // В праздники календарь остаётся частью вкладки дневника, со своим шагом «Назад».
@@ -320,6 +321,7 @@ function Shell() {
     <AppNavContext.Provider value={nav}>
       <TelegramChrome hideBrand={!!winter && !hasOverlay} />
       <div className="app-shell flex flex-col h-full font-sans bg-rose-950 relative">
+        {isTestSite && <div className="shrink-0 text-xs text-center py-1 bg-rose-900 text-[var(--ui-secondary)]">Тестовая версия · Ответы ИИ для примера</div>}
         <main ref={mainRef} data-tab={activeTab} className={`app-main ${isNavHidden ? '' : 'app-main--with-nav'}`}>
           {!profile ? <ScreenState loading={!profileError} error={!!profileError} title={profileError ? 'Не удалось загрузить приложение' : 'Загружаем твои данные…'} onRetry={profileError ? refreshProfile : undefined} /> : <>
           {TABS.filter(tab => mountedTabs.includes(tab.id)).map(({ id, Screen }) => (

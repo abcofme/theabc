@@ -4,6 +4,7 @@ import { ru } from 'date-fns/locale';
 import { CalendarDays, Plus, MessageCircle, ChevronRight } from '../../components/ClayIcon';
 import { useProfile } from '../../context/profile';
 import { useAppNav } from '../../navigation/appNav';
+import { isTestSite } from '../../utils/platform';
 import useDiary from './useDiary';
 import { WinterBrand, WinterQuestion } from '../winter/WinterDecor';
 import WeekStrip from './WeekStrip';
@@ -35,9 +36,12 @@ export default function DiaryTab({ today, winter, isMonthOpen, setIsMonthOpen, r
 
   const [openDay, setOpenDay] = useState(null);
   const [isComposerOpen, setIsComposerOpen] = useState(false);
-  const [dismissedQuestion, setDismissedQuestion] = useState(null);
+  const [dismissedRequest, setDismissedRequest] = useState(null);
   const [picking, setPicking] = useState(false);
-  const activeRequest = request?.date === today && request.id !== dismissedQuestion ? request : null;
+  const activeRequest = request?.date === today && request.id !== dismissedRequest ? request : null;
+  const compose = isTestSite && activeRequest?.compose;
+  // TestPicker выбирает первый экран при монтировании, когда уже известен незакрытый шаг.
+  const checkStep = isTestSite && activeRequest?.checkStep && overviewStatus === 'ready';
   const focus = activeRequest?.focus;
   const question = focus?.question || activeRequest?.question;
   const draftKey = entryDraftKey(today, focus);
@@ -68,7 +72,7 @@ export default function DiaryTab({ today, winter, isMonthOpen, setIsMonthOpen, r
   const daysWithEntries = useMemo(() => new Set(entriesByDay.keys()), [entriesByDay]);
 
   const todayEntries = entriesByDay.get(today) || [];
-  const showComposer = todayEntries.length === 0 || isComposerOpen || !!question;
+  const showComposer = todayEntries.length === 0 || isComposerOpen || !!question || compose;
   const recentDays = Array.from({ length: 6 }, (_, i) => dayKey(subDays(parseISO(today), i + 1)))
     .filter(key => entriesByDay.has(key))
     .slice(0, 3);
@@ -89,7 +93,7 @@ export default function DiaryTab({ today, winter, isMonthOpen, setIsMonthOpen, r
   };
 
   const closeComposer = (saved = false) => {
-    if (question) setDismissedQuestion(request.id);
+    if (question || compose) setDismissedRequest(request.id);
     if (saved || !focus) setIsComposerOpen(false);
   };
 
@@ -135,6 +139,8 @@ export default function DiaryTab({ today, winter, isMonthOpen, setIsMonthOpen, r
               <div className="ui-card winter-composer">
                 <EntryForm
                   key={focus ? request.id : today}
+                  askBeforeAnalysis={isTestSite}
+                  scrollRequestId={compose ? request.id : undefined}
                   quick={!!focus || (!question && !todayEntries.length)}
                   rows={winter ? 4 : 6}
                   draftKey={draftKey}
@@ -144,12 +150,13 @@ export default function DiaryTab({ today, winter, isMonthOpen, setIsMonthOpen, r
                   onSubmit={addToday}
                   onCancel={todayEntries.length > 0 || question ? () => closeComposer() : undefined}
                 />
+                {isTestSite && <AnalysisHint lock={lock} />}
               </div>
             )}
             {todayEntries.length > 0 && (
               <EntryList entries={todayEntries} diary={diary} lock={lock} savedEntryId={savedEntryId} />
             )}
-            <AnalysisHint lock={lock} />
+            {!(isTestSite && showComposer) && <AnalysisHint lock={lock} />}
             <AnalysisPath />
             {winter && !question && <WinterQuestion question={winter.question} />}
           </div>
@@ -184,7 +191,10 @@ export default function DiaryTab({ today, winter, isMonthOpen, setIsMonthOpen, r
         )}
       </div>
 
-      {picking && <TestPicker diary={diary} onClose={() => setPicking(false)} />}
+      {(picking || checkStep) && <TestPicker key={checkStep ? request.id : undefined} diary={diary} onClose={() => {
+        setPicking(false);
+        if (checkStep) setDismissedRequest(request.id);
+      }} />}
       {isMonthOpen && (
         <MonthSheet
           winter={winter}

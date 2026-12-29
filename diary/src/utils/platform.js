@@ -4,7 +4,8 @@ const WebApp = window.Telegram.WebApp;
 
 // Приложение открывается в Telegram (мини-апп) или в браузере — на сайте и как установленное на главный экран.
 // В Telegram пользователя подтверждает подписанный initData, в браузере — сессия после входа через бота
-export const isTelegram = Boolean(WebApp.initData);
+export const isTestSite = import.meta.env.BASE_URL === '/test/';
+export const isTelegram = !isTestSite && Boolean(WebApp.initData);
 export const isStandalone = window.matchMedia?.('(display-mode: standalone)').matches || window.navigator.standalone === true;
 export const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 
@@ -28,9 +29,9 @@ if (isIOS && isStandalone) {
   window.matchMedia('(orientation: landscape)').addEventListener?.('change', () => setTimeout(fitScreen, 300));
 }
 
-const LEGACY_SESSION_KEY = 'azbuka-session';
+const LEGACY_SESSION_KEY = isTestSite ? 'azbuka-test-session' : 'azbuka-session';
 const listeners = new Set();
-const sessionChannel = !isTelegram && typeof BroadcastChannel === 'function' ? new BroadcastChannel('azbuka-session') : null;
+const sessionChannel = !isTelegram && typeof BroadcastChannel === 'function' ? new BroadcastChannel(LEGACY_SESSION_KEY) : null;
 
 export function legacySessionToken() {
   try {

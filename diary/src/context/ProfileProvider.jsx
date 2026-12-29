@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { ProfileContext } from './profile';
 import { api } from '../utils/api';
+import { isTestSite } from '../utils/platform';
 
 const WebApp = window.Telegram.WebApp;
 
@@ -22,7 +23,7 @@ export default function ProfileProvider({ children }) {
   const refreshProfile = useCallback(() => {
     const requests = profileRequests.current;
     const request = ++requests.started;
-    return api('/api/profile')
+    return api(isTestSite ? '/api/test-profile' : '/api/profile')
       .then(data => {
         if (request > requests.applied) {
           requests.applied = request;

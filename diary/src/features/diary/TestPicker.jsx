@@ -12,26 +12,16 @@ import NextTestBanner from '../tests/NextTestBanner';
 import DiaryTopicBanner, { DiaryTopicArt } from '../tests/DiaryTopicBanner';
 import { Reflection } from './Reflection';
 import { matchTests, subjects, themes, totalQuestions } from './picker';
-import mirror from '../../assets/profile/portrait-symbols/self-esteem.webp';
-import speech from '../../assets/profile/portrait-symbols/sociability.webp';
-import flame from '../../assets/profile/portrait-symbols/temperament.webp';
-import compass from '../../assets/profile/portrait-symbols/career.webp';
+import { illustrations } from './topicArt';
 
-const illustrations = [
-  { image: mirror, cover: 'self-esteem', caption: 'Самооценка, волнение и выбор' },
-  { image: speech, cover: 'sociability', caption: 'Общение, споры и поддержка' },
-  { image: flame, cover: 'temperament', caption: 'Запас сил, темп и настроение' },
-  { image: compass, cover: 'career', caption: 'Интерес к делу и роль в команде' },
-];
-
-export default function TestPicker({ diary, onClose }) {
+export default function TestPicker({ diary, onClose, initialTopic = null }) {
   const { profile } = useProfile();
   const { navigate } = useAppNav();
-  const [topic, setTopic] = useState(null);
+  const [topic, setTopic] = useState(initialTopic);
   const [history, setHistory] = useState([]);
   const [showAll, setShowAll] = useState(false);
   const [selectedId, setSelectedId] = useState(null);
-  const [checking, setChecking] = useState(Boolean(diary.pendingStep));
+  const [checking, setChecking] = useState(Boolean(diary?.pendingStep));
   const [finished, setFinished] = useState('');
   const top = useRef(null);
   const theme = themes[topic];
@@ -59,7 +49,7 @@ export default function TestPicker({ diary, onClose }) {
     else if (selectedId) setSelectedId(null);
     else if (showAll) setShowAll(false);
     else if (history.length) setHistory(history.slice(0, -1));
-    else if (theme) setTopic(null);
+    else if (theme && initialTopic === null) setTopic(null);
     else onClose();
   };
   const open = id => {
@@ -84,9 +74,9 @@ export default function TestPicker({ diary, onClose }) {
         <p className="leading-6 text-pretty px-1">Выбери тему. Я задам пять коротких вопросов и подберу тест.</p>
         {themes.map((item, i) => <ProfileTile key={item.name} title={item.name} art={illustrations[i]}
           caption={illustrations[i].caption} onClick={() => setTopic(i)} />)}
-        {diary.pendingStep && <button type="button" className="ui-button ui-button--secondary"
+        {diary?.pendingStep && <button type="button" className="ui-button ui-button--secondary"
           onClick={() => setChecking(true)}>Вернуться к шагу</button>}
-        <button type="button" className="ui-button ui-button--quiet" onClick={onClose}>В дневник</button>
+        <button type="button" className="ui-button ui-button--quiet" onClick={onClose}>{diary ? 'В дневник' : 'Назад'}</button>
       </> : question ? <>
         <div className="flex items-center gap-3">
           <span className="text-[var(--ui-secondary)] font-semibold text-sm">Вопрос {history.length + 1} из {totalQuestions}</span>

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useProfile } from '../../context/profile';
 import { api } from '../../utils/api';
+import { isTestSite } from '../../utils/platform';
 
 const WebApp = window.Telegram.WebApp;
 
@@ -10,7 +11,7 @@ export const MAX_SECONDS = 300;
 // Первый поддерживаемый формат: Chrome и Android пишут webm/opus, Safari и iPhone — mp4/aac
 const MIME_TYPES = ['audio/webm;codecs=opus', 'audio/mp4', 'audio/ogg;codecs=opus', 'audio/webm'];
 
-const supported = Boolean(navigator.mediaDevices?.getUserMedia) && typeof window.MediaRecorder !== 'undefined';
+const supported = !isTestSite && Boolean(navigator.mediaDevices?.getUserMedia) && typeof window.MediaRecorder !== 'undefined';
 
 // Распознанный текст продолжает уже написанное через пробел
 export function appendDictated(value, text) {

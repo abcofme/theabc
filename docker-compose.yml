@@ -109,6 +109,7 @@ services:
   web:
     build: ./diary
     image: theabc-web
+    networks: [default, test_ingress]
     restart: unless-stopped
     logging: *logging
     environment:
@@ -125,6 +126,12 @@ services:
       - caddy-config:/config
     depends_on:
       - api
+
+networks:
+  # К этой сети у стенда есть доступ только для приёма запросов от Caddy.
+  test_ingress:
+    external: true
+    name: theabc_test_ingress
 
 volumes:
   postgres-data:

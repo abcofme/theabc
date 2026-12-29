@@ -30,13 +30,40 @@ import geo/entry.caddy
 		Alt-Svc "clear"
 	}
 
-	# Старые ссылки стенда не должны открывать рабочую форму входа.
-	@retired {
+	@test_root {
 		host {$SITE_DOMAIN}
+		path /test
+	}
+	redir @test_root /test/ 308
+	@test_hidden path /test/fixtures* /test/api/diary/transcribe
+	handle @test_hidden {
+		respond 404
+	}
+	@test_site {
+		host {$SITE_DOMAIN}
+		path /test/*
+	}
+	handle @test_site {
+		header {
+			Cache-Control "no-store"
+			X-Robots-Tag "noindex, nofollow, noarchive"
+			Content-Security-Policy "connect-src https://{$SITE_DOMAIN}/test/api/; frame-ancestors 'none'; object-src 'none'; base-uri 'none'; form-action 'self'"
+		}
+		uri strip_prefix /test
+		reverse_proxy theabc-test-api:8000 {
+			# В контейнер передаётся только его собственная браузерная сессия.
+			header_up -Authorization
+			header_up Cookie "__Host-theabc-session={http.request.cookie.__Host-theabc-test}"
+			header_down Set-Cookie "^__Host-theabc-session=" "__Host-theabc-test="
+			flush_interval -1
+		}
+	}
+	@wrong_test_host {
+		not host {$SITE_DOMAIN}
 		path /test /test/*
 	}
-	handle @retired {
-		respond "Тестовая версия удалена." 410
+	handle @wrong_test_host {
+		respond 404
 	}
 
 	handle /api/* {

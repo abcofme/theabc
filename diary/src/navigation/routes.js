@@ -1,8 +1,8 @@
 // Ссылки из уже отправленных сообщений бота должны открываться и после объединения вкладок.
-export function readDeepLink(search, startParam) {
+export function readDeepLink(search, startParam, initialTab = 'tests') {
   const params = new URLSearchParams(search);
   const requested = params.get('tab');
-  const tab = requested === 'reports' ? 'profile' : requested;
+  const tab = requested === 'reports' ? 'profile' : requested ?? initialTab;
   const paymentPage = ['billing', 'gifts'].includes(startParam) ? startParam : null;
   const link = {
     tab: tab === 'profile' || tab === 'diary' ? tab : 'tests',

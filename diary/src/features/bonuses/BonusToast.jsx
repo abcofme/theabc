@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Sparkles } from '../../components/ClayIcon';
 import { useProfile } from '../../context/profile';
 import { api } from '../../utils/api';
+import { isTestSite } from '../../utils/platform';
 import { formatLeaves } from '../diary/utils';
 import './bonuses.css';
 
@@ -34,7 +35,8 @@ export default function BonusToast() {
     return () => clearTimeout(timer);
   }, [toast]);
 
-  if (!toast) return null;
+  // На первом экране стенда автоматический бонус за тему закрывает меню и настройки.
+  if (!toast || (isTestSite && toast.items.every(b => b.kind === 'light_theme'))) return null;
   const total = toast.items.reduce((sum, b) => sum + b.amount, 0);
   return (
     <div className="bonus-toast" role="status" aria-live="polite">
