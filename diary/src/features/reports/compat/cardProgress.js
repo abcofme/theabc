@@ -20,10 +20,6 @@ export function tally(answers) {
   }),{mine:0,other:0,opened:0});
 }
 
-export function exampleAnswers(strings,mine=[]) {
-  return strings.map((text,i)=>({mine:mine[i]||null,other:mine[i]?text:null,waiting:!mine[i]}));
-}
-
 export function deckPath(link,role,deck) {
   return '/api/pair-cards/'+link+'/decks/'+deck+'?role='+role;
 }

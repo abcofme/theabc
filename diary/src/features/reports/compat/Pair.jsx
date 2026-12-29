@@ -11,9 +11,8 @@ import { api } from '../../../utils/api';
 import { currentUser } from '../../../utils/platform';
 import DiaryMascot from '../../profile/DiaryMascot';
 import preview from '../../../assets/pairs/memories.webp';
-import anya from '../../../assets/intro/anya-avatar.webp';
 import book from '../../../assets/intro/diary-welcome.webp';
-import { EXAMPLE, choiceFor, pairedPerson, roles } from './selection';
+import { choiceFor, pairedPerson, roles } from './selection';
 import { friendName } from './friends';
 import PairCards from './PairCards';
 import { HeartHandshake, UsersRound, Layers, ArrowRight } from 'lucide-react';
@@ -22,21 +21,20 @@ import './pair.css';
 const FriendPage = lazyScreen(() => import('./FriendPage'));
 const Friends = lazyScreen(() => import('./CompatibilitySection'));
 const stand = import.meta.env.BASE_URL === '/test/';
-const ExampleCards = stand ? lazyScreen(() => import('./Conversation')) : null;
 const InviteModal = lazyScreen(() => import('./InviteModal'));
 const SendInvite = stand ? lazyScreen(() => import('./PairInvite').then(m => ({ default: m.SendInvite }))) : null;
 const ReceiveInvite = stand ? lazyScreen(() => import('./PairInvite').then(m => ({ default: m.ReceiveInvite }))) : null;
 
 function Face({ person }) {
-  const src = stand && person.example ? anya : person.photo_url && `/api/avatar/${person.id}`;
-  const initial = (person.first_name || person.username || person.alias || 'Я').trim()[0];
+  const src = person.photo_url && `/api/avatar/${person.id}`;
+  const initial = (person.first_name || person.username || 'Я').trim()[0];
   return <span className="pair-avatar">
     <Avatar src={src} fallback={<span>{initial?.toUpperCase()}</span>} />
   </span>;
 }
 
 function Person({ person, self, animate, onClick }) {
-  const handle = person?.username || person?.alias;
+  const handle = person?.username;
   const name = person?.first_name || handle || (self ? 'Я' : 'Друг');
   const subtitle = handle ? '@' + handle : self ? 'Мой профиль' : 'Друг';
   const label = self ? 'Мой портрет личности' : person ? 'Выбрать другого человека' : 'Выбрать друга или партнёра';
@@ -55,32 +53,9 @@ function Person({ person, self, animate, onClick }) {
     <span className="pair-name"><b>{person ? name + (self && person.first_name ? ' · ты' : '') : 'Выбрать'}</b>
       {person && !self && <ChevronDown size={14} />}
     </span>
-    <span className="pair-handle">{person ? subtitle : 'друга или партнёра'}{stand && person?.example && ' · пример'}</span>
+    <span className="pair-handle">{person ? subtitle : 'друга или партнёра'}</span>
   </button>;
 }
-
-function Example({ onClose, invite, role }) {
-  const scene = [
-    'Аня рассказывает, как поссорилась с подругой. У тебя сразу есть идея, что ей написать. А Аня замолкает.',
-    'Для тебя предложить решение — способ быть рядом. Ане сначала важно услышать, что ты понимаешь, как ей обидно.',
-    'Попробуй спросить «Хочешь, я просто послушаю или вместе придумаем ответ?»',
-  ];
-  return <Page title="Совместимость с Аней" onBack={onClose}>
-    <div className="ui-stack">
-      <p className="ui-secondary">Пример на вымышленных данных. Твои записи и тесты здесь не используются.</p>
-      <section className="ui-card ui-stack">
-        <ClayText as="h3" className="text-xl" text={role==='partner'?'Забота на двух языках':'Как поддержать друга'} />
-        <p>{scene[0]}</p>
-        <p>{scene[1]}</p>
-        <strong>Что поможет вам сблизиться?</strong>
-        <p>{scene[2]}</p>
-      </section>
-      {ExampleCards && <ExampleCards content={scene.join(' ')} demo />}
-      <button className="ui-button ui-button--primary" onClick={invite}>{role==='friend'?'Пригласить друга':'Пригласить партнёра'}</button>
-    </div>
-  </Page>;
-}
-
 
 function RoleChoices({choose,active}) {
   return <div className="pair-roles" role="group" aria-label="Кто этот человек для тебя?">
@@ -91,7 +66,7 @@ function RoleChoices({choose,active}) {
   </div>;
 }
 
-export default function Pair({ active, selected, select, onPortrait, request, handled, example, saveExample }) {
+export default function Pair({ active, selected, select, onPortrait, request, handled }) {
   const { profile } = useProfile();
   const depth=useBackDepth();
   const [data,setData]=useState(null);
@@ -173,17 +148,17 @@ export default function Pair({ active, selected, select, onPortrait, request, ha
   },[request,data,select,active,handled]);
 
   const friends=data?.friends??[];
-  const partner=pairedPerson(friends,selected,stand ? EXAMPLE : null);
-  const role=partner?.example?selected.demoRole:partner?.role;
-  const me={...currentUser(),alias:data?.my_alias};
+  const partner=pairedPerson(friends,selected);
+  const role=partner?.role;
+  const me=currentUser();
   const waiting=data?.incoming_requests.length || 0;
   const incoming=friends.filter(f=>f.waiting>0 && f.id!==partner?.id);
 
 
   function pick(person,format) {
     if(lock.current)return;
-    if(!person || person.example || person.role===format){
-      select(choiceFor(person,format));
+    if(!person || person.role===format){
+      select(choiceFor(person));
       close();
       return;
     }
@@ -232,7 +207,7 @@ export default function Pair({ active, selected, select, onPortrait, request, ha
   }
   const action=()=>{
     if(!partner || !role){plan({person:partner});show('role');}
-    else show(partner.example?'example':'report');
+    else show('report');
   };
   return <section className="pair" aria-labelledby="pair-title">
     <div className="pair-heading">
@@ -259,8 +234,7 @@ export default function Pair({ active, selected, select, onPortrait, request, ha
       </div>
       <p className="pair-hook">{role==='friend'?'На чём держится ваша дружба и чем вы дополняете друг друга?':'В чём вы понимаете друг друга без слов, а где по-разному проявляете любовь?'}</p>
       <button type="button" className="ui-button ui-button--primary pair-action" onClick={action}>Узнать совместимость</button>
-      {active && <PairCards key={partner.id+'-'+partner.friendship_id+'-'+role} person={partner} role={role}
-        example={example} saveExample={saveExample} onChange={load}/>}
+      {active && <PairCards key={partner.id+'-'+partner.friendship_id+'-'+role} person={partner} role={role} onChange={load}/>}
     </>:<>
       <p className="pair-hook">{partner?'Кто этот человек для тебя?':'С кем хочешь узнать совместимость?'}</p>
       <RoleChoices choose={format=>chooseRole(format,partner)}/>
@@ -269,10 +243,6 @@ export default function Pair({ active, selected, select, onPortrait, request, ha
         <span><b>Карточки для двоих</b><small>20 вопросов в каждой теме. Ответы открываются, когда ответили оба.</small></span><ChevronRight size={18}/>
       </button>
     </>}
-    {stand && <button className="pair-preview" type="button" onClick={()=>show('friends')}>
-      <span className="pair-preview-art"><img alt="" src={book}/></span>
-      <span><b>Друзья и сообщество</b><small>Вопросы для разговора, чат и помощь</small></span><ChevronRight size={18}/>
-    </button>}
     {dialog==='role' && <Modal title={choice.person?friendName(choice.person):'Кого выберем?'} onClose={close}>
       <div className="pair-setup">
         <RoleChoices active={choice.person?.role} choose={format=>chooseRole(format,choice.person)}/>
@@ -286,20 +256,17 @@ export default function Pair({ active, selected, select, onPortrait, request, ha
         {notice && <p role="alert">{notice}</p>}
         {friends.map(f=><button key={f.id} type="button" className="pair-row" disabled={busy} onClick={()=>pick(f,choice.format)}>
           <Face person={f}/><span><b>{friendName(f)}</b>
-            <small>{f.username||f.alias?'@'+(f.username||f.alias):'В друзьях'}{f.role && ' · '+roles[f.role]}{f.waiting>0 && ' · Твой ход'}</small></span>
+            <small>{f.username?'@'+f.username:'В друзьях'}{f.role && ' · '+roles[f.role]}{f.waiting>0 && ' · Твой ход'}</small></span>
           {f.id===partner?.id && f.role===role?<Check size={18}/>:<ChevronRight size={16}/>}
         </button>)}
         {!data && <p role="status">{failed ? 'Не удалось загрузить друзей.' : 'Загружаю список друзей…'}</p>}
         {failed && <button className="ui-button ui-button--secondary" type="button" onClick={load}>Обновить список друзей</button>}
-        {data && !friends.length && <p>{stand ? 'Пригласи человека по личной ссылке или попробуй карточки с Аней.' :
+        {data && !friends.length && <p>{stand ? 'Пригласи человека по личной ссылке. Когда он примет приглашение, вы сможете отвечать на карточки вдвоём.' :
           'Пригласи человека по личной ссылке в Telegram. Когда он появится в списке, выбери его здесь.'}</p>}
         {friends.length>0 && <small>Выбранный формат будет общим для вас двоих.</small>}
         <button className="ui-button ui-button--primary" disabled={busy || (!stand && !data?.invite_link)} type="button" onClick={()=>invite(choice.format)}>
           <UserPlus size={19}/>Пригласить по ссылке
         </button>
-        {stand && <button type="button" className="pair-row" disabled={busy} onClick={()=>pick(EXAMPLE,choice.format)}>
-          <Face person={EXAMPLE}/><span><b>Попробовать с Аней</b><small>Пример · {roles[choice.format]}</small></span><ChevronRight size={16}/>
-        </button>}
         {partner && <button type="button" className="ui-button ui-button--quiet" onClick={()=>pick(null)}>Убрать выбор</button>}
       </div>
     </Modal>}
@@ -314,16 +281,15 @@ export default function Pair({ active, selected, select, onPortrait, request, ha
       </div>
     </Modal>}
     {dialog==='invite' && (stand
-      ? <SendInvite role={choice.format} onClose={close} onJoin={join} onExample={()=>pick(EXAMPLE,choice.format)}/>
+      ? <SendInvite role={choice.format} onClose={close} onJoin={join}/>
       : <InviteModal link={data.invite_link} title={choice.format==='partner'?'Пригласить партнёра':'Пригласить друга'}
         description="Отправь личную ссылку. Когда вы появитесь друг у друга в друзьях, выбери человека в списке. Карточки доступны сразу, а для совместимости нужны оба портрета личности."
         onClose={()=>{show('choose');load();}}/>)}
     {dialog==='friends' && <Page title="Друзья" onBack={()=>{close();load();}}>
-      <Friends onChoose={fromList} onRefresh={load}/>
+      <Friends onChoose={fromList} onRefresh={load} onJoin={join}/>
     </Page>}
-    {stand && dialog==='example' && <Example role={role} onClose={close} invite={()=>invite(role)} />}
     {stand && token && <ReceiveInvite token={token} onClose={()=>setToken(null)} onJoin={join} />}
-    {dialog==='report' && partner && role && !partner.example &&
+    {dialog==='report' && partner && role &&
       <FriendPage key={partner.id+'-'+role} friend={partner} relation={role} myGender={data.my_gender}
         myPortrait={data.current_user_has_portrait} onBack={close} onChanged={load}
         onPortrait={()=>{close();onPortrait();}}/>}

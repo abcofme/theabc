@@ -10,6 +10,7 @@ import { appendDictated, useDictation } from './useDictation';
 import { currentUser } from '../../utils/platform';
 
 const WebApp = window.Telegram.WebApp;
+const stand = import.meta.env.BASE_URL === '/test/';
 const DialogEditor = lazy(() => import('./DialogEditor'));
 
 export default function EntryForm(props) {
@@ -128,13 +129,13 @@ function EntryEditor({ initial, draftKey, question, focus, cardQuestion, rows = 
   const { profile, isPremium } = useProfile();
   // В знакомстве текст принадлежит маршруту. Обычный черновик этого дня
   // может существовать независимо, в том числе для того же вопроса теста.
-  const guide = import.meta.env.BASE_URL === '/test/' && dialogue?.guide;
+  const guide = stand && dialogue?.guide;
   const [draft, setText] = useState(() => guide ? '' : readDraft(owner, draftKey, initial, focus));
   const text = guide ? guide.note : draft;
-  const [exampleIndex] = useState(readExampleIndex);
+  const [exampleIndex] = useState(stand ? null : readExampleIndex);
   const title = focus?.question || initial?.journey?.question || initial?.journey?.dialogue || cardQuestion;
   const placeholder = title ? 'Добавь пару слов о ситуации и своей реакции.'
-    : question || entryPlaceholder(exampleIndex);
+    : question || (stand ? 'Что произошло и как тебе было?' : entryPlaceholder(exampleIndex));
   const [draftSaved, setDraftSaved] = useState(false);
   const draftNotice = draftSaved && text ? 'Черновик сохранён на этом устройстве' : '';
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -147,7 +148,7 @@ function EntryEditor({ initial, draftKey, question, focus, cardQuestion, rows = 
   const guided = Boolean(guide);
 
   useEffect(() => {
-    if (!initial && !question && !dialogue) rememberNextExample(exampleIndex);
+    if (!stand && !initial && !question && !dialogue) rememberNextExample(exampleIndex);
   }, [initial, question, exampleIndex, dialogue]);
 
   useEffect(() => {

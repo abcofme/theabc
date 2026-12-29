@@ -168,6 +168,7 @@ export default function DiaryTab({ active, covered, today, winter, isMonthOpen, 
         <div className="journal-body">
           <JournalDay active={active} covered={diaryCovered}
             diary={diary} today={today} request={activeRequest} guided={journeyActive} placeholder={placeholder} onEntry={showEntry}
+            onPause={guide?.pause}
             onEvening={guide?.run.stage === 'start' ? () => guide.next('thought', { concern:1 }) : undefined}
             onCheck={() => setPicking('step')} onPick={() => setPicking('tests')}>
             {composer}

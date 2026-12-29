@@ -5,7 +5,7 @@ import { compareRows, contrast, newRun, noteKey, readNote, resumeRun, writeNote 
 
 test('первый вход и рекламная ссылка открывают путь, отдельные сценарии сохраняют свою точку входа', () => {
   for (const search of ['', '?utm_source=social', '?demo=journey']) assert.equal(startsJourney(search), true);
-  for (const search of ['?tab=reports', '?demo=story', '?invite=test', '?login=1', '?demo=plan']) assert.equal(startsJourney(search), false);
+  for (const search of ['?tab=reports', '?demo=story', '?invite=test', '?demo=plan']) assert.equal(startsJourney(search), false);
   assert.equal(startsJourney('', '#invite'), false);
 });
 
@@ -18,14 +18,14 @@ test('без примеров создаётся только новый гос�
     created = params;
     return guest;
   };
-  assert.equal(await openStand(api, '', {}), guest);
-  assert.equal(created.headers['X-ABC-Start'], 'journey');
-  await openStand(api, '?demo=yarn', {});
+  assert.equal(await openStand(api, {}), guest);
+  assert.deepEqual(created, { method: 'POST' });
+  await openStand(api, {});
   assert.equal(created.headers, undefined);
   assert.equal(await openStand(async path => {
     assert.equal(path, '/api/auth/session');
     return guest;
-  }, '', {}), guest);
+  }, {}), guest);
 });
 
 test('прогресс возвращает на незаконченный шаг, новый путь не использует чужие данные', () => {

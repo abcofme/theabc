@@ -54,13 +54,14 @@ async def fireside(user_id: int, request: CampRequest):
             entries = (await session.execute(
                 select(DiaryEntry).where(
                     DiaryEntry.user_id == user_id,
+                    DiaryEntry.portrait_match_score >= 0,
                     DiaryEntry.date.between(request.today - timedelta(days=7), request.today - timedelta(days=1)),
                 ).order_by(DiaryEntry.date.desc(), DiaryEntry.id.desc()).limit(7)
             )).scalars().all()
-        week = [e["text"][:500] for e in materials(entries, [], include_unanswered=True)["entries"]]
+        week = [e["text"][:500] for e in materials(entries, [])["entries"]]
     return await _request({"words": words, "history": history, "week": week}, "campfire")
 
 
-search = EmberSearch(request_cards, include_unanswered=True)
+search = EmberSearch(request_cards)
 analyze = search.analyze
 schedule = search.schedule

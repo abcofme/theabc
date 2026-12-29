@@ -1,11 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
-import { ArrowRight, Check, ChevronRight } from 'lucide-react';
+import { ArrowRight, Check } from 'lucide-react';
 import { useProfile } from '../../context/profile';
 import { useAppNav } from '../../navigation/appNav';
 import { api } from '../../utils/api';
-import { currentUser } from '../../utils/platform';
 import { addAttempt, attemptText, outcomes, standSteps } from '../diary/standAttempts';
-import { readDemoAccess } from '../billing/previewPlans';
 import { readJourney, recordDay } from '../path/journey';
 import { recentDays } from '../path/observations';
 import { formatDay } from '../reports/reportTypes';
@@ -13,7 +11,6 @@ import { compareRows } from './route';
 import { Score } from './Scenes';
 import flame from '../../assets/ember/still.webp';
 import spark from '../../assets/ember/star.webp';
-import heart from '../../assets/reports/my-values.webp';
 
 function useValues(today, active) {
   const [data, set] = useState(null);
@@ -41,7 +38,7 @@ function Observation({ own, pair, same }) {
 }
 
 export function Finish({ run, next, today, restart, pause, onUpdate, active }) {
-  const { openPath, openBilling, navigate } = useAppNav();
+  const { openPath, navigate } = useAppNav();
   const { refreshProfile } = useProfile();
   const { rows, error, reload } = useValues(today, active);
   const { own, pair, same, count } = compareRows(rows ?? [], run.entryId);
@@ -51,7 +48,6 @@ export function Finish({ run, next, today, restart, pause, onUpdate, active }) {
   const pending = useRef(false);
   const review = run.stage === 'return';
   const week = run.stage === 'week';
-  const demo = readDemoAccess(currentUser()?.id);
   const previous = standSteps(recentDays(readJourney().log, today)).find(row =>
     row.outcome && row.action && row.entryId !== run.entryId && row.concern === run.concern);
   const runOnce = async action => {
@@ -88,9 +84,6 @@ export function Finish({ run, next, today, restart, pause, onUpdate, active }) {
     display(report);
     refreshProfile();
   });
-  const premium = <button className="q-tale" onClick={() => openBilling()}>
-    <img src={heart} alt="" /><span>Сравнить недели
-      <small>{demo ? 'Premium · ' + demo.title + ' в демо' : 'Premium · 21 день в демо'}</small></span><ChevronRight /></button>;
   const status = <>
     {error && <button className="q-link" onClick={reload}>Загрузить отметки ещё раз</button>}
     {warning && <p role="alert" className="q-copy">{warning}</p>}
@@ -113,7 +106,6 @@ export function Finish({ run, next, today, restart, pause, onUpdate, active }) {
     {count > 0 && !run.reportId && <small className="ui-muted">Бесплатно · Отчёт сохранится в «Отчётах»</small>}
     {status}
     <button className="ui-button ui-button--secondary" onClick={restart}>Новая мысль <ArrowRight size={18}/></button>
-    {premium}
     <button className="q-link" onClick={() => navigate({tab:'profile', section:'friends'})}>Подобрать карточку для друга</button>
   </div>;
   if (!review) return <div className="q-scene">

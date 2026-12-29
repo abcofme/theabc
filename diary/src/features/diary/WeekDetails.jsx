@@ -4,7 +4,7 @@ import { ru } from 'date-fns/locale';
 import { ChevronRight, Plus } from '../../components/ClayIcon';
 import ClayText from '../../components/ClayText';
 import { useProfile } from '../../context/profile';
-import { formatDay, REPORT_TYPES } from '../reports/reportTypes';
+import { formatDay } from '../reports/reportTypes';
 import { EmberButton } from './EmberLinks';
 import { CardIcon, Meter } from './WeekMeter';
 import { WeekReports } from './WeekReports';
@@ -104,7 +104,6 @@ function StandOverview({ week, today, links, open, onGo, onEntry, onStep, onPath
   const write = () => onGo({
     tab: 'diary', date: today, compose: true, card: card.id, question: card.question, focus: card.focus,
   });
-  const example = priority ? 'values' : attempts ? 'effective_reactions' : 'repeating_events';
   const win = attempts || done[3] || priority;
   const title = done.every(Boolean) ? 'Все 5 уровней пройдены!' : done[3] ? 'Неделя собрана!'
     : attempts ? (attempts === 1 ? 'Есть звезда за попытку!' : 'За попытки — ' + starsLabel(attempts) + '!')
@@ -134,7 +133,7 @@ function StandOverview({ week, today, links, open, onGo, onEntry, onStep, onPath
       <button type="button" className="ui-button ui-button--primary" onClick={handle}>{action}<ChevronRight size={17} /></button>
       <div className="week-footer">
         <button type="button" onClick={() => onPath('levels')}>Уровни · {done.filter(Boolean).length}/5</button>
-        <button type="button" onClick={() => open('sample', { type: REPORT_TYPES.find(item => item.id === example) })}>Пример Ани</button>
+        <button type="button" onClick={() => onGo({ tab: 'reports', section: 'reports' })}>Мои отчёты</button>
       </div>
     </article>
     <section className="ui-card week-highlight stand-week-draw">

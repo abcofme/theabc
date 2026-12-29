@@ -5,7 +5,7 @@ import { api } from '../../../utils/api';
 import { inviteUrl, roles } from './selection';
 import InviteModal from './InviteModal';
 
-export function SendInvite({ role, onClose, onExample, onJoin }) {
+export function SendInvite({ role, onClose, onJoin }) {
   const [code, setCode] = useState(null);
   const link=code && inviteUrl(location.origin,code);
   const [failed, setFailed] = useState(false);
@@ -34,13 +34,11 @@ export function SendInvite({ role, onClose, onExample, onJoin }) {
     return ()=>{active=false;clearInterval(timer);document.removeEventListener('visibilitychange',check);};
   },[code,onJoin]);
 
-  const example = <button className="ui-button ui-button--quiet" onClick={onExample}>Попробовать с Аней · пример</button>;
   if (link) return <InviteModal link={link} onClose={onClose} title={role==='friend'?'Пригласить друга':'Пригласить партнёра'}
-    description="Второму участнику нужен свой вход в макет. После подтверждения вы сможете отвечать на карточки вдвоём."
-    caption="Одно приглашение · действует 24 часа" extra={example} />;
+    description="Отправь личную ссылку. После подтверждения вы сможете отвечать на карточки вдвоём. Для совместимости нужны оба портрета личности."
+    caption="Одно приглашение · действует 24 часа" />;
   return <Modal title="Приглашение" onClose={onClose}>
     {failed ? <p role="alert">Не удалось создать ссылку. Проверь подключение и попробуй ещё раз.</p> : <Spinner />}
-    {example}
   </Modal>;
 }
 
@@ -74,7 +72,7 @@ export function ReceiveInvite({ token, onClose, onJoin }) {
   };
   return <Modal title="Приглашение" onClose={onClose}>
     {message ? <p role="status">{message}</p> : sender ? <div className="ui-stack">
-      <p><b>{sender.first_name} @{sender.username}</b> приглашает тебя в пару для карточек и отчёта. Формат «{roles[sender.role]}».</p>
+      <p><b>{sender.first_name || (sender.username ? '@' + sender.username : 'Пользователь Азбуки')}</b> приглашает тебя в пару для карточек и отчёта. Формат «{roles[sender.role]}».</p>
       <p className="ui-secondary">Вы появитесь друг у друга в друзьях. Общий отчёт доступен обоим. Личные записи останутся у каждого в своём дневнике.</p>
       <button className="ui-button ui-button--primary" disabled={busy} onClick={accept}>
         {busy ? 'Добавляю…' : 'Принять приглашение'}

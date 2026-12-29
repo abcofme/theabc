@@ -43,20 +43,6 @@
   letter-spacing: -.025em; font-weight: 820; min-width: 0;
 }
 .q-tile img { width: 100%; height: clamp(42px,6.7svh,68px); object-fit: contain; filter: drop-shadow(0 3px 2px #0a30433f); }
-.quest .q-tale {
-  display: flex; align-items: center; gap: 10px; text-align: left;
-  border-radius: 19px; background: var(--play-well); color: var(--ui-text); padding: 6px 13px;
-  box-shadow: inset 0 1px 2px var(--shadow, #21150929), 0 1px 1px var(--ui-border);
-  font-size: 16px; font-weight: 730;
-}
-.q-tale img { width: 39px; height: 39px; object-fit: contain; border-radius: 12px; }
-.q-tale span { flex: 1; }
-.q-tale small { display: block; font-size: 14px; font-weight: 540; }
-.q-tale svg { color: var(--ui-gold); }
-.quest .q-examples .q-tale { gap: 4px; padding: 8px 6px; line-height: 1.18; font-size: 15px; }
-.q-examples .q-tale img { width: clamp(28px,7vw,34px); height: auto; }
-.q-examples .q-tale small { font-size: 12px; margin-top: 3px; color: var(--ui-secondary); letter-spacing: -.02em; }
-.q-start .ui-muted { font-size: 12px; margin-top: -3px; }
 .q-bubble, .q-score {
   background: var(--play-well); border-radius: 18px; padding: 12px 15px;
   font-size: 17px; font-weight: 640; text-wrap: pretty;

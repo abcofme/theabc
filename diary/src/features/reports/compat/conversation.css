@@ -73,8 +73,7 @@
 }
 .talk-depths > [aria-pressed=true] { transform: translateY(-2px); }
 .talk-depths > [aria-pressed=true]::before { content: '✓'; font-size: .85em; }
-.talk-example, .talk-why summary { min-height: 44px; padding-block: 12px; font-size: 15px; font-weight: 700; }
-.talk-example { margin-bottom: -8px; }
+.talk-why summary { min-height: 44px; padding-block: 12px; font-size: 15px; font-weight: 700; }
 .talk-card {
   position: relative;
   margin: 20px 4px 4px;

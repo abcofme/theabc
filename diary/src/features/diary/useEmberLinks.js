@@ -1,12 +1,12 @@
 import { useEffect, useState } from 'react';
 import { useProfile } from '../../context/profile';
 import { api } from '../../utils/api';
-import { currentUser, isTestSite } from '../../utils/platform';
+import { currentUser } from '../../utils/platform';
 
 export default function useEmberLinks(week, today) {
   const { profile } = useProfile();
   const owner = currentUser()?.id;
-  const eligible = isTestSite ? week : week.filter(e => Number.isFinite(e.portrait_match_score) && e.portrait_match_score >= 0);
+  const eligible = week.filter(e => Number.isFinite(e.portrait_match_score) && e.portrait_match_score >= 0);
   const hasEntries = !!owner && eligible.length > 0;
   const [result, setResult] = useState(null);
   const tests = (profile?.categories ?? []).flatMap(c => c.tests).filter(t => t.passed);

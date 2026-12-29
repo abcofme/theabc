@@ -1,23 +1,4 @@
 /* Этот файл подключается в HTML только для /test/, до первого кадра. */
-.stand-strip {
-  align-items: center;
-  font-size: clamp(13px, 3.6vw, 14px);
-  gap: 5px;
-  min-height: 40px;
-  padding-inline: clamp(10px, 3.6vw, 16px);
-  color: var(--ui-text);
-}
-.stand-strip > button { min-height: 40px; }
-.stand-strip .stand-appearance {
-  display: inline-flex; align-items: center; gap: 5px; font-weight: 720; padding-inline: 8px;
-  position: relative; isolation: isolate;
-}
-.stand-appearance::before {
-  position: absolute; content: ''; inset: 5px 0; z-index: -1;
-  background: var(--ui-track); border-radius: 20px;
-}
-@media (max-width: 424px) { .stand-strip button:last-child > span { display: none; } }
-
 /* У ледяной дорожки своя мятно-голубая палитра и тот же пингвин на коньках. */
 :root[data-winter="rink"] {
   --winter-top: #95e9f1;

@@ -67,21 +67,11 @@ async def connect(session, inviter_id, recipient_id, role):
     return "accepted"
 
 
-def invitation_router(ids):
-    # Тестовый ник не должен раскрывать логин или имитировать привязку к Telegram.
-    aliases = {uid: f"azbuka_{i:02}" for i, uid in enumerate(ids, 1)}
+def invitation_router():
     router = APIRouter(prefix="/api/test-friends")
 
-    def alias(uid):
-        return aliases.get(uid, f"guest_{abs(uid) % 1000000:06}")
-
-    def invitation_key(user, token):
-        # Именованные тестеры и гости приглашают людей только в своём кругу.
-        prefix = "guest-invite" if user.get("auth_provider") == "guest" else "invite"
-        return f"test:{prefix}:{token}"
-
     def account(user_data: dict = Depends(validate_twa_data)):
-        if user_data["id"] not in aliases and user_data.get("auth_provider") != "guest":
+        if user_data.get("auth_provider") != "browser":
             raise HTTPException(403)
         return user_data
 
@@ -89,23 +79,20 @@ def invitation_router(ids):
     async def people(user: dict = Depends(account), session: AsyncSession = Depends(get_session)):
         data = await get_friends(user_data=user, session=session)
         data.pop("invite_link")
-        data["my_alias"] = alias(user["id"])
         reports = (await session.execute(select(
             CompatibilityReport.user_id, CompatibilityReport.friend_id, CompatibilityReport.compat_type,
         ).where(or_(CompatibilityReport.user_id == user["id"], CompatibilityReport.friend_id == user["id"])))).all()
         modes = {b if a == user["id"] else a: mode for a, b, mode in reports}
         for friend in data["friends"]:
-            friend["alias"] = alias(friend["id"])
             friend["report_type"] = modes.get(friend["id"])
         return data
 
     @router.post("/invite", dependencies=[Depends(require_same_origin)])
     async def invite(request: Request, req: NewInvitation | None = None, user: dict = Depends(account)):
-        if user.get("auth_provider") == "guest":
-            await guests.limit(request, "invite", 20, 120, 60)
+        await guests.limit(request, "invite", 20, 120, 60)
         token = secrets.token_urlsafe(24)
         role = req.role if req else "friend"
-        await async_redis.set(invitation_key(user, token), f"{user['id']}:{role}", ex=86400)
+        await async_redis.set(f"test:invite:{token}", f"{user['id']}:{role}", ex=86400)
         return {"token": token}
 
     @router.post("/status", dependencies=[Depends(require_same_origin)])
@@ -115,20 +102,18 @@ def invitation_router(ids):
 
     @router.post("/resolve", dependencies=[Depends(require_same_origin)])
     async def resolve(req: Invitation, user: dict = Depends(account), session: AsyncSession = Depends(get_session)):
-        key = invitation_key(user, req.token)
+        key = f"test:invite:{req.token}"
         inactive = HTTPException(410, "Ссылка уже использована или устарела. Попроси новое приглашение.")
         raw = await async_redis.get(key)
         if not raw:
             raise inactive
         source, _, role = (raw.decode() if isinstance(raw, bytes) else raw).partition(":")
-        source_id = int(source)
+        try:
+            source_id = int(source)
+        except ValueError:
+            raise inactive from None
         role = role or "friend"  # Ссылки, созданные до появления ролей.
-        if user.get("auth_provider") == "guest":
-            if source_id in aliases or not await guests.active(session, source_id):
-                raise inactive
-        elif source_id not in aliases:
-            raise inactive
-        if role not in ("friend", "partner"):
+        if not -(2**53) < source_id < 0 or role not in ("friend", "partner"):
             raise inactive
         if source_id == user["id"]:
             raise HTTPException(400, "Это твоя ссылка. Отправь её другу или партнёру.")
@@ -136,7 +121,7 @@ def invitation_router(ids):
         if not sender or sender.banned:
             raise inactive
         if not req.accept:
-            return {"first_name": sender.tg_first_name, "username": sender.username or alias(source_id), "role": role}
+            return {"first_name": sender.tg_first_name, "username": sender.username, "role": role}
         if not await async_redis.getdel(key):
             raise inactive
         status = await connect(session, source_id, user["id"], role)

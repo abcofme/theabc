@@ -7,6 +7,7 @@ import { MAX_SECONDS } from './useDictation';
 const clock = (s) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 // За полминуты до конца записи вместо прошедшего времени показываем оставшееся
 const WARN_SECONDS = 30;
+const stand = import.meta.env.BASE_URL === '/test/';
 
 // Панель внизу поля ввода: «Надиктовать» → идет запись → «Распознаю…»
 function DictationBar({ dictation, disabled, onLocked, compact }) {
@@ -71,6 +72,9 @@ export default function DictationField({ dictation, disabled, action, children }
   const [offerOpen, setOfferOpen] = useState(false);
   if (!dictation.supported) return <>{children}{action}</>;
   const { access, state, error } = dictation;
+  if (stand && access === 'locked' && state === 'idle') {
+    return <>{children}{action}{error && <p className="ui-secondary" role="alert">{error}</p>}</>;
+  }
   return (
     <>
       <div className="dictation-field">
@@ -82,9 +86,9 @@ export default function DictationField({ dictation, disabled, action, children }
       </div>
       {error && <p className="ui-secondary" role="alert">{error}</p>}
       {!error && access === 'trial' && state === 'idle' && (
-        <p className="dictation-hint"><Mic size={16} />Без Premium доступна одна пробная диктовка.</p>
+        <p className="dictation-hint"><Mic size={16} />{stand ? 'Доступна одна бесплатная диктовка.' : 'Без Premium доступна одна пробная диктовка.'}</p>
       )}
-      {offerOpen && <PremiumOffer onClose={() => setOfferOpen(false)} />}
+      {!stand && offerOpen && <PremiumOffer onClose={() => setOfferOpen(false)} />}
     </>
   );
 }

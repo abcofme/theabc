@@ -34,8 +34,9 @@ class StandInvitations(unittest.IsolatedAsyncioTestCase):
         cache.getdel.side_effect = lambda key: self.store.pop(key, None)
         self.enterContext(patch.object(invitations, "async_redis", cache))
         app = FastAPI()
-        app.include_router(invitations.invitation_router([-11, -12, -13]))
-        self.auth = {}
+        app.include_router(invitations.invitation_router())
+        self.auth = {"auth_provider": "browser"}
+        self.enterContext(patch.object(invitations.guests, "limit"))
         app.dependency_overrides[invitations.validate_twa_data] = lambda: {"id": self.user_id, **self.auth}
         app.dependency_overrides[invitations.get_session] = lambda: self.db
         self.api = await self.enterAsyncContext(httpx.AsyncClient(
@@ -43,23 +44,13 @@ class StandInvitations(unittest.IsolatedAsyncioTestCase):
             headers={"Origin": "https://test.local", "X-ABC-CSRF": "1"},
         ))
 
-    async def test_guest_invites_are_separate_from_private_testers(self):
-        tester_invite = (await self.api.post("invite")).json()
-        self.user_id = -1001
+    async def test_browser_only_and_missing_sender(self):
+        token = (await self.api.post("invite")).json()
+        self.user_id = -7777
+        self.db.get.return_value = None
+        self.assertEqual((await self.api.post("resolve", json=token)).status_code, 410)
         self.auth["auth_provider"] = "guest"
-        self.assertEqual((await self.api.post("resolve", json=tester_invite)).status_code, 410)
-        with patch.object(invitations.guests, "limit"):
-            invitation = (await self.api.post("invite")).json()
-        self.user_id = -1002
-        with patch.object(invitations.guests, "active", return_value=True):
-            preview = await self.api.post("resolve", json=invitation)
-            self.assertEqual(preview.json()["username"], "guest_001001")
-        with patch.object(invitations.guests, "active", return_value=False):
-            self.assertEqual((await self.api.post("resolve", json=invitation)).status_code, 410)
-        self.user_id = -12
-        self.auth.clear()
-        self.assertEqual((await self.api.post("resolve", json=invitation)).status_code, 410)
-        self.assertEqual((await self.api.post("resolve", json=tester_invite)).status_code, 200)
+        self.assertEqual((await self.api.post("invite")).status_code, 403)
 
     async def test_only_stand_accounts_same_origin_and_no_arbitrary_ids(self):
         response = await self.api.post("invite", headers={"Origin": "https://other.local"})
@@ -70,9 +61,10 @@ class StandInvitations(unittest.IsolatedAsyncioTestCase):
         for method in ("status", "resolve"):
             result = await self.api.post(method, json=token, headers={"Origin": "https://other.local"})
             self.assertEqual(result.status_code, 403)
-        self.user_id = -72
+        self.auth.clear()
         self.assertEqual((await self.api.post("invite")).status_code, 403)
         self.assertEqual((await self.api.post("status", json=token)).status_code, 403)
+        self.auth["auth_provider"] = "browser"
         self.user_id = -12
         for extra in ({"id": -11}, {"role": "partner"}):
             response = await self.api.post("resolve", json={**token, "accept": True, **extra})
@@ -86,7 +78,7 @@ class StandInvitations(unittest.IsolatedAsyncioTestCase):
         self.assertEqual((await self.api.post("status", json=invite)).json(), {"id": None})
         self.user_id = -12
         preview = await self.api.post("resolve", json=invite)
-        self.assertEqual(preview.json(), {"first_name": "Лиза", "username": "azbuka_01", "role": "partner"})
+        self.assertEqual(preview.json(), {"first_name": "Лиза", "username": None, "role": "partner"})
         self.db.add.assert_not_called()
         accept = {**invite, "accept": True}
         attempts = await asyncio.gather(*(self.api.post("resolve", json=accept) for _ in range(2)))
@@ -111,7 +103,7 @@ class StandInvitations(unittest.IsolatedAsyncioTestCase):
         self.user_id = -12
         for invite in (first, legacy):
             self.assertEqual((await self.api.post("resolve", json=invite)).json()["role"], "friend")
-        for raw in (b"-11:bad-role", b"-99:partner"):
+        for raw in (b"-11:bad-role", b"99:partner", b"invalid:friend", b"-9007199254740992:partner"):
             self.store[key] = raw
             self.assertEqual((await self.api.post("resolve", json=legacy)).status_code, 410)
 
@@ -147,15 +139,14 @@ class StandInvitations(unittest.IsolatedAsyncioTestCase):
         self.db.add.assert_not_called()
         self.award.assert_not_called()
 
-    async def test_report_type_and_aliases_on_both_sides(self):
+    async def test_report_type_without_invented_aliases(self):
         self.db.execute.return_value.all.return_value = [(-12, -11, "partner"), (-11, -13, "friendly")]
         data = {"friends": [{"id": -12}, {"id": -13}], "invite_link": "skip"}
         with patch.object(invitations, "get_friends", return_value=data):
             result = await self.api.get("https://test.local/api/test-friends")
         self.assertEqual(result.json(), {
-            "my_alias": "azbuka_01",
             "friends": [
-                {"id": -12, "alias": "azbuka_02", "report_type": "partner"},
-                {"id": -13, "alias": "azbuka_03", "report_type": "friendly"},
+                {"id": -12, "report_type": "partner"},
+                {"id": -13, "report_type": "friendly"},
             ],
         })

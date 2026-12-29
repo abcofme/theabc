@@ -15,7 +15,6 @@ function testSite() {
       handler(html) {
         if (!enabled) return html
         return html.replace(/<link rel="manifest"[^>]+>/, '')
-          .replace('<title>Личный дневник Азбука Я</title>', '<title>Азбука Я · Тестовая версия</title>')
           .replace('</head>', '<link rel="stylesheet" href="/src/features/winter/stand-appearance.css" /></head>')
       },
     },

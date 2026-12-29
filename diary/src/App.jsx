@@ -8,7 +8,6 @@ import { AppNavContext } from './navigation/appNav';
 import { readDeepLink, readStandLink, tabTarget } from './navigation/routes';
 import ScreenState from './components/ScreenState';
 import { lazyScreen } from './components/lazyScreen';
-import { Palette } from 'lucide-react';
 import TelegramChrome from './components/TelegramChrome';
 import DepthMotion from './components/DepthMotion';
 import { useProfile } from './context/profile';
@@ -23,7 +22,7 @@ import { markInstallOffered, shouldOfferInstall } from './features/install/offer
 import { overviewPath } from './features/diary/useDiary';
 import { dayKey } from './features/diary/utils';
 import { api, prefetch } from './utils/api';
-import { clearLegacySession, clearSession, getSession, isGuest, isMobile, isStandalone, isTelegram, isTestSite, legacySessionToken, onSessionChange, onSessionChangeInAnotherTab, saveSession } from './utils/platform';
+import { clearLegacySession, clearSession, getSession, isMobile, isStandalone, isTelegram, isTestSite, legacySessionToken, onSessionChange, onSessionChangeInAnotherTab, saveSession } from './utils/platform';
 import diaryIcon from './assets/navigation/diary-clay.webp';
 import testsIcon from './assets/navigation/tests-clay.webp';
 import profileIcon from './assets/navigation/profile-clay.webp';
@@ -37,11 +36,11 @@ const Psychologist = import.meta.env.BASE_URL === '/test/' &&
   ['/test/psychologist/', '/test/psychologist/index.html'].includes(location.pathname)
   ? lazyScreen(() => import('./features/psychologist/StandCrm.jsx')) : null;
 const BillingPage = import.meta.env.BASE_URL === '/test/'
-  ? lazyScreen(() => import('./features/billing/PreviewBilling'))
+  ? lazyScreen(() => import('./features/billing/BalancePage'))
   : lazyScreen(() => import('./features/billing/BillingPage'));
 const PathSheet = import.meta.env.BASE_URL === '/test/' ? lazyScreen(() => import('./features/path/PathSheet'))
   : lazyScreen(() => import('./features/path/JournalPath'));
-const ReceiveGift = lazyScreen(() => import('./features/billing/ReceiveGift'));
+const ReceiveGift = import.meta.env.BASE_URL === '/test/' ? null : lazyScreen(() => import('./features/billing/ReceiveGift'));
 const useGuide = import.meta.env.BASE_URL === '/test/' ? useStandGuide : () => null;
 const loadDiary = () => import('./features/diary/DiaryTab');
 const loadProfile = () => import('./features/profile/ProfileTab');
@@ -78,9 +77,14 @@ export default function App() {
   }, []);
 
   const browserAuth = useBrowserSession();
-  if (browserAuth.isRestoring) return <div className="login-screen"><ScreenState loading title="Проверяем вход…" /></div>;
+  if (browserAuth.isRestoring) return <div className="login-screen"><ScreenState loading title={isTestSite ? 'Открываем…' : 'Проверяем вход…'} /></div>;
   if (browserAuth.handoff) return <HandoffScreen {...browserAuth.handoff} />;
-  if (!browserAuth.isSignedIn) return <LoginScreen notice={browserAuth.notice} />;
+  if (!browserAuth.isSignedIn) {
+    if (import.meta.env.BASE_URL !== '/test/') return <LoginScreen notice={browserAuth.notice} />;
+    return <div className="login-screen"><ScreenState error
+      title={browserAuth.notice || 'Не удалось открыть дневник. Разреши cookie и попробуй снова.'}
+      onRetry={() => window.location.reload()} /></div>;
+  }
 
   if (Psychologist) return (
     <BackStackProvider key={browserAuth.session.user.id}>
@@ -162,8 +166,8 @@ function useBrowserSession() {
         }
       }).finally(() => { if (active && current === revision) setIsRestoring(false); });
     }
-    // Создаём гостя только при запуске. Выход из другой вкладки просто закрывает сеанс.
-    startup.current ??= isTestSite ? openStand(api, location.search, navigator.locks, location.hash) : restoreBrowserSession();
+    // Новая сессия создаётся только при открытии приложения.
+    startup.current ??= isTestSite ? openStand(api, navigator.locks) : restoreBrowserSession();
     applySession(startup.current);
     const unsubscribeTab = onSessionChangeInAnotherTab(() => {
       clearSession({ announce: false });
@@ -261,6 +265,13 @@ function useKeyboardOpen() {
   return isOpen;
 }
 
+function pathFromLink(search) {
+  const params = new URLSearchParams(search);
+  const name = params.get('activity') ?? params.get('demo');
+  return ['levels', 'yarn', 'island', 'pond', 'pause', 'night', 'track', 'morning', 'steps',
+    'quest', 'questions', 'method', 'picker'].includes(name) ? name : null;
+}
+
 function Shell() {
   const { profile, profileError, refreshProfile } = useProfile();
   const { preference, today, winter } = useTheme();
@@ -275,8 +286,8 @@ function Shell() {
   const [activeTab, setActiveTab] = useState(request.tab);
   // Вкладка загружается при открытии и остаётся смонтированной, чтобы сохранить её состояние.
   const [mountedTabs, setMountedTabs] = useState(() => [request.tab]);
-  const [billingPage, setBillingPage] = useState(['billing', 'gifts', 'gift'].includes(request.page) ? request.page : null);
-  const [pathPage, setPathPage] = useState(() => isTestSite && !request.page && !journey ? new URLSearchParams(location.search).get('demo') : null);
+  const [billingPage, setBillingPage] = useState((isTestSite ? ['billing'] : ['billing', 'gifts', 'gift']).includes(request.page) ? request.page : null);
+  const [pathPage, setPathPage] = useState(() => isTestSite && !request.page && !journey ? pathFromLink(location.search) : null);
   const [choosingTheme, showThemes] = useState(() => isTestSite && new URLSearchParams(location.search).get('themes') === '1');
   useLayoutEffect(() => {
     if (!isTestSite) return;
@@ -375,16 +386,6 @@ function Shell() {
     <AppNavContext.Provider value={nav}>
       <TelegramChrome hideBrand={!!winter && !hasOverlay} />
       <div className="app-shell flex flex-col h-full font-sans bg-rose-950 relative">
-        {isTestSite && <div className="stand-strip shrink-0 flex justify-between bg-rose-900">
-          {journey && activeTab === guideTab ?
-            <button type="button" className="py-2 font-bold" onClick={guide.pause}>Без подсказок</button> :
-            <button type="button" className="py-2 font-bold" onClick={() => openPath('journey')}>
-              {guide.run.stage === 'start' ? 'Знакомство' : guide.run.stage === 'return' ? 'Мой шаг' : 'Продолжить путь'}
-            </button>}
-          <button type="button" className="stand-appearance" aria-label="Темы оформления" aria-haspopup="dialog"
-            onClick={nav.openThemes}><Palette size={17} />Темы</button>
-          <button type="button" className="py-2" onClick={() => openPath('plan')}><span>{isGuest() ? 'Гость 24 ч' : 'Макет'} · </span>18 пунктов ›</button>
-        </div>}
         {pathPage && profile && <PathSheet key={pathPage} initial={pathPage} close={() => openPath(null)} />}
         <main ref={mainRef} data-tab={activeTab} className={`app-main ${isNavHidden ? '' : 'app-main--with-nav'}`}>
           {!profile ? <ScreenState loading={!profileError} error={!!profileError} title={profileError ? 'Не удалось загрузить приложение' : 'Загружаем твои данные…'} onRetry={profileError ? refreshProfile : undefined} /> : <>
@@ -427,7 +428,7 @@ function Shell() {
           </nav>
         )}
 
-        {billingPage && profile && (billingPage === 'gift' && !isTestSite
+        {billingPage && profile && (billingPage === 'gift' && ReceiveGift
           ? <ReceiveGift onBack={() => setBillingPage(null)} />
           : <BillingPage gifts={billingPage !== 'billing'} onBack={() => setBillingPage(null)} />)}
         {isInstallOfferOpen && profile && !billingPage && <InstallOffer onClose={() => setIsInstallOfferOpen(false)} />}

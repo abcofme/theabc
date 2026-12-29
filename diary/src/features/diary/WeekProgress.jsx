@@ -13,7 +13,7 @@ import WeekDetails from './WeekDetails';
 import { WeekExamples } from './WeekReports';
 import EmberLinks, { CardSources } from './EmberLinks';
 import useEmberLinks from './useEmberLinks';
-import { currentUser, isGuest } from '../../utils/platform';
+import { currentUser } from '../../utils/platform';
 import { dayKey, plural } from './utils';
 import { dailyCardDue, markDailyCardShown } from './dailyCardVisit';
 import { weekProgress } from './reportWeek';
@@ -25,7 +25,6 @@ import { CardIcon, Meter } from './WeekMeter';
 import star from '../../assets/ember/star.webp';
 import diarySmile from '../../assets/intro/diary-joy.webp';
 import moon from '../../assets/intro/diary-night.webp';
-import anya from '../../assets/intro/anya-avatar.webp';
 import book from '../../assets/tests/diary-answers.webp';
 import './week-progress.css';
 
@@ -82,7 +81,7 @@ function DailyCards({ visible, week, today, onGo, onClose, initialCard, links, s
         </header>
         <div className="day-card-content" key={card.id} aria-live="polite">
           <section>
-            <p className="ui-secondary">{card.ai && (import.meta.env.BASE_URL === '/test/' && isGuest() ? 'Пример связи · ' : 'Предположение ИИ · ')}{(card.dates || [today]).map(formatDay).join(' · ')}</p>
+            <p className="ui-secondary">{card.ai && 'Предположение ИИ · '}{(card.dates || [today]).map(formatDay).join(' · ')}</p>
             {stand && card.attempt ? <div className="stand-card-attempt">
               {!compact && mascot}
               <div>
@@ -116,12 +115,13 @@ function DailyCards({ visible, week, today, onGo, onClose, initialCard, links, s
   );
 }
 
-function JournalActions({ onPick, onPath, onEvening }) {
+function JournalActions({ onPick, onPath, onEvening, onPause }) {
   const [more, setMore] = useState(false);
   const items = [
     [book, 'Подобрать тест', 'О чём думаешь?', onPick],
-    [anya, 'История Ани', 'От первой паузы до отчёта', () => onPath('story')],
     [diarySmile, 'Как это работает', 'О разгрузке и маленьких шагах', () => onPath('method')],
+    onPause ? [star, 'Без подсказок', 'Перейти к обычной записи', onPause]
+      : [star, 'Мой путь', 'Вернуться к подсказкам', () => onPath('journey')],
   ];
   return <>
     <div className="journal-actions" role="group" aria-label="Действия дневника">
@@ -140,9 +140,9 @@ function JournalActions({ onPick, onPath, onEvening }) {
   </>;
 }
 
-const titles = { week: 'Моя неделя', cards: 'Карты дневника', sample: 'Примеры отчётов', links: 'Связи недели' };
+const titles = { week: 'Моя неделя', cards: 'Карты дневника', links: 'Связи недели', ...(!stand && { sample: 'Примеры отчётов' }) };
 
-export default function JournalDay({ active, covered, placeholder, diary, today, onEntry, onCheck, onPick, request, children, guided, onEvening }) {
+export default function JournalDay({ active, covered, placeholder, diary, today, onEntry, onCheck, onPick, request, children, guided, onEvening, onPause }) {
   const { navigate, openPath } = useAppNav();
   const [page, setPage] = useState(null);
   const [handled, setHandled] = useState(null);
@@ -209,7 +209,7 @@ export default function JournalDay({ active, covered, placeholder, diary, today,
         </div>
       </section>
       {children}
-      {stand && <JournalActions onPick={onPick} onPath={path} onEvening={onEvening} />}
+      {stand && <JournalActions onPick={onPick} onPath={path} onEvening={onEvening} onPause={onPause} />}
     </>}
     {!placeholder && screen && <Page key={screen.name} title={titles[screen.name]} onBack={back}>
       <div className="week-page">
@@ -217,7 +217,7 @@ export default function JournalDay({ active, covered, placeholder, diary, today,
           section={screen.section} onSection={selectSection} open={open} onPath={path} onGo={go} onEntry={follow}
           onCheck={check} type={screen.type} onSelect={selectReport} links={links} />}
         {screen.name === 'links' && <EmberLinks week={data.week} today={today} onGo={go} open={open} links={links} />}
-        {screen.name === 'sample' && <WeekExamples type={screen.type ?? REPORT_TYPES[0]} onSelect={selectReport} open={open} />}
+        {!stand && screen.name === 'sample' && <WeekExamples type={screen.type ?? REPORT_TYPES[0]} onSelect={selectReport} open={open} />}
       </div>
     </Page>}
     {active && cardsOpen && <DailyCards visible={visible} week={data.week} today={today} onGo={go} onClose={back}

@@ -175,6 +175,7 @@ export default function Quiz({ guide, active, onOpen, onRetake, incoming, clearR
         </>}
         <div className="quiz-nav">
           <button type="button" className="q-link" onClick={back}><ArrowLeft size={17} />{direct ? 'К подбору' : 'Назад'}</button>
+          {!theme && !result && <button type="button" className="q-link" onClick={guide.pause}>Без подсказок</button>}
           {!result && question && <button type="button" className="q-link" onClick={() => answer(-1)}>Пока не знаю</button>}
           {!direct && match && ranked.length > 1 &&
             <button type="button" className="q-link" onClick={() => { clearResult(); list(true); }}>Другой тест</button>}

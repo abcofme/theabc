@@ -73,7 +73,7 @@ export function Levels({ open, go, today }) {
 
 export function Steps({ today, open, go, quest, pending }) {
   const { task, concern, quest: run } = useJourney();
-  const [choosing, change] = useState((!task || (stand && task.outcome)) && !quest);
+  const [choosing, change] = useState((!task || (stand && task.outcome)) && (stand || !quest));
   const current = task && !choosing ? task : null;
   const [topic, select] = useState(concern ?? 0);
   const choose = action => {
@@ -97,7 +97,7 @@ export function Steps({ today, open, go, quest, pending }) {
     </Say>
     {pending && <button className="ui-button ui-button--primary"
       onClick={() => go({ tab: 'diary', date: today, checkStep: true })}>Отметить задание из дневника</button>}
-    {quest && !current && !choosing ? <div className="ui-card pause-card">
+    {!stand && quest && !current && !choosing ? <div className="ui-card pause-card">
       <strong>Пример Ани</strong>
       <p>Оставь первые 15 минут на эскиз. Потом открой рабочий чат.</p>
       <button className="ui-button ui-button--primary" onClick={() => choose('Сначала 15 минут на своё дело, потом открою чат')}>Попробовать такой шаг</button>

@@ -3,12 +3,20 @@ import { Copy, Send } from '../../../components/ClayIcon';
 import Modal from '../../../components/Modal';
 
 const WebApp = window.Telegram.WebApp;
+const stand = import.meta.env.BASE_URL === '/test/';
 
 const INVITE_TEXT = 'Давай узнаем нашу совместимость в «Азбуке Я»';
 
 // Личная ссылка: друг открывает её — и вы сразу появляетесь друг у друга в друзьях
-export default function InviteModal({ link, onClose, title, description, caption, extra }) {
-  const share = () => {
+export default function InviteModal({ link, onClose, title, description, caption }) {
+  const share = async () => {
+    if (stand) {
+      try { await navigator.share({ text: INVITE_TEXT, url: link }); }
+      catch (error) {
+        if (error.name !== 'AbortError') WebApp.showAlert('Не удалось поделиться. Скопируй ссылку.');
+      }
+      return;
+    }
     const url = `https://t.me/share/url?url=${encodeURIComponent(link)}&text=${encodeURIComponent(INVITE_TEXT)}`;
     WebApp.openTelegramLink(url);
   };
@@ -28,13 +36,12 @@ export default function InviteModal({ link, onClose, title, description, caption
       onClose={onClose}
       footer={
         <>
-          <button onClick={share} className="ui-button ui-button--primary">
-            <Send size={18} /> Отправить в Telegram
-          </button>
-          <button onClick={copy} className="ui-button ui-button--outline">
+          {(!stand || navigator.share) && <button onClick={share} className="ui-button ui-button--primary">
+            <Send size={18} /> {stand ? 'Поделиться ссылкой' : 'Отправить в Telegram'}
+          </button>}
+          <button onClick={copy} className={stand && !navigator.share ? 'ui-button ui-button--primary' : 'ui-button ui-button--outline'}>
             <Copy size={18} /> Скопировать ссылку
           </button>
-          {extra}
         </>
       }
     >

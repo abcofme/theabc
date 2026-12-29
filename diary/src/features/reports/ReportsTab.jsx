@@ -25,15 +25,13 @@ export default function ReportsTab({ request, active }) {
       else localStorage.removeItem(storageKey);
     } catch { /* Выбор остаётся в этой вкладке. */ }
   },[storageKey]);
-  const [example,setExample]=useState({});
-  const saveExample=(deck,i,text)=>setExample(prev=>({...prev,[deck]:{...prev[deck],[i]:text}}));
   const showPortrait = () => setPortrait(true);
   if (!active && portrait) setPortrait(false);
 
   return <div className="app-screen reports-tab" lang="ru">
     <ReportsSection request={request} active={active}>
       <Pair active={active} selected={selected} select={select} onPortrait={showPortrait}
-        request={request} handled={handledPairRequest} example={example} saveExample={saveExample} />
+        request={request} handled={handledPairRequest} />
       <div className="reports-personal">
         <ClayText as="h2" className="report-group-title" text="Мои отчёты" />
         {SleepAndSteps && <Suspense fallback={null}>

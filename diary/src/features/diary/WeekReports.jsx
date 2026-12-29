@@ -13,12 +13,12 @@ import energy from '../../assets/bonuses/report_energy.webp';
 import competence from '../../assets/bonuses/report_competence.webp';
 import values from '../../assets/reports/my-values.webp';
 
-// Одна неделя Ани из вступительной истории, пять вопросов к тем же записям.
+const stand = import.meta.env.BASE_URL === '/test/';
 const guides = {
   repeating_events: {
     icon: events,
     question: 'Что сегодня случилось уже не в первый раз? Вспомни ещё один похожий момент.',
-    example: `## Снова «на пять минут»
+    example: !stand && `## Снова «на пять минут»
 
 В четверг и понедельник коллега просил быстро посмотреть слайды. Оба раза всё началось с одной правки, а закончилось переделкой презентации.
 
@@ -29,7 +29,7 @@ const guides = {
   effective_reactions: {
     icon: reactions,
     question: 'Какой была твоя первая реакция? Что произошло потом?',
-    example: `## Две похожие просьбы
+    example: !stand && `## Две похожие просьбы
 
 В четверг ты ответила «давай, посмотрю» и до ночи правила слайды. Во вторник ты уточнила, где нужна помощь, и предложила посмотреть один график.
 
@@ -40,7 +40,7 @@ const guides = {
   energy: {
     icon: energy,
     question: 'Сколько сил у тебя было до этого дела и сколько осталось после?',
-    example: `## Что даёт силы
+    example: !stand && `## Что даёт силы
 
 В среду и пятницу ты начала утро с эскизов. В оба дня вечером у тебя остались силы на прогулку.
 
@@ -55,7 +55,7 @@ const guides = {
   competence: {
     icon: competence,
     question: 'С какой задачей сегодня получилось справиться? Что именно тебе помогло?',
-    example: `## Что у тебя получилось
+    example: !stand && `## Что у тебя получилось
 
 В четверг ты уместила три слайда на одном. Во вторник помогла коллеге выделить главное на сложном графике. «Теперь всё видно сразу», — ответил он.
 
@@ -66,7 +66,7 @@ const guides = {
   values: {
     icon: values,
     question: 'Вспомни недавний выбор. Что для тебя в этот момент было важнее всего, какие были приоритеты?',
-    example: `## Что для тебя важно
+    example: !stand && `## Что для тебя важно
 
 В двух записях ты отметила время с близкими. Ещё в двух — помощь коллегам. В пятницу на первом месте оказалось творчество.
 
@@ -81,8 +81,6 @@ const guides = {
 Как ты поняла, что во вторник хватит совета по одному графику?`,
   },
 };
-
-const stand = import.meta.env.BASE_URL === '/test/';
 
 function ReportTypes({ type, onSelect }) {
   return <div className="week-types ui-segmented" role="group" aria-label="Вид отчёта">
@@ -118,8 +116,8 @@ function ReportOption({ item, expanded, lock, hasEntries, today, onSelect, onGo,
       </button>}
       {lock && <button className="ui-button ui-button--primary" type="button"
         onClick={() => onGo(lock.target)}>{lock.action}</button>}
-      <button className="ui-button ui-button--secondary" type="button"
-        onClick={() => open('sample', { type: item })}>Пример отчёта Ани</button>
+      {!stand && <button className="ui-button ui-button--secondary" type="button"
+        onClick={() => open('sample', { type: item })}>Пример отчёта Ани</button>}
       <button className="week-report-prompt" type="button" onClick={write}>
         {question}<b><PenLine size={16} />Ответить в дневнике</b>
       </button>
@@ -142,8 +140,6 @@ export function WeekReports({ type, onSelect, data, today, onGo, open }) {
         <span><b>{values.shortTitle}</b><small>{marked ? 'Собрать отчёт за неделю' : count ? 'Отметить приоритет' : 'Сделать первую запись'}</small></span>
         <ArrowRight size={20} />
       </button>
-      <button type="button" className="ui-button ui-button--secondary mb-3"
-        onClick={() => open('sample', { type: values })}>Пример отчёта Ани</button>
       {lock && <p className="ui-secondary mb-3">Для остальных четырёх — по тесту в каждой категории. {lock.progress}</p>}
     </div> : <p className="ui-secondary">
       {!count ? 'Добавь первую запись или посмотри примеры Ани.'

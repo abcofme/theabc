@@ -9,8 +9,7 @@ import { api } from '../../../utils/api';
 import { friendName } from './friends';
 import { roles } from './selection';
 import { cardDecks } from './cardDecks';
-import { anyaCards } from './anyaCards';
-import { deckPath, decksFor, exampleAnswers, startIndex, tally } from './cardProgress';
+import { deckPath, decksFor, startIndex, tally } from './cardProgress';
 import './cards.css';
 
 const covers=import.meta.glob('../../../assets/pairs/*.webp',{eager:true,query:'?url',import:'default'});
@@ -58,10 +57,10 @@ function useCards(path,onChange,interval) {
   return {data,error,refresh,accept};
 }
 
-function Cover({deck,score,choose,example}) {
+function Cover({deck,score,choose}) {
   const {opened,mine,other}=score || {};
   const waiting=other-opened;
-  const status=opened===20?'Все ответы открыты':!example && waiting>0?'Твой ход · '+waiting:
+  const status=opened===20?'Все ответы открыты':waiting>0?'Твой ход · '+waiting:
     mine>opened?'Ждём ответ · '+opened+'/20':opened?'Вместе · '+opened+'/20':'20 вопросов';
   return <button className="duo-cover" type="button" onClick={()=>choose(deck)} data-tone={tones[deck.id]}>
     <img alt="" src={cover(deck.id)} width="82" height="82"/>
@@ -77,10 +76,10 @@ function Locked({waiting}) {
   </div>;
 }
 
-function AnswerPage({person,role,deck,onChange,close,example,saveExample}) {
-  const path=stand && person.example?null:deckPath(person.friendship_id,role,deck.id);
+function AnswerPage({person,role,deck,onChange,close}) {
+  const path=deckPath(person.friendship_id,role,deck.id);
   const {data,error,refresh,accept}=useCards(path,onChange,4500);
-  const answers=stand && person.example?exampleAnswers(anyaCards[deck.id],example):data?.answers;
+  const answers=data?.answers;
   const [selected,select]=useState(null);
   const index=selected??(answers?startIndex(answers):0);
   // При фоновом обновлении новый ответ собеседника не должен менять вопрос под черновиком.
@@ -113,8 +112,7 @@ function AnswerPage({person,role,deck,onChange,close,example,saveExample}) {
     send(true);
     fail('');
     try {
-      if(stand && person.example) saveExample(deck.id,index,text.trim());
-      else accept(await api(path,{method:'POST',body:{index,answer:text.trim()}}));
+      accept(await api(path,{method:'POST',body:{index,answer:text.trim()}}));
       setDrafts(old=>({...old,[index]:''}));
     } catch (err) {
       if([403,404,409].includes(err.status)) { refresh(); onChange(); }
@@ -123,7 +121,7 @@ function AnswerPage({person,role,deck,onChange,close,example,saveExample}) {
   }
   return <Page title={deck.title} onBack={back}>
     <div className="duo-play" ref={top}>
-      <div className="duo-tag"><strong>Ты и {name}</strong><span>{roles[role]}{stand && person.example?' · пример':''}</span></div>
+      <div className="duo-tag"><strong>Ты и {name}</strong><span>{roles[role]}</span></div>
       {error && <button className="ui-button ui-button--secondary" type="button" onClick={refresh}>
         <RefreshCw size={17}/> Обновить ответы
       </button>}
@@ -142,7 +140,6 @@ function AnswerPage({person,role,deck,onChange,close,example,saveExample}) {
           <img alt="" src={cover(deck.id)} width="75" height="75"/>
           <h3 aria-live="polite">{deck.questions[index]}</h3>
         </article>
-        {stand && person.example && <small className="ui-secondary">Пример с Аней. Её ответы подготовлены заранее. Твои остаются в этой вкладке.</small>}
         {unlocked ? <section className="duo-answers" aria-live="polite">
           <div className="duo-status"><b><Check size={18}/> Оба ответа открыты</b></div>
           <div><small>Ты</small><p>{response.mine}</p></div>
@@ -181,24 +178,22 @@ function AnswerPage({person,role,deck,onChange,close,example,saveExample}) {
   </Page>;
 }
 
-export default function PairCards({person,role,onChange,example,saveExample}) {
+export default function PairCards({person,role,onChange}) {
   const [gallery,show]=useState(false);
   const [current,choose]=useState(null);
-  const {data,error,refresh}=useCards(person.example||current?null:'/api/pair-cards/'+person.friendship_id,onChange,10000);
+  const {data,error,refresh}=useCards(current?null:'/api/pair-cards/'+person.friendship_id,onChange,10000);
   const decks=decksFor(cardDecks,role);
   const name=friendName(person);
-  const scores=stand && person.example
-    ? Object.fromEntries(decks.map(d=>[d.id,tally(exampleAnswers(anyaCards[d.id],example[d.id]))]))
-    : data?.decks;
+  const scores=data?.decks;
   const priority=d=>{
     const s=scores?.[d.id];
     if (!s || s.opened===20) return 0;
-    if (s.other>s.opened && !person.example) return 3;
+    if (s.other>s.opened) return 3;
     return s.mine?2:1;
   };
   const ordered=[...decks].sort((a,b)=>priority(b)-priority(a));
   const select=deck=>{choose(deck);};
-  const tile=d=><Cover key={d.id} deck={d} score={scores?.[d.id]} choose={select} example={person.example}/>;
+  const tile=d=><Cover key={d.id} deck={d} score={scores?.[d.id]} choose={select}/>;
   return <div className="duo">
     <div className="duo-heading">
       <ClayText as="h2" text="Карточки для двоих"/>
@@ -208,7 +203,7 @@ export default function PairCards({person,role,onChange,example,saveExample}) {
     <div className="duo-strip">{ordered.map(tile)}</div>
     {gallery && <Page title="Карточки для двоих" onBack={()=>show(false)}>
       <div className="duo-library">
-        <div className="duo-tag"><strong>Ты и {name}</strong><span>{roles[role]}{stand && person.example?' · пример':''}</span></div>
+        <div className="duo-tag"><strong>Ты и {name}</strong><span>{roles[role]}</span></div>
         <p>В каждой теме 20 вопросов. Каждый отвечает в своём темпе. Ответы видны только после того, как на вопрос ответили оба.</p>
         {[role,'both'].map(group=><section key={group}>
           <h3>{group==='both'?<GalleryHorizontalEnd size={19}/>:role==='partner'?<HeartHandshake size={20}/>:<UsersRound size={20}/>}
@@ -219,6 +214,6 @@ export default function PairCards({person,role,onChange,example,saveExample}) {
       </div>
     </Page>}
     {current && <AnswerPage person={person} role={role} deck={current} onChange={onChange}
-      close={()=>{choose(null);onChange();}} example={example[current.id]} saveExample={saveExample}/>}
+      close={()=>{choose(null);onChange();}}/>}
   </div>;
 }

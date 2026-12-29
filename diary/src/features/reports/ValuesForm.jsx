@@ -78,13 +78,6 @@ export default function ValuesForm({ initialPeriod, onCreated }) {
   }
   const query = params.toString();
   return <section className="ui-card flex flex-col gap-3">
-    {import.meta.env.BASE_URL === '/test/' && <details className="priority-sample">
-      <summary>Пример Ани · посмотреть отчёт</summary>
-      <p><b>Две просьбы коллеги</b></p>
-      <p>В понедельник ты отложила эскиз и помогла с письмом. Важнее всего была поддержка.</p>
-      <p>В четверг ты попросила подождать до обеда. На первом месте было своё развитие.</p>
-      <p><b>Что изменилось?</b> В четверг ты заранее оставила утро для рисунка. Что ещё помогло сохранить это время?</p>
-    </details>}
     <h3 className="text-lg font-semibold">Период отчёта</h3>
     <div className="ui-chips" role="radiogroup" aria-label="Период">
       {PERIODS.map(([id, label]) => <button key={id} role="radio" aria-checked={period === id}

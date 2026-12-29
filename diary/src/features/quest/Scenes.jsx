@@ -11,13 +11,10 @@ import work from '../../assets/intro/topic-work.webp';
 import moon from '../../assets/intro/topic-rest.webp';
 import fire from '../../assets/ember/still.webp';
 import brain from '../../assets/icons/brain.webp';
-import anya from '../../assets/intro/anya-avatar.webp';
-import star from '../../assets/ember/star.webp';
 
 const themeArt = [work, moon, fire, brain];
 
-export function Start({ choose }) {
-  const { openPath, openBilling } = useAppNav();
+export function Start({ choose, pause }) {
   return <div className="q-scene q-start">
     <Question active prompt="Что у тебя на уме?">
       <small>Найдём шаг на сегодня. Завтра сверим итог.</small>
@@ -27,15 +24,7 @@ export function Start({ choose }) {
         <img src={themeArt[i]} alt="" />{title}
       </button>)}
     </div>
-    <div className="q-grid q-examples">
-      <button className="q-tale" onClick={() => openPath('story')}>
-        <img src={anya} alt="" /><span>История Ани<small>Первый отчёт</small></span>
-      </button>
-      <button className="q-tale" onClick={() => openBilling()}>
-        <img src={star} alt="" /><span>Premium<small>Сравнить недели</small></span>
-      </button>
-    </div>
-    <small className="ui-muted">Для пробы используй вымышленные ситуации</small>
+    <button className="q-link" type="button" onClick={pause}>Писать без подсказок <ChevronRight size={16} /></button>
   </div>;
 }
 
@@ -92,7 +81,7 @@ export function Insight({ run, today, next, back }) {
     {previous && <small className="ui-secondary">В прошлый раз · {formatDay(previous.day)} · {previous.before} → {previous.after}</small>}
     <div className="q-bubble"><b>Мой шаг</b>{run.action}</div>
     <button className="ui-button ui-button--primary" onClick={() => next('quiz')}>Подобрать тест <ArrowRight size={20} /></button>
-    <p className="ui-muted">5 вопросов · 1 тест из 20</p>
+    <p className="ui-muted">5 вопросов для подбора</p>
     {night && <button className="q-option" onClick={() => next('insight', { resting:true })}>Отложить до утра</button>}
     <div className="q-buttons">
       <button className="q-link" onClick={back}>Изменить шаг</button>

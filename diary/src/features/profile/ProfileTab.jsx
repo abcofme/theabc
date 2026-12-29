@@ -18,7 +18,7 @@ import { useAppNav, useErrorHandler } from '../../navigation/appNav';
 import { api } from '../../utils/api';
 import { withStandLock } from '../auth/standSession';
 import { formatLeaves } from '../diary/utils';
-import { clearSession, currentUser, isGuest, isStandalone, isTelegram, isTestSite } from '../../utils/platform';
+import { clearSession, currentUser, saveSession, isStandalone, isTelegram, isTestSite } from '../../utils/platform';
 import { useTheme } from '../../context/theme';
 import './profile-header.css';
 
@@ -71,12 +71,12 @@ function ProfileHeader({ children }) {
             }
           />
           <div className="flex-1 min-w-0">
-            <h2 className="text-lg font-bold text-[var(--ui-text)] truncate">{user.first_name}</h2>
+            <h2 className="text-lg font-bold text-[var(--ui-text)] truncate">{user.first_name || 'Мой профиль'}</h2>
             {user.username && <p className="text-sm text-[var(--ui-secondary)] truncate">@{user.username}</p>}
             {isPremium && <span className="profile-header__premium inline-flex items-center gap-1 rounded-lg px-1.5 text-xs font-bold"><Sparkles size={12} /> Premium</span>}
           </div>
           <button type="button" onClick={openBilling} className="profile-header__balance clay-raised-sm bg-rose-900 active:scale-95"
-            aria-label={isPremium ? 'Подписка' : 'Подписка и баланс'} aria-description={balance}>
+            aria-label={isTestSite ? 'Баланс' : isPremium ? 'Подписка' : 'Подписка и баланс'} aria-description={balance}>
             <BalanceLeaf size={16} /> {balance}
           </button>
         </div>
@@ -84,6 +84,35 @@ function ProfileHeader({ children }) {
       </Header>
     </div>
   );
+}
+
+function DisplayName({ user }) {
+  const [name, setName] = useState(user.first_name || '');
+  const [pending, setPending] = useState(false);
+  const [error, setError] = useState('');
+  async function save(event) {
+    event.preventDefault();
+    if (pending || !name.trim()) return;
+    setError('');
+    setPending(true);
+    try {
+      const session = await withStandLock(() => api('/api/profile/name', { method:'PATCH', body:{name} }));
+      if (currentUser()?.id !== session.user.id) return;
+      setName(session.user.first_name);
+      saveSession(session);
+    } catch (e) {
+      setError(e.message || 'Не удалось сохранить имя.');
+    } finally { setPending(false); }
+  }
+  return <form className="ui-card" onSubmit={save}>
+    <label className="block font-semibold">Имя для друзей
+      <input className="ui-input mt-2" placeholder="Имя или псевдоним" maxLength={48} value={name}
+        onChange={event => setName(event.target.value)} />
+    </label>
+    {error && <p role="alert">{error}</p>}
+    {name.trim() && name !== user.first_name && <button className="ui-button ui-button--primary mt-3"
+      disabled={pending} type="submit">{pending ? 'Сохраняю…' : 'Сохранить имя'}</button>}
+  </form>;
 }
 
 function SettingsSection({ onOpen }) {
@@ -94,7 +123,6 @@ function SettingsSection({ onOpen }) {
   const [isSavingReminder, setIsSavingReminder] = useState(false);
   const reminderRequest = useRef(false);
   const tgUser = currentUser() || { first_name: 'Пользователь', username: '' };
-  const guest = import.meta.env.BASE_URL === '/test/' && isGuest();
   const lightThemeBonus = profile.bonuses?.find(b => b.kind === 'light_theme' && !b.done);
 
   const themeHint = [
@@ -115,14 +143,11 @@ function SettingsSection({ onOpen }) {
   };
 
   // Выход только из этого браузера: сессия на сервере удаляется, приложение возвращается к экрану входа
-  const logout = () => WebApp.showConfirm(guest ? 'Выйти из гостевого профиля? Вернуться к этим данным не получится.' : 'Выйти из аккаунта на этом устройстве?', async (confirmed) => {
+  const logout = () => WebApp.showConfirm('Выйти из аккаунта на этом устройстве?', async (confirmed) => {
     if (!confirmed) return;
     try {
       const endSession = () => api('/api/auth/logout', { method: 'POST' });
-      if (import.meta.env.BASE_URL === '/test/') {
-        await withStandLock(() => currentUser()?.id === tgUser.id && endSession());
-        if (currentUser()?.id !== tgUser.id) return;
-      } else await endSession();
+      await endSession();
       clearSession();
     } catch (error) {
       handleError(error, 'Не удалось завершить сеанс. Попробуй ещё раз.');
@@ -131,10 +156,11 @@ function SettingsSection({ onOpen }) {
 
   return (
     <div className="flex flex-col gap-6">
+      {import.meta.env.BASE_URL === '/test/' && <DisplayName user={tgUser} />}
       <div className="ui-card py-1! divide-y divide-[var(--ui-text)]/10">
         <MenuRow
           icon={isPremium ? Sparkles : BalanceLeaf}
-          label={isPremium ? 'Подписка' : 'Подписка и баланс'}
+          label={isTestSite ? 'Баланс' : isPremium ? 'Подписка' : 'Подписка и баланс'}
           hint={isPremium ? 'Premium активен' : 'Баланс расходуется по мере использования'}
           onClick={openBilling}
         />
@@ -154,16 +180,17 @@ function SettingsSection({ onOpen }) {
             onClick={() => onOpen('install')}
           />
         )}
-        <MenuRow icon={FileText} label="Публичная оферта" onClick={() => onOpen('offer')} />
+        {!isTestSite && <MenuRow icon={FileText} label="Публичная оферта" onClick={() => onOpen('offer')} />}
         <MenuRow icon={FileText} label="Контакты и реквизиты" onClick={() => onOpen('contacts')} />
         {profile?.is_partner && <MenuRow icon={Users} label="Партнёрская программа"
           hint={profile.partner_payouts_enabled ? "Приглашения, аналитика и вознаграждения" : "Статистика и создание ссылок"}
           onClick={() => onOpen('referral')} />}
         {profile?.is_admin && <MenuRow icon={Shield} label="Админ-панель" onClick={() => onOpen('admin')} />}
-        {!isTelegram && <MenuRow icon={ArrowRight} label="Выйти" onClick={logout}>{false}</MenuRow>}
+        {!isTestSite && !isTelegram && <MenuRow icon={ArrowRight} label="Выйти" onClick={logout}>{false}</MenuRow>}
       </div>
 
       <p className="ui-secondary text-center px-4">
+        {isTestSite ? 'Доступ к дневнику хранится в этом браузере. Если удалить cookie, вернуться к записям не получится.' : <>
         «Азбука Я» работает и в браузере — на компьютере и телефоне:{' '}
         <a
           href={SITE_URL}
@@ -171,9 +198,8 @@ function SettingsSection({ onOpen }) {
           rel="noopener noreferrer"
           onClick={isTelegram ? (event) => { event.preventDefault(); WebApp.openLink(SITE_URL); } : undefined}
           className="font-semibold text-[var(--ui-text)] underline underline-offset-4"
-        >{SITE_HOST}</a>. {guest
-          ? 'Гостевой профиль доступен 24 часа. После выхода вернуться в него нельзя.'
-          : tgUser.auth_provider === 'password' ? 'Этот профиль не связан с Telegram.' : 'Вход через Telegram.'}
+        >{SITE_HOST}</a>. {tgUser.auth_provider === 'password' ? 'Этот профиль не связан с Telegram.' : 'Вход через Telegram.'}
+        </>}
       </p>
     </div>
   );
@@ -190,8 +216,7 @@ export default function ProfileTab({ request, active }) {
   const completed = bonuses.filter(b => b.done).length;
   const bonusStatus = !bonuses.length ? 'Пока нет заданий' : completed === bonuses.length ? 'Всё выполнено' : `${completed} из ${bonuses.length} заданий`;
   const maxDiscount = Math.max(0, ...giftOffers(profile).map(offer => offer.discount));
-  const giftHint = isTestSite ? 'От 390 ₽ · открытка к Новому году'
-    : profile.payments_enabled && maxDiscount ? `Скидка до ${maxDiscount}%` : 'Отправить подарок по ссылке';
+  const giftHint = profile.payments_enabled && maxDiscount ? `Скидка до ${maxDiscount}%` : 'Отправить подарок по ссылке';
 
   // Вкладки остаются смонтированными. При уходе из «Я» закрываем её страницы и их обработчики «Назад».
   if (!active && route) setRoute(null);
@@ -219,11 +244,11 @@ export default function ProfileTab({ request, active }) {
 
   const menu = (
     <div className="profile-menu" role="group" aria-label="Разделы вкладки «Я»">
-      <ProfileTile title="Подарить Premium" caption={giftHint}
-        art="gift" onClick={() => openBilling('gifts')} />
+      {!isTestSite && <ProfileTile title="Подарить Premium" caption={giftHint}
+        art="gift" onClick={() => openBilling('gifts')} />}
       <ProfileTile title="Бонусы" caption={bonusStatus}
         art="bonuses" onClick={() => openPage('bonuses')} />
-      <ProfileTile title="Настройки" caption="Подписка и тема оформления"
+      <ProfileTile title="Настройки" caption={isTestSite ? 'Имя, баланс и оформление' : 'Подписка и тема оформления'}
         art="settings" onClick={() => setRoute({ section: 'settings' })} />
     </div>
   );
@@ -244,7 +269,7 @@ export default function ProfileTab({ request, active }) {
         </Page>
       )}
       {page === 'portrait' && <PortraitPage onBack={closePage} />}
-      {page === 'offer' && <OfferPage onBack={closePage} />}
+      {!isTestSite && page === 'offer' && <OfferPage onBack={closePage} />}
       {page === 'contacts' && <Page title="Контакты и реквизиты" onBack={closePage}><div className="ui-card"><ContactInformation /></div></Page>}
       {page === 'install' && !isTestSite && <InstallPage onBack={closePage} />}
       {page === 'referral' && profile?.is_partner && <ReferralPage onBack={closePage} />}

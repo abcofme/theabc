@@ -12,8 +12,9 @@ import { api } from '../../../utils/api';
 import useRemoveFriend from './useRemoveFriend';
 
 const InviteModal = lazyScreen(() => import('./InviteModal'));
-const Conversation = import.meta.env.BASE_URL === '/test/' ? lazy(() => import('./Conversation')) : null;
-const Community = import.meta.env.BASE_URL === '/test/' ? lazy(() => import('./Community')) : null;
+const stand = import.meta.env.BASE_URL === '/test/';
+const Conversation = stand ? lazy(() => import('./Conversation')) : null;
+const SendInvite = stand ? lazyScreen(() => import('./PairInvite').then(m => ({ default: m.SendInvite }))) : null;
 
 const SectionLabel = ({ children }) => (
   <h3 className="ui-section-label"><ClayText text={children} /></h3>
@@ -49,7 +50,7 @@ function FriendRow({ user, caption, onClick, children }) {
 }
 
 // Раздел «Совместимость с друзьями»: приглашение по личной ссылке, заявки, друзья и анализ совместимости
-export default function CompatibilitySection({ onChoose, onRefresh }) {
+export default function CompatibilitySection({ onChoose, onRefresh, onJoin }) {
   const { navigate } = useAppNav();
   const handleError = useErrorHandler();
   const [data, setData] = useState(null);
@@ -57,7 +58,7 @@ export default function CompatibilitySection({ onChoose, onRefresh }) {
   const [isInviteOpen, setIsInviteOpen] = useState(false);
 
   const load = useCallback(
-    () => api(Conversation ? '/api/test-friends' : '/api/friends').then(value => { setData(value); setLoadError(false); }).catch(() => setLoadError(true)),
+    () => api(stand ? '/api/test-friends' : '/api/friends').then(value => { setData(value); setLoadError(false); }).catch(() => setLoadError(true)),
     [],
   );
 
@@ -76,11 +77,8 @@ export default function CompatibilitySection({ onChoose, onRefresh }) {
     if (onChoose) return onChoose(friend);
     navigate({tab:'reports', pickPair:friend?.id ?? 'choose'});
   }
-  const demo = Conversation && <Suspense fallback={<Spinner />}>
-    <Conversation showExample />
-    <Community />
-  </Suspense>;
-  if (loadError) return <div className="flex flex-col gap-6">{demo}<ScreenState error title="Не удалось загрузить друзей" onRetry={load} /></div>;
+  const closeInvite = () => { setIsInviteOpen(false); refresh(); };
+  if (loadError) return <ScreenState error title="Не удалось загрузить друзей" onRetry={load} />;
   if (!data) return <Spinner />;
 
   const myPortrait = data.current_user_has_portrait;
@@ -111,8 +109,7 @@ export default function CompatibilitySection({ onChoose, onRefresh }) {
 
   return (
     <div className="flex flex-col gap-6">
-      {!hasContacts && !Conversation && introduction}
-      {Conversation && <button type="button" className="ui-button ui-button--primary" onClick={()=>choose()}>Выбрать друга или партнёра</button>}
+      {!hasContacts && introduction}
 
       {hasRequests && (
         <section className="flex flex-col gap-2">
@@ -139,17 +136,16 @@ export default function CompatibilitySection({ onChoose, onRefresh }) {
         </section>
       )}
 
-      {demo}
       {hasContacts && <section className="flex flex-col gap-2">
         <div className="flex items-center justify-between gap-3">
           <SectionLabel>Мои друзья</SectionLabel>
-          {!Conversation && <button type="button" onClick={() => setIsInviteOpen(true)} className="ui-button ui-button--outline w-auto! min-h-11! py-1.5! px-3! text-sm!">
+          <button type="button" onClick={() => setIsInviteOpen(true)} className="ui-button ui-button--outline w-auto! min-h-11! py-1.5! px-3! text-sm!">
             <UserPlus size={16} /> Пригласить
-          </button>}
+          </button>
         </div>
         {data.friends.length === 0 ? (
           <p className="text-sm text-[var(--ui-secondary)] text-center py-6 px-4 leading-relaxed clay-pressed bg-rose-900/40 rounded-3xl">
-            {Conversation ? 'Приглашение пока ждёт ответа.' : 'Пока никого. Отправь другу личную ссылку — он появится здесь, как только ее откроет.'}
+            {stand ? 'После подтверждения друг появится здесь.' : 'Пока никого. Отправь другу личную ссылку — он появится здесь, как только ее откроет.'}
           </p>
         ) : (
           <div className="clay-raised bg-rose-900 rounded-3xl divide-y divide-[var(--ui-text)]/10 overflow-hidden">
@@ -159,22 +155,25 @@ export default function CompatibilitySection({ onChoose, onRefresh }) {
                 <div key={friend.id} className="flex items-center pr-2">
                   <FriendRow user={friend} onClick={() => choose(friend)}
                     caption={<span className="block text-xs text-[var(--ui-secondary)]">
-                      {Conversation ? 'Выбрать для совместимости и карточек' : status.text}
+                      {status.text}
                     </span>}>
                     <ChevronRight size={18} className="shrink-0 text-[var(--ui-muted)]" />
                   </FriendRow>
-                  {!Conversation && <button type="button" className="ui-icon-button shrink-0"
+                  <button type="button" className="ui-icon-button shrink-0"
                     aria-label={'Удалить из друзей · ' + friendName(friend)} onClick={() => removeFriend(friend)}>
                     <UserMinus size={18}/>
-                  </button>}
+                  </button>
                 </div>
               );
             })}
           </div>
         )}
-        {!Conversation && portraitHint}
+        {portraitHint}
       </section>}
-      {isInviteOpen && <InviteModal link={data.invite_link} onClose={() => {setIsInviteOpen(false); refresh();}} />}
+      {Conversation && <Suspense fallback={<Spinner />}><Conversation /></Suspense>}
+      {isInviteOpen && (SendInvite
+        ? <SendInvite role="friend" onClose={closeInvite} onJoin={onJoin} />
+        : <InviteModal link={data.invite_link} onClose={closeInvite} />)}
     </div>
   );
 }

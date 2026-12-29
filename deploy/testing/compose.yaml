@@ -12,17 +12,17 @@ services:
       BOT_LINK: "https://abcofme.ru/test/"
       REQUESTS_CHAT_ID: "0"
       SUPPORT_CHAT_ID: "0"
-      TEST_ACCOUNTS: ${TEST_ACCOUNTS:?}
-      EMBER_SECRET: ${TEST_EMBER_SECRET:-}
+      EMBER_SECRET: ${TEST_EMBER_SECRET:?}
       POSTGRES_HOST: test-db
       POSTGRES_PORT: "5432"
-      POSTGRES_DB: theabc_test
+      POSTGRES_DB: theabc_preview
       POSTGRES_USER: tester
       POSTGRES_PASSWORD: ${TEST_DB_PASSWORD:?}
       REDIS_HOST: test-redis
+      REDIS_DB: "1"
       REDIS_PASSWORD: ${TEST_REDIS_PASSWORD:?}
-      TIMEWEB_AI_URL: http://127.0.0.1:8000/fixtures
-      TIMEWEB_AI_TOKEN: demo
+      TIMEWEB_AI_URL: http://test-ember:8001/v1
+      TIMEWEB_AI_TOKEN: ${TEST_EMBER_SECRET:?}
       STT_URL: http://stt:8000
     mem_limit: 320m
     cpu_shares: 128
@@ -48,15 +48,13 @@ services:
     logging:
       options: { max-size: "5m", max-file: "2" }
 
-  # Без профиля ember стенд по-прежнему может работать полностью автономно.
   test-ember:
-    profiles: [ember]
     image: theabc-test-api:${TEST_REVISION:?}
     command: ["uvicorn", "deploy.testing.ember_service:app", "--host", "0.0.0.0", "--port", "8001", "--no-access-log", "--no-server-header"]
     restart: unless-stopped
     env_file: /etc/theabc-test/ember.env
     environment:
-      EMBER_SECRET: ${TEST_EMBER_SECRET:-}
+      EMBER_SECRET: ${TEST_EMBER_SECRET:?}
     networks: [ember, outbound]
     mem_limit: 128m
     cpu_shares: 128

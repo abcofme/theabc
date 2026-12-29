@@ -32,7 +32,7 @@ function GuidedDialog({ Editor, guide, ...props }) {
     guide,
     prompt,
     onFocusConflict: () => setStale(true),
-    placeholder: thought ? theme.example : 'Что произошло и как тебе было?',
+    placeholder: thought ? 'Твоя мысль…' : 'Что произошло и как тебе было?',
     scroll: true,
     header: ({ fieldId, dictation }) => <Question prompt={prompt} fieldId={fieldId}
       listening={dictation.state === 'recording'} active />,

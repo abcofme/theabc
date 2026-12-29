@@ -1,29 +1,66 @@
-import { useEffect, useState } from 'react';
-import { bookGroup, groupId, leadsKey, readLeads, writeLeads } from './standCrm.js';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { api } from '../../utils/api';
+import { listLeads, mergeLead, removeLead, saveLead } from './standCrm.js';
 
-// Кабинет и запись на встречу могут быть открыты в двух вкладках одного профиля.
 export function useLeads(owner) {
-  const [data, set] = useState(() => readLeads(owner));
-  useEffect(() => {
-    const sync = event => {
-      if (event.key === null || event.key === leadsKey(owner)) set(readLeads(owner));
-    };
-    window.addEventListener('storage', sync);
-    return () => window.removeEventListener('storage', sync);
-  }, [owner]);
-  function update(change) {
-    const current = data.stored ? readLeads(owner) : data;
-    const rows = change(current.rows);
-    set({ rows, stored: writeLeads(owner, rows) });
-  }
-  return { ...data, update };
-}
+  const [rows, setRows] = useState(null);
+  const [loadError, setLoadError] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const pending = useRef(null);
+  const writing = useRef(false);
+  const channel = useRef(null);
 
-export function useGroupBooking(owner) {
-  const { rows, stored, update } = useLeads(owner);
-  return {
-    booked: rows.some(item => item.id === groupId),
-    stored,
-    onBook: value => update(current => bookGroup(current, value)),
+  const refresh = useCallback(async () => {
+    if (writing.current || document.hidden) return;
+    const request = listLeads(api);
+    pending.current = request;
+    try {
+      const current = await request;
+      if (request !== pending.current) return;
+      setRows(current);
+      setLoadError(false);
+    } catch {
+      if (request === pending.current) setLoadError(true);
+    }
+  }, []);
+
+  useEffect(() => {
+    const first = setTimeout(refresh, 0);
+    // В соседнюю вкладку отправляется только сигнал, заявки она запрашивает сама.
+    if (typeof BroadcastChannel === 'function') {
+      channel.current = new BroadcastChannel('azbuka-test:cabinet:' + owner);
+      channel.current.onmessage = refresh;
+    }
+    document.addEventListener('visibilitychange', refresh);
+    window.addEventListener('focus', refresh);
+    return () => {
+      clearTimeout(first);
+      pending.current = null;
+      channel.current?.close();
+      channel.current = null;
+      window.removeEventListener('focus', refresh);
+      document.removeEventListener('visibilitychange', refresh);
+    };
+  }, [owner, refresh]);
+
+  const update = async (item, remove) => {
+    if (writing.current) return false;
+    writing.current = true;
+    setBusy(true);
+    const request = remove ? removeLead(api, item) : saveLead(api, item);
+    pending.current = request;
+    try {
+      const saved = await request;
+      if (request !== pending.current) return false;
+      setRows(current => remove ? current.filter(row => row.id !== item.id) : mergeLead(current, saved));
+      channel.current?.postMessage('changed');
+      return true;
+    } finally {
+      writing.current = false;
+      setBusy(false);
+      if (request === pending.current) refresh();
+    }
   };
+
+  return { rows, busy, loadError, refresh, update };
 }

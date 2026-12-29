@@ -47,7 +47,6 @@ export function clearLegacySession() {
 let session = null;
 
 export const getSession = () => session;
-export const isGuest = () => isTestSite && session?.user.auth_provider === 'guest';
 
 export function saveSession(next, { announce = true } = {}) {
   session = { user: next.user };
