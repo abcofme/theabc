@@ -78,6 +78,7 @@ export default function DiaryTab({ active, covered, today, winter, isMonthOpen, 
   const todayEntries = entriesByDay.get(today) || [];
   const showComposer = todayEntries.length === 0 || !!question || compose ||
     (isComposerOpen === 'initial' ? !todayEntries.some(e => diary.isPending(e.id)) : isComposerOpen);
+  const diaryCovered = covered || isMonthOpen || !!openDay || !!picking || !!checking;
   const recentDays = Array.from({ length: 6 }, (_, i) => dayKey(subDays(parseISO(today), i + 1)))
     .filter(key => entriesByDay.has(key))
     .slice(0, 3);
@@ -155,11 +156,11 @@ export default function DiaryTab({ active, covered, today, winter, isMonthOpen, 
   return (
     <>
       <div className="app-screen diary-today flex flex-col flex-1" data-journal style={winter && isMonthOpen ? { display: 'none' } : undefined}>
-        <JournalHeader today={today} winter={winter} onCalendar={() => setIsMonthOpen(true)}
+        <JournalHeader active={active && !diaryCovered} today={today} winter={winter} onCalendar={() => setIsMonthOpen(true)}
           daysWithEntries={daysWithEntries} onSelect={selectDay} />
 
         <div className="journal-body">
-          <JournalDay active={active} covered={covered || isMonthOpen || !!openDay || !!picking || !!checking}
+          <JournalDay active={active} covered={diaryCovered}
             diary={diary} today={today} request={activeRequest} placeholder={placeholder} onEntry={showEntry}
             onCheck={() => setPicking('step')} onPick={() => setPicking('tests')}>
             {composer}

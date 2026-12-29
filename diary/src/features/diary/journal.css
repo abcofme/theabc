@@ -84,23 +84,12 @@
   background: transparent;
   box-shadow: none;
 }
-.diary-header .progress-banner .progress-banner__art { width: 100%; }
-.journal-star {
-  position: absolute;
-  width: 17%;
-  top: 4%;
-  right: 10%;
-  pointer-events: none;
+.journal-game-art {
+  width: 100%;
+  aspect-ratio: 1;
+  filter: drop-shadow(0 4px 3px var(--shadow, #2d121237));
 }
-.journal-star:nth-last-child(2) { width: 10%; top: 17%; right: 0; animation-delay: -1s; }
-.journal-star:last-child { width: 13%; top: 52%; left: -7%; animation-delay: -2s; }
-@media (prefers-reduced-motion: no-preference) {
-  .journal-star { animation: journal-glint 3s ease-in-out infinite; }
-  @keyframes journal-glint {
-    0%, 60%, 100% { transform: scale(.74); }
-    30% { transform: rotate(12deg) scale(1.09); }
-  }
-}
+.journal-game-art img { width: 100%; }
 @media (max-height: 750px) {
   .journal-body .journal-actions button { min-height: 46px; }
   .journal-body .ui-card.dialog-box { padding-block: 9px 12px; }

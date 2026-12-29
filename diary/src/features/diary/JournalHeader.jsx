@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { format, parseISO } from 'date-fns';
 import { ru } from 'date-fns/locale';
 import { CalendarDays, ChevronDown, ChevronRight } from '../../components/ClayIcon';
@@ -6,11 +7,22 @@ import ProgressBanner from '../../components/ProgressBanner';
 import { useAppNav } from '../../navigation/appNav';
 import { WinterBrand } from '../winter/WinterDecor';
 import cover from '../../assets/yarn/play.webp';
-import star from '../../assets/ember/star.webp';
+import coverMotion from '../../assets/yarn/play-motion.webp';
 import WeekStrip from './WeekStrip';
 import './journal.css';
 
-export default function JournalHeader({ today, winter, onCalendar, daysWithEntries, onSelect }) {
+function YarnCover({ active }) {
+  const [ready, setReady] = useState(false);
+  return <span className="journal-game-art">
+    {(!active || !ready) && <img src={cover} alt="" draggable="false" />}
+    {active && <picture hidden={!ready}>
+      <source media="(prefers-reduced-motion: no-preference)" srcSet={coverMotion} />
+      <img src={cover} alt="" draggable="false" onLoad={() => setReady(true)} onError={() => setReady(false)} />
+    </picture>}
+  </span>;
+}
+
+export default function JournalHeader({ today, winter, onCalendar, daysWithEntries, onSelect, active }) {
   const { openPath } = useAppNav();
   const date = <time dateTime={today}>{format(parseISO(today), 'd MMMM', { locale: ru })}</time>;
   const brand = winter && <WinterBrand />;
@@ -26,10 +38,7 @@ export default function JournalHeader({ today, winter, onCalendar, daysWithEntri
           </button>
         </div>
         <ProgressBanner title="Выговориться" onClick={() => openPath('yarn')}>
-          <img className="progress-banner__art" src={cover} alt="" draggable="false" />
-          <img className="journal-star" src={star} alt="" draggable="false" />
-          <img className="journal-star" src={star} alt="" draggable="false" />
-          <img className="journal-star" src={star} alt="" draggable="false" />
+          <YarnCover active={active} />
         </ProgressBanner>
       </div>
     ) : (
