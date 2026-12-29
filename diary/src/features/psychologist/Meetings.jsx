@@ -128,12 +128,18 @@ function MeetingHeading({ data }) {
   </div>;
 }
 
-function Booking({ token, done, close }) {
+function Booking({ token, done, close, meetings, listError }) {
   const preview = useData(base + '/preview', null, token);
   const { submit, busy, error } = useSubmit();
   const [alias, input] = useState('');
   const [consent, check] = useState(false);
   const data = preview.data;
+  // Знакомая ссылка ведёт к статусу заявки или чату. Повторно
+  // спрашивать согласие у участника этой же встречи не нужно.
+  if (data && meetings?.some(row => row.id === data.id)) {
+    return <Room id={data.id} close={close} refreshLeads={noop} />;
+  }
+  if (data && !meetings && !listError) return <Page title="Приглашение" onBack={close}><Spinner /></Page>;
   return <Page title="Приглашение" onBack={close}>
     <div className="meetings ui-stack">
       <Failure error={preview.error} />
@@ -338,7 +344,7 @@ export default function Meetings({ onBack, hosting = false, initialMeeting, refr
   // Ссылка может открыть приглашение первым экраном. Одновременно выводим
   // только одну страницу, чтобы список не перекрыл её при запуске.
   if (adding) return <Announcement done={done} close={() => add(false)} />;
-  if (code) return <Booking key={code} token={code} done={done} close={() => choose(null)} />;
+  if (code) return <Booking key={code} token={code} meetings={data} listError={error} done={done} close={() => choose(null)} />;
   if (room) return <Room key={room} id={room} close={() => open(null)} refreshLeads={refreshLeads} />;
   return <Page title={hosting ? 'Мои встречи' : 'Психолог и группы'} onBack={onBack}>
     <div className="ui-stack meetings">
