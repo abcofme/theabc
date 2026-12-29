@@ -23,7 +23,7 @@ export function Start({ choose }) {
       <small>Найдём шаг на сегодня. Завтра сверим итог.</small>
     </Question>
     <div className="q-grid">
-      {themes.map(({ title }, i) => <button key={title} className={'q-tile q-tile-' + i} onClick={() => choose(i)}>
+      {themes.map(({ title }, i) => <button key={title} className="q-tile" onClick={() => choose(i)}>
         <img src={themeArt[i]} alt="" />{title}
       </button>)}
     </div>

@@ -1,4 +1,5 @@
-import { start, end, winterWeek } from './winter.js';
+import { start, end, week } from './winter.js';
+import { appearanceKey } from './appearance.js';
 
 // Выбираем тему до первого кадра заставки и в окне оплаты, где нет React.
 // Берём локальную дату, а разницу в днях считаем без смещений часовых поясов.
@@ -13,15 +14,26 @@ export default {
       children: `(() => {
         const now = new Date();
         const date = Date.UTC(now.getFullYear(), now.getMonth(), now.getDate());
-        if (date < ${Date.parse(start)} || date > ${Date.parse(end)}) return;
-        const week = ${JSON.stringify(winterWeek(base))};
+        const week = ${JSON.stringify(week)};
         const day = (date - ${Date.parse(start)}) / 86400000;
         const root = document.documentElement;
-        const winter = week[day % week.length];
+        const meta = document.querySelector('meta[name="theme-color"]');
+        let winter = date >= ${Date.parse(start)} && date <= ${Date.parse(end)} ? week[day % week.length] : null;
+        ${base === '/test/' ? `
+        try {
+          const choice = localStorage.getItem('${appearanceKey}');
+          if (choice === 'light' || choice === 'dark') {
+            root.dataset.theme = choice;
+            meta.content = choice === 'dark' ? '#3B1819' : '#E6D0AD';
+            return;
+          }
+          winter = week.find(item => item.id === choice) ?? winter;
+        } catch { /* По календарю */ }` : ''}
+        if (!winter) return;
         root.dataset.winter = winter.id;
         root.dataset.theme = winter.theme;
         const color = getComputedStyle(root).getPropertyValue('--winter-top').trim();
-        document.querySelector('meta[name="theme-color"]').content = color;
+        meta.content = color;
       })();`,
     }];
   },

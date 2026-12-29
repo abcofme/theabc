@@ -1,5 +1,4 @@
-/* Внутри обычных карточек «Сегодня» и «Тесты». Фон и шрифт берём из текущей темы. */
-.quest { min-width: 0; --q-ink: #103750; }
+.quest { min-width: 0; }
 .quest button { touch-action: manipulation; }
 .quest button:focus-visible { outline: 3px solid var(--ui-gold); outline-offset: 3px; }
 .quest button:disabled { opacity: .56; }
@@ -17,20 +16,25 @@
 .q-copy { font-size: 16px; font-weight: 600; line-height: 1.32; text-wrap: pretty; }
 .quest .q-start .dialog-question { grid-template-columns: minmax(74px,29%) minmax(0,1fr); gap: 9px; }
 .q-scene .dialog-bubble { text-align: left; padding: 11px 14px; }
-.q-scene .dialog-bubble small { display: block; font-size: 14px; line-height: 1.25; margin-top: 5px; font-weight: 550; }
+.q-scene .dialog-bubble small {
+  display: block; font-size: 14px; line-height: 1.25; margin-top: 5px; font-weight: 550;
+  color: color-mix(in srgb, var(--play-ink) 84%, var(--play-paper));
+}
 .q-main, .q-option, .q-link, .q-tile {
   display: flex; align-items: center; justify-content: center;
   font-size: 17px; font-weight: 770; min-height: 51px;
   line-height: 1.2; gap: 8px; border-radius: 20px; padding: 12px;
   transition: transform .12s, box-shadow .12s;
 }
-.q-main, .q-option, .q-tile {
-  color: var(--q-ink); background: var(--surface,#fffbef);
-  box-shadow: inset 0 3px 2px #ffffff90, inset 0 -3px 5px #1135440e, 0 4px var(--edge,#9ac3cd), 0 6px 6px #0e223446;
+.q-main, .q-option, .q-tile, .test-runner[data-quiz] .ui-button--outline {
+  color: var(--play-ink); background: var(--play-face);
+  box-shadow: inset 0 2px 2px #ffffffdf, inset 0 -3px 4px #19233016, 0 4px var(--play-lip), 0 7px 7px var(--shadow, #21150938);
   margin-bottom: 4px;
 }
-.q-main { --surface: #ffda65; --edge: #e48d30; color: #48280c; }
-.quest .q-option[aria-pressed=true] { --surface: #88f0d7; --edge: #24b5a2; }
+.quest :is(.q-main, .q-option[aria-pressed=true], .quiz-tile[data-suggested=true]) {
+  --play-face: var(--play-gold);
+  --play-lip: var(--play-gold-lip);
+}
 .q-buttons { display: flex; justify-content: space-around; align-items: center; gap: 8px; }
 .q-link { padding: 6px 3px; min-height: 42px; font-size: 15px; color: inherit; background: transparent; gap: 3px; }
 .q-grid { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 11px; }
@@ -38,26 +42,23 @@
   flex-direction: column; padding: 6px 2px 8px; gap: 4px; font-size: clamp(14px,4.1vw,17px);
   letter-spacing: -.025em; font-weight: 820; min-width: 0;
 }
-.q-tile img { width: 100%; height: clamp(42px,6.7svh,68px); object-fit: contain; filter: drop-shadow(0 3px 2px #0a30432a); }
-.q-tile-0 { --surface: #ffab8b; --edge: #df634f; }
-.q-tile-1 { --surface: #89defc; --edge: #449bc3; }
-.q-tile-2 { --surface: #83ead0; --edge: #2ead9a; }
-.q-tile-3 { --surface: #ffda68; --edge: #eb9631; }
+.q-tile img { width: 100%; height: clamp(42px,6.7svh,68px); object-fit: contain; filter: drop-shadow(0 3px 2px #0a30433f); }
 .quest .q-tale {
   display: flex; align-items: center; gap: 10px; text-align: left;
-  border-radius: 19px; background: var(--ui-track); color: inherit; padding: 6px 13px;
+  border-radius: 19px; background: var(--play-well); color: var(--ui-text); padding: 6px 13px;
+  box-shadow: inset 0 1px 2px var(--shadow, #21150929), 0 1px 1px var(--ui-border);
   font-size: 16px; font-weight: 730;
 }
 .q-tale img { width: 39px; height: 39px; object-fit: contain; border-radius: 12px; }
 .q-tale span { flex: 1; }
 .q-tale small { display: block; font-size: 14px; font-weight: 540; }
 .q-tale svg { color: var(--ui-gold); }
-.quest .q-examples .q-tale { gap: 5px; padding: 8px; line-height: 1.18; font-size: 15px; }
-.q-examples .q-tale img { width: clamp(26px,8.5vw,36px); height: auto; }
-.q-examples .q-tale small { font-size: 12px; margin-top: 3px; }
+.quest .q-examples .q-tale { gap: 4px; padding: 8px 6px; line-height: 1.18; font-size: 15px; }
+.q-examples .q-tale img { width: clamp(28px,7vw,34px); height: auto; }
+.q-examples .q-tale small { font-size: 12px; margin-top: 3px; color: var(--ui-secondary); letter-spacing: -.02em; }
 .q-start .ui-muted { font-size: 12px; margin-top: -3px; }
 .q-bubble, .q-score {
-  background: var(--ui-track); border-radius: 18px; padding: 12px 15px;
+  background: var(--play-well); border-radius: 18px; padding: 12px 15px;
   font-size: 17px; font-weight: 640; text-wrap: pretty;
 }
 .q-bubble b { font-size: 14px; display: block; margin-bottom: 3px; color: var(--ui-secondary); }
@@ -66,16 +67,21 @@
 .q-score b { font-size: 27px; color: var(--ui-gold); }
 .q-score span:last-child b { font-size: 27px; color: var(--ui-text); }
 .quest .ui-button { line-height: 1.23; }
+@media (min-height: 761px) and (max-height: 880px) {
+  .quest .q-start { gap: 9px; }
+  .q-start .q-tile { gap: 3px; padding-block: 5px 6px; }
+  .q-start .q-tile img { height: 6svh; }
+  .q-start .dialog-mascot { max-width: 86px; }
+}
 @media (max-height: 760px) {
   .quest .q-scene { gap: 9px; }
   .q-start .q-tile { flex-direction: row; padding: 5px; line-height: 1.1; min-height: 64px; }
   .q-start .q-tile img { width: 36%; max-width: 51px; }
-  .q-start .q-tale { padding: 4px 11px; }
   .q-start .dialog-mascot { max-width: 79px; }
 }
 @media (prefers-reduced-motion: no-preference) {
   .q-scene { animation: diary-suggest-in .2s ease-out; }
   .q-tile:active img { transform: rotate(-6deg); }
-  :is(.q-main,.q-option,.q-tile):not(:disabled):active { transform: translateY(3px) scale(.99); box-shadow: inset 0 2px 4px #0a2b4722, 0 2px var(--edge,#499b9c); }
+  :is(.q-main,.q-option,.q-tile):not(:disabled):active { transform: translateY(3px) scale(.99); box-shadow: inset 0 2px 4px #0a2b4722, 0 2px var(--play-lip); }
 }
 @keyframes diary-suggest-in { from { opacity: .7; translate: 0 4px; } }

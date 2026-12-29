@@ -1,6 +1,7 @@
 import ClayText from '../../components/ClayText';
 import { Fragment, useRef, useState } from 'react';
 import { WinterHeader } from '../winter/WinterDecor';
+import { appearanceNames } from '../winter/appearance';
 import { User, Sparkles, BalanceLeaf, Bell, FileText, Shield, ChevronRight, Users, Leaf, Download, ArrowRight } from '../../components/ClayIcon';
 import Avatar from '../../components/Avatar';
 import Switch from '../../components/Switch';
@@ -86,9 +87,9 @@ function ProfileHeader({ children }) {
 }
 
 function SettingsSection({ onOpen }) {
-  const { preference, toggleTheme, winter } = useTheme();
+  const { preference, toggleTheme, appearance, winter } = useTheme();
   const { profile, isPremium, refreshProfile } = useProfile();
-  const { openBilling } = useAppNav();
+  const { openBilling, openThemes } = useAppNav();
   const handleError = useErrorHandler();
   const [isSavingReminder, setIsSavingReminder] = useState(false);
   const reminderRequest = useRef(false);
@@ -137,9 +138,11 @@ function SettingsSection({ onOpen }) {
           hint={isPremium ? 'Premium активен' : 'Баланс расходуется по мере использования'}
           onClick={openBilling}
         />
-        <MenuRow icon={Leaf} label="Светлая тема" hint={themeHint}>
+        {import.meta.env.BASE_URL === '/test/' ? (
+          <MenuRow icon={Leaf} label="Оформление" hint={appearanceNames[appearance]} onClick={openThemes} />
+        ) : <MenuRow icon={Leaf} label="Светлая тема" hint={themeHint}>
           <Switch checked={preference === 'light'} label="Светлая тема" onClick={toggleTheme} />
-        </MenuRow>
+        </MenuRow>}
         {!isTestSite && tgUser.auth_provider !== 'password' && <MenuRow icon={Bell} label="Напоминания о дневнике" hint="Вечером, если за день не было записей">
           <Switch checked={!!profile?.diary_reminders} label="Напоминания о дневнике" onClick={toggleReminders} disabled={!profile || isSavingReminder} />
         </MenuRow>}

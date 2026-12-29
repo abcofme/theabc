@@ -127,7 +127,7 @@ export default function PreviewBilling({ onBack, gifts = false }) {
         </section>)}
         {!gift && access && <PremiumWeeks />}
         <Periods plan={plan} select={setPlan} />
-        <button type="button" className="preview-key preview-mint" onClick={() => open(gift ? 'write' : 'confirm')}>
+        <button type="button" className="preview-key" onClick={() => open(gift ? 'write' : 'confirm')}>
           {gift ? <><PenLine size={18} /> Создать открытку</> : 'Выбрать срок'} · {price}
         </button>
         <details className="preview-wallet">
@@ -161,7 +161,7 @@ export default function PreviewBilling({ onBack, gifts = false }) {
         <Card message={message.trim()} plan={plan} />
         <p>Сохрани и открой подарок от лица друга.</p>
         <button type="button" className="preview-key" onClick={save}>Сохранить в «Открытки»</button>
-        <button type="button" className="preview-key preview-white" onClick={back}>Изменить пожелание</button>
+        <button type="button" className="preview-key preview-alt" onClick={back}>Изменить пожелание</button>
       </>}
       {screen === 'receive' && card && <>
         <Card message={card.message} plan={plans.find(p => p.months === card.months)} accepted={card.accepted} />
@@ -171,7 +171,7 @@ export default function PreviewBilling({ onBack, gifts = false }) {
             <p>{access ? 'Срок добавится к текущему периоду.' : 'Срок начнётся после принятия подарка.'}</p>
             <button type="button" className="preview-key" onClick={() => apply({ kind: 'gift', id: card.id })}>Принять в макете</button>
           </>}
-        <button type="button" className="preview-key preview-white" onClick={() => open('history')}>К открыткам</button>
+        <button type="button" className="preview-key preview-alt" onClick={() => open('history')}>К открыткам</button>
         <button type="button" className="preview-link" onClick={() => { apply({ kind: 'delete', id: card.id }); open('history'); }}>Удалить открытку</button>
       </>}
       {screen === 'history' && <>

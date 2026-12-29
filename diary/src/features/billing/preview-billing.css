@@ -1,16 +1,13 @@
 /* Изолированная страница демонстрационной подписки на /test/. */
-:root .app-overlay:not(.app-overlay--modal):has(.preview-billing) { background: #152541; }
 .app-overlay:has(.preview-billing) > .page-header { display: none; }
-body:has(.preview-billing) .telegram-brand .clay-text { filter: brightness(0) invert(1); }
 .preview-billing {
-  --ui-gold: #ffeb99;
   display: grid;
   width: min(100%, 440px);
   margin-inline: auto;
   padding-block: 6px 12px;
   grid-template-columns: minmax(0, 1fr);
   gap: 16px;
-  color: #fff;
+  color: var(--ui-text);
   text-align: center;
   font-family: ui-rounded, 'Arial Rounded MT Bold', system-ui, sans-serif;
   line-height: 1.32;
@@ -24,17 +21,16 @@ body:has(.preview-billing) .telegram-brand .clay-text { filter: brightness(0) in
 }
 .preview-billing h2 {
   font-size: clamp(23px, 6.7vw, 30px);
-  text-shadow: 0 3px #0c1b34;
 }
 .preview-billing img { object-fit: contain; filter: drop-shadow(0 5px 3px #071d3344); }
 .preview-billing .preview-note, .preview-billing small { font-size: 13px; font-weight: 550; }
-.preview-billing > .preview-note { margin-top: -6px; color: #e9f8ff; }
+.preview-billing > .preview-note { margin-top: -6px; color: var(--ui-secondary); }
 .preview-billing .preview-tabs {
   display: flex;
   padding: 5px;
-  background: #214763;
+  background: var(--play-panel);
   border-radius: 22px;
-  box-shadow: inset 0 3px 4px #0516286b;
+  box-shadow: var(--clay-pressed);
 }
 .preview-billing .preview-tabs > button {
   flex: 1 1 auto;
@@ -45,9 +41,9 @@ body:has(.preview-billing) .telegram-brand .clay-text { filter: brightness(0) in
   font-weight: 750;
 }
 .preview-billing .preview-tabs > button[aria-pressed=true] {
-  background: #fff;
-  color: #152541;
-  box-shadow: inset 0 -3px 3px #15506722, 0 2px #9ec8d4;
+  background: var(--play-face);
+  color: var(--play-ink);
+  box-shadow: inset 0 -3px 3px #15506722, 0 2px var(--play-lip);
 }
 .preview-billing .preview-lead {
   display: grid;
@@ -71,17 +67,16 @@ body:has(.preview-billing) .telegram-brand .clay-text { filter: brightness(0) in
   width: 100%;
   min-height: 54px;
   padding: 11px 12px;
-  background: var(--key-color, #ffdf86);
-  color: #132c45;
+  background: var(--key-color, var(--play-gold));
+  color: var(--play-ink);
   border-radius: 22px;
   font-size: clamp(16px, 4.6vw, 19px);
   line-height: 1.16;
   font-weight: 800;
   box-shadow: inset 0 3px 3px #ffffff90, inset 0 -4px 4px #74381917,
-    0 4px var(--key-base, #c28537), 0 9px 14px #02152d60;
+    0 4px var(--key-base, var(--play-gold-lip)), 0 9px 14px var(--shadow, #21150938);
 }
-.preview-billing .preview-mint { --key-color: #88e7d0; --key-base: #29958a; }
-.preview-billing .preview-white { --key-color: #fff; --key-base: #9ec8d4; }
+.preview-billing .preview-alt { --key-color: var(--play-face); --key-base: var(--play-lip); }
 .preview-billing .preview-key img { height: 34px; width: 34px; flex-shrink: 0; }
 .preview-billing .preview-key:disabled { opacity: .6; }
 .preview-billing .preview-link { font-size: 15px; font-weight: 650; min-height: 44px; }
@@ -93,10 +88,10 @@ body:has(.preview-billing) .telegram-brand .clay-text { filter: brightness(0) in
 }
 .preview-billing :is(.preview-panel, .preview-write) { gap: 14px; }
 .preview-billing .preview-panel {
-  background: #214763;
+  background: var(--play-panel);
   border-radius: 26px;
   padding: 18px;
-  box-shadow: inset 0 2px 3px #ffffff33, 0 4px #102038;
+  box-shadow: var(--clay-raised);
 }
 .preview-billing :is(.preview-panel, .preview-write, .preview-empty) > img { margin-inline: auto; }
 .preview-billing .preview-empty { display: grid; gap: 20px; margin-block: 24px; }
@@ -113,13 +108,13 @@ body:has(.preview-billing) .telegram-brand .clay-text { filter: brightness(0) in
   justify-items: start;
   border-radius: 22px;
   padding: 12px clamp(10px, 4vw, 18px);
-  color: #152541;
-  background: #fffdf6;
-  box-shadow: inset 0 -3px 4px #15506717, 0 4px #9ec8d4, 0 7px 10px #02152d55;
+  color: var(--play-ink);
+  background: var(--play-face);
+  box-shadow: inset 0 -3px 4px #15506717, 0 4px var(--play-lip), 0 7px 10px var(--shadow, #21150938);
 }
 .preview-billing .preview-periods button[aria-pressed=true] {
-  background: #ffab9c;
-  box-shadow: inset 0 3px 3px #ffffff77, inset 0 -3px 4px #91142b1f, 0 4px #d65b69, 0 7px 10px #02152d55;
+  background: var(--play-gold);
+  box-shadow: inset 0 3px 3px #ffffff77, inset 0 -3px 4px #91142b1f, 0 4px var(--play-gold-lip), 0 7px 10px var(--shadow, #21150938);
 }
 .preview-billing .preview-periods button span {
   display: flex;
@@ -140,8 +135,8 @@ body:has(.preview-billing) .telegram-brand .clay-text { filter: brightness(0) in
   padding: 16px;
   font: 500 17px/1.35 system-ui, sans-serif;
   border-radius: 22px;
-  color: #152541;
-  background: #fffdf6;
+  color: var(--play-ink);
+  background: var(--play-paper);
   box-shadow: inset 0 3px 4px #09253933;
   resize: vertical;
 }
@@ -152,7 +147,7 @@ body:has(.preview-billing) .telegram-brand .clay-text { filter: brightness(0) in
   background: #fff6db;
   outline: 2px dashed #bd744885;
   outline-offset: -9px;
-  box-shadow: 0 4px #e6bc6c, 0 10px 18px #02152d55, inset 0 3px 3px #fff9;
+  box-shadow: 0 4px #e6bc6c, 0 10px 18px var(--shadow, #21150938), inset 0 3px 3px #fff9;
   color: #4c2b21;
 }
 .preview-billing .preview-postcard img { margin: 0 auto 8px; }
@@ -168,13 +163,13 @@ body:has(.preview-billing) .telegram-brand .clay-text { filter: brightness(0) in
   padding: 14px;
   text-align: left;
   border-radius: 22px;
-  background: #fffdf6;
-  color: #152541;
-  box-shadow: 0 4px #9ec8d4;
+  background: var(--play-face);
+  color: var(--play-ink);
+  box-shadow: 0 4px var(--play-lip);
 }
 .preview-billing .preview-row span span { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 14px; }
 .preview-billing .preview-wallet {
-  background: #214763;
+  background: var(--play-panel);
   border-radius: 21px;
   padding-inline: 16px;
   text-align: left;
@@ -208,6 +203,6 @@ body:has(.preview-billing) .telegram-brand .clay-text { filter: brightness(0) in
   }
 }
 .preview-weeks { display:grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap:8px; width:100%; }
-.preview-weeks > div { background:#173951; border-radius:17px; padding:12px 4px; display:grid; gap:5px; font-size:14px; }
-.preview-weeks b { font-size:17px; color:#ffdd75; }
+.preview-weeks > div { background:var(--play-well); border-radius:17px; padding:12px 4px; display:grid; gap:5px; font-size:14px; }
+.preview-weeks b { font-size:17px; color:var(--play-accent); }
 .preview-panel > .preview-wallet { width:100%; }

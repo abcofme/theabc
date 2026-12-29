@@ -18,7 +18,7 @@ function Topics({ concern, choose }) {
   return <>
     <h2 className="q-title">О чём думаешь?</h2>
     <div className="q-grid quiz-grid">
-      {themes.map(({ name }, i) => <button key={name} type="button" className={'q-tile q-tile-' + i + ' quiz-tile'}
+      {themes.map(({ name }, i) => <button key={name} type="button" className="q-tile quiz-tile"
         data-suggested={suggestedTopic(concern) === i} onClick={() => choose(i)}>
         {suggestedTopic(concern) === i && <span><Star size={14} fill="currentColor" />Советую</span>}
         <img src={illustrations[i].image} alt="" draggable="false" />

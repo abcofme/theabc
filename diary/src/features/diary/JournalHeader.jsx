@@ -36,7 +36,7 @@ export default function JournalHeader({ today, winter, onCalendar, daysWithEntri
         </button>
       </div>
       <ProgressBanner title="Выговориться" onClick={() => openPath('yarn')}>
-        <YarnCover active={active} />
+        {(import.meta.env.BASE_URL !== '/test/' || !winter) && <YarnCover active={active} />}
       </ProgressBanner>
     </div>
     <WeekStrip today={today} daysWithEntries={daysWithEntries} onSelect={onSelect} />

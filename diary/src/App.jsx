@@ -8,6 +8,7 @@ import { AppNavContext } from './navigation/appNav';
 import { readDeepLink, readStandLink, tabTarget } from './navigation/routes';
 import ScreenState from './components/ScreenState';
 import { lazyScreen } from './components/lazyScreen';
+import { Palette } from 'lucide-react';
 import TelegramChrome from './components/TelegramChrome';
 import DepthMotion from './components/DepthMotion';
 import { useProfile } from './context/profile';
@@ -30,6 +31,8 @@ import reportsIcon from './assets/navigation/reports-clay.webp';
 import './components/clay-navigation.css';
 
 const WebApp = window.Telegram.WebApp;
+const AppearancePicker = import.meta.env.BASE_URL === '/test/'
+  ? lazyScreen(() => import('./features/winter/AppearancePicker')) : null;
 const Psychologist = import.meta.env.BASE_URL === '/test/' &&
   ['/test/psychologist/', '/test/psychologist/index.html'].includes(location.pathname)
   ? lazyScreen(() => import('./features/psychologist/StandCrm.jsx')) : null;
@@ -274,6 +277,14 @@ function Shell() {
   const [mountedTabs, setMountedTabs] = useState(() => [request.tab]);
   const [billingPage, setBillingPage] = useState(['billing', 'gifts', 'gift'].includes(request.page) ? request.page : null);
   const [pathPage, setPathPage] = useState(() => isTestSite && !request.page && !journey ? new URLSearchParams(location.search).get('demo') : null);
+  const [choosingTheme, showThemes] = useState(() => isTestSite && new URLSearchParams(location.search).get('themes') === '1');
+  useLayoutEffect(() => {
+    if (!isTestSite) return;
+    const url = new URL(location.href);
+    if (!url.searchParams.has('themes')) return;
+    url.searchParams.delete('themes');
+    window.history.replaceState(window.history.state, '', url);
+  }, []);
   // Пришли по ссылке на установку из Telegram — страница установки и так откроется, окно не нужно
   const [isInstallOfferOpen, setIsInstallOfferOpen] = useState(() => !isTestSite && shouldOfferInstall() && request.page !== 'install');
   useEffect(() => { if (!isTestSite && shouldOfferInstall()) markInstallOffered(); }, []);
@@ -356,7 +367,7 @@ function Shell() {
     } else setPathPage(name);
   }, [guideTab, navigate, today]);
   const openBilling = useCallback(page => setBillingPage(page === 'gifts' ? 'gifts' : 'billing'), []);
-  const nav = useMemo(() => ({ navigate, openBilling, openPath }), [navigate, openBilling, openPath]);
+  const nav = useMemo(() => ({ navigate, openBilling, openPath, openThemes: () => showThemes(true) }), [navigate, openBilling, openPath]);
 
   const requestFor = (tab) => (request.tab === tab ? request : null);
 
@@ -364,13 +375,15 @@ function Shell() {
     <AppNavContext.Provider value={nav}>
       <TelegramChrome hideBrand={!!winter && !hasOverlay} />
       <div className="app-shell flex flex-col h-full font-sans bg-rose-950 relative">
-        {isTestSite && <div className="shrink-0 flex justify-between bg-rose-900 px-4 text-sm">
+        {isTestSite && <div className="stand-strip shrink-0 flex justify-between bg-rose-900">
           {journey && activeTab === guideTab ?
             <button type="button" className="py-2 font-bold" onClick={guide.pause}>Без подсказок</button> :
             <button type="button" className="py-2 font-bold" onClick={() => openPath('journey')}>
               {guide.run.stage === 'start' ? 'Знакомство' : guide.run.stage === 'return' ? 'Мой шаг' : 'Продолжить путь'}
             </button>}
-          <button type="button" className="py-2" onClick={() => openPath('plan')}>{isGuest() ? 'Гость 24 ч' : 'Макет'} · 18 пунктов ›</button>
+          <button type="button" className="stand-appearance" aria-label="Темы оформления" aria-haspopup="dialog"
+            onClick={nav.openThemes}><Palette size={17} />Темы</button>
+          <button type="button" className="py-2" onClick={() => openPath('plan')}><span>{isGuest() ? 'Гость 24 ч' : 'Макет'} · </span>18 пунктов ›</button>
         </div>}
         {pathPage && profile && <PathSheet key={pathPage} initial={pathPage} close={() => openPath(null)} />}
         <main ref={mainRef} data-tab={activeTab} className={`app-main ${isNavHidden ? '' : 'app-main--with-nav'}`}>
@@ -419,6 +432,7 @@ function Shell() {
           : <BillingPage gifts={billingPage !== 'billing'} onBack={() => setBillingPage(null)} />)}
         {isInstallOfferOpen && profile && !billingPage && <InstallOffer onClose={() => setIsInstallOfferOpen(false)} />}
         <BonusToast />
+        {AppearancePicker && choosingTheme && <AppearancePicker close={() => showThemes(false)} />}
       </div>
     </AppNavContext.Provider>
   );

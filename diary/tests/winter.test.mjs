@@ -1,7 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { runInNewContext } from 'node:vm';
 import { addDays, format } from 'date-fns';
-import { winterForDay } from '../src/features/winter/winter.js';
+import { week, winterForDay } from '../src/features/winter/winter.js';
+import { appearanceKey, appearanceNames, previewWinter, readAppearance, saveAppearance } from '../src/features/winter/appearance.js';
+import startup from '../src/features/winter/startup.js';
 
 test('Оформление действует с 14 декабря по 14 января включительно только в этом сезоне', () => {
   for (const date of ['2025-12-31', '2026-12-13', '2027-01-15', '2027-12-14']) {
@@ -23,9 +26,59 @@ test('Семь тем повторяются по кругу, вопрос за 
   });
 });
 
-test('на полигоне среда остаётся голубой, в основной версии сохранилась тема катка', () => {
+test('На полигоне доступны обе базовые темы и все семь сцен независимо от сезона', () => {
   const day = '2026-12-30';
-  assert.equal(winterForDay(day, '/test/').id, 'post');
-  assert.equal(winterForDay(day, '/').id, 'rink');
-  assert.equal(winterForDay(day, '/test/').question, winterForDay(day).question);
+  const outside = '2027-02-01';
+  assert.equal(previewWinter(day, 'auto').id, 'rink');
+  assert.equal(previewWinter(outside, 'auto'), null);
+  assert.deepEqual(previewWinter(day, 'unknown'), winterForDay(day));
+  for (const base of ['light', 'dark']) assert.equal(previewWinter(day, base), null);
+  for (const scene of week) {
+    assert.ok(appearanceNames[scene.id]);
+    assert.deepEqual(previewWinter(day, scene.id), { ...scene, question: winterForDay(day).question });
+    assert.equal(previewWinter(outside, scene.id).id, scene.id);
+    assert.match(previewWinter(outside, scene.id).question, /\?$/);
+  }
+});
+
+test('Полигон хранит выбор отдельно и безопасно возвращается к календарю', t => {
+  const original = Object.getOwnPropertyDescriptor(globalThis, 'localStorage');
+  t.after(() => {
+    if (original) Object.defineProperty(globalThis, 'localStorage', original);
+    else delete globalThis.localStorage;
+  });
+  const data = new Map([['azbuka-theme', 'dark'], [appearanceKey, 'constructor']]);
+  Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: {
+    getItem: key => data.get(key), setItem: (key, value) => data.set(key, value),
+  } });
+  assert.equal(readAppearance(), 'auto');
+  for (const choice of Object.keys(appearanceNames)) {
+    assert.equal(saveAppearance(choice), true);
+    assert.equal(readAppearance(), choice);
+  }
+  assert.equal(saveAppearance('unknown'), false);
+  assert.equal(data.get('azbuka-theme'), 'dark');
+  Object.defineProperty(globalThis, 'localStorage', { configurable: true, get() { throw new Error('закрыто'); } });
+  assert.equal(readAppearance(), 'auto');
+  assert.equal(saveAppearance('post'), false);
+});
+
+test('Первая отрисовка совпадает с выбором в приложении, обычная сборка игнорирует выбор полигона', () => {
+  function beforeReact(base, choice) {
+    startup.configResolved({ base });
+    const [{ children }] = startup.transformIndexHtml();
+    const dataset = { theme: 'light' };
+    runInNewContext(children, {
+      Date: class extends Date { constructor() { super(2026, 11, 31); } },
+      document: { documentElement: { dataset }, querySelector: () => ({}) },
+      getComputedStyle: () => ({ getPropertyValue: () => '#fff' }),
+      localStorage: { getItem: key => key === appearanceKey ? choice : null },
+    });
+    return dataset;
+  }
+  for (const choice of Object.keys(appearanceNames)) {
+    const scene = previewWinter('2026-12-31', choice);
+    assert.deepEqual(beforeReact('/test/', choice), scene ? { theme: scene.theme, winter: scene.id } : { theme: choice });
+  }
+  assert.deepEqual(beforeReact('/', 'post'), { theme: 'dark', winter: 'clock' });
 });
