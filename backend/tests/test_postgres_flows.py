@@ -79,6 +79,18 @@ class PostgresFlows(unittest.IsolatedAsyncioTestCase):
         )))
         self.check = self.enterContext(patch.object(payments, "_check_payment", new_callable=AsyncMock))
 
+    async def test_ember_only_uses_own_entries_in_last_seven_days(self):
+        from deploy.testing import ember
+
+        day = datetime(2026, 12, 3).date()
+        async with self.sessions.begin() as db:
+            for user, age, text in [(1, 0, "Сегодня"), (1, 6, "Начало недели"), (1, 7, "Позапрошлая неделя"),
+                                    (2, 1, "Другой профиль"), (1, -1, "Завтрашняя запись")]:
+                db.add(DiaryEntry(user_id=user, date=day - timedelta(days=age), event=text, reaction=""))
+        with patch.object(ember, "async_session", self.sessions):
+            batch = await ember.load_week(1, day)
+        self.assertEqual([e["text"] for e in batch["entries"]], ["Сегодня", "Начало недели"])
+
     async def test_bot_chat_is_remembered_without_opening_app_or_resetting_preferences(self):
         async def message(user_id, chat_type="private", **payload):
             event = Update.model_validate({"update_id": 1, "message": {

@@ -13,6 +13,7 @@ from backend.api.limits import RequestLimits
 from backend.api.routers import auth, diary, friends, portrait, profile, reports, tests
 from backend.api.security import require_same_origin, validate_twa_data
 from backend.database.models import BehavioralReport, ContentLog, DiaryEntry
+from deploy.testing.ember import EmberRequest, analyze
 from settings import settings
 
 if (
@@ -94,6 +95,14 @@ async def test_profile(user_data: dict = Depends(validate_twa_data), session: As
     return result
 
 
+@app.post("/api/ember/links", dependencies=[Depends(require_same_origin)])
+async def ember_links(req: EmberRequest, user_data: dict = Depends(validate_twa_data)):
+    user_id = user_data["id"]
+    if user_id not in {account["id"] for account in accounts.values()}:
+        raise HTTPException(403)
+    return await analyze(user_id, req)
+
+
 @app.post("/fixtures/chat/completions")
 async def example_answer(request: Request):
     # Обрабатывает только внутренние вызовы приложения. Текст пользователя не пересылается.
@@ -118,7 +127,7 @@ async def example_answer(request: Request):
     else:
         answer = (
             "## Пример отчёта\nЭто демонстрационный текст для проверки оформления и истории отчётов. "
-            "На тестовом стенде записи не отправляются на анализ.\n\n"
+            "На тестовом стенде отчёты демонстрационные.\n\n"
             "## Что можно проверить\nОткрой отчёт ещё раз и проверь, что он появился в истории."
         )
     return {"choices": [{"message": {"role": "assistant", "content": answer}, "finish_reason": "stop"}]}

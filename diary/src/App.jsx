@@ -321,7 +321,7 @@ function Shell() {
     <AppNavContext.Provider value={nav}>
       <TelegramChrome hideBrand={!!winter && !hasOverlay} />
       <div className="app-shell flex flex-col h-full font-sans bg-rose-950 relative">
-        {isTestSite && <div className="shrink-0 text-xs text-center py-1 bg-rose-900 text-[var(--ui-secondary)]">Тестовая версия · Ответы ИИ для примера</div>}
+        {isTestSite && <div className="shrink-0 text-xs text-center py-1 bg-rose-900 text-[var(--ui-secondary)]">Тестовая версия · ИИ только у огонька</div>}
         <main ref={mainRef} data-tab={activeTab} className={`app-main ${isNavHidden ? '' : 'app-main--with-nav'}`}>
           {!profile ? <ScreenState loading={!profileError} error={!!profileError} title={profileError ? 'Не удалось загрузить приложение' : 'Загружаем твои данные…'} onRetry={profileError ? refreshProfile : undefined} /> : <>
           {TABS.filter(tab => mountedTabs.includes(tab.id)).map(({ id, Screen }) => (

@@ -67,7 +67,36 @@
 .week-guide img, .week-example img { flex: none; width: 24%; }
 .week-example img { width: 30%; }
 .week-panel .ui-button + .ui-button { margin-top: 12px; }
-.week-report { gap: 10px; }
+.week-report { gap: 10px; padding: 16px clamp(10px, 3.5vw, 18px); }
+.week-types.ui-segmented {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+  padding: 6px;
+}
+.week-types.ui-segmented > button {
+  font-size: clamp(13px, 3.9vw, 16px);
+  text-wrap: balance;
+  padding: 7px 3px;
+}
+.week-report-prompt {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 0;
+  text-align: left;
+  font-size: 15px;
+}
+.week-report-prompt img { flex: none; }
+.week-report-prompt b { display: flex; align-items: center; gap: 6px; margin-top: 6px; color: var(--ui-sage); }
+.week-report-prompt:active { opacity: .7; }
+.week-sample .result-section { padding: 16px; margin-top: 12px; box-shadow: var(--clay-raised-sm); }
+.week-sample .result-section:first-child { margin-top: 0; }
+.week-sample .result-section > .result-heading {
+  font-size: clamp(18px, 5vw, 22px);
+  margin-bottom: 12px;
+  padding-bottom: 10px;
+}
 .week-records .ui-row { display: grid; grid-template-columns: 70px 1fr 16px; }
 .week-records small { display: block; font-size: 14px; color: var(--ui-sage); }
 .week-deck { max-width: 405px; width: 100%; margin-inline: auto; }

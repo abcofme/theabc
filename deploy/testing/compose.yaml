@@ -13,6 +13,7 @@ services:
       REQUESTS_CHAT_ID: "0"
       SUPPORT_CHAT_ID: "0"
       TEST_ACCOUNTS: ${TEST_ACCOUNTS:?}
+      EMBER_SECRET: ${TEST_EMBER_SECRET:-}
       POSTGRES_HOST: test-db
       POSTGRES_PORT: "5432"
       POSTGRES_DB: theabc_test
@@ -30,6 +31,7 @@ services:
       - /opt/theabc-test/ui/${TEST_REVISION:?}:/srv/ui:ro
     networks:
       storage:
+      ember:
       ingress:
         aliases: [theabc-test-api]
     depends_on:
@@ -41,6 +43,29 @@ services:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/health', timeout=3)"]
       interval: 20s
       start_period: 30s
+      timeout: 5s
+    logging:
+      options: { max-size: "5m", max-file: "2" }
+
+  # Без профиля ember стенд по-прежнему может работать полностью автономно.
+  test-ember:
+    profiles: [ember]
+    image: theabc-test-api:${TEST_REVISION:?}
+    command: ["uvicorn", "deploy.testing.ember_service:app", "--host", "0.0.0.0", "--port", "8001", "--no-access-log", "--no-server-header"]
+    restart: unless-stopped
+    env_file: /etc/theabc-test/ember.env
+    environment:
+      EMBER_SECRET: ${TEST_EMBER_SECRET:-}
+    networks: [ember, outbound]
+    mem_limit: 128m
+    cpu_shares: 128
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8001/health', timeout=3)"]
+      interval: 20s
+      start_period: 15s
       timeout: 5s
     logging:
       options: { max-size: "5m", max-file: "2" }
@@ -77,6 +102,9 @@ services:
       timeout: 3s
 
 networks:
+  ember:
+    internal: true
+  outbound:
   storage:
     internal: true
   ingress:
