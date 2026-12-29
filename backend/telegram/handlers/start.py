@@ -110,7 +110,7 @@ async def send_winter_welcome(chat_id: int, keyboard: InlineKeyboardMarkup) -> M
 
     async def animate(file: str | FSInputFile) -> Message:
         return await bot(SendAnimation(
-            chat_id=chat_id, animation=file, width=800, height=1000, duration=12, reply_markup=keyboard,
+            chat_id=chat_id, animation=file, width=1122, height=1402, duration=12, reply_markup=keyboard,
         ))
 
     try:

@@ -204,6 +204,7 @@ class TelegramWebAppTest(unittest.IsolatedAsyncioTestCase):
         self.assertIsInstance(widget, SendWidget)
         self.assertIsInstance(animation, SendAnimation)
         self.assertEqual(animation.animation, "cached-приветствие.mp4")
+        self.assertEqual((animation.width, animation.height, animation.duration), (1122, 1402, 12))
         self.assertEqual(animation.reply_markup, widget.reply_markup)
         self.assertIsInstance(answer, AnswerCallbackQuery)
         self.assertEqual(home, animation)
