@@ -114,7 +114,7 @@ export default function IntroHome({ header, menu, onSettings, active }) {
       <button className="ui-button ui-button--primary intro-action" type="button" onClick={action[1]}>
         {picking && <PenLine size={20} />}{action[0]} <ArrowRight size={18} />
       </button>
-      {picking && <section className="intro-topics" ref={topics} aria-label="Подбор теста">
+      {picking && <section className="intro-topics" ref={topics} tabIndex={-1} aria-label="Подбор теста">
         <ClayText as="h2" text="О чём думаешь?" />
         <p>Подберу бесплатный тест за 5 вопросов.</p>
         <div className="intro-grid">
@@ -126,15 +126,21 @@ export default function IntroHome({ header, menu, onSettings, active }) {
         </div>
       </section>}
       {!full && !picking && <Milestones profile={profile} />}
-      {!full && <IntroStory onStart={() => {
-        if (topics.current) topics.current.scrollIntoView({ block: 'center' });
-        else action[1]();
-      }} />}
-      {stage === 'new' && <p className="intro-benefit">Вернись завтра и сравни, как прошли два дня. С Premium ответы дневника и отчёты доступны без ограничений.</p>}
     </>}
     {full && menu}
-    {stage !== 'active' && <button type="button" className="ui-button ui-button--quiet" onClick={toggleIntro}>
-      {skipped ? 'Вернуть знакомство' : 'Пропустить знакомство'}
+    {skipped && <button type="button" className="ui-button ui-button--quiet" onClick={toggleIntro}>
+      Вернуть знакомство
+    </button>}
+    <IntroStory onStart={() => {
+      if (!topics.current) return action[1]();
+      // Прокручиваем только профиль, чтобы в WebKit не сдвигалась шапка приложения.
+      const top = topics.current.getBoundingClientRect().top - root.current.getBoundingClientRect().top;
+      root.current.closest('.app-main')?.scrollTo({ top: top - 12 });
+      topics.current.focus({ preventScroll: true });
+    }} />
+    {stage === 'new' && <p className="intro-benefit">Вернись завтра и сравни, как прошли два дня. С Premium ответы дневника и отчёты доступны без ограничений.</p>}
+    {!full && <button type="button" className="ui-button ui-button--quiet" onClick={toggleIntro}>
+      Пропустить знакомство
     </button>}
     {active && topic !== null && <TestPicker initialTopic={topic} onClose={() => setTopic(null)} />}
   </div>;

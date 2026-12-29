@@ -47,7 +47,7 @@
   filter: drop-shadow(0 6px 6px #260d1524);
 }
 .intro-book img[hidden] { display: none; }
-[data-winter] .app-overlay:has(.intro-story, .journey-picker) > .page-header::after {
+[data-winter] .app-overlay:has(.journey-picker) > .page-header::after {
   background: url('../../assets/intro/diary-curious.webp') center / contain no-repeat;
 }
 .intro-greeting .clay-text, .intro-topics h2 {
