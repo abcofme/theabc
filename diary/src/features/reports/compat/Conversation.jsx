@@ -112,7 +112,7 @@ function Deck({ content, onClose, example }) {
     : { journey, tests, compatibility: content });
   const selected = ranked[index];
   const focus = subjects[journey.testId]?.[0] || themes.find(t => t.name === journey.topic)?.name;
-  return <Page title={example ? 'Аня и Вера' : 'Карточки для двоих'} onBack={onClose}>
+  return <Page title={example ? 'Аня и Вера' : 'Идеи для разговора'} onBack={onClose}>
     <div className="friends-stack" ref={top}>
       {example && <div className="ui-card friends-stack">
         <b>Пример совместимости</b><p>{sample}</p>
@@ -155,11 +155,11 @@ export default function Conversation({ content, showExample }) {
   return <section className="ui-card friends-stack">
     <div className="friends-heading">
       <img src={friends} alt="" width="68" height="68" />
-      <div><ClayText as="h3" text="Карточки для двоих" />
+      <div><ClayText as="h3" text="Идеи для разговора" />
         <p className="ui-secondary">{content ? 'Продолжите разговор о вашей совместимости.' : 'От лёгкого вопроса до разговора по душам.'}</p>
       </div>
     </div>
-    <button className="ui-button ui-button--primary" onClick={() => setMode('own')}>Выбрать карточку</button>
+    <button className="ui-button ui-button--primary" onClick={() => setMode('own')}>Подобрать вопрос</button>
     {showExample && <button className="ui-button ui-button--secondary" onClick={() => setMode('example')}>Пример Ани и Веры</button>}
     {mode && <Deck content={content} example={mode === 'example'} onClose={() => setMode(null)} />}
   </section>;

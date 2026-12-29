@@ -49,7 +49,7 @@ function FriendRow({ user, caption, onClick, children }) {
 }
 
 // Раздел «Совместимость с друзьями»: приглашение по личной ссылке, заявки, друзья и анализ совместимости
-export default function CompatibilitySection() {
+export default function CompatibilitySection({ onChoose, onRefresh }) {
   const { navigate } = useAppNav();
   const handleError = useErrorHandler();
   const [data, setData] = useState(null);
@@ -58,7 +58,7 @@ export default function CompatibilitySection() {
   const [openFriend, setOpenFriend] = useState(null);
 
   const load = useCallback(
-    () => api('/api/friends').then(value => { setData(value); setLoadError(false); }).catch(() => setLoadError(true)),
+    () => api(Conversation ? '/api/test-friends' : '/api/friends').then(value => { setData(value); setLoadError(false); }).catch(() => setLoadError(true)),
     [],
   );
 
@@ -66,8 +66,13 @@ export default function CompatibilitySection() {
     load();
   }, [load]);
 
-  const act = (path) => api(path, { method: 'POST' }).then(load).catch(err => handleError(err));
+  const act = (path) => api(path, { method: 'POST' }).then(() => { onRefresh?.(); return load(); }).catch(err => handleError(err));
 
+  function choose(friend) {
+    if (!Conversation) return setOpenFriend(friend);
+    if (onChoose) return onChoose(friend);
+    navigate({tab:'reports', pickPair:friend?.id ?? 'choose'});
+  }
   const demo = Conversation && <Suspense fallback={<Spinner />}>
     <Conversation showExample />
     <Community />
@@ -104,7 +109,7 @@ export default function CompatibilitySection() {
   return (
     <div className="flex flex-col gap-6">
       {!hasContacts && !Conversation && introduction}
-      {demo}
+      {Conversation && <button type="button" className="ui-button ui-button--primary" onClick={()=>choose()}>Выбрать друга или партнёра</button>}
 
       {hasRequests && (
         <section className="flex flex-col gap-2">
@@ -150,8 +155,8 @@ export default function CompatibilitySection() {
                 <FriendRow
                   key={friend.id}
                   user={friend}
-                  onClick={() => setOpenFriend(friend)}
-                  caption={<span className={`block text-xs ${status.ready ? 'text-[var(--ui-secondary)]' : 'text-[var(--ui-secondary)]'}`}>{status.text}</span>}
+                  onClick={() => choose(friend)}
+                  caption={<span className={`block text-xs ${status.ready ? 'text-[var(--ui-secondary)]' : 'text-[var(--ui-secondary)]'}`}>{Conversation ? 'Выбрать для совместимости и карточек' : status.text}</span>}
                 >
                   <ChevronRight size={18} className="shrink-0 text-[var(--ui-muted)]" />
                 </FriendRow>
@@ -159,8 +164,9 @@ export default function CompatibilitySection() {
             })}
           </div>
         )}
-        {portraitHint}
+        {!Conversation && portraitHint}
       </section>}
+      {demo}
 
       {isInviteOpen && <InviteModal link={data.invite_link} onClose={() => setIsInviteOpen(false)} />}
       {openFriend && (

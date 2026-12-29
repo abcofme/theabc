@@ -36,25 +36,27 @@ function Choice({ options, value, onChange }) {
 
 // Друг: готовый анализ совместимости, форма для нового или почему он пока недоступен.
 // Пол спрашиваем, только если он нужен (партнерская совместимость) и еще не известен
-export default function FriendPage({ friend, myGender: knownMyGender, myPortrait, onBack, onChanged, onPortrait }) {
+export default function FriendPage({ friend, myGender: knownMyGender, myPortrait, onBack, onChanged, onPortrait, relation }) {
   const handleError = useErrorHandler();
   const { refreshProfile } = useProfile();
   const generating = useRef(false);
   const [retry, setRetry] = useState(0);
   const name = friendName(friend);
   const canCompare = myPortrait && friend.has_portrait;
-  const [mode, setMode] = useState(friend.has_compatibility ? 'loading' : 'form'); // loading | view | form | generating
+  const format = relation === 'partner' ? 'partner' : 'friendly';
+  const hasReport = friend.has_compatibility && (!relation || friend.report_type === format);
+  const [mode, setMode] = useState(hasReport ? 'loading' : 'form'); // loading | view | form | generating
   const [content, setContent] = useState(null);
-  const [type, setType] = useState('friendly');
+  const [type, setType] = useState(format);
   const [myGender, setMyGender] = useState(knownMyGender || '');
   const [friendGender, setFriendGender] = useState(friend.gender || '');
 
   useEffect(() => {
-    if (!friend.has_compatibility) return;
+    if (!hasReport) return;
     api(`/api/friends/compatibility/${friend.id}`)
       .then(data => { setContent(data.content); setMode('view'); })
       .catch(() => setMode('error'));
-  }, [friend, retry]);
+  }, [friend.id, hasReport, retry]);
 
   const needsGender = type === 'partner';
   const canSubmit = !needsGender || (myGender && friendGender);
@@ -81,7 +83,7 @@ export default function FriendPage({ friend, myGender: knownMyGender, myPortrait
   };
 
   const remove = () => {
-    WebApp.showConfirm(`Удалить ${name} из друзей?`, async (confirmed) => {
+    WebApp.showConfirm(`Удалить ${name} из друзей?${Conversation ? ' Общие ответы в карточках тоже удалятся у вас обоих.' : ''}`, async (confirmed) => {
       if (!confirmed) return;
       try {
         await api(`/api/friends/${friend.id}`, { method: 'DELETE' });
@@ -96,7 +98,7 @@ export default function FriendPage({ friend, myGender: knownMyGender, myPortrait
   return (
     <Page title={name} onBack={onBack}>
       <div className="ui-stack">
-        {!canCompare && !friend.has_compatibility ? (
+        {!canCompare && !hasReport ? (
           <section className="ui-card">
             <div className="flex gap-3">
               <Lock size={18} className="shrink-0 mt-0.5 text-[var(--ui-secondary)]" />
@@ -127,10 +129,10 @@ export default function FriendPage({ friend, myGender: knownMyGender, myPortrait
           </>
         ) : (
           <section className="ui-card flex flex-col gap-5">
-            <div>
+            {relation ? <ClayText as="h3" className="text-lg" text={needsGender ? 'Партнёрская совместимость' : 'Дружеская совместимость'} /> : <div>
               <p className="text-[var(--ui-text)] font-bold mb-3"><ClayText text="Какая совместимость?" /></p>
               <Choice options={[['friendly', 'Дружеская'], ['partner', 'Партнерская']]} value={type} onChange={setType} />
-            </div>
+            </div>}
             {needsGender && !knownMyGender && (
               <div>
                 <p className="text-[var(--ui-secondary)] text-sm mb-2">Ваш пол (спросим один раз):</p>
@@ -153,7 +155,7 @@ export default function FriendPage({ friend, myGender: knownMyGender, myPortrait
           </section>
         )}
 
-        {Conversation && mode !== 'loading' && mode !== 'generating' &&
+        {Conversation && !relation && mode !== 'loading' && mode !== 'generating' &&
           <Suspense fallback={<Spinner />}><Conversation content={content} /></Suspense>}
         <button onClick={remove} className="ui-button ui-button--quiet">
           <UserMinus size={16} /> Удалить из друзей

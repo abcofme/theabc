@@ -3,14 +3,24 @@ export const EXAMPLE = { id: 'example', first_name: 'Аня', alias: 'anya', exa
 
 export function selectedFriend(friends, selected) {
   if (selected === EXAMPLE.id) return EXAMPLE;
-  return friends.find(friend => friend.id === selected)
-    ?? friends.find(friend => friend.has_compatibility)
-    ?? friends.find(friend => friend.has_portrait)
-    ?? friends[0] ?? null;
+  return friends.find(friend => friend.id === selected) ?? null;
 }
 
 export function inviteUrl(origin, token) {
   const url = new URL('/test/?tab=reports', origin);
   url.hash = new URLSearchParams({ invite: token });
   return url.href;
+}
+
+export const roles = {friend:'Друг',partner:'Партнёр'};
+
+export function choiceFor(person, role) {
+  return person ? {id:person.id, link:person.friendship_id, demoRole:person.example?role:undefined} : null;
+}
+
+export function pairedPerson(friends, saved) {
+  const match=selectedFriend(friends,saved?.id);
+  if (!match || match.friendship_id!==saved.link) return null;
+  if (match.example && !['friend','partner'].includes(saved.demoRole)) return null;
+  return match;
 }

@@ -17,6 +17,7 @@ from backend.database.models import BehavioralReport, ContentLog, DiaryEntry
 from deploy.testing.campfire import CampRequest
 from deploy.testing.ember import EmberRequest, analyze, fireside, schedule
 from deploy.testing.invitations import invitation_router
+from deploy.testing.pair_cards import card_lifespan, pair_cards_router
 from deploy.testing.values import router as values_router
 from settings import settings
 
@@ -39,12 +40,13 @@ if len(account_ids) != len(accounts):
 # Адрес клиента может прийти через прокси, поэтому проверяем и одноразовый для запуска ключ.
 settings.TIMEWEB_AI_TOKEN = secrets.token_urlsafe(32)
 
-app = FastAPI(openapi_url=None, docs_url=None, redoc_url=None)
+app = FastAPI(openapi_url=None, docs_url=None, redoc_url=None, lifespan=card_lifespan)
 app.state.test_dialogue = True
 diary.MAX_ACTIVE_DICTATIONS = 1
 app.add_middleware(RequestLimits)
 app.include_router(values_router)
 app.include_router(invitation_router(a["id"] for a in accounts.values()))
+app.include_router(pair_cards_router(account_ids))
 
 
 def browser_result(result):
@@ -159,6 +161,17 @@ async def example_answer(request: Request):
         )
     elif prompt.startswith(portrait.PORTRAIT_PROMPT):
         answer = json.dumps({"lead": "Пример раздела портрета", "interpretation": "Здесь появится описание по результатам тестов."})
+    elif prompt.startswith(friends.COMPATIBILITY_PROMPTS["partner"]):
+        answer = (
+            "**Пример партнёрской совместимости.** Для одного забота — провести вечер вместе, "
+            "для другого — взять на себя дела и дать любимому человеку передохнуть.\n\n"
+            "## Как вы проявляете любовь\n\nОдин из вас предлагает прогуляться, второй готовит ужин. "
+            "Так вы оба стараетесь сделать вечер приятнее.\n\n"
+            "## Где легко разминуться\n\nЖелание побыть наедине можно принять за холодность. "
+            "Расскажите, когда вам хочется тишины, а когда — объятий.\n\n"
+            "## Что попробовать вместе\n\nПо очереди закончите фразу «Я особенно чувствую твою заботу, когда…». "
+            "Выберите по одному маленькому жесту на завтра."
+        )
     elif any(prompt.startswith(text) for text in friends.COMPATIBILITY_PROMPTS.values()):
         answer = (
             "**Пример совместимости.** Представьте, что после трудного дня один из вас ищет поддержки, "

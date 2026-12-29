@@ -1,6 +1,7 @@
 """Личные приглашения внутри стенда. У тестовых аккаунтов нет Telegram-бота."""
 
 import secrets
+from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, ConfigDict, Field, StrictBool
@@ -13,6 +14,12 @@ from backend.api.security import require_same_origin, validate_twa_data
 from backend.bonuses import award
 from backend.database.models import CompatibilityReport, ContentLog, Friendship, User
 from backend.redis_db import async_redis
+from deploy.testing.pair_cards import initial_role
+
+
+class NewInvitation(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    role: Literal["friend", "partner"]
 
 
 class Invitation(BaseModel):
@@ -21,7 +28,7 @@ class Invitation(BaseModel):
     accept: StrictBool = False
 
 
-async def connect(session, inviter_id, recipient_id):
+async def connect(session, inviter_id, recipient_id, role):
     # Сериализуем встречные приглашения, чтобы не создать две пары.
     ids = (await session.scalars(
         select(User.id).where(User.id.in_([inviter_id, recipient_id]), User.banned.is_not(True))
@@ -36,7 +43,11 @@ async def connect(session, inviter_id, recipient_id):
 
     existing = await session.scalar(select(Friendship).where(pair(Friendship)).with_for_update())
     if existing:
-        if existing.status == "accepted" or existing.friend_id != recipient_id:
+        if existing.status == "accepted":
+            await initial_role(session, existing.id, role)
+            await session.commit()
+            return existing.status
+        if existing.friend_id != recipient_id:
             return existing.status
         existing.status = "accepted"
     elif await session.scalar(select(CompatibilityReport.id).where(pair(CompatibilityReport)).limit(1)):
@@ -45,7 +56,10 @@ async def connect(session, inviter_id, recipient_id):
         await session.commit()
         return "pending"
     else:
-        session.add(Friendship(user_id=inviter_id, friend_id=recipient_id, status="accepted"))
+        existing = Friendship(user_id=inviter_id, friend_id=recipient_id, status="accepted")
+        session.add(existing)
+        await session.flush()
+    await initial_role(session, existing.id, role)
     session.add(ContentLog(user_id=inviter_id, kind="friendship"))
     await session.commit()
     await award(inviter_id, "friend_invited")
@@ -67,34 +81,51 @@ def invitation_router(ids):
         data = await get_friends(user_data=user, session=session)
         data.pop("invite_link")
         data["my_alias"] = aliases[user["id"]]
+        reports = (await session.execute(select(
+            CompatibilityReport.user_id, CompatibilityReport.friend_id, CompatibilityReport.compat_type,
+        ).where(or_(CompatibilityReport.user_id == user["id"], CompatibilityReport.friend_id == user["id"])))).all()
+        modes = {b if a == user["id"] else a: mode for a, b, mode in reports}
         for friend in data["friends"]:
             friend["alias"] = aliases.get(friend["id"])
+            friend["report_type"] = modes.get(friend["id"])
         return data
 
     @router.post("/invite", dependencies=[Depends(require_same_origin)])
-    async def invite(user: dict = Depends(account)):
+    async def invite(req: NewInvitation | None = None, user: dict = Depends(account)):
         token = secrets.token_urlsafe(24)
-        await async_redis.set(f"test:invite:{token}", str(user["id"]), ex=86400)
+        role = req.role if req else "friend"
+        await async_redis.set(f"test:invite:{token}", f"{user['id']}:{role}", ex=86400)
         return {"token": token}
+
+    @router.post("/status", dependencies=[Depends(require_same_origin)])
+    async def status(req: Invitation, user: dict = Depends(account)):
+        joined = await async_redis.get(f"test:joined:{user['id']}:{req.token}")
+        return {"id": int(joined) if joined else None}
 
     @router.post("/resolve", dependencies=[Depends(require_same_origin)])
     async def resolve(req: Invitation, user: dict = Depends(account), session: AsyncSession = Depends(get_session)):
         key = f"test:invite:{req.token}"
         inactive = HTTPException(410, "Ссылка уже использована или устарела. Попроси новое приглашение.")
         raw = await async_redis.get(key)
-        if not raw or int(raw) not in aliases:
+        if not raw:
             raise inactive
-        source_id = int(raw)
+        source, _, role = (raw.decode() if isinstance(raw, bytes) else raw).partition(":")
+        source_id = int(source)
+        role = role or "friend"  # Ссылки, созданные до появления ролей.
+        if source_id not in aliases or role not in ("friend", "partner"):
+            raise inactive
         if source_id == user["id"]:
             raise HTTPException(400, "Это твоя ссылка. Отправь её другу или партнёру.")
         sender = await session.get(User, source_id)
         if not sender or sender.banned:
             raise inactive
         if not req.accept:
-            return {"first_name": sender.tg_first_name, "username": sender.username or aliases[source_id]}
+            return {"first_name": sender.tg_first_name, "username": sender.username or aliases[source_id], "role": role}
         if not await async_redis.getdel(key):
             raise inactive
-        status = await connect(session, source_id, user["id"])
+        status = await connect(session, source_id, user["id"], role)
+        if status == "accepted":
+            await async_redis.set(f"test:joined:{source_id}:{req.token}", str(user["id"]), ex=86400)
         return {"status": status, "id": source_id}
 
     return router

@@ -167,3 +167,48 @@
   .invite-qr { padding: 11px; }
   .invite-qr svg { width: clamp(110px, 22dvh, 154px); height: auto; }
 }
+
+.pair { grid-template-columns: minmax(0,1fr); }
+.pair-roles, .pair-preview, .pair-call, .pair-controls, .pair-controls button, .pair-roles button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+.pair-roles { gap: 12px; }
+.pair-roles button {
+  flex: 1;
+  background: linear-gradient(135deg,#d9faff,#88cde4);
+  color: #143654;
+  border-radius: 20px;
+  min-height: 52px;
+  font-size: 17px;
+  font-weight: 750;
+  box-shadow: inset 0 3px 4px #fff8, inset 0 -4px 3px #422d552d, 0 4px 0 #396281, 0 7px 10px #0f182432;
+}
+.pair-roles button:last-child { background: linear-gradient(135deg,#ffe6db,#ffaea8); color: #632534; box-shadow: inset 0 3px 4px #fff8, inset 0 -4px 3px #422d552d, 0 4px 0 #ae585d, 0 7px 10px #0f182432; }
+.pair-roles button:active, .pair-preview:active, .pair-row:active { transform: translateY(2px); }
+.pair-preview, .pair-row, .pair-call {
+  background: var(--day, var(--color-rose-900));
+  box-shadow: var(--clay-raised-sm);
+  padding: 11px 14px;
+  border-radius: 22px;
+  text-align: left;
+  gap: 12px;
+}
+.pair-preview { margin-top: 6px; }
+.pair-preview > :nth-child(2), .pair-call > span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.pair-preview b { display: block; font-size: clamp(16px,5cqi,20px); }
+.pair-preview small, .pair-setup small { display: block; color: var(--ui-secondary); font-size: 14px; line-height: 1.35; }
+.pair-preview-art { width: clamp(54px,19cqi,80px); transform: rotate(-7deg); }
+.pair-preview-art img { filter: drop-shadow(0 3px 2px #1e0e2950); }
+.pair-setup { display: grid; grid-template-columns: minmax(0,1fr); gap: 16px; }
+.pair-setup .pair-row { background: var(--color-rose-900); }
+.pair-setup .pair-roles { margin-bottom: 5px; }
+.pair-setup p { overflow-wrap: anywhere; }
+.pair-setup .pair-row b { font-size: 16px; }
+.pair-controls { justify-content: space-between; margin-block: -2px -10px; }
+.pair-controls button { min-height: 38px; font-size: 14px; font-weight: 650; color: var(--ui-secondary); }
+.pair-controls button:first-child { padding: 5px 13px; border-radius: 20px; box-shadow: var(--clay-pressed); color: var(--ui-gold); }
+.pair-controls button:last-child { padding-inline: 5px; }
+.pair-call { font-size: 14px; }

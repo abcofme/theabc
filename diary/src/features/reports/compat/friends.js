@@ -1,4 +1,4 @@
-export const friendName = (user) => user.first_name || (user.username ? `@${user.username}` : 'друг');
+export const friendName = (user) => user.first_name || (user.username || user.alias ? `@${user.username || user.alias}` : 'друг');
 
 // Что с совместимостью у этого друга — для подписи в списке
 export function compatStatus(friend, myPortrait) {
