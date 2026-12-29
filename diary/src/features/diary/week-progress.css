@@ -79,10 +79,6 @@
 .week-summary .week-meter { grid-template-columns: clamp(56px, 20cqi, 80px) minmax(0, 1fr); padding: 5px 15px 5px 6px; gap: 8px; }
 .week-summary .week-meter__body { gap: 3px; }
 .week-summary .week-meter__hint { color: var(--ui-secondary); }
-@media (max-height: 690px) {
-  .week-summary .week-meter { grid-template-columns: 50px minmax(0, 1fr); padding-block: 0; }
-  .week-summary .week-meter__hint { display: none; }
-}
 .week-summary:active, .week-footer button:active, .week-page .ui-row:active, .week-heading button:active, .week-prompt:active { opacity: .7; }
 .week-page, .week-deck { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
 .week-page { max-width: 470px; margin-inline: auto; line-height: 1.38; overflow-wrap: anywhere; }

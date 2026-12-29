@@ -134,6 +134,7 @@ export default function DiaryTab({ active, covered, today, winter, isMonthOpen, 
     {showComposer && (
       <div className="ui-card dialog-box">
         <EntryForm
+          journal
           key={focus || card || activeRequest?.freshDraft ? request.id : today}
           cardQuestion={card ? question : undefined}
           askBeforeAnalysis

@@ -1,4 +1,5 @@
 import { lazy, Suspense, useState, useEffect, useLayoutEffect, useRef, useId } from 'react';
+import { Check } from '../../components/ClayIcon';
 import ClayText from '../../components/ClayText';
 import { readDraft, saveDraft, clearDraft } from './drafts';
 import { useProfile } from '../../context/profile';
@@ -18,42 +19,90 @@ export default function EntryForm(props) {
   return <EntryEditor {...props} />;
 }
 
+// Высоту доступного места определяет сама вкладка, уже без панелей Telegram
+// и навигации. Выбираем самое просторное оформление, при котором видна вся
+// карточка, включая подсказки, цену и действия. История остаётся ниже.
+function fitJournal(journal, card, field, pane) {
+  const available = pane.clientHeight - parseFloat(getComputedStyle(pane).paddingTop) - 12;
+  let room;
+  for (const size of ['full', 'snug', 'compact', 'short', 'minimal', 'editor']) {
+    if (journal.dataset.fit !== size) journal.dataset.fit = size;
+    const used = card.getBoundingClientRect().bottom - journal.getBoundingClientRect().top;
+    room = Math.floor(available - used + field.getBoundingClientRect().height);
+    // Сохраняем неделю на экране, если в поле остаётся место для двух строк.
+    if (room >= (size === 'short' ? 48 : 56)) break;
+  }
+  return Math.min(360, Math.max(48, room));
+}
+
 function useDialogViewport(isDialog, formRef, fieldRef) {
   // Клавиатура может изменить либо высоту страницы, либо только видимую часть окна.
   // Пока пишем, оставляем место под кнопками. Длинный текст прокручивается в поле.
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!isDialog) return;
     const field = fieldRef.current;
     const form = formRef.current;
     const pane = form.closest('.app-main, .app-overlay .overflow-y-auto');
     if (!pane) return;
+    const card = form.closest('.journal-body > .dialog-box');
+    const journal = card?.closest('[data-journal]');
     const viewport = window.visualViewport;
+    const target = card || form;
+    let keyboardScroll = 0;
     const fit = () => {
       if (!form.offsetHeight) return;
       const bounds = pane.getBoundingClientRect();
       const top = Math.max(bounds.top, viewport?.offsetTop ?? 0) + 10;
-      const bottom = Math.min(bounds.bottom, viewport ? viewport.offsetTop + viewport.height : window.innerHeight) - 12;
+      const visibleEnd = viewport ? viewport.offsetTop + viewport.height : window.innerHeight;
+      const bottom = Math.min(bounds.bottom, visibleEnd) - 12;
       if (bottom <= top) return;
-      const controls = form.getBoundingClientRect().bottom - field.getBoundingClientRect().bottom;
-      const height = Math.max(60, Math.min(360, Math.floor(bottom - top - controls)));
+      const focused = document.activeElement === field;
+      // В WebView клавиатура может перекрывать вкладку, не меняя её высоты.
+      // Оставляем запас даже в пустом дневнике, где иначе некуда сдвинуть форму.
+      const overlap = Math.ceil(bounds.bottom - visibleEnd);
+      if (journal && overlap > 0 && focused) {
+        journal.style.paddingBottom = `${overlap + 12}px`;
+      } else if (journal && overlap <= 0 && journal.style.paddingBottom) {
+        if (Math.abs(pane.scrollTop - keyboardScroll) < 1) pane.scrollTop = 0;
+        journal.style.paddingBottom = '';
+        keyboardScroll = 0;
+      }
+      // Перебор компоновок не должен менять позицию прокрутки в WebKit.
+      const scroll = pane.scrollTop;
+      const room = journal ? fitJournal(journal, card, field, pane) : 360;
+      if (pane.scrollTop !== scroll) pane.scrollTop = scroll;
+      const rect = target.getBoundingClientRect();
+      const input = field.getBoundingClientRect();
+      const withQuestion = bottom - top - (rect.height - input.height);
+      const space = journal && withQuestion >= 48 ? withQuestion : bottom - top - (rect.bottom - input.bottom);
+      const height = Math.min(room, Math.max(journal ? 48 : 60, Math.floor(space)));
       if (field.style.getPropertyValue('--writing-height') !== `${height}px`) {
         field.style.setProperty('--writing-height', `${height}px`);
-        if (document.activeElement === field && field.selectionStart === field.value.length) {
+        if (focused && field.selectionStart === field.value.length) {
           field.scrollTop = field.scrollHeight;
         }
       }
-      if (document.activeElement !== field) return;
-      const box = form.getBoundingClientRect();
+      if (!focused) return;
+      const box = target.getBoundingClientRect();
       const start = box.height <= bottom - top ? box.top : field.getBoundingClientRect().top;
       const shift = Math.min(start - top, Math.max(0, box.bottom - bottom));
-      if (Math.abs(shift) >= 1) pane.scrollTop += shift;
+      if (Math.abs(shift) >= 1) {
+        const fromTop = Math.abs(pane.scrollTop - keyboardScroll) < 1;
+        pane.scrollTop += shift;
+        if (fromTop) keyboardScroll = pane.scrollTop;
+      }
     };
     let frame;
     const schedule = () => {
       cancelAnimationFrame(frame);
       frame = requestAnimationFrame(fit);
     };
+    fit();
     const observer = new ResizeObserver(schedule);
+    if (journal) {
+      observer.observe(card);
+      journal.querySelectorAll('.diary-header, .calendar-week, .journal-body > .week-panel').forEach(node => observer.observe(node));
+    }
     observer.observe(pane);
     observer.observe(form);
     field.addEventListener('focus', fit);
@@ -61,6 +110,10 @@ function useDialogViewport(isDialog, formRef, fieldRef) {
     return () => {
       cancelAnimationFrame(frame);
       observer.disconnect();
+      if (journal) {
+        journal.style.paddingBottom = '';
+        delete journal.dataset.fit;
+      }
       field.removeEventListener('focus', fit);
       viewport?.removeEventListener('resize', schedule);
     };
@@ -68,7 +121,7 @@ function useDialogViewport(isDialog, formRef, fieldRef) {
 }
 
 function EntryEditor({ initial, draftKey, question, focus, cardQuestion, rows = 6, quick = false,
-  dialogue,
+  dialogue, journal,
   askBeforeAnalysis = false, scrollRequestId,
   submitLabel = 'Спросить у дневника', onSubmit, onCancel, onOtherQuestion }) {
   const owner = currentUser()?.id || 'current';
@@ -79,6 +132,7 @@ function EntryEditor({ initial, draftKey, question, focus, cardQuestion, rows = 
   const placeholder = title ? 'Добавь пару слов о ситуации и своей реакции.'
     : question || entryPlaceholder(exampleIndex);
   const [draftSaved, setDraftSaved] = useState(false);
+  const draftNotice = draftSaved && text ? 'Черновик сохранён на этом устройстве' : '';
   const [isSubmitting, setIsSubmitting] = useState(false);
   const submittingRef = useRef(false);
   const fieldRef = useRef(null);
@@ -184,6 +238,7 @@ function EntryEditor({ initial, draftKey, question, focus, cardQuestion, rows = 
             placeholder={dialogue ? (dictation.state === 'recording' ? 'Я слушаю…' : 'Твоё сообщение…') : placeholder}
             className="ui-input resize-none self-stretch"
           />
+          {journal && draftNotice && <Check className="draft-mark" size={17} aria-label={draftNotice} title={draftNotice} />}
           {/* В WebKit scrollHeight не учитывает переносы в пустом поле. */}
           {!text && !dialogue && <span aria-hidden="true" className="ui-input invisible whitespace-pre-wrap">{placeholder}</span>}
         </div>
@@ -210,7 +265,7 @@ function EntryEditor({ initial, draftKey, question, focus, cardQuestion, rows = 
         <button type="button" disabled={locked} onClick={onCancel} className="ui-button ui-button--quiet w-auto!">Позже</button>
         <button type="button" disabled={locked} onClick={onOtherQuestion} className="ui-button ui-button--quiet w-auto!">К другим вопросам</button>
       </div>}
-      {draftSaved && text && <p className="ui-muted">Черновик сохранён на этом устройстве</p>}
+      {!journal && draftNotice && <p className="ui-muted">{draftNotice}</p>}
     </div>
   );
 }

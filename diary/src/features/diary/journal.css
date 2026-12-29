@@ -20,10 +20,12 @@
 }
 .journal-body .dialog-editor .entry-input .ui-input {
   appearance: none;
-  --empty-height: clamp(60px, 33dvh - 190px - var(--app-top-inset) - var(--app-bottom-inset), 136px);
-  min-height: min(var(--writing-height, 136px), var(--empty-height));
+  min-height: min(var(--writing-height, 60px), 136px);
   scroll-margin-bottom: 72px;
 }
+.journal-body .dialog-editor .entry-input { position: relative; }
+.journal-body .entry-input:has(.draft-mark) textarea.ui-input { padding-right: 36px; }
+.journal-body .draft-mark { position: absolute; top: 10px; right: 12px; pointer-events: none; }
 .journal-header { margin-bottom: var(--journal-gap); }
 .journal-body .dialog-price { text-wrap: balance; }
 .journal-header .calendar-week { margin: 5px 0 0; }
@@ -70,23 +72,89 @@
   filter: drop-shadow(0 4px 3px var(--shadow, #2d121237));
 }
 .journal-game-art img { width: 100%; }
-@media (max-height: 750px) {
-  .journal-body .journal-actions button { min-height: 46px; }
-  .journal-body .ui-card.dialog-box { padding-block: 9px 12px; }
-}
-@media (max-height: 690px) {
+/* Варианты плотности применяются только к форме сегодняшней записи. */
+.diary-today[data-fit]:where(:not([data-fit="full"])) {
+  --journal-gap: 10px;
+  .progress-header.diary-header { margin-bottom: 10px; }
   .diary-header .winter-brand { margin-bottom: 4px; }
-  .diary-header .progress-banner__progress { width: clamp(78px, 13.5dvh, 94px); }
-  .journal-header .calendar-week .calendar-day { min-height: 46px; }
-  .diary-today[data-journal] .dialog-editor .dialog-question { grid-template-columns: clamp(82px, 30%, 100px) minmax(0, 1fr); }
-  .diary-today[data-journal] .dialog-editor .dialog-bubble { font-size: 15px; line-height: 1.25; padding: 6px 10px; }
-  .diary-today[data-journal] .dialog-editor .dialog-bubble button { min-height: 32px; margin-bottom: -4px; }
+  .diary-header .progress-banner__progress { width: clamp(90px, 26cqi, 106px); }
+  .journal-header .calendar-week .calendar-day { min-height: 46px; aspect-ratio: auto; }
+  .week-summary .week-meter { grid-template-columns: 54px minmax(0, 1fr); padding-block: 0; }
+  .week-summary .week-meter__hint { display: none; }
+  .journal-body .ui-card.dialog-box { padding-block: 7px 11px; }
+  .dialog-editor .dialog-mascot { margin-block: -5px; }
 }
-@media (max-height: 610px) {
+.diary-today[data-fit]:where(:not([data-fit="full"], [data-fit="snug"])) {
+  --journal-gap: 8px;
   .diary-header .winter-brand img { width: 20px; }
-  .diary-header .winter-date { margin-top: 4px; }
-  .journal-body .dialog-editor:has(textarea:placeholder-shown) .dialog-actions:has(> button:only-child:disabled) {
-    display: none;
+  .diary-header .screen-title { font-size: clamp(24px, 7.6cqi, 29px); }
+  .diary-header .winter-date { margin-top: 4px; min-height: 36px; }
+  .diary-header .progress-banner__progress { width: 74px; }
+  .diary-header .progress-banner__link { padding-block: 4px; }
+  .journal-header .calendar-week .calendar-day { min-height: 42px; gap: 0; }
+  .week-footer button { min-height: 40px; }
+  .dialog-editor .dialog-question { grid-template-columns: clamp(82px, 30%, 100px) minmax(0, 1fr); }
+  .dialog-editor .dialog-bubble { font-size: 15px; line-height: 1.25; padding: 6px 10px; }
+  .dialog-editor .dialog-bubble button { min-height: 32px; margin-bottom: -4px; }
+  .dialog-box .dialog-editor, .dialog-editor .dictation-field { gap: 6px; }
+  .dialog-editor .dictation-hint { margin-top: 0; }
+  .dialog-editor .entry-input .ui-input { line-height: 20px; padding-block: 3px; }
+  .dialog-box > button { margin-top: 6px; }
+}
+.diary-today[data-fit="short"] {
+  .journal-body > .week-panel { display: flex; align-items: center; }
+  .week-summary { flex: 1; }
+  .week-summary .week-meter { grid-template-columns: 42px minmax(0, 1fr); padding-inline: 4px 8px; gap: 4px; }
+  .week-meter__title { font-size: 15px; }
+  @container (max-width: 316px) {
+    .week-meter__title { font-size: 14px; }
+    .week-meter__title > img { display: none; }
+  }
+  .week-meter__line { font-size: 13px; gap: 5px; }
+  .week-footer { margin: 0 4px 0 0; border-top: 0; border-left: 1px solid var(--ui-border); padding-bottom: 0; }
+  .week-footer button { min-width: 40px; }
+  .week-footer button:only-child { padding-inline: 9px; white-space: nowrap; }
+  .week-footer button:not(:only-child) { font-size: 0; gap: 0; }
+}
+/* В совсем низком окне календарь с неделей идут сразу за записью. */
+.diary-today:is([data-fit="minimal"], [data-fit="editor"]) {
+  gap: var(--journal-gap);
+  .journal-header, .journal-body { display: contents; }
+  .dialog-box { order: -1; }
+  .progress-header.diary-header, .journal-header .calendar-week { margin-block: 0; }
+}
+.diary-today[data-fit="minimal"] .diary-header { order: -2; }
+/* На повёрнутом телефоне отводим дневничку и его вопросу левую колонку. */
+@media (orientation: landscape) and (min-width: 520px) and (max-height: 480px) {
+  .app-main[data-tab="diary"] + .clay-navigation {
+    padding-top: 2px;
+    padding-bottom: max(2px, var(--app-bottom-inset));
+  }
+  .app-main[data-tab="diary"] + .clay-navigation .clay-navigation__item {
+    min-height: 44px;
+    padding-block: 4px;
+    flex-direction: row;
+    gap: 5px;
+  }
+  .diary-today[data-journal][data-fit="editor"] { max-width: 720px; }
+}
+@container (min-width: 448px) {
+  .diary-today[data-fit="editor"] .dialog-box .dialog-editor {
+    grid-template-columns: 36% minmax(0, 1fr);
+    gap: 2px 12px;
+    .dialog-question {
+      grid-area: 1 / 1 / span 4;
+      display: flex;
+      flex-direction: column-reverse;
+      justify-content: center;
+      gap: 2px;
+    }
+    .dialog-mascot { width: clamp(60px, 21dvh, 100px); }
+    .dictation-hint { font-size: 12px; line-height: 16px; }
+    .dialog-bubble { font-size: 14px; padding: 5px 10px; }
+    .dialog-bubble::before { top: auto; bottom: -5px; left: 40%; }
+    .dialog-bubble button { margin-bottom: -5px; }
+    > :not(.dialog-question) { grid-column: 2; }
   }
 }
 .journal-actions {
