@@ -33,7 +33,7 @@ for part, (coords, faces, colors) in parts.items():
     mesh.from_pydata([v - center for v in coords], [], faces)
     mesh.update()
     tint = mesh.color_attributes.new(name="Color", type="BYTE_COLOR", domain="POINT")
-    for v, color in zip(tint.data, colors):
+    for v, color in zip(tint.data, colors, strict=False):
         v.color = color
     for polygon in mesh.polygons:
         polygon.use_smooth = True
