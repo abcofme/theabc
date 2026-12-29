@@ -1,17 +1,19 @@
 import asyncio
 import os
 import unittest
+import zlib
 from datetime import datetime, timezone
+from functools import partial
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, patch
 
-from aiogram.exceptions import TelegramBadRequest
+from aiogram.exceptions import TelegramBadRequest, TelegramNetworkError, TelegramNotFound
 from aiogram.fsm.context import FSMContext
 from aiogram.fsm.storage.base import StorageKey
 from aiogram.fsm.storage.memory import MemoryStorage
-from aiogram.methods import AnswerCallbackQuery, EditMessageCaption, EditMessageMedia, SendPhoto
-from aiogram.types import CallbackQuery, Chat, Message, User
+from aiogram.methods import AnswerCallbackQuery, DeleteMessage, EditMessageCaption, EditMessageMedia, SendPhoto, SendWidget
+from aiogram.types import CallbackQuery, Chat, Message, User, Widget
 from aiogram.utils.i18n import I18n
 
 from paths import IMAGES, LOCALES
@@ -94,13 +96,15 @@ class TelegramWebAppTest(unittest.IsolatedAsyncioTestCase):
         self.assertTrue(all(len(row) == 1 for row in rows))
         return [row[0] for row in rows]
 
-    def _intro(self):
+    def _intro(self, *, winter=False):
         with patch.object(self.settings, "BOT_TOKEN", "123456789:offline-test-token"), I18n(path=LOCALES).context():
             from backend.telegram.handlers import start
 
         async def cached_media(bot_id, path, send):
             return await send("cached-" + path.name)
 
+        now = datetime(2027, 1, 1 if winter else 15, tzinfo=timezone.utc)
+        self.enterContext(patch.object(start, "banner_path", partial(start.banner_path, now=now)))
         self.enterContext(patch.object(start, "send_cached_media", cached_media))
         self.enterContext(patch.object(start, "schedule_message_edition", new_callable=AsyncMock))
         self.enterContext(patch.object(start, "delete_pending_messages", new_callable=AsyncMock))
@@ -122,11 +126,94 @@ class TelegramWebAppTest(unittest.IsolatedAsyncioTestCase):
         ).as_(start.bot)
         await start.dp.callback_query.trigger(callback, user=self.user, state=self.state)
 
-    async def test_welcome_opens_app_directly_or_steps_through_tests_and_back(self):
-        start = self._intro()
+    async def _start(self, start):
         message = self.message.model_copy(update={"text": "/start"}).as_(start.bot)
         with patch.object(start, "delete_editing_message", new_callable=AsyncMock):
             await start.dp.message.trigger(message, user=self.user, state=self.state, dao=AsyncMock(), bot=start.bot)
+
+    async def test_winter_welcome_widget_and_round_trip_to_system(self):
+        start = self._intro(winter=True)
+        await self._start(start)
+        self.session.assert_awaited_once()
+        welcome = self.session.await_args.args[1]
+        self.assertIsInstance(welcome, SendWidget)
+        self.assertEqual((welcome.chat_id, welcome.width, welcome.height), (42, 400, None))
+        self.assertEqual(welcome.caption, "Все тесты бесплатны.")
+        self.assertTrue(welcome.show_caption_above_media)
+        data = welcome.html.encode("utf-8")
+        self.assertEqual(data, (Path(IMAGES) / "winter" / "приветствие.html").read_bytes())
+        self.assertLessEqual(len(data), 32768)
+        self.assertLessEqual(len(zlib.compress(data, level=9)), 4096)
+        self.assertNotIn(b"\x00", data)
+        self.assertLessEqual(len(welcome.public_data.encode("utf-8")), 1024)
+        self.assertIn("TelegramWidget.publicData", welcome.html)
+        letters = {line[0] for line in welcome.public_data.splitlines()}
+        text = "Азбука Я Хватит смелости узнать себя? Нажми на кнопку и проверь!"
+        self.assertEqual(letters, {c for c in text if c.islower()})
+        for char in set(text) - letters - {" "}:
+            self.assertIn(f"'{char}':", welcome.html)
+        for line in welcome.public_data.splitlines():
+            for ring in line[2:].split("."):
+                self.assertGreaterEqual(len(ring), 6)
+                self.assertEqual(len(ring) % 2, 0)
+        app, system_button = self._buttons(welcome)
+        self.assertEqual(app.web_app.url, "https://app.example/")
+        self.assertEqual(system_button.callback_data, "about_diary")
+        start.schedule_message_edition.assert_awaited_once_with(self.user, self.message)
+
+        self.session.reset_mock()
+        system = self.message.model_copy(update={"message_id": 8})
+        self.message = self.message.model_copy(update={"widget": Widget(html=welcome.html, public_data=welcome.public_data)})
+        self.session.side_effect = [True, system, True]
+        await self._click(start, system_button.callback_data)
+        answer, photo, delete = [call.args[1] for call in self.session.await_args_list]
+        self.assertIsInstance(answer, AnswerCallbackQuery)
+        self.assertIsInstance(photo, SendPhoto)
+        self.assertEqual((photo.photo, photo.caption), ("cached-система.jpg", start.SYSTEM_TEXT))
+        self.assertIsInstance(delete, DeleteMessage)
+        self.assertEqual((delete.chat_id, delete.message_id), (42, 7))
+        start.schedule_message_edition.assert_awaited_with(self.user, system)
+
+        self.session.reset_mock()
+        home = self.message.model_copy(update={"message_id": 9})
+        self.message = system
+        self.session.side_effect = [True, home, True]
+        _, back = self._buttons(photo)
+        await self._click(start, back.callback_data)
+        answer, widget, delete = [call.args[1] for call in self.session.await_args_list]
+        self.assertIsInstance(answer, AnswerCallbackQuery)
+        self.assertEqual(widget, welcome)
+        self.assertIsInstance(delete, DeleteMessage)
+        self.assertEqual((delete.chat_id, delete.message_id), (42, 8))
+        start.schedule_message_edition.assert_awaited_with(self.user, home)
+
+    async def test_rejected_winter_widget_uses_cached_photo_with_same_buttons(self):
+        start = self._intro(winter=True)
+        for error in (TelegramBadRequest, TelegramNotFound):
+            with self.subTest(error=error):
+                self.session.reset_mock()
+                self.session.side_effect = [error(method=SendWidget, message="widget unavailable"), self.message]
+                await self._start(start)
+                widget, photo = [call.args[1] for call in self.session.await_args_list]
+                self.assertIsInstance(widget, SendWidget)
+                self.assertIsInstance(photo, SendPhoto)
+                self.assertEqual(photo.photo, "cached-приветствие.jpg")
+                self.assertIsNone(photo.caption)
+                self.assertEqual(photo.reply_markup, widget.reply_markup)
+                start.schedule_message_edition.assert_awaited_with(self.user, self.message)
+
+    async def test_widget_timeout_neither_sends_a_second_card_nor_deletes_the_previous_one(self):
+        start = self._intro(winter=True)
+        self.session.side_effect = [True, TelegramNetworkError(method=SendWidget, message="timeout")]
+        with self.assertRaises(TelegramNetworkError):
+            await self._click(start, "main_menu")
+        self.assertEqual(self.session.await_count, 2)
+        self.assertIsInstance(self.session.await_args.args[1], SendWidget)
+        start.schedule_message_edition.assert_not_awaited()
+
+    async def test_welcome_opens_app_directly_or_steps_through_tests_and_back(self):
+        start = self._intro()
+        await self._start(start)
         self.session.assert_awaited_once()
         welcome = self.session.await_args.args[1]
         self.assertIsInstance(welcome, SendPhoto)

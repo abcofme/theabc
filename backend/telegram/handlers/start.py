@@ -1,11 +1,12 @@
+from contextlib import suppress
 from datetime import datetime
 import html
 from pathlib import Path, PurePath
 
-from aiogram.exceptions import TelegramAPIError, TelegramBadRequest
+from aiogram.exceptions import TelegramAPIError, TelegramBadRequest, TelegramNotFound
 from aiogram.filters import Command, CommandObject, CommandStart, StateFilter
 from aiogram.fsm.context import FSMContext
-from aiogram.methods import EditMessageCaption, SendPhoto
+from aiogram.methods import EditMessageCaption, SendPhoto, SendWidget
 from aiogram.types import Message, CallbackQuery, FSInputFile, InlineKeyboardButton, InlineKeyboardMarkup, InputMediaPhoto, InputMediaVideo
 from aiogram.utils.i18n import gettext
 from loguru import logger
@@ -13,7 +14,7 @@ from loguru import logger
 from backend.database.models import User
 from backend.database.patterns.dao import DataAccessObject
 from backend.friends import befriend, inviter_from_payload
-from backend.telegram.banners import banner_path
+from backend.telegram.banners import WINTER_WELCOME, banner_path, winter_welcome_widget
 from backend.telegram.notify import greet_new_friend
 from backend.telegram.bot import dp, bot
 from backend.telegram.contact_replies import contact_reply_button
@@ -92,7 +93,27 @@ async def send_section_card(user: User, image: PurePath, caption: str | None, ke
             reply_markup=keyboard,
         ))
 
-    msg = await send_cached_media(bot.id, image, send)
+    msg = None
+    if image == WINTER_WELCOME:
+        try:
+            widget_html, letters = winter_welcome_widget()
+            msg = await bot(SendWidget(
+                chat_id=user.id,
+                html=widget_html,
+                public_data=letters,
+                width=400,
+                # Подпись видна и в старых клиентах. Внизу стрелки указывают на кнопку.
+                caption="Все тесты бесплатны.",
+                show_caption_above_media=True,
+                reply_markup=keyboard,
+            ))
+            logger.info("Telegram принял виджет приветствия")
+        except FileNotFoundError:
+            logger.exception("Не найден файл виджета приветствия, отправляем фото")
+        except (TelegramBadRequest, TelegramNotFound) as exc:
+            logger.warning("Telegram отклонил виджет приветствия, отправляем фото: {}", exc.message)
+    if msg is None:
+        msg = await send_cached_media(bot.id, image, send)
     await schedule_message_edition(user, msg)
     return msg
 
@@ -171,6 +192,14 @@ async def show_intro_step(
         await callback.answer("Открой знакомство с дневником через /start.", show_alert=True)
         return
     await callback.answer()
+
+    # editMessageMedia не поддерживает переход между виджетом и фото.
+    # Убираем старую карточку только после успешной отправки новой.
+    if message.widget or path == WINTER_WELCOME:
+        card = await send_section_card(user, path, caption, keyboard)
+        with suppress(TelegramAPIError):
+            await bot.delete_message(chat_id=user.id, message_id=message.message_id)
+        return card
 
     async def edit(file: str | FSInputFile) -> Message | bool:
         media = InputMediaPhoto(media=file, caption=caption, show_caption_above_media=bool(caption))

@@ -1,8 +1,19 @@
 from datetime import date, datetime
+from functools import cache
 from pathlib import Path
 
 from backend.app_activity import APP_TIMEZONE
 from paths import IMAGES
+
+WINTER_WELCOME = Path(IMAGES) / "winter" / "приветствие.jpg"
+
+
+@cache
+def winter_welcome_widget() -> tuple[str, str]:
+    """Контуры строчных букв ClayText идут в public_data, отдельно от лимита HTML."""
+    html = WINTER_WELCOME.with_suffix(".html").read_text(encoding="utf-8")
+    letters = WINTER_WELCOME.with_name("clay-text.txt").read_text(encoding="utf-8")
+    return html, letters
 
 
 def banner_path(name: str, *, now: datetime | None = None) -> Path:

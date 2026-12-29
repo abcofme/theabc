@@ -1,0 +1,254 @@
+<style>
+body{position:relative;margin:0;padding:0;background:radial-gradient(#ffeacf,#f4c996)}
+canvas{display:block;position:absolute;filter:drop-shadow(0 1vw 1vw #64240065)}
+.base{position:relative;filter:drop-shadow(0 .6vw .6vw #63250366)}
+.book{filter:drop-shadow(0 1.8vw 1.8vw #63250380)}
+@media (prefers-reduced-motion:no-preference){
+ .book{animation:float 4s ease-in-out infinite}
+ .arrow{animation:bounce 2.4s ease-in-out infinite}
+}
+@keyframes float{50%{transform:translateY(-3%) rotate(3deg)}}
+@keyframes bounce{20%,45%{transform:translateY(12%)}33%{transform:translateY(3%)}}
+</style>
+<body>
+<script>
+let c
+function layer(name,x=0,y=0,w=400,h=500){
+  let a=document.createElement('canvas')
+  a.width=w*2
+  a.height=h*2
+  a.className=name
+  a.style.left=x/4+'%'
+  a.style.top=y/5+'%'
+  a.style.width=w/4+'%'
+  document.body.appendChild(a)
+  c=a.getContext('2d')
+  c.scale(2,2)
+  c.translate(-x,-y)
+  c.lineCap=c.lineJoin='round'
+  return a
+}
+function shade(y,h,colors,x){
+  let g=x==null?c.createLinearGradient(0,y,0,y+h):c.createRadialGradient(x-h*.32,y-h*.42,0,x,y,h)
+  colors.forEach((v,i)=>g.addColorStop(i/(colors.length-1),v))
+  return g
+}
+function draw(path,color,width){
+  let p=typeof path=='string'?new Path2D(path):path
+  if(width){
+    c.strokeStyle=color
+    c.lineWidth=width
+    c.stroke(p)
+  }else{
+    c.fillStyle=color
+    c.fill(p)
+  }
+}
+function ball(x,y,r,colors){
+  c.beginPath()
+  c.arc(x,y,r,0,7)
+  c.fillStyle=shade(y,r,colors,x)
+  c.fill()
+}
+function at(x,y,angle=0,s=1){
+  c.save()
+  c.translate(x,y)
+  c.rotate(angle)
+  c.scale(s,s)
+}
+const red=['#ff6756','#ed2018','#940908'],gold=['#fff292','#ffb816','#a64a08'],
+  cream=['#fff9ec','#ffebce','#d79d61'],pine=['#689233','#366816','#12360a'],
+  wine=['#cd4951','#a41a26','#6a0811']
+layer('base')
+function branch(x,y,a,s){
+  at(x,y,a,s)
+  draw('M0 0H92',shade(-4,9,pine),9)
+  for(let i=6;i>=0;i--)for(let side of [-1,1]){
+    at(i*10,0,side*(.95-i*.08))
+    draw('M0 0Q15 2 32 0',shade(-5,11,pine),9)
+    c.restore()
+  }
+  c.restore()
+}
+for(let side of [0,1]){
+  at(side*400,0)
+  c.scale(1-side*2,1)
+  branch(-10,-5,1.3,1.1)
+  branch(-10,-8,.72,1.1)
+  branch(-5,-6,.12,1.2)
+  draw('M-3 50Q17 27 41 30Q65 33 88 -6','#a45113',3)
+  draw('M-3 49Q17 26 41 29Q65 32 88 -7','#ffcf66',1)
+  for(let [x,y,r,p] of [[41,64,13,red],[60,78,10,gold]]){
+    if(side){
+      x-=17
+      y=122-y
+      if(r==13)y=74
+    }
+    draw('M'+x+' '+(x<30?33:x<48?30:26)+'V'+y,'#e8931a',2)
+    draw('M'+(x-3)+' '+(y-r-1)+'h6','#ffce56',5)
+    ball(x,y,r,p)
+  }
+  branch(-6,501,-1.23,.8)
+  branch(-3,505,-.32,.85)
+  for(let [x,y] of [[18,476],[27,467],[32,480]])ball(x,y,7,red)
+  c.restore()
+}
+const clay={
+  'А':'dQIVIYL`_dech^iWhUgVbSaMbNgMhGiAhBeEaJWNL.RUO\\T\\',
+  'Я':'_PJ[K^M^O\\S\\`^d^g\\iRhQeRcR^Q^KhHiCiAgAdI[EVFPIL.QQNRNVQXSXSQ',
+  'Х':'aFJPKQMPQRSSSTPUK\\J_L_O[RWY]aad`h]iUiRhQeRcQ`NcMgKiEiBhAfBdGaKZKXGSCOCL',
+  '?':'\\LJVKZQ[TZWVZR\\Q]I]JZPUORLRKTGVEVCTDOHL.K_O_RaSfQgOiKiHgHc',
+  'Н':'aFJKJNKONNQNUPVTUTQSOTKWJ]J`K`N_P^T^``e_iViShSeTbT]S\\N]NcOeNiHjDiBhAeD`DRBOBM',
+  '!':'RHJLJPMN[M]K^F]DYCMEK.H_L_ObOfLiGiCfDa'
+}
+for(let line of TelegramWidget.publicData.trim().split("\n"))clay[line[0]]=line.slice(1)
+const decode=s=>s.charCodeAt(0)-65
+const glyphs={' ':[11]}
+for(let [letter,data] of Object.entries(clay)){
+  let path=new Path2D()
+  for(let ring of data.slice(1).split('.')){
+    let a=[...ring].map(decode)
+    path.moveTo((a.at(-2)+a[0])/2,(a.at(-1)+a[1])/2)
+    a.push(a[0],a[1])
+    for(let i=0;i<a.length-2;i+=2){
+      let x=a[i],y=a[i+1]
+      path.quadraticCurveTo(x,y,(x+a[i+2])/2,(y+a[i+3])/2)
+    }
+  }
+  glyphs[letter]=[decode(data[0]),path]
+}
+function title(t,y,w,h,p){
+  let row=[...t].map(l=>glyphs[l])
+  at(200-w/2,y)
+  c.scale(w/row.reduce((s,[x])=>s+x,0),h/30)
+  c.translate(0,-39)
+  for(let [x,path] of row){
+    if(path){
+      c.translate(0,.75)
+      draw(path,p[2])
+      c.translate(0,-1.2)
+      draw(path,p[0])
+      c.translate(0,.45)
+      draw(path,shade(11,29,p))
+      draw(path,'#2c020421',1.2)
+    }
+    c.translate(x,0)
+  }
+  c.restore()
+}
+title('Азбука Я',58,216,36,pine)
+title('Хватит смелости',306,363,36,wine)
+title('узнать себя?',362,361,43,wine)
+title('Нажми на кнопку и проверь!',403,348,19,pine)
+
+layer('book',80,53,230,224)
+at(200,177,-.16)
+function rect(x,y,w,h,r,p){
+  let path=new Path2D()
+  path.roundRect(x,y,w,h,r)
+  draw(path,shade(y,h,p))
+}
+rect(-76,-54,146,132,13,gold)
+rect(-69,43,133,29,6,['#250a06','#87371d','#571809'])
+draw('M-59 70H59',shade(66,12,gold),5)
+rect(-76,-78,146,128,13,['#ffdc5a','#ffb009','#ffa900','#ffbc0a','#e98e00'])
+draw('M-71 63V-53Q-72 -73 -51 -73H37',shade(-78,136,['#fff49b55','#fff0','#ff8a0099']),10)
+draw('M-71 54V-53Q-72 -73 -51 -73H37',shade(-78,136,['#fffc','#fff0','#ff890044']),3)
+draw('M-70 64Q-70 47 -54 47H60Q66 47 66 40',shade(41,16,['#ffba0a','#e58905','#ffbd1a']),8)
+function cord(d){
+  at(0,2)
+  draw(d,'#4e170954',13)
+  draw(d,'#511b10',11)
+  c.translate(0,-2)
+  draw(d,'#793420',10)
+  c.translate(-1,-2)
+  draw(d,'#ae513970',5)
+  c.restore()
+}
+cord('M-48 -74L-33 44')
+function leaf(x,y,a){
+  at(x,y,a)
+  let d='M0 0Q-3 -18 25 -17Q24 4 0 0'
+  c.translate(0,2)
+  draw(d,'#54100044')
+  c.translate(0,-2)
+  draw(d,shade(-17,20,pine))
+  draw('M1 0Q5 -8 19 -13L5 0','#245010')
+  c.restore()
+}
+leaf(-20,-42,-.07)
+leaf(-76,-12,-2)
+leaf(27,25,-.2)
+cord('M37 -71C21 -16 -81 -72 -76 3M-73 47C-88 5 35 -19 40 52Q41 74 25 77')
+leaf(-37,16,-2)
+leaf(-34,17,.6)
+ball(-40,16,8,red)
+ball(-32,23,8,red)
+c.restore()
+draw('M189 96Q263 36 283 102Q290 122 281 155Q260 150 247 122Z',shade(104,61,red,238))
+draw('M238 84Q255 94 279 150L260 144Z',shade(84,46,['#ff222200','#930503','#550500']))
+draw('M188 103Q214 109 255 143','#49110055',26)
+at(222,118,.51)
+rect(-51,-13,102,27,13,cream)
+c.restore()
+ball(280,154,18,cream)
+
+for(let i=-1;i<2;i++){
+  let x=200+i*57
+  let a=layer('arrow',x-28,415,56,76)
+  a.style.animationDelay=(i+1)*.14+'s'
+  at(x,449,0,i ? .75 : 1)
+  let d='M0 -21V24M-17 10L0 29L17 10'
+  draw(d,'#a81a09',19)
+  draw(d,shade(-28,64,red),16)
+  c.translate(-2,-3)
+  draw(d,'#ff746429',8)
+  c.restore()
+}
+
+layer('snow',0,0,400,270)
+const sin=Math.sin,reduce=matchMedia('(prefers-reduced-motion: reduce)')
+const flake=new Path2D('M0 0V26M-6 21L0 15L6 21')
+const star=new Path2D('M0 -16Q2 -2 14 0Q2 2 0 16Q-2 2 -14 0Q-2 -2 0 -16')
+const glow=shade(0,1,['#fffcbc','#ffb40000'],0),ice=shade(0,36,cream)
+const shine=shade(0,15,gold,0)
+function dot(x,y,r,color){
+  at(x,y,0,r)
+  c.fillStyle=color
+  c.beginPath()
+  c.arc(0,0,1,0,7)
+  c.fill()
+  c.restore()
+}
+let last=-40
+function frame(ms){
+  if(!reduce.matches)requestAnimationFrame(frame)
+  if(ms-last<32)return
+  last=ms
+  let t=ms/1000
+  c.clearRect(0,0,400,270)
+  for(let [x,y] of [[11,45],[31,32],[66,26],[84,9],[389,45],[369,32],[334,26],[316,9]]){
+    dot(x,y,17+10*sin(3*t+x),glow)
+    dot(x,y,4.2,'#fffed9')
+  }
+  for(let [x,y] of [[64,140],[329,201]]){
+    at(x,y,t*.32*(x>200?-1:1))
+    for(let i=0;i<6;i++){
+      draw(flake,ice,5)
+      c.rotate(Math.PI/3)
+    }
+    c.restore()
+  }
+  for(let [x,y] of [[78,214],[340,132]]){
+    at(x,y,0,1+.28*sin(3*t+x))
+    draw(star,shine)
+    draw(star,'#fff39c66',1)
+    c.restore()
+  }
+  for(let i=0;i<26;i++){
+    let f=(i*i*.031+i*.37+t*(.07+i%4*.013))%1
+    dot((i*93)%400+9*sin(i+t),68+f*195,(i%3+.8)*sin(f*3.14),'#fff9')
+  }
+}
+frame(0)
+</script>
