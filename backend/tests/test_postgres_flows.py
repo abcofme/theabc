@@ -1073,9 +1073,11 @@ class PostgresFlows(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(self.create.await_args.args[0]["confirmation"]["return_url"], settings.PAYMENT_RETURN_URL)
 
     async def test_testsite_values_save_report_history_and_ownership(self):
+        from backend.api.routers import reports
         from deploy.testing import values
 
         self.app.include_router(values.router)
+        self.app.include_router(reports.router)
         day = '2026-12-01'
         data = dict(date=day, text='Просьба коллеги', analyze=False)
         row = (await self.client.post('/api/diary', json=data)).json()['entry']
