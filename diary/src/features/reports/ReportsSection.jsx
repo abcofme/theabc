@@ -52,10 +52,17 @@ export default function ReportsSection({ request, active, onBack, children }) {
     api(`/api/reports/${report.id}/read`, { method: 'POST' }).catch(console.error);
   };
 
+  // Отчёт из «Моего пути» может быть новее уже загруженной истории.
+  const incoming = import.meta.env.BASE_URL === '/test/' && request?.journeyReport?.id === pendingReportId
+    ? request.journeyReport : null;
   // Если во время загрузки уже ушли в другой раздел, не открываем и не отмечаем отчёт прочитанным.
-  if (pendingReportId && (!active || reports)) {
-    const report = active && reports.find(r => r.id === pendingReportId);
+  if (pendingReportId && (!active || reports || (incoming && loadError))) {
+    const report = active && (incoming || reports.find(r => r.id === pendingReportId));
     setPendingReportId(null);
+    if (active && incoming) {
+      setOpenType(null);
+      setReports(prev => [incoming, ...(prev || []).filter(r => r.id !== incoming.id)]);
+    }
     if (report) openReport(report);
   }
 

@@ -1,0 +1,106 @@
+.stand-week-hint,
+.stand-week-hint b {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+.stand-week-hint { justify-content: space-between; }
+.stand-week-hint b { gap: 2px; color: var(--ui-text); flex: none; line-height: 1; }
+.stand-week-hint img { width: 1.28em; height: 1.28em; }
+.stand-week-reports {
+  grid-column: 1 / -1;
+  display: grid;
+  margin: -5px 0 7px 10px;
+  gap: 6px;
+}
+.stand-week-reports button {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  border-radius: 17px;
+  padding: 7px 10px;
+  font-size: clamp(15px, 4.5cqi, 17px);
+  text-align: left;
+  line-height: 1.2;
+  background: var(--ui-inset);
+}
+.stand-week-reports button > span { flex: 1; }
+.stand-week-reports small { display: block; font-size: 14px; color: var(--ui-secondary); }
+.stand-week-reports button > b {
+  padding: 5px 9px;
+  font-size: 14px;
+  color: #532b0c;
+  background: #ffda7e;
+  border-radius: 14px;
+  box-shadow: var(--clay-raised-sm);
+}
+.stand-week-reports button:active { transform: translateY(1px); }
+.stand-week-voice.ui-card {
+  display: grid;
+  gap: 11px;
+  container-type: inline-size;
+  text-align: center;
+  padding-bottom: 0;
+  text-wrap: pretty;
+}
+.stand-week-say {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 12px 7px 0;
+  background: #ffdf91;
+  color: #582c12;
+  border-radius: 24px;
+  text-align: left;
+  line-height: 1.25;
+  box-shadow: inset 0 3px 3px #fff5, inset 0 -3px 2px #c474181f;
+}
+.stand-week-say picture { flex: none; width: clamp(56px, 23cqi, 78px); }
+.stand-week-say img { width: 100%; filter: drop-shadow(0 3px 2px #ad4b1640); }
+.stand-week-say h3 { font-weight: 800; font-size: clamp(17px, 5.7cqi, 20px); }
+.stand-week-say p { margin-top: 3px; font-size: 15px; }
+.stand-week-voice > p { font-size: clamp(17px, 5.5cqi, 20px); font-weight: 650; text-wrap: balance; }
+.stand-week-voice .week-footer { margin: 0; }
+.stand-week-voice .ui-button,
+.stand-day-card .ui-button--primary {
+  min-height: 50px;
+  border-radius: 20px;
+  font-size: 17px;
+  font-weight: 780;
+  color: #48280c;
+  background: #ffda65;
+  box-shadow: inset 0 3px 2px #ffffff90, inset 0 -3px 5px #1135440e, 0 4px #e48d30, 0 6px 6px #0e223446;
+  margin-bottom: 4px;
+}
+.stand-week-draw .ember-status { width: 100%; }
+.stand-week-draw .week-prompt { padding-block: 10px; }
+.stand-week-draw .week-prompt span { flex: 1; }
+.stand-week-draw .week-prompt img { width: 20%; }
+.stand-week-draw .week-prompt b { font-size: 18px; }
+.stand-week-voice .week-footer button { font-size: 15px; }
+.stand-week-draw .week-prompt, .stand-week-draw .ember-caption { border-bottom: 1px solid var(--ui-border); }
+.stand-card-icon.day-card-icon { background: #208a92; }
+.stand-card-win {
+  display: flex;
+  justify-self: center;
+  align-items: center;
+  text-wrap: balance;
+  color: #522a15;
+  background: #ffe198;
+  border-radius: 20px;
+  gap: 6px;
+  font-size: 17px;
+  font-weight: 750;
+  padding: 6px 12px;
+}
+.stand-day-card .day-card-content strong { line-height: 1.2; }
+@media (max-height: 460px) {
+  .stand-card-win { font-size: 15px; padding-block: 4px; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .stand-card-win img, .stand-week-hint img { animation: stand-week-star .48s ease-out; }
+  @keyframes stand-week-star {
+    from { transform: rotate(-24deg) scale(.5); }
+    70% { transform: rotate(9deg) scale(1.16); }
+  }
+}

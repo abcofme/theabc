@@ -3,13 +3,16 @@
 export function standSteps(days) {
   return days.slice().reverse().flatMap(row => {
     const saved = (row.attempts ?? []).map(attempt => ({ ...attempt, day: row.day }));
-    return row.action && row.outcome && !saved.some(item => item.entryId === row.entryId)
-      ? [row, ...saved] : saved;
+    if (!row.action || !row.outcome) return saved;
+    // У дня один самостоятельный шаг и любое число шагов с разными записями.
+    // Последняя отметка важнее старого снимка в attempts.
+    if (row.entryId) return saved.some(item => item.entryId === row.entryId) ? saved : [row, ...saved];
+    return [row, ...saved.filter(item => item.entryId)];
   });
 }
 
 export function addAttempt(row, { entryId, action, outcome, concern }) {
-  const attempts = standSteps([row ?? {}]).filter(item => item.entryId && item.entryId !== entryId)
+  const attempts = standSteps([row ?? {}]).filter(item => item.entryId !== entryId)
     .map(({ entryId, action, outcome, concern }) => ({ entryId, action, outcome, concern }));
   return [{ entryId, action, outcome, concern }, ...attempts];
 }

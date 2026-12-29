@@ -37,8 +37,8 @@ function storage(action) {
 // Прохождение теста отдельной страницей: старт, карточки-свайпы «да/нет», результат
 export default function TestRunner(props) {
   const { ownerId, test, resume = false, categoryName, categoryStyle, onClose } = props;
-  const quest = import.meta.env.BASE_URL === '/test/' ? props.quest : null;
-  const quickStart = Boolean(quest);
+  const onGuideResult = import.meta.env.BASE_URL === '/test/' ? props.onGuideResult : null;
+  const quickStart = Boolean(onGuideResult);
   const { theme, winter } = useTheme();
   preload(symbolSprite(theme), { as: 'image' });
   const image = categoryStyle?.image;
@@ -108,7 +108,7 @@ export default function TestRunner(props) {
     storage(s => s.setItem(TUTORIAL_KEY, '1'));
   };
 
-  const exit = () => { if (!quest || !submissionLock.current) onClose(); };
+  const exit = () => { if (!quickStart || !submissionLock.current) onClose(); };
   useBackHandler(true, exit);
 
   const submitAnswers = async (submittedAnswers) => {
@@ -122,7 +122,7 @@ export default function TestRunner(props) {
       clearTestProgress(ownerId, test.id);
       WebApp.HapticFeedback?.notificationOccurred('success');
       refreshProfile();
-      quest?.onResult(data);
+      onGuideResult?.(data);
     } catch (err) {
       if (err.status === 422) {
         clearTestProgress(ownerId, test.id);
@@ -232,12 +232,10 @@ export default function TestRunner(props) {
   );
 
   return createPortal(
-    <div className="app-overlay test-runner fixed inset-0 z-[60] flex flex-col bg-rose-950" data-test-theme={categoryStyle?.theme || 'personality'}>
+    <div className="app-overlay test-runner fixed inset-0 z-[60] flex flex-col bg-rose-950" data-quiz={quickStart || undefined} data-test-theme={categoryStyle?.theme || 'personality'}>
 
 
       <header className={`relative z-10 shrink-0 w-full mx-auto flex items-center gap-2 px-4 pt-3 pb-2 ${result ? 'max-w-2xl' : 'max-w-md'}`}>
-        {quest && <button type="button" aria-label="Вернуться к подбору" className="ui-icon-button shrink-0"
-          disabled={isSubmitting} onClick={exit}><ArrowLeft size={22} /></button>}
         {isStarted && !result && details ? (
           <>
             <span className="text-[var(--ui-secondary)] font-semibold text-sm whitespace-nowrap">Вопрос {index + 1} из {questions.length}</span>
@@ -422,6 +420,6 @@ export default function TestRunner(props) {
         </div>
       )}
     </div>,
-    quest?.target ?? document.body,
+    document.body,
   );
 }

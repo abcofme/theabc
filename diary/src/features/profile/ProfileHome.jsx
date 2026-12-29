@@ -6,7 +6,7 @@ import storyCover from '../../assets/intro/anya-story.webp';
 import './intro-home.css';
 
 // В основной версии сразу открываем профиль, независимо от количества записей.
-export default function ProfileHome({ ProfileHeader, menu }) {
+export default function ProfileHome({ ProfileHeader, menu, onStart }) {
   const { navigate } = useAppNav();
   const storyId = useId();
   function showStory() {
@@ -22,6 +22,6 @@ export default function ProfileHome({ ProfileHeader, menu }) {
       </button>
     </ProfileHeader>
     {menu}
-    <IntroStory id={storyId} onStart={() => navigate({ tab: 'diary' })} />
+    <IntroStory id={storyId} onStart={onStart ?? (() => navigate({ tab: 'diary' }))} />
   </div>;
 }

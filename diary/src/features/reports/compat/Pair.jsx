@@ -269,6 +269,10 @@ export default function Pair({ active, selected, select, onPortrait, request, ha
         <span><b>Карточки для двоих</b><small>20 вопросов в каждой теме. Ответы открываются, когда ответили оба.</small></span><ChevronRight size={18}/>
       </button>
     </>}
+    {stand && <button className="pair-preview" type="button" onClick={()=>show('friends')}>
+      <span className="pair-preview-art"><img alt="" src={book}/></span>
+      <span><b>Друзья и сообщество</b><small>Вопросы для разговора, чат и помощь</small></span><ChevronRight size={18}/>
+    </button>}
     {dialog==='role' && <Modal title={choice.person?friendName(choice.person):'Кого выберем?'} onClose={close}>
       <div className="pair-setup">
         <RoleChoices active={choice.person?.role} choose={format=>chooseRole(format,choice.person)}/>

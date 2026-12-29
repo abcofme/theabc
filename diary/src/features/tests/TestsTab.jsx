@@ -1,5 +1,5 @@
 import { WinterBrand } from '../winter/WinterDecor';
-import { useState, useEffect, useCallback } from 'react';
+import { lazy, Suspense, useState, useEffect, useCallback } from 'react';
 import { Check, ChevronRight, RefreshCw } from '../../components/ClayIcon';
 import ClayBanner from '../../components/ClayBanner';
 import ClayText from '../../components/ClayText';
@@ -19,8 +19,10 @@ import { currentUser } from '../../utils/platform';
 
 const WebApp = window.Telegram.WebApp;
 const TestRunner = lazyScreen(() => import('./TestRunner'));
+const Quiz = import.meta.env.BASE_URL === '/test/' ? lazy(() => import('../quest/Quiz.jsx')) : null;
 
-export default function TestsTab({ request }) {
+export default function TestsTab({ request, active = true, guide }) {
+  const routeId = Quiz && guide?.run?.runId;
   const { profile, refreshProfile } = useProfile();
   const { winter } = useTheme();
   const ownerId = currentUser()?.id;
@@ -28,6 +30,7 @@ export default function TestsTab({ request }) {
   const [openCategory, setOpenCategory] = useState(null);
   const [selectedResult, setSelectedResult] = useState(null);
   const [runner, setRunner] = useState(null);
+  const showResult = test => setSelectedResult(routeId ? { ...test, routeId } : test);
   const runningTest = runner?.test;
   const [handledRequest, setHandledRequest] = useState(null);
   const [, updateProgress] = useState(0);
@@ -44,7 +47,8 @@ export default function TestsTab({ request }) {
       const test = category?.tests.find(t => t.id === request.testId);
       if (test) {
         setOpenCategory(category.id);
-        setSelectedResult(test.passed ? test : null);
+        if (test.passed) showResult(test);
+        else setSelectedResult(null);
         setRunner(test.passed ? null : { test, resume: request.resume });
       }
     } else if (request.category) {
@@ -58,12 +62,15 @@ export default function TestsTab({ request }) {
   const runningCategory = runningTest && categories.find(c => c.tests.some(t => t.id === runningTest.id))?.name.trim();
   const { test: nextTest, progress } = nextTestStep(ownerId, categories.flatMap(c => c.tests));
   const openTest = (test, resume = false) => {
-    if (test.passed) { setSelectedResult(test); WebApp.HapticFeedback?.selectionChanged(); }
+    if (test.passed) { showResult(test); WebApp.HapticFeedback?.selectionChanged(); }
     else { WebApp.HapticFeedback?.impactOccurred('light'); setRunner({ test, resume }); }
   };
-  const closeTest = useCallback(() => setRunner(null), []);
-  const retake = () => {
-    const test = selectedResult;
+  const closeTest = useCallback(() => setRunner(null), [setRunner]);
+  const finishGuided = data => {
+    setRunner(null);
+    showResult({ ...runningTest, passed: true, result_text: data.result, diary_questions: data.diary_questions });
+  };
+  const retake = test => {
     WebApp.showConfirm('Пройти тест заново? Текущий результат удалится. Если портрет уже сформирован, его можно будет обновить.', async confirmed => {
       if (!confirmed) return;
       try {
@@ -85,7 +92,13 @@ export default function TestsTab({ request }) {
         <PortraitProgress />
       </header>
       {categories.length === 0 ? <p className="ui-secondary py-8">Нет доступных тестов.</p> : <>
-        {!profile.passed_tests && !profile.portrait && !progress ? (
+        {routeId ? (
+          <Suspense fallback={<p className="ui-secondary" role="status">Открываю подбор…</p>}>
+            <Quiz key={routeId} guide={guide} active={active && !runningTest} onOpen={openTest} onRetake={retake}
+              incoming={selectedResult?.routeId === routeId ? selectedResult : null}
+              clearResult={() => setSelectedResult(null)} />
+          </Suspense>
+        ) : !profile.passed_tests && !profile.portrait && !progress ? (
           <p className="text-base leading-6 text-pretty px-1">
             Выбери, что тебя сейчас волнует. Все тесты бесплатны. Уже после первого дневник сможет ответить на твою запись.
           </p>
@@ -135,16 +148,17 @@ export default function TestsTab({ request }) {
           })}
         </div>
       </>}
-      {selectedResult && <Page title={selectedResult.name} onBack={() => setSelectedResult(null)}>
+      {selectedResult && !selectedResult.routeId && <Page title={selectedResult.name} onBack={() => setSelectedResult(null)}>
         <DiaryTopicBanner testId={selectedResult.id} questions={selectedResult.diary_questions}
           onClose={() => setSelectedResult(null)} />
         <ResultContent content={selectedResult.result_text || 'Нет детального описания результата.'} titles={[selectedResult.name, 'Результат']} contents={false} variant="document" clayHeadings testResult />
         <div className="flex flex-col gap-3 mt-6">
         {nextTest && <button type="button" onClick={() => { setSelectedResult(null); openTest(nextTest); }} className="ui-button ui-button--primary">Продолжить тесты</button>}
-        <button type="button" onClick={retake} className="ui-button test-retake-button"><RefreshCw size={24} className="clay-icon--dark" /> Пройти тест заново</button>
+        <button type="button" onClick={() => retake(selectedResult)} className="ui-button test-retake-button"><RefreshCw size={24} className="clay-icon--dark" /> Пройти тест заново</button>
         </div>
       </Page>}
-      {runningTest && <TestRunner key={runningTest.id} ownerId={ownerId} test={runningTest} resume={runner.resume} categoryName={runningCategory} categoryStyle={categoryBanners[runningCategory]} onClose={closeTest} />}
+      {runningTest && <TestRunner key={runningTest.id} ownerId={ownerId} test={runningTest} resume={runner.resume} categoryName={runningCategory} categoryStyle={categoryBanners[runningCategory]}
+        onClose={closeTest} onGuideResult={routeId ? finishGuided : undefined} />}
     </div>
   );
 }

@@ -35,7 +35,7 @@ export default function JournalHeader({ today, winter, onCalendar, daysWithEntri
           <CalendarDays size={20} />{date}<ChevronRight size={14} />
         </button>
       </div>
-      <ProgressBanner title="Выговориться" onClick={() => openPath(import.meta.env.BASE_URL === '/test/' ? 'journey' : 'yarn')}>
+      <ProgressBanner title="Выговориться" onClick={() => openPath('yarn')}>
         <YarnCover active={active} />
       </ProgressBanner>
     </div>

@@ -8,6 +8,7 @@ import { useAppNav } from '../../navigation/appNav';
 import { api } from '../../utils/api';
 import { overviewPath } from '../diary/useDiary';
 import { weekProgress } from '../diary/reportWeek';
+import { standLevels } from '../diary/weekCards';
 import { FEW_ENTRIES } from '../reports/reportHelpers';
 import { Say } from './Pause';
 import { ideas, levels } from './observations';
@@ -16,6 +17,8 @@ import useJourney from './useJourney';
 import flame from '../../assets/ember/still.webp';
 import star from '../../assets/ember/star.webp';
 import './path.css';
+
+const stand = import.meta.env.BASE_URL === '/test/';
 
 export function Levels({ open, go, today }) {
   const { profile } = useProfile();
@@ -31,10 +34,18 @@ export function Levels({ open, go, today }) {
     return () => { stop = true; };
   }, [today]);
   const entries = records?.week ?? [];
-  const done = levels({ ...profile, intro: records?.history ?? profile.intro }, entries, Object.values(log ?? {}).some(day => day.outcome));
-  // На стенде первый отчёт можно собрать уже по одной отметке. Цель недели независима.
-  if (import.meta.env.BASE_URL === '/test/') done[3] = entries.length >= FEW_ENTRIES;
-  const order = [
+  const done = stand ? standLevels(profile, entries, log)
+    : levels({ ...profile, intro: records?.history ?? profile.intro }, entries, Object.values(log ?? {}).some(day => day.outcome));
+  const order = stand ? [
+    ['Первый тест', 'Выбрать тему', { tab: 'tests' }],
+    ['Запись в дневнике', 'Написать или надиктовать', { tab: 'diary', date: today, compose: true }],
+    ['Уточнение или итог', records?.pending ? 'Как прошёл шаг?' : 'Отметить приоритет или итог шага',
+      records?.pending ? { tab: 'diary', date: today, checkStep: true }
+        : { tab: 'diary', date: today, weekPage: 'week', weekSection: 'steps' }],
+    ['Моя неделя', 'Записей за 7 дней · ' + entries.length + ' из ' + FEW_ENTRIES, { tab: 'diary', date: today, weekPage: 'week' }],
+    ['Первый отчёт', done[4] ? 'Открыть отчёты' : '«Мои ценности» · один приоритет',
+      done[4] ? { tab: 'reports', section: 'reports' } : { tab: 'reports', section: 'reports', type: 'values', period: 'week' }],
+  ] : [
     ['Узнать себя', 'Пройти тест по своей теме', 'picker'],
     ['Заметить событие', 'Написать или надиктовать запись', 'diary'],
     ['Попробовать иначе', 'Уточнить ситуацию и отметить результат шага', records?.pending ? 'pending' : 'steps'],
@@ -44,23 +55,25 @@ export function Levels({ open, go, today }) {
   const next = done.indexOf(false);
   return <>
     <Say image={next === -1 ? star : flame} title={done.filter(Boolean).length + ' из 5 уровней'}>
-      <p>{next === -1 ? 'Поздравляю! Можно сравнить разные периоды.' : 'Можно идти в своём темпе. Я отмечу, что уже получилось.'}</p>
+      <p>{next === -1 ? 'Поздравляю! Можно сравнить разные периоды.' : stand ? 'Дальше · ' + order[next][0]
+        : 'Можно идти в своём темпе. Я отмечу, что уже получилось.'}</p>
     </Say>
     {!records && <p role="status">{error ? 'Не удалось сверить записи за неделю.' : 'Сверяю записи…'}</p>}
     <div className="path-list">{order.map(([title, label, action], i) => <button key={title}
       data-on={!!done[i]} aria-current={i === next ? 'step' : undefined}
-      onClick={() => action === 'pending' ? go({ tab: 'diary', date: today, checkStep: true }) : open(action)}>
+      onClick={() => stand ? go(action) : action === 'pending' ? go({ tab: 'diary', date: today, checkStep: true }) : open(action)}>
       <b>{done[i] ? <Check size={18} /> : i + 1}</b><span>{title}<small>{label}</small></span><ChevronRight size={17} />
     </button>)}</div>
-    <p className="ui-secondary">Пять записей — ориентир для сравнения за неделю. Каждый отчёт можно открыть, как только выполнены его условия.</p>
+    <p className="ui-secondary">{stand ? 'Пять записей помогут увидеть повторы. Первый отчёт можно собрать раньше.'
+      : 'Пять записей — ориентир для сравнения за неделю. Каждый отчёт можно открыть, как только выполнены его условия.'}</p>
     {import.meta.env.BASE_URL === '/test/' &&
       <button className="ui-button ui-button--secondary" onClick={() => open('track')}>Сон и состояние</button>}
   </>;
 }
 
 export function Steps({ today, open, go, quest, pending }) {
-  const { task, concern } = useJourney();
-  const [choosing, change] = useState(!task && !quest);
+  const { task, concern, quest: run } = useJourney();
+  const [choosing, change] = useState((!task || (stand && task.outcome)) && !quest);
   const current = task && !choosing ? task : null;
   const [topic, select] = useState(concern ?? 0);
   const choose = action => {
@@ -71,9 +84,16 @@ export function Steps({ today, open, go, quest, pending }) {
     setJourney({ task: { ...current, outcome } });
     recordDay(today, { outcome, action: current.action, ...(import.meta.env.BASE_URL === '/test/' ? { entryId: null } : {}) });
   }
+  if (stand && current?.entryId && current.entryId === run?.entryId && !current.outcome) {
+    return <>
+      <Say image={flame} title="Как прошёл шаг?"><p>{current.action}</p></Say>
+      <button className="ui-button ui-button--primary" onClick={() => open('home')}>Отметить итог в записи</button>
+    </>;
+  }
   return <>
     <Say image={current?.outcome ? star : flame} title={current?.outcome ? 'Попытка засчитана!' : quest ? 'Могу предложить попробовать' : 'Один шаг на сегодня'}>
-      <p>{quest ? 'Выбери шаг и попробуй его в жизни. За отметку о попытке огонёк даст звезду.' : 'Выбирай то, что можно проверить за один день.'}</p>
+      <p>{stand ? current?.outcome ? 'На шкале недели появилась звезда.' : 'Попробуй в жизни. За любой итог получишь звезду.'
+        : quest ? 'Выбери шаг и попробуй его в жизни. За отметку о попытке огонёк даст звезду.' : 'Выбирай то, что можно проверить за один день.'}</p>
     </Say>
     {pending && <button className="ui-button ui-button--primary"
       onClick={() => go({ tab: 'diary', date: today, checkStep: true })}>Отметить задание из дневника</button>}
@@ -101,7 +121,8 @@ export function Steps({ today, open, go, quest, pending }) {
       go({ tab: 'diary', date: today, compose: true, card: 'habit-' + current.day,
         question: 'Твой шаг «' + current.action + '». ' + (current.outcome ? current.outcome + '. ' : '') + 'Что произошло?' })
       : open('diary')}>{current ? 'Рассказать об этом дневнику' : 'Перейти в дневник'}</button>
-    <p className="ui-muted">Одна звезда за день с маленьким шагом. Эти шаги остаются на устройстве. В отчёт попадёт только то, что ты сохранишь в дневнике.</p>
+    <p className="ui-muted">{stand ? 'За самостоятельный шаг — одна звезда в день. Чтобы учесть его в отчёте, сохрани в дневнике.'
+      : 'Одна звезда за день с маленьким шагом. Эти шаги остаются на устройстве. В отчёт попадёт только то, что ты сохранишь в дневнике.'}</p>
   </>;
 }
 

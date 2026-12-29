@@ -5,7 +5,8 @@ import Page from '../../components/Page';
 import { useProfile } from '../../context/profile';
 import { currentUser } from '../../utils/platform';
 import { formatLeaves } from '../diary/utils';
-import { themes } from '../diary/picker';
+import PremiumWeeks from './PremiumWeeks';
+import { previewOffer } from './previewOffer';
 import { readJourney } from '../path/journey';
 import { plans, previewChange, readPreview, savings, storePreview, trialDays } from './previewPlans';
 import parcel from './new-year-parcel.webp';
@@ -21,24 +22,6 @@ const messages = [
   'Я рядом. А когда захочется побыть наедине с собой, пусть этот дневник тебя выслушает.',
   'Пусть в твоих записях будет много маленьких радостей, к которым захочется вернуться.',
 ];
-const byTopic = [
-  'Заметь, когда ты слушаешь себя и когда подстраиваешься под других.',
-  'Заметь, после каких разговоров вы лучше понимаете друг друга.',
-  'Узнай, что возвращает тебе силы, а что их отнимает.',
-  'Сравни, какие задачи тебя увлекают, а какие утомляют.',
-];
-const byConcern = [
-  'Посмотри, что помогает успокоиться после трудного дня.',
-  'Сравни вечерние привычки с тем, как ты спишь.',
-  'Найди в записях то, что помогает восстановить силы.',
-  'Узнай, какие мысли возвращаются и что помогает их отпустить.',
-];
-
-function suggestion() {
-  const { topic, testId, concern } = readJourney();
-  const index = themes.findIndex(t => t.name === topic || t.ids.includes(testId));
-  return byTopic[index] ?? byConcern[concern] ?? 'Сравни свои недели и узнай, что чаще приносит радость.';
-}
 
 function Benefit({ gift }) {
   // Никакие данные личного маршрута не попадают в открытку.
@@ -49,7 +32,7 @@ function Benefit({ gift }) {
     </picture>}
     <div>
       <h2>{gift ? 'Подари Premium' : 'Мой Premium'}</h2>
-      <p>{gift ? 'В новогодней суете подари близкому пару тихих минут для себя.' : suggestion()}</p>
+      <p>{gift ? 'Вместо ещё одной заботы на Новый год — время для себя. Дневник, диктовка и личные отчёты.' : previewOffer(readJourney())}</p>
     </div>
   </section>;
 }
@@ -135,13 +118,14 @@ export default function PreviewBilling({ onBack, gifts = false }) {
         <Benefit gift={gift} />
         {!gift && (access ? <section className="preview-panel">
           <h3>{accessTitle} до {date(access.until)}</h3>
-          <p>Без автопродления. Доступ на полигоне прежний.</p>
+          <p>Сравнение недель открыто в демо. Без автопродления.</p>
         </section> : !data.tried && <section className="preview-trial">
           <button type="button" className="preview-key" onClick={() => activate('trial')}>
             <img src={star} width="36" height="36" alt="" />Попробовать на {trialDays} день
           </button>
           <p className="preview-note">Бесплатно, без карты и автопродления</p>
         </section>)}
+        {!gift && access && <PremiumWeeks />}
         <Periods plan={plan} select={setPlan} />
         <button type="button" className="preview-key preview-mint" onClick={() => open(gift ? 'write' : 'confirm')}>
           {gift ? <><PenLine size={18} /> Создать открытку</> : 'Выбрать срок'} · {price}
@@ -181,7 +165,8 @@ export default function PreviewBilling({ onBack, gifts = false }) {
       </>}
       {screen === 'receive' && card && <>
         <Card message={card.message} plan={plans.find(p => p.months === card.months)} accepted={card.accepted} />
-        {card.accepted ? <p role="status">Подарок принят в демо до {date(card.until)}. Доступ на полигоне прежний.</p>
+        {card.accepted ? <><p role="status">Подарок принят в демо до {date(card.until)}.</p>
+          <button type="button" className="preview-key" onClick={() => open('premium')}>Сравнить недели</button></>
           : <>
             <p>{access ? 'Срок добавится к текущему периоду.' : 'Срок начнётся после принятия подарка.'}</p>
             <button type="button" className="preview-key" onClick={() => apply({ kind: 'gift', id: card.id })}>Принять в макете</button>
@@ -208,12 +193,15 @@ export default function PreviewBilling({ onBack, gifts = false }) {
         <button type="button" className="preview-key" onClick={() => activate('plan')}>Подключить в макете</button>
         <button type="button" className="preview-link" onClick={back}>Изменить срок</button>
       </section>}
-      {screen === 'complete' && access && <section className="preview-panel">
+      {screen === 'complete' && access && <>
+        <section className="preview-panel">
         <img src={happy} width="120" height="140" alt="" />
         <h3>{accessTitle} до {date(access.until)}</h3>
-        <p>Демо не меняет доступ на полигоне. Деньги и листики остались на месте.</p>
+        <p>Сравнение открыто в этом браузере. Без списаний.</p>
+        </section>
+        <PremiumWeeks />
         <button type="button" className="preview-key" onClick={onBack}>Готово</button>
-      </section>}
+      </>}
       {screen === 'premium' && (data.tried || data.access || data.cards.length > 0) && (reset ? <section className="preview-panel">
         <p>Очистить открытки и перезапустить пробу на этом устройстве?</p>
         <button type="button" className="preview-key" onClick={() => { apply({ kind: 'reset' }); setReset(false); }}>Очистить макет</button>

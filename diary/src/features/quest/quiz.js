@@ -14,13 +14,22 @@ export function readQuiz(ownerId, runId, concern) {
   if (ownerId != null && runId) {
     try {
       const row = JSON.parse(localStorage.getItem(key(ownerId)));
-      if (row?.runId === runId && row.concern === concern && Number.isInteger(row.topic)
-        && themes[row.topic] && Array.isArray(row.answers) && row.answers.length <= totalQuestions) {
-        return { topic: row.topic, answers: row.answers, selectedId: row.selectedId };
+      if (row?.runId === runId && row.concern === concern && Array.isArray(row.answers)
+        && row.answers.length <= totalQuestions && (row.topic === null || (Number.isInteger(row.topic) && themes[row.topic]))) {
+        const state = { topic: row.topic, answers: row.answers, selectedId: row.selectedId };
+        if (Number.isInteger(row.catalogId)) state.catalogId = row.catalogId;
+        return state;
       }
     } catch { /* Хранилище недоступно. */ }
   }
   return { topic: null, answers: [] };
+}
+
+// Результат из каталога можно открыть на любом шаге и потом продолжить подбор.
+// Текст и вопросы берём из текущего профиля, а сразу после отправки — из ответа API.
+export function quizResult(catalog, id, incoming) {
+  return catalog.find(test => test.id === id && test.passed)
+    ?? (incoming?.id === id && incoming?.passed ? incoming : null);
 }
 
 export function saveQuiz(ownerId, runId, concern, state) {

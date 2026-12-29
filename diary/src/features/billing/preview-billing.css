@@ -1,5 +1,5 @@
 /* Изолированная страница демонстрационной подписки на /test/. */
-:root .app-overlay:not(.app-overlay--modal):has(.preview-billing) { background: #4b42bb; }
+:root .app-overlay:not(.app-overlay--modal):has(.preview-billing) { background: #152541; }
 .app-overlay:has(.preview-billing) > .page-header { display: none; }
 body:has(.preview-billing) .telegram-brand .clay-text { filter: brightness(0) invert(1); }
 .preview-billing {
@@ -24,17 +24,17 @@ body:has(.preview-billing) .telegram-brand .clay-text { filter: brightness(0) in
 }
 .preview-billing h2 {
   font-size: clamp(23px, 6.7vw, 30px);
-  text-shadow: 0 3px #312192;
+  text-shadow: 0 3px #0c1b34;
 }
-.preview-billing img { object-fit: contain; filter: drop-shadow(0 5px 3px #23184c44); }
+.preview-billing img { object-fit: contain; filter: drop-shadow(0 5px 3px #071d3344); }
 .preview-billing .preview-note, .preview-billing small { font-size: 13px; font-weight: 550; }
-.preview-billing > .preview-note { margin-top: -6px; color: #f1edff; }
+.preview-billing > .preview-note { margin-top: -6px; color: #e9f8ff; }
 .preview-billing .preview-tabs {
   display: flex;
   padding: 5px;
-  background: #382f9a;
+  background: #214763;
   border-radius: 22px;
-  box-shadow: inset 0 3px 4px #3120726b;
+  box-shadow: inset 0 3px 4px #0516286b;
 }
 .preview-billing .preview-tabs > button {
   flex: 1 1 auto;
@@ -46,8 +46,8 @@ body:has(.preview-billing) .telegram-brand .clay-text { filter: brightness(0) in
 }
 .preview-billing .preview-tabs > button[aria-pressed=true] {
   background: #fff;
-  color: #30286d;
-  box-shadow: inset 0 -3px 3px #4938be22, 0 2px #b7b2f6;
+  color: #152541;
+  box-shadow: inset 0 -3px 3px #15506722, 0 2px #9ec8d4;
 }
 .preview-billing .preview-lead {
   display: grid;
@@ -71,17 +71,17 @@ body:has(.preview-billing) .telegram-brand .clay-text { filter: brightness(0) in
   width: 100%;
   min-height: 54px;
   padding: 11px 12px;
-  background: var(--key-color, #ffdb57);
-  color: #282057;
+  background: var(--key-color, #ffdf86);
+  color: #132c45;
   border-radius: 22px;
   font-size: clamp(16px, 4.6vw, 19px);
   line-height: 1.16;
   font-weight: 800;
   box-shadow: inset 0 3px 3px #ffffff90, inset 0 -4px 4px #74381917,
-    0 4px var(--key-base, #d4922d), 0 9px 14px #211e6e52;
+    0 4px var(--key-base, #c28537), 0 9px 14px #02152d60;
 }
-.preview-billing .preview-mint { --key-color: #83f6d4; --key-base: #2fb399; }
-.preview-billing .preview-white { --key-color: #fff; --key-base: #b7b2f6; }
+.preview-billing .preview-mint { --key-color: #88e7d0; --key-base: #29958a; }
+.preview-billing .preview-white { --key-color: #fff; --key-base: #9ec8d4; }
 .preview-billing .preview-key img { height: 34px; width: 34px; flex-shrink: 0; }
 .preview-billing .preview-key:disabled { opacity: .6; }
 .preview-billing .preview-link { font-size: 15px; font-weight: 650; min-height: 44px; }
@@ -93,10 +93,10 @@ body:has(.preview-billing) .telegram-brand .clay-text { filter: brightness(0) in
 }
 .preview-billing :is(.preview-panel, .preview-write) { gap: 14px; }
 .preview-billing .preview-panel {
-  background: #39319b;
+  background: #214763;
   border-radius: 26px;
   padding: 18px;
-  box-shadow: inset 0 2px 3px #ffffff33, 0 4px #302680;
+  box-shadow: inset 0 2px 3px #ffffff33, 0 4px #102038;
 }
 .preview-billing :is(.preview-panel, .preview-write, .preview-empty) > img { margin-inline: auto; }
 .preview-billing .preview-empty { display: grid; gap: 20px; margin-block: 24px; }
@@ -113,13 +113,13 @@ body:has(.preview-billing) .telegram-brand .clay-text { filter: brightness(0) in
   justify-items: start;
   border-radius: 22px;
   padding: 12px clamp(10px, 4vw, 18px);
-  color: #312965;
+  color: #152541;
   background: #fffdf6;
-  box-shadow: inset 0 -3px 4px #4938be17, 0 4px #b7b2f6, 0 7px 10px #211e6e45;
+  box-shadow: inset 0 -3px 4px #15506717, 0 4px #9ec8d4, 0 7px 10px #02152d55;
 }
 .preview-billing .preview-periods button[aria-pressed=true] {
   background: #ffab9c;
-  box-shadow: inset 0 3px 3px #ffffff77, inset 0 -3px 4px #91142b1f, 0 4px #d65b69, 0 7px 10px #211e6e45;
+  box-shadow: inset 0 3px 3px #ffffff77, inset 0 -3px 4px #91142b1f, 0 4px #d65b69, 0 7px 10px #02152d55;
 }
 .preview-billing .preview-periods button span {
   display: flex;
@@ -140,9 +140,9 @@ body:has(.preview-billing) .telegram-brand .clay-text { filter: brightness(0) in
   padding: 16px;
   font: 500 17px/1.35 system-ui, sans-serif;
   border-radius: 22px;
-  color: #302767;
+  color: #152541;
   background: #fffdf6;
-  box-shadow: inset 0 3px 4px #44227733;
+  box-shadow: inset 0 3px 4px #09253933;
   resize: vertical;
 }
 .preview-billing .preview-write small { margin-top: -6px; }
@@ -152,8 +152,8 @@ body:has(.preview-billing) .telegram-brand .clay-text { filter: brightness(0) in
   background: #fff6db;
   outline: 2px dashed #bd744885;
   outline-offset: -9px;
-  box-shadow: 0 4px #e6bc6c, 0 10px 18px #301f2a55, inset 0 3px 3px #fff9;
-  color: #4e2940;
+  box-shadow: 0 4px #e6bc6c, 0 10px 18px #02152d55, inset 0 3px 3px #fff9;
+  color: #4c2b21;
 }
 .preview-billing .preview-postcard img { margin: 0 auto 8px; }
 .preview-billing .preview-postcard h3 { font-size: 24px; color: #9c3224; }
@@ -169,12 +169,12 @@ body:has(.preview-billing) .telegram-brand .clay-text { filter: brightness(0) in
   text-align: left;
   border-radius: 22px;
   background: #fffdf6;
-  color: #312965;
-  box-shadow: 0 4px #b7b2f6;
+  color: #152541;
+  box-shadow: 0 4px #9ec8d4;
 }
 .preview-billing .preview-row span span { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 14px; }
 .preview-billing .preview-wallet {
-  background: #39319b;
+  background: #214763;
   border-radius: 21px;
   padding-inline: 16px;
   text-align: left;
@@ -207,3 +207,7 @@ body:has(.preview-billing) .telegram-brand .clay-text { filter: brightness(0) in
     65% { transform: rotate(-6deg) scale(1.05); }
   }
 }
+.preview-weeks { display:grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap:8px; width:100%; }
+.preview-weeks > div { background:#173951; border-radius:17px; padding:12px 4px; display:grid; gap:5px; font-size:14px; }
+.preview-weeks b { font-size:17px; color:#ffdd75; }
+.preview-panel > .preview-wallet { width:100%; }

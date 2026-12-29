@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { subjects, themes } from '../src/features/diary/picker.js';
-import { preview, readQuiz, saveQuiz, selection, suggestedTopic } from '../src/features/quest/quiz.js';
+import { preview, quizResult, readQuiz, saveQuiz, selection, suggestedTopic } from '../src/features/quest/quiz.js';
 
 const catalog = Object.keys(subjects).map(id => ({ id: Number(id), passed: id === '21' }));
 
@@ -27,6 +27,12 @@ test('продолжение подбора привязано к профилю
   assert.equal(readQuiz(-19, 'first', 1).topic, null);
   assert.equal(readQuiz(-18, 'second', 1).topic, null);
   assert.equal(readQuiz(-18, 'first', 2).topic, null);
+  saveQuiz(-18, 'first', 1, { topic: null, answers: [], catalogId: 21 });
+  assert.equal(readQuiz(-18, 'first', 1).catalogId, 21);
+  saveQuiz(-18, 'first', 1, { topic: 1, answers: [1, 0], catalogId: 21 });
+  const continued = readQuiz(-18, 'first', 1);
+  assert.deepEqual(continued.answers, [1, 0]);
+  assert.equal(continued.catalogId, 21);
   values.set(values.keys().next().value, '{');
   assert.equal(readQuiz(-18, 'first', 1).topic, null);
 });
@@ -53,4 +59,14 @@ test('превью берёт фразу из результата, убирае
   assert.equal(preview('## Твой результат\n\n## Темп\n\n**Тебе** помогает пауза. Остальное — внутри.'), 'Тебе помогает пауза.');
   assert.equal(preview('[Подробнее](https://example.com) о себе.'), 'Подробнее о себе.');
   assert.ok(preview('Иногда '.repeat(60)).length <= 155);
+});
+
+test('результат обычного теста сразу доступен в подсказке до обновления профиля', () => {
+  const submitted = { id: 8, passed: true, diary_questions: ['а', 'б', 'в', 'г'] };
+  assert.equal(quizResult(catalog, 8, submitted), submitted);
+  assert.equal(quizResult(catalog, 2, submitted), null);
+  assert.equal(quizResult(catalog, 8, null), null);
+  assert.equal(quizResult(catalog, 21, submitted).id, 21);
+  const updated = { id: 8, passed: true, result_text: 'Сохранённый результат' };
+  assert.equal(quizResult([updated], 8, submitted), updated);
 });

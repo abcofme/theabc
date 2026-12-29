@@ -44,3 +44,20 @@
   .friends-stack h3 { font-size: 17px; }
   .friends-stack .ui-button { padding-inline: 10px; font-size: 15px; }
 }
+.stand-crm { max-width: 460px; margin-inline: auto; }
+.stand-crm label, .stand-crm legend { display: block; min-width: 0; font-weight: 650; }
+.stand-crm .ui-input { font-weight: 450; text-overflow: ellipsis; }
+.stand-crm fieldset { min-width: 0; }
+.stand-crm .ui-segmented > button { padding-inline: 5px; }
+.stand-crm .friends-lead {
+  display: grid;
+  align-items: center;
+  grid-template-columns: minmax(0, 1fr) 18px;
+  gap: 8px;
+  text-align: left;
+}
+.stand-crm .friends-lead strong { font-size: 18px; }
+.stand-crm .friends-lead small { display: block; margin-top: 4px; font-size: 14px; }
+@media (max-width: 370px) {
+  .stand-crm .ui-segmented > button { padding-inline: 3px; font-size: 13px; }
+}

@@ -126,7 +126,11 @@ function EntryEditor({ initial, draftKey, question, focus, cardQuestion, rows = 
   submitLabel = 'Спросить у дневника', onSubmit, onCancel, onOtherQuestion }) {
   const owner = currentUser()?.id || 'current';
   const { profile, isPremium } = useProfile();
-  const [text, setText] = useState(() => readDraft(owner, draftKey, initial, focus));
+  // В знакомстве текст принадлежит маршруту. Обычный черновик этого дня
+  // может существовать независимо, в том числе для того же вопроса теста.
+  const guide = import.meta.env.BASE_URL === '/test/' && dialogue?.guide;
+  const [draft, setText] = useState(() => guide ? '' : readDraft(owner, draftKey, initial, focus));
+  const text = guide ? guide.note : draft;
   const [exampleIndex] = useState(readExampleIndex);
   const title = focus?.question || initial?.journey?.question || initial?.journey?.dialogue || cardQuestion;
   const placeholder = title ? 'Добавь пару слов о ситуации и своей реакции.'
@@ -140,6 +144,7 @@ function EntryEditor({ initial, draftKey, question, focus, cardQuestion, rows = 
   const fieldId = useId();
   const compose = scrollRequestId != null;
   const scrollDialog = dialogue?.scroll;
+  const guided = Boolean(guide);
 
   useEffect(() => {
     if (!initial && !question && !dialogue) rememberNextExample(exampleIndex);
@@ -148,11 +153,12 @@ function EntryEditor({ initial, draftKey, question, focus, cardQuestion, rows = 
   useEffect(() => {
     if (!question && !compose && !scrollDialog) return;
     // После закрытия теста вернётся нижнее меню. Показываем форму вместе с ценой и кнопкой.
-    const frame = requestAnimationFrame(() => formRef.current?.scrollIntoView({ block: focus || compose || scrollDialog ? 'center' : 'nearest' }));
+    const frame = requestAnimationFrame(() => formRef.current?.scrollIntoView({ block: !guided && (focus || compose || scrollDialog) ? 'center' : 'nearest' }));
     return () => cancelAnimationFrame(frame);
-  }, [question, focus, compose, scrollRequestId, scrollDialog]);
+  }, [question, focus, compose, scrollRequestId, scrollDialog, guided]);
 
   const change = value => {
+    if (guide) return guide.onNote(value);
     setText(value);
     setDraftSaved(saveDraft(owner, draftKey, value));
   };
@@ -173,7 +179,7 @@ function EntryEditor({ initial, draftKey, question, focus, cardQuestion, rows = 
   const price = profile.prices.diary_answer;
   const offerChoice = askBeforeAnalysis && !initial;
   const lock = offerChoice ? analysisLock(profile) : null;
-  const canAsk = offerChoice ? !lock : !focus || isPremium || profile.balance >= price;
+  const canAsk = !guide && (offerChoice ? !lock : !focus || isPremium || profile.balance >= price);
   const saveLabel = offerChoice ? 'Сохранить запись' : 'Просто сохранить';
   const showPrice = offerChoice ? lock?.action !== 'tests' : focus && !isPremium;
 
@@ -187,11 +193,11 @@ function EntryEditor({ initial, draftKey, question, focus, cardQuestion, rows = 
   }, [text, rows, isDialog]);
 
   useLayoutEffect(() => {
-    if (!focus) return;
+    if (!focus || guide) return;
     const field = fieldRef.current;
     field.focus({ preventScroll: true });
     field.setSelectionRange(field.value.length, field.value.length);
-  }, [focus]);
+  }, [focus, guide]);
 
   const handleSubmit = async analyze => {
     if (submittingRef.current || !canSubmit) return;
@@ -200,11 +206,14 @@ function EntryEditor({ initial, draftKey, question, focus, cardQuestion, rows = 
     try {
       await onSubmit(text.trim(), focus ? { focus, analyze }
         : dialogue ? { analyze, dialogue_question: dialogue.prompt } : offerChoice ? { analyze } : undefined);
-      clearDraft(owner, draftKey);
-      setText('');
+      if (!guide) {
+        clearDraft(owner, draftKey);
+        setText('');
+      }
       WebApp.HapticFeedback?.notificationOccurred('success');
     } catch (err) {
-      WebApp.showAlert(err.message || 'Не удалось сохранить запись. Попробуйте ещё раз.');
+      if (guide && focus && err.status === 409) dialogue.onFocusConflict();
+      else WebApp.showAlert(err.message || 'Не удалось сохранить запись. Попробуйте ещё раз.');
     } finally {
       submittingRef.current = false;
       setIsSubmitting(false);
@@ -215,7 +224,7 @@ function EntryEditor({ initial, draftKey, question, focus, cardQuestion, rows = 
   const label = <ClayText as="label" htmlFor={fieldId} text={title || heading} className="text-lg text-balance" />;
   const save = (
     <button type="button" disabled={!canSubmit} onClick={() => handleSubmit(canAsk)} className="ui-button ui-button--primary flex-1 text-balance">
-      {isSubmitting ? 'Сохраняю…' : canAsk ? submitLabel : saveLabel}
+      {isSubmitting ? 'Сохраняю…' : canAsk || guide ? submitLabel : saveLabel}
     </button>
   );
   return (
@@ -223,7 +232,7 @@ function EntryEditor({ initial, draftKey, question, focus, cardQuestion, rows = 
       role={dialogue ? 'group' : undefined} aria-label={dialogue ? 'Диалог с дневником' : undefined}
       style={focus || compose || dialogue ? { scrollMarginBottom: 'var(--entry-scroll-gap, calc(104px + var(--app-bottom-inset)))' } : undefined}>
       {dialogue ? dialogue.header({ fieldId, locked, dictation }) : title ? <h2 className="text-balance">{label}</h2> : label}
-      <DictationField dictation={dictation} disabled={isSubmitting} action={quick ? save : null}>
+      <DictationField dictation={dictation} disabled={isSubmitting} action={quick ? dialogue?.consent ?? save : null}>
         <div className="entry-input">
           <textarea
             id={fieldId}
@@ -231,11 +240,11 @@ function EntryEditor({ initial, draftKey, question, focus, cardQuestion, rows = 
             ref={fieldRef}
             rows={quick ? 2 : rows}
             value={text}
-            required
+            required={!dialogue?.consent}
             disabled={isSubmitting}
             readOnly={dictation.busy}
             onChange={e => change(e.target.value)}
-            placeholder={dialogue ? (dictation.state === 'recording' ? 'Я слушаю…' : 'Твоё сообщение…') : placeholder}
+            placeholder={dialogue ? (dictation.state === 'recording' ? 'Я слушаю…' : dialogue.placeholder || 'Твоё сообщение…') : placeholder}
             className="ui-input resize-none self-stretch"
           />
           {journal && draftNotice && <Check className="draft-mark" size={17} aria-label={draftNotice} title={draftNotice} />}
@@ -243,7 +252,7 @@ function EntryEditor({ initial, draftKey, question, focus, cardQuestion, rows = 
           {!text && !dialogue && <span aria-hidden="true" className="ui-input invisible whitespace-pre-wrap">{placeholder}</span>}
         </div>
       </DictationField>
-      {dialogue && <div className="dialog-actions">
+      {guide ? dialogue.controls({ locked }) : dialogue && <div className="dialog-actions">
         {canAsk && <button type="button" disabled={!canSubmit} onClick={() => handleSubmit(false)}>Сохранить без ответа</button>}
         {onCancel && <button type="button" disabled={locked} onClick={onCancel}>Позже</button>}
         {onOtherQuestion && <button type="button" disabled={locked} onClick={onOtherQuestion}>К другим вопросам</button>}

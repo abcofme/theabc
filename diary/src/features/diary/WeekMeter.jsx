@@ -2,14 +2,20 @@ import { useEffect, useState } from 'react';
 import { Check, ChevronRight } from '../../components/ClayIcon';
 import ClayText from '../../components/ClayText';
 import { analysisTestProgress, useProfile } from '../../context/profile';
-import { FEW_ENTRIES } from '../reports/reportHelpers';
+import { FEW_ENTRIES, reportLock } from '../reports/reportHelpers';
 import { entriesLabel, starsLabel, weekRange } from './reportWeek';
 import { standAttempts } from './standAttempts';
+import { standPriority } from './weekCards';
 import spark from '../../assets/ember/spark.webp';
 import idle from '../../assets/ember/idle.webp';
 import joy from '../../assets/ember/joy.webp';
 import still from '../../assets/ember/still.webp';
 import star from '../../assets/ember/star.webp';
+import values from '../../assets/reports/my-values.webp';
+import reports from '../../assets/bonuses/report_repeating_events.webp';
+
+const stand = import.meta.env.BASE_URL === '/test/';
+if (stand) import('./stand-week.css');
 
 function Flame({ empty, celebrate }) {
   const [happy, setHappy] = useState(celebrate);
@@ -24,29 +30,32 @@ function Flame({ empty, celebrate }) {
   </picture>;
 }
 
-function StandReports({ week }) {
+function StandReports({ week, today, onGo, onReports }) {
   const { profile } = useProfile();
-  const { covered, total } = analysisTestProgress(profile);
-  const marked = week.some(entry => entry.journey?.priority?.value && (entry.portrait_match_score ?? 0) >= 0);
-  const tested = total > 0 && covered === total;
-  return <span className="stand-week-reports" style={{ gridColumn: '1 / -1', display: 'grid', gap: 5,
-    padding: '0 0 7px 10px', fontSize: 'clamp(14px, 4cqi, 16px)', textAlign: 'left' }}>
-    <span><b>Мои ценности</b> · {marked ? 'приоритет отмечен' : 'отметь один приоритет'}</span>
-    <span style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
-      <span style={{ textWrap: 'balance' }}><b>4 отчёта</b> · {tested ? (week.length ? 'все категории пройдены' : 'добавь запись')
-        : 'по тесту в каждой категории'}</span>
-      {total > 0 && <b aria-label={`Пройдено категорий тестов ${covered} из ${total}`}
-        style={{ borderRadius: 16, padding: '4px 10px', whiteSpace: 'nowrap', background: 'var(--ui-track)' }}>
-        {covered} / {total}
-      </b>}
-    </span>
+  const { covered, total } = analysisTestProgress(profile ?? {});
+  const marked = week.some(standPriority);
+  const lock = reportLock(profile);
+  const write = () => onGo({ tab: 'diary', date: today, compose: true });
+  return <span className="stand-week-reports">
+    <button type="button" onClick={!week.length ? write : () => onGo({
+      tab: 'reports', section: 'reports', type: 'values', period: 'week',
+    })}>
+      <img src={values} alt="" width="34" height="34" />
+      <span><b>Мои ценности</b><small>{!week.length ? 'Запись и приоритет' : marked ? 'Можно собрать' : 'Отметить приоритет'}</small></span>
+      <ChevronRight size={16} />
+    </button>
+    <button type="button" onClick={lock ? () => onGo(lock.target) : week.length ? onReports : write}>
+      <img src={reports} alt="" width="34" height="34" />
+      <span><b>Ещё 4 отчёта</b><small>{lock ? 'Тест в каждой категории' : week.length ? 'Выбрать отчёт' : 'Добавить запись'}</small></span>
+      {total > 0 && <b aria-label={`Пройдено категорий тестов ${covered} из ${total}`}>{covered}/{total}</b>}
+      <ChevronRight size={16} />
+    </button>
   </span>;
 }
 
-export function Meter({ data, today }) {
+export function Meter({ data, today, onGo, onReports }) {
   const { week, outcomes, remaining, steps } = data;
   const count = week.length;
-  const stand = import.meta.env.BASE_URL === '/test/';
   const stars = stand ? standAttempts(data).count : outcomes.length;
   const hint = !remaining ? `${entriesLabel(count)} · цель достигнута`
     : today ? `Цель — ${entriesLabel(FEW_ENTRIES)} за 7 дней`
@@ -70,14 +79,16 @@ export function Meter({ data, today }) {
         </span>
         <b>{remaining ? `${count} / ${FEW_ENTRIES}` : <Check size={18} />}</b>
       </span>
-      <span className="week-meter__hint">{stand
-        ? remaining ? `${entriesLabel(FEW_ENTRIES)} для сравнения` : `${entriesLabel(count)} для сравнения · цель достигнута`
-        : hint}{stand && stars > FEW_ENTRIES && ' · ' + starsLabel(stars)}</span>
+      {stand ? <span className="week-meter__hint stand-week-hint">
+        <span>{remaining ? today ? 'Ещё ' + entriesLabel(remaining) + ' для сравнения' : entriesLabel(FEW_ENTRIES) + ' для сравнения'
+          : entriesLabel(count) + (today ? ' · цель достигнута' : ' · готово!')}</span>
+        {stars > FEW_ENTRIES && <b aria-label={starsLabel(stars)}><img alt="" src={star} width="19" height="19" />{stars}</b>}
+      </span> : <span className="week-meter__hint">{hint}</span>}
     </span>
-    {stand && today && <StandReports week={week} />}
+    {stand && today && onReports && <StandReports week={week} today={today} onGo={onGo} onReports={onReports} />}
   </span>;
 }
 
 export function CardIcon() {
-  return <span className="day-card-icon" aria-hidden="true"><img src={star} alt="" /></span>;
+  return <span className={stand ? 'day-card-icon stand-card-icon' : 'day-card-icon'} aria-hidden="true"><img src={star} alt="" /></span>;
 }

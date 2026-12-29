@@ -1,6 +1,6 @@
 /* Этот модуль загружается только вместе с Conversation на полигоне. */
 :root .app-overlay:not(.app-overlay--modal):has(.talk-game) {
-  background: #4b42bb;
+  background: #152541;
 }
 .app-overlay:has(.talk-game) > .page-header { display: none; }
 body:has(.talk-game) .telegram-brand .clay-text { filter: brightness(0) invert(1); }
@@ -22,8 +22,8 @@ body:has(.talk-game) .telegram-brand .clay-text { filter: brightness(0) invert(1
 .talk-launch {
   padding: clamp(14px, 4vw, 22px);
   border-radius: 30px;
-  background: #564bcc;
-  box-shadow: inset 0 3px 4px #ffffff42, 0 5px #34228f, 0 9px 16px #211e6e45;
+  background: #19657a;
+  box-shadow: inset 0 3px 4px #ffffff42, 0 5px #0e4053, 0 9px 16px #02152d55;
   gap: 10px;
 }
 .talk-launch > div:first-child {
@@ -39,10 +39,10 @@ body:has(.talk-game) .telegram-brand .clay-text { filter: brightness(0) invert(1
   font-weight: 850;
   line-height: 1.12;
   text-wrap: balance;
-  text-shadow: 0 3px #312192;
+  text-shadow: 0 3px #0c1b34;
 }
 .talk-game h2 { font-size: clamp(23px, 7vw, 30px); }
-.talk-launch img, .talk-game img { filter: drop-shadow(0 5px 3px #23184c44); object-fit: contain; }
+.talk-launch img, .talk-game img { filter: drop-shadow(0 5px 3px #071d3344); object-fit: contain; }
 .talk-game .talk-key, .talk-launch .talk-key {
   min-height: 52px;
   display: flex;
@@ -50,11 +50,11 @@ body:has(.talk-game) .telegram-brand .clay-text { filter: brightness(0) invert(1
   justify-content: center;
   gap: 6px;
   padding: 9px;
-  background: var(--talk-color, #ffdb57);
-  color: #29235f;
+  background: var(--talk-color, #ffdf86);
+  color: #152541;
   border-radius: 20px;
   box-shadow: inset 0 3px 3px #ffffff99, inset 0 -3px 3px #74381917,
-    0 4px var(--talk-base, #d4922d), 0 9px 12px #29206e4d;
+    0 4px var(--talk-base, #c28537), 0 9px 12px #02152d60;
   font-weight: 800;
   font-size: 17px;
   line-height: 1.16;
@@ -73,8 +73,8 @@ body:has(.talk-game) .telegram-brand .clay-text { filter: brightness(0) invert(1
   border-radius: 18px;
 }
 .talk-depths > :first-child, .talk-moves > :last-child, .talk-tune .talk-key:only-of-type {
-  --talk-color: #83f6d4;
-  --talk-base: #2fb399;
+  --talk-color: #88e7d0;
+  --talk-base: #29958a;
 }
 .talk-depths > :last-child {
   --talk-color: #ff9a8d;
@@ -83,7 +83,7 @@ body:has(.talk-game) .telegram-brand .clay-text { filter: brightness(0) invert(1
 .talk-depths > [aria-pressed=false], .talk-moves > :not(:first-child, :last-child),
 .talk-game > .talk-key, .talk-tune .talk-key {
   --talk-color: #fff;
-  --talk-base: #b7b2f6;
+  --talk-base: #9ec8d4;
 }
 .talk-depths > [aria-pressed=true] { transform: translateY(-2px); }
 .talk-depths > [aria-pressed=true]::before { content: '✓'; font-size: .85em; }
@@ -94,9 +94,9 @@ body:has(.talk-game) .telegram-brand .clay-text { filter: brightness(0) invert(1
   margin: 20px 4px 4px;
   padding: 0 clamp(16px, 6vw, 30px) 25px;
   border-radius: 32px;
-  color: #29235f;
+  color: #152541;
   background: #fffdf6;
-  box-shadow: inset 0 -4px 5px #d29b6021, 0 5px #c5bafa, 0 10px #948ced, 0 15px 20px #211e6e52;
+  box-shadow: inset 0 -4px 5px #d29b6021, 0 5px #b5dce7, 0 10px #72b1c1, 0 15px 20px #02152d60;
   user-select: text;
   -webkit-user-select: text;
 }
@@ -120,8 +120,8 @@ body:has(.talk-game) .telegram-brand .clay-text { filter: brightness(0) invert(1
 }
 .talk-game .talk-moves .talk-key { min-width: 50px; }
 .talk-game .talk-moves .talk-key:first-child { flex: 1; }
-.talk-game .talk-note { font-size: 14px; color: #f1edff; }
-.talk-why { background: #3c329d; border-radius: 22px; padding-inline: 16px; }
+.talk-game .talk-note { font-size: 14px; color: #e9f8ff; }
+.talk-why { background: #214763; border-radius: 22px; padding-inline: 16px; }
 .talk-why p { font-size: 15px; padding-bottom: 12px; }
 .talk-tune > img { margin-inline: auto; }
 .talk-tune textarea {
@@ -130,10 +130,10 @@ body:has(.talk-game) .telegram-brand .clay-text { filter: brightness(0) invert(1
   margin-top: 20px;
   padding: 14px;
   border-radius: 22px;
-  color: #29235f;
+  color: #152541;
   background: #fff;
   font: 500 17px/1.35 system-ui, sans-serif;
-  box-shadow: inset 0 3px 4px #44227733;
+  box-shadow: inset 0 3px 4px #09253933;
 }
 @media (prefers-reduced-motion: no-preference) {
   .talk-card { animation: talk-deal .32s ease-out; }
@@ -141,4 +141,20 @@ body:has(.talk-game) .telegram-brand .clay-text { filter: brightness(0) invert(1
     from { opacity: .3; transform: translateY(12px) rotate(3deg) scale(.96); }
     to { opacity: 1; transform: none; }
   }
+}
+.talk-launch small { display: block; margin-top: 6px; font-size: 14px; }
+.talk-result { display: grid; gap: 7px; color: #fff; font-weight: 650; }
+.talk-result select {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  min-height: 48px;
+  padding-inline: 12px;
+  border-radius: 17px;
+  background: #fffdf6;
+  color: #152541;
+  color-scheme: light;
+  text-overflow: ellipsis;
+  font-size: 16px;
+  font-weight: 600;
 }

@@ -22,3 +22,10 @@ test('Семь тем повторяются по кругу, вопрос за 
     assert.match(day.question, /\?$/);
   });
 });
+
+test('на полигоне среда остаётся голубой, в основной версии сохранилась тема катка', () => {
+  const day = '2026-12-30';
+  assert.equal(winterForDay(day, '/test/').id, 'post');
+  assert.equal(winterForDay(day, '/').id, 'rink');
+  assert.equal(winterForDay(day, '/test/').question, winterForDay(day).question);
+});

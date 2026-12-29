@@ -4,6 +4,7 @@ import { dayKey, replaceDiaryDays } from './utils';
 import { api } from '../../utils/api';
 import { currentUser } from '../../utils/platform';
 import { POLL_TIMEOUT, readWaiting, trackWaiting } from './replyGame';
+import { recordBody, saveRecord } from '../quest/record';
 
 const POLL_INTERVAL = 3000;
 
@@ -92,8 +93,15 @@ export default function useDiary(today) {
     replaceDays(entries, start, endOfMonth(start), version);
   }, [replaceDays]);
 
-  const addEntry = useCallback(async (date, text, options) => {
-    const res = await api('/api/diary', { method: 'POST', body: { date, text, ...options, timezone: localZone() } });
+  const addEntry = useCallback(async (date, text, options, mode) => {
+    let res;
+    if (import.meta.env.BASE_URL === '/test/' && mode?.guided) {
+      const body = recordBody({ today: date, note: text, focus: options?.focus, question: options?.dialogue_question });
+      const entry = await saveRecord(api, body);
+      res = { id: entry.id, entry };
+    } else {
+      res = await api('/api/diary', { method: 'POST', body: { date, text, ...options, timezone: localZone() } });
+    }
     upsert([res.entry ?? { id: res.id, date, event: text, reaction: '', addition: null, rating: null, portrait_match_score: null, portrait_match_explanation: null }]);
     window.dispatchEvent(new Event('diary:changed'));
     if (res.analysis_started) startWaiting(res.id);

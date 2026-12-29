@@ -36,12 +36,12 @@ const checklist = [
   ['Что беспокоит', 'Стресс, сон, усталость и мысли', 'method'],
   ['Подарить Premium', 'Четыре срока и персональная открытка', 'gifts'],
   ['Мои ценности', 'Приоритеты в разных ситуациях', 'values'],
-  ['Разбор продукта', 'Воронка, тесты, ответы, тексты и экраны', 'review'],
+  ['Сравнить мои шаги', 'Как менялось состояние после разных действий', 'compare'],
   ['Цена и пробный период', 'Конкуренты, расчёт и примерка Premium', 'pricing'],
 ];
 const titles = Object.fromEntries([...checklist.map(([name,, id]) => [id, name]),
   ['island', 'Выговориться'], ['plan', 'Все 18 пунктов'], ['track', 'Сон и состояние'], ['morning', 'Доброе утро'], ['night', 'Перед сном'],
-  ['pause', 'Разгрузить голову'], ['pond', 'Пруд с лягушонком'],
+  ['pause', 'Разгрузить голову'], ['pond', 'Пруд с лягушонком'], ['review', 'Разбор продукта'],
   ['levels', 'Глубина знакомства'], ['questions', 'После теста'], ['quest', 'Задание от огонька']]);
 
 function Questions({ open, close, go, today }) {
@@ -77,6 +77,7 @@ export default function PathSheet({ initial, close }) {
   const go = target => { close(); navigate(target); };
   const open = key => {
     if (key === 'home') return openPath('journey');
+    if (key === 'compare') return go({ tab:'reports', showSteps:true });
     if (key === 'diary') return go({ tab: 'diary', compose: true, date: today });
     if (key === 'friends') return go({ tab: 'profile', section: 'compatibility' });
     if (['reports', 'values'].includes(key)) return go({ tab: 'profile', section: 'reports', type: key === 'values' ? 'values' : null });
@@ -101,9 +102,10 @@ export default function PathSheet({ initial, close }) {
           : 'Тестовая версия. Для проверки используй вымышленные ситуации. ИИ ищет связи у огонька. Ответы дневника и платёжные операции показаны на примерах.'}</p>
         <div className="path-list">{checklist.map(([name, label, id], i) =>
           <button key={id} onClick={() => { scroll.current = list.current.closest('.overflow-y-auto').scrollTop; open(id); }}>
-            <b>{i + 1}</b><span>{name}<small>{label}</small></span><ChevronRight size={17} />
+            <b>{i < 16 ? i + 1 : i + 2}</b><span>{name}<small>{label}</small></span><ChevronRight size={17} />
           </button>)}</div>
         <button className="ui-button ui-button--primary" onClick={() => open('diary')}>Открыть диалог <ArrowRight size={18} /></button>
+        <button className="ui-button ui-button--secondary" onClick={() => open('review')}>Разбор продукта</button>
       </>}
       {page === 'pond' && <Pond today={today} go={go} back={back} />}
       {page === 'yarn' && <Yarn key={today} today={today} back={back} onContinue={() => open('home')}>

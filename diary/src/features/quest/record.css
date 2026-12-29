@@ -1,139 +1,23 @@
-.quest .q-write .q-art {
-  width: clamp(92px, 18dvh, 156px);
-  height: clamp(92px, 18dvh, 156px);
-}
-.quest .q-write .q-title {
-  font-size: clamp(23px, 6.7vw, 29px);
-  line-height: 1.15;
-  text-wrap: balance;
-}
-.quest .q-write .q-record-hint {
-  font-size: 15px;
-  line-height: 1.3;
-  text-wrap: balance;
-}
-.quest .q-paper, .quest .q-personal {
-  width: 100%;
-  min-width: 0;
-  background: #fffaf0;
-  color: #2e225d;
-  border: 0;
-  border-radius: 26px;
-  box-shadow: inset 0 3px 4px #62428730, 0 5px 0 #36237766;
-  color-scheme: light;
-}
-.quest .q-paper:focus-within, .quest .q-personal:focus {
-  outline: 3px solid #ffd862;
-  outline-offset: 1px;
-}
-.quest .q-paper textarea {
-  display: block;
-  width: 100%;
-  min-width: 0;
-  padding: 18px 20px 14px;
-  border-radius: inherit;
-  color: inherit;
-  background: transparent;
-  resize: none;
-  font-size: 18px;
-  line-height: 1.35;
-  outline: none;
-}
-.quest .q-paper textarea::placeholder, .quest .q-personal::placeholder { color: #776b90; }
-.quest .q-paper .dictation-bar {
-  position: static;
-  padding: 0 10px 12px;
-  background: transparent;
-}
-.quest .q-paper .dictation-bar__status, .quest .q-paper .dictation-bar__cancel,
-.quest .q-paper .ui-secondary { color: #452b7d; }
-.quest .q-paper .ui-secondary { padding: 0 14px 14px; }
-.quest .q-paper .dictation-button:not(.dictation-button--recording),
-.quest .q-paper .dictation-button--recording {
-  min-height: 44px;
-  background: #6942cc;
-  color: white;
-  font-size: 16px;
-  box-shadow: 0 3px 0 #402080;
-}
-.quest .q-paper .dictation-button--recording {
-  background: #bc2451;
-  box-shadow: 0 3px 0 #851239, 0 0 0 calc(2px + var(--level, 0) * 7px) #ff709a55;
-}
-.quest .q-mark .q-art {
-  width: clamp(72px, 14dvh, 126px);
-  height: clamp(72px, 14dvh, 126px);
-}
 .quest .q-subject {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  align-self: center;
-  max-width: 100%;
-  gap: 8px;
-  min-height: 44px;
-  padding: 5px 16px;
-  border-radius: 22px;
-  color: white;
-  background: #21135e55;
+  display: flex; align-items: center; justify-content: center;
+  align-self: center; max-width: 100%; gap: 8px; min-height: 44px;
+  padding: 5px 16px; border-radius: 20px; color: var(--ui-text); background: var(--ui-track);
 }
-.quest .q-subject span { color: #ebe6ff; font-size: 14px; }
-.quest .q-subject input {
-  min-width: 4ch;
-  width: 10ch;
-  max-width: 16ch;
-  font-size: 16px;
-  font-weight: 750;
-  color: inherit;
-  background: transparent;
-}
+.quest .q-subject span { font-size: 14px; }
+.quest .q-subject input { min-width: 4ch; width: 10ch; max-width: 16ch; font-size: 16px; font-weight: 750; color: inherit; background: transparent; }
 @supports (field-sizing: content) {
   .quest .q-subject input { field-sizing: content; width: auto; }
 }
-.quest .q-subject svg { flex: 0 0 auto; }
-.quest .q-priorities {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 12px;
-  width: 100%;
-}
+.quest .q-subject svg { flex: none; }
+.quest .q-priorities { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
 .quest .q-priorities .q-option {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 3px;
-  min-width: 0;
-  min-height: 0;
-  padding: 10px 2px 12px;
-  text-align: center;
-  font-size: clamp(15px, 4.3vw, 18px);
-  line-height: 1.15;
+  position: relative; flex-direction: column; min-width: 0; min-height: 0;
+  padding: 7px 3px 10px; gap: 3px; font-size: clamp(14px, 3.9vw, 17px); line-height: 1.15;
 }
-.quest .q-priorities .q-option img {
-  width: clamp(42px, 7.5dvh, 66px);
-  height: clamp(42px, 7.5dvh, 66px);
-  object-fit: contain;
-}
-.quest .q-priorities .q-option[aria-pressed="true"] {
-  color: #20365a;
-  background: #87f3ca;
-  box-shadow: inset 0 2px 2px #ffffff90, 0 5px 0 #38b99d;
-}
+.quest .q-priorities .q-option img { width: 42px; height: 42px; object-fit: contain; }
 .quest .q-priorities .q-option svg { position: absolute; top: 10px; right: 10px; }
 .quest .q-personal {
-  min-height: 48px;
-  padding: 12px 18px;
-  text-align: center;
-  font-size: 17px;
-  font-weight: 650;
+  min-height: 46px; border-radius: 18px; padding: 10px; width: 100%;
+  background: var(--ui-inset); color: var(--ui-text); text-align: center; font-size: 16px;
 }
-@media (max-height: 700px) {
-  .quest .q-scene.q-write, .quest .q-scene.q-mark { gap: 8px; }
-  .quest .q-write .q-art { width: 74px; height: 74px; }
-  .quest .q-mark .q-art { width: 66px; height: 66px; }
-  .quest .q-paper textarea { height: 110px; }
-  .quest .q-write .q-paper textarea { height: 90px; padding-block: 10px; }
-  .quest .q-write .q-title { font-size: 22px; }
-}
+.quest .q-personal::placeholder { color: var(--ui-secondary); }

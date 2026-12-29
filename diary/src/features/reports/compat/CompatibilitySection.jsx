@@ -139,6 +139,7 @@ export default function CompatibilitySection({ onChoose, onRefresh }) {
         </section>
       )}
 
+      {demo}
       {hasContacts && <section className="flex flex-col gap-2">
         <div className="flex items-center justify-between gap-3">
           <SectionLabel>Мои друзья</SectionLabel>
@@ -173,8 +174,6 @@ export default function CompatibilitySection({ onChoose, onRefresh }) {
         )}
         {!Conversation && portraitHint}
       </section>}
-      {demo}
-
       {isInviteOpen && <InviteModal link={data.invite_link} onClose={() => {setIsInviteOpen(false); refresh();}} />}
     </div>
   );

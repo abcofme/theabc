@@ -17,10 +17,10 @@ import { currentUser, isGuest } from '../../utils/platform';
 import { dayKey, plural } from './utils';
 import { dailyCardDue, markDailyCardShown } from './dailyCardVisit';
 import { weekProgress } from './reportWeek';
-import { standSteps } from './standAttempts';
+import { standAttempts, standSteps } from './standAttempts';
 import useJourney from '../path/useJourney';
 import { recentDays } from '../path/observations';
-import { drawCard, weekCards } from './weekCards';
+import { drawCard, standDeck, standFirst, standPraise, weekCards } from './weekCards';
 import { CardIcon, Meter } from './WeekMeter';
 import star from '../../assets/ember/star.webp';
 import diarySmile from '../../assets/intro/diary-joy.webp';
@@ -28,6 +28,8 @@ import moon from '../../assets/intro/diary-night.webp';
 import anya from '../../assets/intro/anya-avatar.webp';
 import book from '../../assets/tests/diary-answers.webp';
 import './week-progress.css';
+
+const stand = import.meta.env.BASE_URL === '/test/';
 
 function listenVisibility(sync) {
   document.addEventListener('visibilitychange', sync);
@@ -43,7 +45,7 @@ function listenCompact(sync) {
   return () => shortScreen.removeEventListener('change', sync);
 }
 
-function DailyCards({ visible, week, today, onGo, onClose, initialCard, links }) {
+function DailyCards({ visible, week, today, onGo, onClose, initialCard, links, stars }) {
   const { profile } = useProfile();
   const compact = useSyncExternalStore(listenCompact, readCompact);
   const owner = currentUser()?.id;
@@ -58,19 +60,21 @@ function DailyCards({ visible, week, today, onGo, onClose, initialCard, links })
   useLayoutEffect(() => {
     if (visible && dialog.current?.open) markDailyCardShown(owner, today);
   }, [owner, today, visible]);
-  const deck = [...weekCards(week, profile, today), ...links.cards];
-  const [history, setHistory] = useState(() => [initialCard || 'day']);
-  const card = deck.find(c => c.id === history.at(-1)) ?? deck[0];
+  const deck = [...(stand ? standDeck : weekCards)(week, profile, today), ...links.cards];
+  // Пока человек не листал колоду, можно дождаться данных из дневника.
+  const [history, setHistory] = useState(() => initialCard ? [initialCard] : stand ? [] : ['day']);
+  const card = deck.find(c => c.id === history.at(-1)) ?? (stand ? standFirst(deck, today) : deck[0]);
+  const praise = stand && standPraise(card, week.length, stars);
   const mascot = <DiaryMascot key={card.id} initial={card.id === 'day' ? 'curious' : 'joy'} active={visible} />;
   function draw() {
-    setHistory(drawCard(deck, history, card));
+    setHistory(drawCard(deck, history.length ? history : [card.id], card));
     window.Telegram.WebApp.HapticFeedback?.selectionChanged();
   }
   return createPortal(
     <dialog ref={dialog} className="day-dialog" aria-label="Карта дня"
       onCancel={e => { e.preventDefault(); onClose(); }}
       onClick={e => { if (e.target === e.currentTarget) onClose(); }}>
-      <div className="day-card">
+      <div className={stand ? 'day-card stand-day-card' : 'day-card'}>
         <header>
           {compact ? mascot : <CardIcon />}
           <ClayText as="h2" tabIndex={-1} text="Карта дня" />
@@ -80,7 +84,8 @@ function DailyCards({ visible, week, today, onGo, onClose, initialCard, links })
           <section>
             <p className="ui-secondary">{card.ai && (import.meta.env.BASE_URL === '/test/' && isGuest() ? 'Пример связи · ' : 'Предположение ИИ · ')}{(card.dates || [today]).map(formatDay).join(' · ')}</p>
             {!compact && mascot}
-            {card.id !== 'day' && <ClayText as="h3" text={card.title} />}
+            {praise ? <h3 className="stand-card-win"><img src={star} alt="" width="24" height="24" />{praise}</h3>
+              : card.id !== 'day' && <ClayText as="h3" text={card.title} />}
             <p className="ui-secondary">{card.context}</p>
             <CardSources card={card} week={week} />
             <strong>{card.question}</strong>
@@ -101,7 +106,7 @@ function DailyCards({ visible, week, today, onGo, onClose, initialCard, links })
   );
 }
 
-function JournalActions({ onPick, onPath }) {
+function JournalActions({ onPick, onPath, onEvening }) {
   const [more, setMore] = useState(false);
   const items = [
     [book, 'Подобрать тест', 'О чём думаешь?', onPick],
@@ -110,7 +115,7 @@ function JournalActions({ onPick, onPath }) {
   ];
   return <>
     <div className="journal-actions" role="group" aria-label="Действия дневника">
-      <button type="button" onClick={() => onPath('night')}><img src={moon} alt="" width="30" height="30" />Перед сном</button>
+      <button type="button" onClick={onEvening ?? (() => onPath('night'))}><img src={moon} alt="" width="30" height="30" />Перед сном</button>
       <button type="button" aria-haspopup="dialog" aria-expanded={more} onClick={() => setMore(true)}>Ещё</button>
     </div>
     {more && <Modal title="Ещё в дневнике" onClose={() => setMore(false)}>
@@ -127,7 +132,7 @@ function JournalActions({ onPick, onPath }) {
 
 const titles = { week: 'Моя неделя', cards: 'Карты дневника', sample: 'Примеры отчётов', links: 'Связи недели' };
 
-export default function JournalDay({ active, covered, placeholder, diary, today, onEntry, onCheck, onPick, request, children }) {
+export default function JournalDay({ active, covered, placeholder, diary, today, onEntry, onCheck, onPick, request, children, guided, onEvening }) {
   const { navigate, openPath } = useAppNav();
   const [page, setPage] = useState(null);
   const [handled, setHandled] = useState(null);
@@ -143,7 +148,7 @@ export default function JournalDay({ active, covered, placeholder, diary, today,
   const [wasVisiting, setWasVisiting] = useState(false);
   if (visiting !== wasVisiting) {
     setWasVisiting(visiting);
-    const direct = openingWeek || request?.checkStep || request?.question || request?.focus || request?.freshDraft;
+    const direct = guided || openingWeek || request?.checkStep || request?.question || request?.focus || request?.freshDraft || (stand && request?.compose);
     if (visiting && !covered && !page && !direct && dailyCardDue(currentUser()?.id, dayKey(new Date()))) {
       setPage({ name: 'cards' });
     }
@@ -195,11 +200,11 @@ export default function JournalDay({ active, covered, placeholder, diary, today,
         </div>
       </section>
       {children}
-      {playground && <JournalActions onPick={onPick} onPath={path} />}
+      {playground && <JournalActions onPick={onPick} onPath={path} onEvening={onEvening} />}
     </>}
     {!placeholder && screen && <Page key={screen.name} title={titles[screen.name]} onBack={back}>
       <div className="week-page">
-        {screen.name === 'week' && <WeekDetails data={data} today={today} pending={diary.pendingStep} task={currentTask}
+        {screen.name === 'week' && <WeekDetails data={data} today={today} pending={diary.pendingStep} task={currentTask} log={log}
           section={screen.section} onSection={selectSection} open={open} onPath={path} onGo={go} onEntry={follow}
           onCheck={check} type={screen.type} onSelect={selectReport} links={links} />}
         {screen.name === 'links' && <EmberLinks week={data.week} today={today} onGo={go} open={open} links={links} />}
@@ -207,6 +212,6 @@ export default function JournalDay({ active, covered, placeholder, diary, today,
       </div>
     </Page>}
     {active && cardsOpen && <DailyCards visible={visible} week={data.week} today={today} onGo={go} onClose={back}
-      initialCard={page.cardId} links={links} />}
+      initialCard={page.cardId} links={links} stars={stand && standAttempts(data).count} />}
   </>;
 }

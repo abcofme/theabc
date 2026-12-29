@@ -1,4 +1,6 @@
 import { diaryTopic } from '../tests/diaryTopics.js';
+import { FEW_ENTRIES } from '../reports/reportHelpers.js';
+import { standSteps } from './standAttempts.js';
 
 const daily = [
   'Какой момент сегодня хочется запомнить?',
@@ -159,4 +161,93 @@ export function drawCard(deck, history, current) {
   const pool = insights.length ? insights : related.length ? related : rest;
   const next = pool[Math.floor(Math.random() * pool.length)];
   return [...(available.length ? history : [current.id]), next.id];
+}
+
+export function standPriority(entry) {
+  return entry.portrait_match_score < 0 ? null : entry.journey?.priority?.value?.trim();
+}
+
+// В знакомстве отчёт может появиться раньше пятой записи. Принять задание
+// тоже можно сразу, но уточнением считаем ответ человека, а не само принятие.
+export function standLevels(profile, week, log) {
+  const intro = profile?.intro ?? {};
+  const clarified = week.some(entry => {
+    const j = entry.journey;
+    return entry.addition?.trim() || j?.note?.trim() || j?.fit || j?.wish || j?.energy || standPriority(entry) || j?.outcome;
+  });
+  return [
+    Boolean(profile?.passed_tests > 0 || profile?.categories?.some(c => c.has_test_result || c.tests.some(t => t.passed))),
+    Boolean(intro.has_entry || week.length),
+    Boolean(clarified || intro.has_outcome || standSteps(Object.values(log ?? {})).some(row => row.outcome)),
+    week.length >= FEW_ENTRIES,
+    Boolean(intro.has_report),
+  ];
+}
+
+// При неизвестной теме не придумываем название, но даём вернуться к событию.
+// Текст виден только по нажатию «Вспомнить запись» в самой карте.
+export function standDeck(week, profile, today) {
+  const deck = weekCards(week, profile, today);
+  const notes = week.map(describe).filter(Boolean);
+  const marked = notes.filter(standPriority);
+  const normalize = value => value?.toLowerCase().replaceAll('ё', 'е').replace(/\s+/g, ' ').replace(/^[ .!]+|[ .!]+$/g, '');
+  for (const note of marked) {
+    const { topic, value } = note.journey.priority;
+    const other = marked.find(e => e.id !== note.id && normalize(topic) && normalize(e.journey.priority.topic) === normalize(topic));
+    if (!other) continue;
+    const same = normalize(other.journey.priority.value) === normalize(value);
+    deck.push({
+      id: 'choices-' + note.id + '-' + other.id, title: 'Два решения', ...sources([note, other]),
+      context: same ? 'В двух записях на одну тему совпал и приоритет.' : 'Тема одна, а приоритеты разные.',
+      question: same ? 'Что помогло тебе оба раза выбрать главное?' : 'Что во второй раз стало важнее и почему?',
+    });
+    break;
+  }
+  if (notes.length && !deck.some(c => c.entryIds)) {
+    deck.push({
+      id: 'note-' + notes[0].id, title: 'Твоя запись', ...sources([notes[0]]),
+      context: 'Вернёмся на минуту к этому моменту.',
+      question: 'Что сейчас хочется добавить к этой истории?',
+    });
+  }
+  return deck;
+}
+
+// В начале колоды — сопоставление из доступных данных. При нескольких
+// подходящих картах меняем первую раз в день, не сбрасывая выбор при рендере.
+export function standFirst(deck, today) {
+  const local = deck.filter(c => !c.ai);
+  const matches = local.filter(c => c.entryIds?.length > 1 || (c.entryIds?.length && c.focus));
+  const index = Math.floor(Date.parse(today) / 86400000);
+  return matches.length ? matches[index % matches.length] : weekPrompt(local);
+}
+
+export function standPraise(card, count, stars) {
+  if (card.ai) return '';
+  if (card.id.startsWith('choices-')) return 'Вот и два выбора для сравнения!';
+  if (card.id.startsWith('pair-')) return 'Есть повтор! Сравним?';
+  if (card.id === 'energy') return 'Есть две отметки о силах!';
+  if (card.focus && card.entryIds?.length) return 'Нашлась связь с тестом!';
+  if (stars && card.id.startsWith('step-') && card.title === 'После шага') return 'Звезда за попытку твоя!';
+  if (count >= FEW_ENTRIES) return 'Ура, неделя собрана!';
+  if (stars) return stars === 1 ? 'Есть звезда за попытку!' : 'Звёзды за попытки твои!';
+  if (card.focus) return 'Тест пройден!';
+  if (count === 1 && card.entryIds) return 'Первая запись недели есть!';
+  return '';
+}
+
+export function standObservation(deck) {
+  const choices = deck.find(c => c.id.startsWith('choices-'));
+  if (choices) return choices.context;
+  const pair = deck.find(c => c.id.startsWith('pair-'));
+  if (pair) return 'В двух записях — «' + pair.id.slice(5) + '».';
+  const energy = deck.find(c => c.id === 'energy');
+  if (energy) return energy.context;
+  const events = deck.filter(c => c.id.startsWith('theme-'));
+  const first = events[0];
+  if (first) {
+    const another = events.find(c => c.entryIds[0] !== first.entryIds[0]);
+    return another ? 'Вижу «' + first.title + '» и «' + another.title + '».' : 'Вижу в записи тему «' + first.title + '».';
+  }
+  return '';
 }

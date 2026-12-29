@@ -9,6 +9,7 @@ import ResultContent from '../../components/ResultContent';
 import { currentUser } from '../../utils/platform';
 
 const WebApp = window.Telegram.WebApp;
+const StandPriority = import.meta.env.BASE_URL === '/test/' ? lazy(() => import('../reports/PriorityEditor')) : null;
 const SavedTurn = lazy(() => import('./DialogTurns').then(m => ({ default: m.SavedTurn })));
 
 const Label = ({ children }) => (
@@ -96,6 +97,7 @@ function AdditionForm({ entryId, canAnswer, onSubmit, onClose }) {
 // analysis: pending | done | ask | idle | locked (см. analysisState)
 export default function EntryCard({ entry, analysis, onDelete, onRetry, onEdit, onAddition, diary }) {
   const [adding, setAdding] = useState(false);
+  const [showPriority, setPriority] = useState(false);
   const dialogue = !entry.reaction && (entry.journey?.question || entry.journey?.dialogue);
   // В «ask» запись переписывают целиком через «Дописать», пока идёт разбор — ждём его
   const canAdd = onAddition && ['done', 'idle', 'locked'].includes(analysis);
@@ -174,6 +176,14 @@ export default function EntryCard({ entry, analysis, onDelete, onRetry, onEdit, 
       )}
 
       {dialogue && addition}
+      {StandPriority && !adding && ['idle','locked'].includes(analysis) && <details
+        className="mt-3" onToggle={event => setPriority(event.currentTarget.open)}>
+        <summary className="cursor-pointer py-2 font-semibold">{entry.journey?.priority?.value
+          ? 'Мой приоритет · ' + entry.journey.priority.value : 'Что было важнее всего?'}</summary>
+        {showPriority && <Suspense fallback={<span>Открываю приоритет…</span>}>
+          <StandPriority entry={entry} />
+        </Suspense>}
+      </details>}
     </article>
   );
 }

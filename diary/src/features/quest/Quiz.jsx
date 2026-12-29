@@ -1,24 +1,22 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { ArrowLeft, ArrowRight, Check, ChevronRight, Star } from 'lucide-react';
-import { lazyScreen } from '../../components/lazyScreen';
+import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
+import { ArrowLeft, Check, ChevronDown, ChevronRight, ChevronUp, Star } from 'lucide-react';
 import ResultContent from '../../components/ResultContent';
 import { useProfile } from '../../context/profile';
+import { useBackHandler } from '../../navigation/backStack';
 import { currentUser } from '../../utils/platform';
 import { subjects, themes, totalQuestions } from '../diary/picker';
 import { illustrations } from '../diary/topicArt';
 import { rememberMatch } from '../path/journey';
-import { categoryBanners } from '../tests/categoryBanners';
+import NextTestBanner from '../tests/NextTestBanner';
 import { DiaryTopicArt } from '../tests/DiaryTopicBanner';
 import { nextTestStep } from '../tests/testProgress';
-import { preview, readQuiz, saveQuiz, selection, suggestedTopic } from './quiz';
+import { preview, quizResult, readQuiz, saveQuiz, selection, suggestedTopic } from './quiz';
+import './quest.css';
 import './quiz.css';
-
-const TestRunner = lazyScreen(() => import('../tests/TestRunner'));
 
 function Topics({ concern, choose }) {
   return <>
     <h2 className="q-title">О чём думаешь?</h2>
-    <p className="q-copy">За пять вопросов подберём твой тест</p>
     <div className="q-grid quiz-grid">
       {themes.map(({ name }, i) => <button key={name} type="button" className={'q-tile q-tile-' + i + ' quiz-tile'}
         data-suggested={suggestedTopic(concern) === i} onClick={() => choose(i)}>
@@ -30,7 +28,7 @@ function Topics({ concern, choose }) {
   </>;
 }
 
-function Result({ test, onQuestion }) {
+function Result({ test, onQuestion, retake }) {
   const [expanded, expand] = useState(false);
   const { id, name, result_text: text, diary_questions: questions } = test;
   const summary = preview(text, name);
@@ -38,14 +36,15 @@ function Result({ test, onQuestion }) {
     <section className="quiz-prize">
       <div className="quiz-heading">
         <DiaryTopicArt testId={id} />
-        <div><small>Твой результат</small><h2>{subjects[id][0]}</h2></div>
+        <h2>{subjects[id]?.[0] ?? name}</h2>
       </div>
       {expanded ? <ResultContent content={text} titles={[name, 'Результат', 'Твой результат']} contents={false} testResult />
         : <p>{summary}</p>}
-      {text && text.trim() !== summary &&
+      {text &&
         <button type="button" aria-expanded={expanded} onClick={() => expand(!expanded)}>
           {expanded ? 'Свернуть' : 'Весь результат'}
         </button>}
+      {expanded && <button type="button" onClick={retake}>Пройти заново</button>}
     </section>
     <h2 className="q-title quiz-ask">Что спросить у дневника?</h2>
     <div className="quiz-options">
@@ -57,104 +56,130 @@ function Result({ test, onQuestion }) {
   </>;
 }
 
-function QuizRun({ ownerId, runId, concern, onBack, onQuestion }) {
+export default function Quiz({ guide, active, onOpen, onRetake, incoming, clearResult }) {
+  const { run: { runId, concern }, onBack, onQuestion } = guide;
+  const ownerId = currentUser()?.id;
   const { profile, refreshProfile } = useProfile();
   const [state, setState] = useState(() => readQuiz(ownerId, runId, concern));
   const [showAll, list] = useState(false);
-  const [target, start] = useState(null);
-  const [submission, submitted] = useState(null);
-  const scene = useRef(null);
+  const [folded, fold] = useState(false);
+  const [handled, mark] = useState(null);
+  const panel = useRef(null);
+  const panelId = useId();
   const theme = themes[state.topic];
   const catalog = profile.categories.flatMap(c => c.tests);
   const { question, history, ranked, unclear } = selection(theme, state.answers, catalog);
   const selected = ranked?.find(item => item.id === state.selectedId);
   const choosing = showAll || (unclear && !selected);
   const match = choosing ? null : selected ?? ranked?.[0];
-  const id = match?.id;
-  const test = match?.test;
-  const result = test?.passed ? test : id && submission?.id === id ? submission : null;
-  const category = id && profile.categories.find(c => c.tests.includes(test))?.name.trim();
+
+  // Выбор в обычном каталоге работает и при свёрнутой подсказке.
+  if (incoming && handled !== incoming) {
+    mark(incoming);
+    fold(false);
+    list(false);
+    setState({ ...state, catalogId: match?.id === incoming.id ? null : incoming.id });
+  }
+  const direct = quizResult(catalog, state.catalogId, incoming);
+  const result = direct ?? quizResult(catalog, match?.id, incoming);
+  const test = result ?? match?.test;
+  const id = test?.id;
   const progress = test && !result && nextTestStep(ownerId, [test]).progress;
-  const stage = question ? 'question-' + history.length : !theme ? 'topics' : choosing ? 'choose' : result ? 'result' : 'match';
+  const stage = result ? 'result' : question ? 'question-' + history.length
+    : !theme ? 'topics' : choosing ? 'choose' : 'match';
 
   useEffect(() => {
-    if (id) rememberMatch(theme.name, id, subjects[id][1]);
-  }, [theme, id]);
+    saveQuiz(ownerId, runId, concern, state);
+  }, [ownerId, runId, concern, state]);
+
+  useEffect(() => {
+    if (!active || !id) return;
+    const topic = themes.find(t => t.ids.includes(id));
+    if (topic) rememberMatch(topic.name, id, subjects[id][1]);
+  }, [active, id]);
 
   useLayoutEffect(() => {
-    scene.current.closest('.quest')?.scrollTo(0, 0);
-  }, [stage, id]);
+    const node = panel.current;
+    const pane = node.closest('.app-main');
+    if (!pane || !node.getClientRects().length || folded) return;
+    if (stage === 'topics') {
+      pane.scrollTop = 0;
+      return;
+    }
+    const top = node.getBoundingClientRect().top - pane.getBoundingClientRect().top;
+    if (top < 0 || top + node.offsetHeight > pane.clientHeight - 92) {
+      pane.scrollTo({ top: pane.scrollTop + top - 8 });
+    }
+  }, [stage, id, folded, incoming]);
 
   const move = next => {
+    if (incoming) clearResult();
     list(false);
-    saveQuiz(ownerId, runId, concern, next);
-    setState(next);
+    setState({ ...next, catalogId: null });
   };
   const answer = index => {
     const value = question.final && index !== -1 ? question.options[index].ids[0] : index;
     move({ topic: state.topic, answers: [...state.answers.slice(0, history.length), value] });
   };
   const back = () => {
+    if (direct) return move(state);
     if (showAll) return list(false);
     if (!theme) return onBack();
     if (selected && unclear) return move({ ...state, selectedId: null });
     move({ topic: history.length ? state.topic : null, answers: state.answers.slice(0, history.length - 1) });
   };
+  useBackHandler(active && !folded, back, { keepLayout: true });
   const launch = () => {
     move({ ...state, selectedId: id });
-    start(scene.current.closest('.quest') || document.body);
+    onOpen(test, true);
   };
-  const finish = data => {
-    submitted({ id, name: test.name, result_text: data.result, diary_questions: data.diary_questions });
-    start(null);
-  };
-
-  return <div ref={scene} className="q-scene quiz-scene" key={stage} inert={!!target && !result}>
-    {!theme ? <Topics concern={concern} choose={topic => move({ topic, answers: [] })} />
-      : question ? <>
-        <div className="quiz-count">
-          <img src={illustrations[state.topic].image} alt="" draggable="false" />
-          <span>{history.length + 1} из {totalQuestions}</span>
+  const title = result ? 'Твой результат' : match ? 'Твой тест' : 'Подбор теста';
+  return <section ref={panel} className="quest quiz-guide" aria-label="Подбор теста">
+    <button className="quiz-toggle" type="button" aria-controls={panelId} aria-expanded={!folded}
+      onClick={() => fold(!folded)}>
+      <strong>{title}</strong>
+      {!result && !theme && !folded && <span>5 вопросов</span>}
+      <span>{folded ? 'Развернуть' : 'Свернуть'}{folded ? <ChevronDown size={18} /> : <ChevronUp size={18} />}</span>
+    </button>
+    <div id={panelId} hidden={folded}>
+      <div className="q-scene quiz-scene" key={stage + ':' + id}>
+        {result ? result.diary_questions?.length ?
+          <Result test={result} onQuestion={question => { clearResult(); onQuestion(question); }} retake={() => onRetake(result)} />
+          : <button type="button" className="q-main" onClick={refreshProfile}>Обновить результат</button>
+        : !theme ? <Topics concern={concern} choose={topic => move({ topic, answers: [] })} />
+        : question ? <>
+          <div className="quiz-count">
+            <img src={illustrations[state.topic].image} alt="" draggable="false" />
+            <span>{history.length + 1} из {totalQuestions}</span>
+          </div>
+          <h2 className="q-title quiz-prompt">{question.title}</h2>
+          <div className="quiz-options">
+            {question.options.map(({ label }, i) => <button key={label} type="button" className="q-option quiz-answer"
+              onClick={() => answer(i)}>{label}<ChevronRight size={20} /></button>)}
+          </div>
+        </> : !ranked.length ? <h2 className="q-title">Пока нет тестов. Выбери другую тему</h2>
+        : choosing ? <>
+          <h2 className="q-title">{unclear ? 'Что тебе ближе?' : 'Выбери тест'}</h2>
+          <div className="quiz-options">
+            {ranked.map(item => <button key={item.id} type="button" className="q-option quiz-answer quiz-choice"
+              onClick={() => move({ ...state, selectedId: item.id })}>
+              <DiaryTopicArt testId={item.id} />
+              <span>{subjects[item.id][0]}{item.test.passed && <small><Check size={14} />Результат готов</small>}</span>
+              <ChevronRight size={20} />
+            </button>)}
+          </div>
+        </> : <>
+          <h2 className="q-title">{subjects[id][0]}</h2>
+          <p className="q-copy">{subjects[id][1]}?</p>
+          <NextTestBanner name={test.name} label="Пройти тест" progress={progress} onOpen={launch} />
+        </>}
+        <div className="quiz-nav">
+          <button type="button" className="q-link" onClick={back}><ArrowLeft size={17} />{direct ? 'К подбору' : 'Назад'}</button>
+          {!result && question && <button type="button" className="q-link" onClick={() => answer(-1)}>Пока не знаю</button>}
+          {!direct && match && ranked.length > 1 &&
+            <button type="button" className="q-link" onClick={() => { clearResult(); list(true); }}>Другой тест</button>}
         </div>
-        <h2 className="q-title quiz-prompt">{question.title}</h2>
-        <div className="quiz-options">
-          {question.options.map(({ label }, i) => <button key={label} type="button" className="q-option quiz-answer"
-            onClick={() => answer(i)}>{label}<ChevronRight size={20} /></button>)}
-        </div>
-      </> : !ranked.length ? <h2 className="q-title">Пока нет тестов. Выбери другую тему</h2>
-      : choosing ? <>
-        <h2 className="q-title">{unclear ? 'Что тебе ближе?' : 'Выбери тест'}</h2>
-        <div className="quiz-options">
-          {ranked.map(item => <button key={item.id} type="button" className="q-option quiz-answer quiz-choice"
-            onClick={() => move({ ...state, selectedId: item.id })}>
-            <DiaryTopicArt testId={item.id} />
-            <span>{subjects[item.id][0]}{item.test.passed && <small><Check size={14} />Результат готов</small>}</span>
-            <ChevronRight size={20} />
-          </button>)}
-        </div>
-      </> : result ? result.diary_questions?.length ?
-        <Result test={result} onQuestion={onQuestion} />
-        : <button type="button" className="q-main" onClick={refreshProfile}>Обновить результат</button>
-      : <>
-        <div className="quiz-award"><DiaryTopicArt testId={id} /></div>
-        <p className="quiz-caption">{progress ? 'Продолжим?' : 'Твой тест'}</p>
-        <h2 className="q-title">{subjects[id][0]}</h2>
-        <p className="q-copy">{subjects[id][1]}?</p>
-        <button type="button" className="q-main" onClick={launch}>
-          {progress ? 'Продолжить тест' : 'Пройти тест'} <ArrowRight size={22} />
-        </button>
-        {target && <TestRunner ownerId={ownerId} test={test} resume categoryName={category}
-          categoryStyle={categoryBanners[category]} onClose={() => start(null)} quest={{ target, onResult: finish }} />}
-      </>}
-    <div className="quiz-nav">
-      <button type="button" className="q-link" onClick={back}><ArrowLeft size={17} /> Назад</button>
-      {question && <button type="button" className="q-link" onClick={() => answer(-1)}>Пока не знаю</button>}
-      {match && ranked.length > 1 && <button type="button" className="q-link" onClick={() => list(true)}>Другой тест</button>}
+      </div>
     </div>
-  </div>;
-}
-
-export default function Quiz(props) {
-  const ownerId = currentUser()?.id;
-  return <QuizRun key={[ownerId, props.runId, props.concern].join('/')} ownerId={ownerId} {...props} />;
+  </section>;
 }

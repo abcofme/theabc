@@ -1,4 +1,7 @@
 import { useState } from 'react';
+import { currentUser } from '../../../utils/platform';
+import { bookGroup, groupId, readLeads, writeLeads } from './standCrm.js';
+import StandCrm from './StandCrm.jsx';
 import { CalendarDays, ChevronRight, Heart, MessageCircle, Send, Users } from '../../../components/ClayIcon';
 import ClayText from '../../../components/ClayText';
 import Page from '../../../components/Page';
@@ -21,13 +24,6 @@ const channel = [
   ['Пять минут после работы', 'Попробуйте договориться о маленькой паузе перед семейными делами. Кто-то любит побыть в тишине, а кому-то хочется сразу обсудить день. Что подходит вам обоим?'],
 ];
 
-const people = [
-  { id: 'masha', name: 'Маша', goal: 'Хочу свободнее говорить о чувствах', stage: 'В работе' },
-  { id: 'kolya', name: 'Коля', goal: 'Как отдыхать без чувства вины', stage: 'Новая' },
-  { id: 'guest', name: 'Участник из чата', goal: 'Встреча «Как попросить о поддержке»', stage: 'Новая' },
-];
-const stages = ['Новая', 'В работе', 'Завершена'];
-
 function Room({ back, go, topic, updateTopic, chat, post, invited, invite }) {
   const [message, setMessage] = useState('');
   const send = e => {
@@ -43,7 +39,7 @@ function Room({ back, go, topic, updateTopic, chat, post, invited, invite }) {
         Делимся опытом, знакомимся с психологами и ищем своих людей. Советы участников стоит проверять.
         Не публикуй личные данные и чужую переписку.
       </details>
-      <p className="ui-secondary">Демо · Сообщения видишь только ты. Они исчезнут, когда закроешь «Друзей».</p>
+      <p className="ui-secondary">Демо · Сообщения видишь только ты. Без отправки.</p>
       <div className="ui-card friends-stack">
         <p className="friends-bubble"><b>Аня</b>{topic ? 'После работы мне хочется тишины, а дома все хотят поговорить.' : 'Как сказать, что сейчас нужна поддержка без советов?'}</p>
         <p className="friends-bubble"><b>Вера</b>{topic ? 'Мы даём друг другу полчаса с дороги, потом пьём чай.' : 'Мне помогает фраза «Можно я выговорюсь, а ты побудешь рядом?»'}</p>
@@ -54,7 +50,7 @@ function Room({ back, go, topic, updateTopic, chat, post, invited, invite }) {
         <form className="friends-stack" onSubmit={send}>
           <textarea aria-label="Сообщение в демочат" rows={2} className="ui-input" value={message}
             placeholder="Напиши пробное сообщение…" maxLength={500} onChange={e => setMessage(e.target.value)} />
-          <button type="submit" className="ui-button ui-button--primary" disabled={!message.trim()}><Send size={17} /> Отправить в демочат</button>
+          <button type="submit" className="ui-button ui-button--primary" disabled={!message.trim()}><Send size={17} /> Добавить в демочат</button>
         </form>
       </div>
       {!invited && <button className="ui-button ui-button--secondary" onClick={invite}>Пригласить психолога Лиду</button>}
@@ -70,8 +66,9 @@ const needs = [
   ['Чтобы дали время', 'Мне нужна пауза. Давай я побуду в тишине и вернусь к разговору после чая?'],
 ];
 
-function Group({ back, booked, onBook }) {
+function Group({ back, booked, onBook, go, stored }) {
   const [need, setNeed] = useState(null);
+  const [confirm, ask] = useState(false);
   return <Page title="Групповой коучинг" onBack={back}>
     <div className="friends-stack">
       <section className="ui-card friends-stack">
@@ -80,11 +77,17 @@ function Group({ back, booked, onBook }) {
           <ClayText as="h3" text="Как попросить о поддержке" />
         </div>
         <p>Четверг · 19.00 мск · 40 минут · бесплатно</p>
-        <p className="ui-secondary">Демо встречи с психологом Лидой. Запись появится в учебном кабинете в меню бота.</p>
-        <button className="ui-button ui-button--primary" onClick={() => onBook(!booked)}>
-          {booked ? 'Отменить демозапись' : 'Записаться в демогруппу'}
-        </button>
-        <p role="status">{booked && 'Место в группе отмечено. Можешь попробовать первое упражнение.'}</p>
+        <p className="ui-secondary">Демо · Без бронирования и отправки. Заявка попадёт в учебный кабинет.</p>
+        {booked ? <>
+          <p role="status">Демозапись готова.</p>
+          <button type="button" className="ui-button ui-button--primary" onClick={() => go('crm')}>Открыть кабинет психолога</button>
+          {confirm ? <>
+            <p>Удалить и заявку в кабинете, и заметку?</p>
+            <button type="button" className="ui-button ui-button--outline" onClick={() => { onBook(false); ask(false); }}>Да, отменить</button>
+            <button type="button" className="ui-button ui-button--quiet" onClick={() => ask(false)}>Оставить</button>
+          </> : <button type="button" className="ui-button ui-button--quiet" onClick={() => ask(true)}>Отменить демозапись</button>}
+        </> : <button type="button" className="ui-button ui-button--primary" onClick={() => onBook(true)}>Записаться в демогруппу</button>}
+        {!stored && <p role="alert">Изменения видны до выхода из «Друзей».</p>}
       </section>
       <section className="ui-card friends-stack">
         <strong>Попробуем в группе</strong>
@@ -98,54 +101,23 @@ function Group({ back, booked, onBook }) {
   </Page>;
 }
 
-function Crm({ back, leads, update }) {
-  const [filter, setFilter] = useState('Все');
-  const filtered = leads.filter(item => filter === 'Все' || item.stage === filter);
-  const edit = (id, fields) => {
-    update(leads.map(item => item.id === id ? { ...item, ...fields } : item));
-    if (fields.stage) setFilter('Все');
-  };
-  return <Page title="Кабинет психолога" onBack={back}>
-    <div className="friends-stack">
-      <p className="ui-secondary">Учебная CRM · Вымышленные заявки хранятся до выхода из раздела «Друзья». Запись в демогруппу добавит ещё одну.</p>
-      <label className="friends-stack"><strong>Заявки · {filtered.length}</strong>
-        <select value={filter} onChange={e => setFilter(e.target.value)} className="ui-input">
-          {['Все', ...stages].map(s => <option key={s}>{s}</option>)}
-        </select>
-      </label>
-      {filtered.length === 0 && <p className="ui-card">В этом статусе пока нет заявок.</p>}
-      {filtered.map(item => <article className="ui-card friends-stack" key={item.id}>
-        <ClayText as="h3" text={item.name} />
-        <p>{item.goal}</p>
-        <label>Статус
-          <select className="ui-input mt-2" value={item.stage} onChange={e => edit(item.id, { stage: e.target.value })}>
-            {stages.map(s => <option key={s}>{s}</option>)}
-          </select>
-        </label>
-        <label>Следующая встреча по Москве
-          <input className="ui-input mt-2" type="datetime-local" value={item.date || ''} onChange={e => edit(item.id, { date: e.target.value })} />
-        </label>
-        <label>Следующий шаг
-          <select className="ui-input mt-2" value={item.todo || 'Выбрать'} onChange={e => edit(item.id, { todo: e.target.value })}>
-            {['Выбрать', 'Уточнить запрос', 'Согласовать время', 'Предложить упражнение', 'Собрать обратную связь'].map(s => <option key={s}>{s}</option>)}
-          </select>
-        </label>
-      </article>)}
-    </div>
-  </Page>;
+export default function Community() {
+  const owner = currentUser()?.id;
+  return <CommunityMenu key={owner} owner={owner} />;
 }
 
-export default function Community() {
+function CommunityMenu({ owner }) {
   const [pages, setPages] = useState([]);
   const [topic, setTopic] = useState(0);
   const [invited, setInvited] = useState(false);
   const [chats, setChats] = useState({});
-  const [leads, setLeads] = useState(people.slice(0, 2));
+  const [{ rows:leads, stored }, setCrm] = useState(() => readLeads(owner));
+  const update = rows => setCrm({ rows, stored:writeLeads(owner, rows) });
   const go = page => setPages([...pages, page]);
   const back = () => setPages(pages.slice(0, -1));
   const screen = pages.at(-1);
-  const booked = leads.some(item => item.id === 'guest');
-  const onBook = value => setLeads(value ? [people[2], ...leads] : leads.filter(item => item.id !== 'guest'));
+  const booked = leads.some(item => item.id === groupId);
+  const onBook = value => update(bookGroup(leads, value));
   const tiles = [
     { id: 'channel', label: 'Канал Азбуки', icon: <Send /> },
     { id: 'chat', label: 'Общий чат', icon: <MessageCircle /> },
@@ -155,7 +127,7 @@ export default function Community() {
   return <div className="friends-stack">
     <section className="ui-card friends-stack">
       <ClayText as="h3" text="Сообщество" />
-      <p className="ui-secondary">Демо меню бота · Попробуй общение в группе и посмотри, как устроена работа психолога.</p>
+      <p className="ui-secondary">Демо меню бота · Без отправки сообщений и заявок.</p>
       <div className="friends-bot">
         {tiles.map(({ id, label, icon }) => <button key={id} className="clay-raised-sm" onClick={() => go(id)}>{icon}{label}</button>)}
       </div>
@@ -174,7 +146,7 @@ export default function Community() {
     </Page>}
     {screen === 'chat' && <Room back={back} go={go} topic={topic} updateTopic={setTopic} invited={invited}
       invite={() => setInvited(true)} chat={chats[topic] || []} post={messages => setChats({ ...chats, [topic]: messages })} />}
-    {screen === 'group' && <Group back={back} booked={booked} onBook={onBook} />}
-    {screen === 'crm' && <Crm back={back} leads={leads} update={setLeads} />}
+    {screen === 'group' && <Group back={back} booked={booked} onBook={onBook} go={go} stored={stored} />}
+    {screen === 'crm' && <StandCrm back={back} leads={leads} update={update} stored={stored} />}
   </div>;
 }

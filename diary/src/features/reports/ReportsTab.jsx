@@ -1,4 +1,4 @@
-import { useCallback, useRef, useState } from 'react';
+import { lazy, Suspense, useCallback, useRef, useState } from 'react';
 import ClayText from '../../components/ClayText';
 import { lazyScreen } from '../../components/lazyScreen';
 import PortraitTile from '../profile/PortraitTile';
@@ -7,6 +7,7 @@ import Pair from './compat/Pair';
 import { currentUser, isTestSite } from '../../utils/platform';
 
 const PortraitPage = lazyScreen(() => import('../profile/PortraitPage'));
+const SleepAndSteps = import.meta.env.BASE_URL === '/test/' ? lazy(() => import('./SleepAndSteps')) : null;
 
 export default function ReportsTab({ request, active }) {
   const [portrait, setPortrait] = useState(false);
@@ -35,6 +36,9 @@ export default function ReportsTab({ request, active }) {
         request={request} handled={handledPairRequest} example={example} saveExample={saveExample} />
       <div className="reports-personal">
         <ClayText as="h2" className="report-group-title" text="Мои отчёты" />
+        {SleepAndSteps && <Suspense fallback={null}>
+          <SleepAndSteps key={request?.showSteps ? request.id : 'week'} showSteps={request?.showSteps} />
+        </Suspense>}
         <PortraitTile onClick={showPortrait} />
       </div>
     </ReportsSection>

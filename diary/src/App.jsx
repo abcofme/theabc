@@ -13,6 +13,8 @@ import DepthMotion from './components/DepthMotion';
 import { useProfile } from './context/profile';
 import { useTheme } from './context/theme';
 import LoginScreen from './features/auth/LoginScreen';
+import useStandGuide from './features/quest/useStandGuide';
+import { readJourney, setJourney } from './features/path/journey';
 import { openStand, startsJourney } from './features/auth/standSession';
 import InstallOffer from './features/install/InstallOffer';
 import BonusToast from './features/bonuses/BonusToast';
@@ -34,7 +36,7 @@ const BillingPage = import.meta.env.BASE_URL === '/test/'
 const PathSheet = import.meta.env.BASE_URL === '/test/' ? lazyScreen(() => import('./features/path/PathSheet'))
   : lazyScreen(() => import('./features/path/JournalPath'));
 const ReceiveGift = lazyScreen(() => import('./features/billing/ReceiveGift'));
-const Quest = import.meta.env.BASE_URL === '/test/' ? lazyScreen(() => import('./features/quest/Quest')) : null;
+const useGuide = import.meta.env.BASE_URL === '/test/' ? useStandGuide : () => null;
 const loadDiary = () => import('./features/diary/DiaryTab');
 const loadProfile = () => import('./features/profile/ProfileTab');
 const loadReports = () => import('./features/reports/ReportsTab');
@@ -250,21 +252,18 @@ function Shell() {
   const { profile, profileError, refreshProfile } = useProfile();
   const { preference, today, winter } = useTheme();
   const [isMonthOpen, setIsMonthOpen] = useState(false);
-  const [request, setRequest] = useState(() => isTestSite ? readStandLink(window.location.search)
+  const [startInDiary] = useState(() => isTestSite && startsJourney(location.search, location.hash));
+  const [journey, showJourney] = useState(() => startInDiary &&
+    (!readJourney().guideHidden || new URLSearchParams(location.search).get('demo') === 'journey'));
+  const [request, setRequest] = useState(() => startInDiary
+    ? { tab:journey && readJourney().quest?.stage === 'quiz' ? 'tests' : 'diary', id:0, guided:journey, date:today, freshDraft:true }
+    : isTestSite ? readStandLink(window.location.search)
     : readDeepLink(window.location.search, WebApp.initDataUnsafe?.start_param));
   const [activeTab, setActiveTab] = useState(request.tab);
   // Вкладка загружается при открытии и остаётся смонтированной, чтобы сохранить её состояние.
   const [mountedTabs, setMountedTabs] = useState(() => [request.tab]);
   const [billingPage, setBillingPage] = useState(['billing', 'gifts', 'gift'].includes(request.page) ? request.page : null);
-  const [journey, showJourney] = useState(() => isTestSite && startsJourney(location.search, location.hash));
-  const [journeyDraft, setJourneyDraft] = useState(null);
   const [pathPage, setPathPage] = useState(() => isTestSite && !request.page && !journey ? new URLSearchParams(location.search).get('demo') : null);
-  const openPath = useCallback(name => {
-    if (isTestSite && name === 'journey') {
-      setPathPage(null);
-      showJourney(true);
-    } else setPathPage(name);
-  }, []);
   // Пришли по ссылке на установку из Telegram — страница установки и так откроется, окно не нужно
   const [isInstallOfferOpen, setIsInstallOfferOpen] = useState(() => !isTestSite && shouldOfferInstall() && request.page !== 'install');
   useEffect(() => { if (!isTestSite && shouldOfferInstall()) markInstallOffered(); }, []);
@@ -325,9 +324,10 @@ function Shell() {
   }, [activeTab, winterMonth]);
 
   const navigate = useCallback((destination) => {
-    if (isTestSite) showJourney(false);
+    if (isTestSite && !destination.guided && destination.tab === 'diary' &&
+        (destination.focus || destination.question || destination.compose || destination.freshDraft)) showJourney(false);
     const target = tabTarget(destination);
-    if (target.section || target.showIntro) scrollTops.current[target.tab] = 0;
+    if (target.section || target.showIntro || target.guided || target.journeyReport) scrollTops.current[target.tab] = 0;
     selectTab(target.tab);
     setRequest(previous => ({
       ...target,
@@ -335,6 +335,16 @@ function Shell() {
       id: previous.id + 1,
     }));
   }, [selectTab, activeTab]);
+  const guide = useGuide(today, navigate, journey, showJourney);
+  const guideTab = guide?.run.stage === 'quiz' ? 'tests' : 'diary';
+  const openPath = useCallback(name => {
+    if (isTestSite && name === 'journey') {
+      setPathPage(null);
+      setJourney({ guideHidden:false });
+      showJourney(true);
+      navigate({ tab:guideTab, guided:true, date:today, freshDraft:true });
+    } else setPathPage(name);
+  }, [guideTab, navigate, today]);
   const openBilling = useCallback(page => setBillingPage(page === 'gifts' ? 'gifts' : 'billing'), []);
   const nav = useMemo(() => ({ navigate, openBilling, openPath }), [navigate, openBilling, openPath]);
 
@@ -342,25 +352,27 @@ function Shell() {
 
   return (
     <AppNavContext.Provider value={nav}>
-      <TelegramChrome hideBrand={journey ? !pathPage && !billingPage : !!winter && !hasOverlay} />
+      <TelegramChrome hideBrand={!!winter && !hasOverlay} />
       <div className="app-shell flex flex-col h-full font-sans bg-rose-950 relative">
-        {isTestSite && !journey && <div className="shrink-0 flex justify-between bg-rose-900 px-4 text-sm">
-          <button type="button" className="py-2 font-bold" onClick={() => openPath('journey')}>Мой путь</button>
+        {isTestSite && <div className="shrink-0 flex justify-between bg-rose-900 px-4 text-sm">
+          {journey && activeTab === guideTab ?
+            <button type="button" className="py-2 font-bold" onClick={guide.pause}>Без подсказок</button> :
+            <button type="button" className="py-2 font-bold" onClick={() => openPath('journey')}>
+              {guide.run.stage === 'start' ? 'Знакомство' : guide.run.stage === 'return' ? 'Мой шаг' : 'Продолжить путь'}
+            </button>}
           <button type="button" className="py-2" onClick={() => openPath('plan')}>{isGuest() ? 'Гость 24 ч' : 'Макет'} · 18 пунктов ›</button>
         </div>}
         {pathPage && profile && <PathSheet key={pathPage} initial={pathPage} close={() => openPath(null)} />}
-        {journey && profile && Quest ? (
-          <Quest today={today} covered={!!(pathPage || billingPage)} draft={journeyDraft} setDraft={setJourneyDraft} />
-        ) : <>
         <main ref={mainRef} data-tab={activeTab} className={`app-main ${isNavHidden ? '' : 'app-main--with-nav'}`}>
           {!profile ? <ScreenState loading={!profileError} error={!!profileError} title={profileError ? 'Не удалось загрузить приложение' : 'Загружаем твои данные…'} onRetry={profileError ? refreshProfile : undefined} /> : <>
           {TABS.filter(tab => mountedTabs.includes(tab.id)).map(({ id, Screen }) => (
             <div key={id} className="flex-1 flex-col" style={{ display: activeTab === id ? 'flex' : 'none' }}>
               <Suspense fallback={<ScreenState loading />}>
                 {id === 'diary' ? (
-                  <Screen request={requestFor(id)} today={today} winter={winter} isMonthOpen={isMonthOpen} setIsMonthOpen={setIsMonthOpen}
+                  <Screen guide={journey && guideTab === id ? guide : null} request={requestFor(id)} today={today} winter={winter} isMonthOpen={isMonthOpen} setIsMonthOpen={setIsMonthOpen}
                     active={activeTab === id} covered={!!(pathPage || billingPage || depth)} />
-                ) : <Screen request={requestFor(id)} active={activeTab === id} />}
+                ) : <Screen request={requestFor(id)} active={activeTab === id}
+                    guide={journey && id === 'tests' && guideTab === id ? guide : null} />}
               </Suspense>
             </div>
           ))}
@@ -391,7 +403,6 @@ function Shell() {
           </nav>
         )}
 
-        </>}
         {billingPage && profile && (billingPage === 'gift' && !isTestSite
           ? <ReceiveGift onBack={() => setBillingPage(null)} />
           : <BillingPage gifts={billingPage !== 'billing'} onBack={() => setBillingPage(null)} />)}

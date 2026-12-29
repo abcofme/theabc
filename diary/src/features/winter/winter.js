@@ -50,8 +50,14 @@ const questions = [
   'Какой момент этих праздников хочется сохранить?',
 ];
 
-export function winterForDay(today) {
+// В среду на полигоне оставляем голубую палитру. Заставка и вкладки
+// должны выбрать одно и то же оформление ещё до загрузки приложения.
+export function winterWeek(base) {
+  return base === '/test/' ? week.map(day => day.id === 'rink' ? week.find(item => item.id === 'post') : day) : week;
+}
+
+export function winterForDay(today, base) {
   if (today < start || today > end) return null;
   const index = differenceInCalendarDays(parseISO(today), parseISO(start));
-  return { ...week[index % week.length], question: questions[index] };
+  return { ...winterWeek(base)[index % week.length], question: questions[index] };
 }

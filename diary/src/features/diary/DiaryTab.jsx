@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo } from 'react';
+import { lazy, Suspense, useState, useEffect, useMemo } from 'react';
 import { format, parseISO, subDays } from 'date-fns';
 import { ru } from 'date-fns/locale';
 import { Plus, MessageCircle, ChevronRight } from '../../components/ClayIcon';
@@ -21,10 +21,11 @@ import ReplyStep from './ReplyStep';
 import './diary-today.css';
 import './journey.css';
 
+const DiaryGuide = import.meta.env.BASE_URL === '/test/' ? lazy(() => import('../quest/Quest')) : null;
 const TestPicker = import.meta.env.BASE_URL === '/test/' ? lazyScreen(() => import('./TestPicker')) : null;
 
 // Дневник открывается на сегодняшнем дне: что произошло сегодня, ответ дневника и неделя вокруг.
-export default function DiaryTab({ active, covered, today, winter, isMonthOpen, setIsMonthOpen, request }) {
+export default function DiaryTab({ active, covered, today, winter, isMonthOpen, setIsMonthOpen, request, guide }) {
   const { profile } = useProfile();
   const { navigate } = useAppNav();
   const [reloadTick, setReloadTick] = useState(0);
@@ -125,7 +126,11 @@ export default function DiaryTab({ active, covered, today, winter, isMonthOpen, 
     <ScreenState error title="Не удалось загрузить дневник" onRetry={() => setReloadTick(t => t + 1)} />
   ) : null;
 
-  const composer = <>
+  const composer = guide && DiaryGuide ? (
+    <Suspense fallback={<ScreenState loading />}>
+      <DiaryGuide guide={guide} active={active} covered={diaryCovered} today={today} diary={diary} />
+    </Suspense>
+  ) : <>
     {!showComposer && (
       <button type="button" onClick={() => setIsComposerOpen(true)} className="ui-button ui-button--primary">
         <Plus size={20} /> Новый диалог
@@ -162,7 +167,8 @@ export default function DiaryTab({ active, covered, today, winter, isMonthOpen, 
 
         <div className="journal-body">
           <JournalDay active={active} covered={diaryCovered}
-            diary={diary} today={today} request={activeRequest} placeholder={placeholder} onEntry={showEntry}
+            diary={diary} today={today} request={activeRequest} guided={!!guide} placeholder={placeholder} onEntry={showEntry}
+            onEvening={guide?.run.stage === 'start' ? () => guide.next('thought', { concern:1 }) : undefined}
             onCheck={() => setPicking('step')} onPick={() => setPicking('tests')}>
             {composer}
           </JournalDay>
@@ -173,7 +179,7 @@ export default function DiaryTab({ active, covered, today, winter, isMonthOpen, 
                 <EntryList entries={todayEntries} diary={diary} lock={lock} savedEntryId={savedEntryId} />
               </section>
             )}
-            {!showComposer && <AnalysisHint lock={lock} />}
+            {!guide && !showComposer && <AnalysisHint lock={lock} />}
           </>}
         </div>
 

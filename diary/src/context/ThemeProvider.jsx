@@ -12,7 +12,7 @@ export default function ThemeProvider({ children }) {
     catch { return 'light'; }
   });
   const today = useLocalDay();
-  const winter = useMemo(() => winterForDay(today), [today]);
+  const winter = useMemo(() => winterForDay(today, import.meta.env.BASE_URL), [today]);
   const theme = winter?.theme ?? preference;
 
   // В профиле и для бонусов учитываем только выбор пользователя.

@@ -15,8 +15,8 @@ import './cards.css';
 
 const covers=import.meta.glob('../../../assets/pairs/*.webp',{eager:true,query:'?url',import:'default'});
 const stand = import.meta.env.BASE_URL === '/test/';
-const cover=id=>covers['../../../assets/pairs/'+id+'.webp'];
-const tones={memories:'peach',dreams:'lilac',everyday:'mint',friendship:'honey',adventures:'sky',care:'pink',future:'mint',trust:'lilac'};
+const cover=id=>covers['../../../assets/pairs/'+(stand && id==='trust'?'friendship':id)+'.webp'];
+const tones={memories:'peach',dreams:stand?'sky':'lilac',everyday:'mint',friendship:'honey',adventures:'sky',care:'pink',future:'mint',trust:stand?'honey':'lilac'};
 
 // Ignore old reads, including a poll that started before the participant sent an answer.
 function useCards(path,onChange,interval) {

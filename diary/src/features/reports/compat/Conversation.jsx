@@ -10,12 +10,12 @@ import { depths, messageFor, pickConversation } from './conversationDeck';
 import friends from '../../../assets/intro/topic-relationships.webp';
 import care from '../../../assets/pairs/care.webp';
 import everyday from '../../../assets/pairs/everyday.webp';
-import trust from '../../../assets/pairs/trust.webp';
+import friendship from '../../../assets/pairs/friendship.webp';
 import future from '../../../assets/pairs/future.webp';
 import memories from '../../../assets/pairs/memories.webp';
 import './conversation.css';
 
-const art = { care, everyday, trust, future, memories };
+const art = { care, everyday, friendship, future, memories };
 const sample = 'Ане хочется, чтобы её сначала выслушали. Вера часто начинает с совета. Им помогает короткий вопрос о том, какая поддержка нужна именно сейчас.';
 const sampleTests = [{ id: 11, passed: true, result_text: 'Сначала выслушать, потом предложить решение' }];
 
@@ -114,6 +114,7 @@ function Deck({ content, onClose, example, demo, initialDepth }) {
   const [index, setIndex] = useState(0);
   const top = useRef(null);
   const tests = demo ? [] : example ? sampleTests : profile.categories.flatMap(c => c.tests);
+  const completed = tests.filter(test => test.passed && subjects[test.id]);
   const { ranked, result } = pickConversation({ journey, tests, compatibility: example ? sample : content });
   const selected = ranked[index];
   const focus = subjects[journey.testId]?.[0] || themes.find(t => t.name === journey.topic)?.name;
@@ -125,6 +126,17 @@ function Deck({ content, onClose, example, demo, initialDepth }) {
       <Card key={depth + '-' + index} deck={selected} depth={depth}
         next={() => setIndex((index + 1) % ranked.length)} index={index} total={ranked.length} />
       {!example && !demo && <>
+        {completed.length > (result ? 1 : 0) && <label className="talk-result">Учесть результат теста
+          <select value={result?.id || ''} onChange={event => {
+            const testId = Number(event.target.value);
+            setJourney({ ...journey, testId, topic:themes.find(theme => theme.ids.includes(testId))?.name, goal:'' });
+            setIndex(0);
+            top.current.closest('.overflow-y-auto').scrollTop = 0;
+          }}>
+            {!result && <option value="" disabled>Выбрать тест</option>}
+            {completed.map(test => <option key={test.id} value={test.id}>{subjects[test.id][0]}</option>)}
+          </select>
+        </label>}
         <details className="talk-why">
           <summary>Как подобраны темы</summary>
           {content && <p>{ranked[0].matched
@@ -154,12 +166,19 @@ function Depths({ active, choose }) {
 
 export default function Conversation({ content, showExample, demo = false }) {
   const [turn, setTurn] = useState(null);
+  const { profile } = useProfile();
+  const result = showExample && pickConversation({
+    journey:readJourney(), tests:profile.categories.flatMap(category => category.tests),
+  }).result;
   return <section className="talk-launch">
     <div>
       <img src={friends} alt="" width="84" height="74" />
-      <h3>{content ? 'Выбери глубину разговора' : 'Идеи для разговора'}</h3>
+      <div>
+        <h3>{content || result ? 'Выбери глубину разговора' : 'Идеи для разговора'}</h3>
+        {result && <small>По тесту «{subjects[result.id]?.[0] || result.name}»</small>}
+      </div>
     </div>
-    {content
+    {content || result
       ? <Depths choose={depth => setTurn({ initialDepth: depth })} />
       : <button className="talk-key" onClick={() => setTurn({ initialDepth: 0 })}>Подобрать вопрос</button>}
     {showExample && <button className="talk-example" onClick={() => setTurn({ example: true, initialDepth: 0 })}>Пример Ани и Веры</button>}

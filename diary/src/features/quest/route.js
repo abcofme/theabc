@@ -1,8 +1,6 @@
 // В постоянном прогрессе нет ни свободного текста, ни отметок приоритета.
 // Вопрос приходит из каталога. Содержимое записи читаем только из дневника.
 export const stages = ['start','thought','pause','insight','quiz','record','step','return','week'];
-export const levels = { start: 0, thought: 1, pause: 1, insight: 1, quiz: 2, record: 3, step: 4, return: 4, week: 5 };
-
 export function newRun() {
   return { runId: crypto.randomUUID(), stage: 'start' };
 }
@@ -30,12 +28,6 @@ export function writeNote(key, text) {
 }
 
 const normalize = s => (s || '').trim().toLowerCase().replaceAll('ё', 'е').replace(/\s+/g, ' ');
-
-// Первый абзац готового отчёта. Отображается как обычный текст, без Markdown.
-export function reportLead(content) {
-  const paragraph = content.split(/\n\s*\n/).find(p => p.trim() && !p.startsWith('#'));
-  return paragraph?.replace(/\\(.)/g, '$1') || 'Посмотри, что было важнее всего за неделю.';
-}
 
 // Сравниваем только явно отмеченные приоритеты из доступной недели.
 export function compareRows(rows, id) {
