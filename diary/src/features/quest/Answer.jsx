@@ -1,3 +1,5 @@
+import { firstInsight } from './route';
+import { Question } from '../diary/DialogTurns';
 import { useState } from 'react';
 import { useProfile } from '../../context/profile';
 import ResultContent from '../../components/ResultContent';
@@ -7,7 +9,9 @@ import { formatLeaves } from '../diary/utils';
 export default function Answer({ entry, diary, next, pause }) {
   const { profile, isPremium } = useProfile();
   const [error, show] = useState('');
+  const [expanded, expand] = useState(false);
   const pending = diary.isPending(entry.id);
+  const excerpt = !pending && firstInsight(entry);
   const retry = async () => {
     show('');
     try { await diary.retryAnalysis(entry.id); }
@@ -19,13 +23,17 @@ export default function Answer({ entry, diary, next, pause }) {
   </div>;
   return <div className="q-scene">
     {pending && <h2 className="q-title">Запись сохранена</h2>}
-    {pending || entry.portrait_match_score != null
+    {excerpt && !expanded ? <Question active prompt={excerpt} />
+      : pending || entry.portrait_match_score != null
       ? <EntryGame entry={entry} pending={pending} />
       : <>
         <p className="q-copy">Запись сохранена. Ответ пока не получен.</p>
         <button className="q-option" onClick={retry}>Запросить ответ{!isPremium && ' · ' + formatLeaves(profile.prices.diary_answer)}</button>
         {error && <p role="alert">{error}</p>}
       </>}
+    {excerpt && <button className="q-link" aria-expanded={expanded} onClick={() => expand(!expanded)}>
+      {expanded ? 'Свернуть ответ' : 'Весь ответ дневника'}
+    </button>}
     {pending ? <button className="q-link" onClick={pause}>Посмотрю в дневнике позже</button>
       : <button className="ui-button ui-button--primary" onClick={() => next('record')}>К моему шагу</button>}
   </div>;

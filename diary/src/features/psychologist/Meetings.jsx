@@ -219,7 +219,7 @@ function Chat({ data, send, busy, before, go }) {
     {!!data.messages.length && <div className="meeting-thread" role="log" aria-label="Сообщения" ref={current}
       onScroll={e => { nearEnd.current = e.target.scrollHeight - e.target.scrollTop - e.target.clientHeight < 60; }}>
       {data.messages.map(line => <article data-mine={line.mine} className="meeting-bubble" key={line.sequence}>
-        <small>{line.host && 'Ведущий · '}{line.author} · {new Date(line.sent_at).toLocaleTimeString('ru-RU', {hour:'2-digit', minute:'2-digit'})}</small>
+        <small>{line.host && line.author !== 'Ведущий' && 'Ведущий · '}{line.author} · {new Date(line.sent_at).toLocaleTimeString('ru-RU', {hour:'2-digit', minute:'2-digit'})}</small>
         <p>{line.body}</p>
         {(line.mine || data.hosting) && <button type="button" aria-label="Удалить сообщение" disabled={busy}
           onClick={() => { if (window.confirm('Удалить сообщение у всех?')) send('/messages/' + line.sequence, undefined, 'DELETE'); }}>

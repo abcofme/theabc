@@ -48,3 +48,17 @@ export const themes = [
   { title: 'Нет сил', prompt: 'Что забрало силы?', cue: 'На что хочется сберечь силы?' },
   { title: 'Мысли по кругу', prompt: 'Что крутится в голове?', cue: 'Где факты, а где догадки?' },
 ];
+
+// Короткая цитата из личного ответа. Не пересказываем оценку и не
+// сокращаем уточнения или сообщения, для которых разбор не проводился.
+export function firstInsight(entry) {
+  if (entry?.portrait_match_score == null || entry.portrait_match_score < 0) return '';
+  const sections = (entry.portrait_match_explanation || '').split(/^#{1,4}\s+/m);
+  const mirror = sections.find(s => /^зеркало\s*:?\s*\n/iu.test(s));
+  if (!mirror) return '';
+  const text = mirror.slice(mirror.indexOf('\n') + 1).trim().split(/\n\s*\n/)[0]
+    .replace(/[*_`]/g, '').replace(/\s+/g, ' ').trim();
+  if (text.length <= 225) return text;
+  const first = text.match(/^.{20,222}?[.!?…](?=\s)/u)?.[0];
+  return first || text.slice(0, 222).replace(/\s+\S*$/, '') + '…';
+}

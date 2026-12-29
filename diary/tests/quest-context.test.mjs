@@ -48,3 +48,12 @@ test('ответ запрашивается явно, после разрыва 
   assert.equal(started, 1);
   assert.equal(calls, 1);
 });
+
+test('для знакомства берём слова из Зеркала и показываем уточнение полностью', async () => {
+  const { firstInsight } = await import('../src/features/quest/route.js');
+  const entry = { portrait_match_score:40, portrait_match_explanation:
+    'Можно пройти ещё тест.\n## Зеркало\n**Разговор ещё занимает твои мысли.**\n\nЕсть другая мысль.\n## Мои предположения\nПока рано.' };
+  assert.equal(firstInsight(entry), 'Разговор ещё занимает твои мысли.');
+  assert.equal(firstInsight({ ...entry, portrait_match_score:-1 }), '');
+  assert.equal(firstInsight({ ...entry, portrait_match_explanation:'Уточни, пожалуйста.' }), '');
+});
