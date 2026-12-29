@@ -6,7 +6,16 @@
   align-items: center;
   gap: 12px;
 }
-.dialog-question picture, .dialog-thinking picture { align-self: center; }
+.dialog-mascot, .dialog-thinking picture { align-self: center; }
+.dialog-mascot .intro-book {
+  display: block;
+  width: 100%;
+  aspect-ratio: 7 / 8;
+  border-radius: 20%;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.dialog-mascot .intro-book img[hidden] { display: none; }
 .dialog-question img, .dialog-thinking img { display: block; width: 100%; height: auto; }
 .dialog-bubble {
   position: relative;

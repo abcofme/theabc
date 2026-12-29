@@ -43,12 +43,24 @@ function Pose({ name, animate, onFinish }) {
   </>;
 }
 
-export default function DiaryMascot({ initial, active, decorative = false }) {
+export default function DiaryMascot({ initial, active, decorative = false, lively = false }) {
   const [pose, setPose] = useState(initial);
   const next = useRef(initial === 'wink' ? 1 : 0);
   const reduceMotion = useSyncExternalStore(listenMotion, readMotion);
   const animate = active && !reduceMotion;
+  // В паузах между вопросами дневник иногда меняет выражение лица.
+  // Во время диктовки и при выключенной анимации оставляем его в покое.
+  const idle = useRef(0);
+  useEffect(() => {
+    if (!lively || !animate || pose !== 'welcome') return;
+    const timer = setTimeout(() => {
+      const poses = ['wink', 'curious', 'turn'];
+      setPose(poses[idle.current++ % poses.length]);
+    }, 8500);
+    return () => clearTimeout(timer);
+  }, [animate, lively, pose]);
   function react() {
+    if (reactions[next.current] === pose) next.current = (next.current + 1) % reactions.length;
     setPose(reactions[next.current]);
     next.current = (next.current + 1) % reactions.length;
   }

@@ -1,18 +1,30 @@
-import { useEffect, useRef } from 'react';
-import curious from '../../assets/intro/diary-curious.webp';
-import asking from '../../assets/intro/diary-curious-motion.webp';
-import listeningMotion from '../../assets/intro/diary-welcome-motion.webp';
+import { useEffect, useRef, useState } from 'react';
+import DiaryMascot from '../profile/DiaryMascot';
 import thinking from '../../assets/intro/diary-thinking.webp';
 import thinkingMotion from '../../assets/intro/diary-thinking-motion.webp';
 import './dialogue.css';
 
+// Дневник остаётся в DOM при переключении вкладок. Запускаем клипы только
+// у видимых реплик, в том числе у сохранённых разговоров в календаре.
+function DialogMascot({ initial, editor }) {
+  const root = useRef(null);
+  const [visible, setVisible] = useState(() => !window.IntersectionObserver);
+  useEffect(() => {
+    if (!window.IntersectionObserver) return;
+    const observer = new IntersectionObserver(([entry]) => setVisible(entry.isIntersecting));
+    observer.observe(root.current);
+    return () => observer.disconnect();
+  }, []);
+  return <div ref={root} className="dialog-mascot">
+    <DiaryMascot initial={initial} active={visible} lively={editor} />
+  </div>;
+}
+
 export function Question({ prompt, fieldId, children, active, listening }) {
   const Text = fieldId ? 'label' : 'p';
   return <div className="dialog-question">
-    <picture>
-      {active && <source media="(prefers-reduced-motion: no-preference)" srcSet={listening ? listeningMotion : asking} />}
-      <img src={curious} alt="" draggable="false" width="98" height="112" />
-    </picture>
+    <DialogMascot key={`${prompt}-${!!listening}`} initial={listening ? 'welcome' : active ? 'curious' : 'joy'}
+      editor={active && !listening} />
     <div className="dialog-bubble">
       <Text htmlFor={fieldId} aria-live={active ? 'polite' : undefined}>{prompt}</Text>
       {children}

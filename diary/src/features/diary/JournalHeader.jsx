@@ -1,11 +1,10 @@
 import { format, parseISO } from 'date-fns';
 import { ru } from 'date-fns/locale';
-import { ChevronDown, ChevronRight } from '../../components/ClayIcon';
+import { ChevronDown } from '../../components/ClayIcon';
 import ClayText from '../../components/ClayText';
 import { useAppNav } from '../../navigation/appNav';
 import { WinterBrand } from '../winter/WinterDecor';
-import cover from '../../assets/yarn/cover.webp';
-import movingCover from '../../assets/yarn/cover-motion.webp';
+import cover from '../../assets/yarn/play-square.webp';
 import './journal.css';
 
 export default function JournalHeader({ today, winter, onCalendar }) {
@@ -22,11 +21,14 @@ export default function JournalHeader({ today, winter, onCalendar }) {
       </h1>
     </div>
     {import.meta.env.BASE_URL === '/test/' && <button type="button" className="journal-game" onClick={() => openPath('yarn')}>
-      <picture>
-        <source media="(prefers-reduced-motion: reduce)" srcSet={cover} />
-        <img src={movingCover} alt="" width="500" height="200" draggable="false" />
-      </picture>
-      <span>Выговориться <ChevronRight size={17} /></span>
+      <img src={cover} alt="" width="640" height="640" draggable="false" />
+      <svg viewBox="0 0 640 640" className="journal-sparkles" aria-hidden="true">
+        {[[461, 91, 24], [109, 323, 17], [530, 378, 17]].map(([x, y, radius]) =>
+          <g key={x} transform={`translate(${x} ${y}) scale(${radius})`}>
+            <path d="M0 -1.5Q.14 -.13 1.38 0Q.14 .13 0 1.5Q-.14 .13 -1.38 0Q-.14 -.13 0 -1.5" />
+          </g>)}
+      </svg>
+      <span>Выговориться</span>
     </button>}
   </header>;
 }
