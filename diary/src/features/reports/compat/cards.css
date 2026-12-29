@@ -31,21 +31,21 @@
 .duo-library h3 { margin-bottom: 12px; color: var(--ui-gold); font-size: 18px; font-weight: 750; }
 .duo-library > p { line-height: 1.4; font-size: 15px; color: var(--ui-secondary); }
 .duo-cover, .duo-question {
-  --paper: #ffce9c;
+  --duo-paper: #ffce9c;
   position: relative;
   color: #402634;
   text-align: center;
   text-wrap: balance;
   border: 1.5px solid #fff9;
   border-radius: 23px;
-  background: radial-gradient(ellipse at 42% 28%,#fff9,transparent 65%), linear-gradient(155deg,#fff3,transparent),var(--paper);
-  box-shadow: inset 0 3px 2px #fff8, inset 0 -4px 4px #8237501f, 0 4px 0 color-mix(in srgb,var(--paper),#49263f 42%), 0 7px 10px #100f2f47;
+  background: var(--duo-paper);
+  box-shadow: inset 0 3px 2px #fff8, inset 0 -4px 4px #8237501f, 0 4px 0 color-mix(in srgb,var(--duo-paper),#49263f 42%), 0 7px 10px #100f2f47;
 }
-[data-tone="lilac"] { --paper: #d3bafa; }
-[data-tone="mint"] { --paper: #94dccb; }
-[data-tone="honey"] { --paper: #ffda7c; }
-[data-tone="sky"] { --paper: #95d5fa; }
-[data-tone="pink"] { --paper: #ffb1b5; }
+[data-tone="lilac"] { --duo-paper: #d3bafa; }
+[data-tone="mint"] { --duo-paper: #94dccb; }
+[data-tone="honey"] { --duo-paper: #ffda7c; }
+[data-tone="sky"] { --duo-paper: #95d5fa; }
+[data-tone="pink"] { --duo-paper: #ffb1b5; }
 .duo-cover {
   width: 100%;
   display: flex;
@@ -81,7 +81,7 @@
 .duo-peer p { font-size: 15px; color: var(--ui-secondary); text-align: center; }
 .duo-locked { position: relative; display: grid; place-items: center; padding: 14px 5px; border-radius: 20px; background: var(--color-rose-900); box-shadow: var(--clay-pressed); isolation: isolate; overflow: hidden; }
 .duo-locked > i { position: absolute; inset: 12px 17px; z-index: -1; display: grid; gap: 6px; filter: blur(4px); opacity: .46; }
-.duo-locked > i > i { background: repeating-linear-gradient(to right,currentColor 0 20px,transparent 20px 24px,currentColor 24px 60px,transparent 60px 66px); border-radius: 4px; }
+.duo-locked > i > i { background: currentColor; border-radius: 4px; }
 .duo-locked > i > i:nth-child(2) { width: 85%; }
 .duo-locked > i > i:last-child { width: 58%; }
 .duo-locked strong { font-size: clamp(13px,3.8cqi,15px); background: var(--color-rose-950); border-radius: 22px; padding: 7px 12px; }

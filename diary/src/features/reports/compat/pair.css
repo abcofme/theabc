@@ -1,3 +1,19 @@
+/* Порталы карточек и приглашений открываются в body за пределами .reports-tab. */
+:root[data-winter] body:has(.app-main[data-tab="reports"]) {
+  --page: var(--winter-top);
+  --day: var(--winter-nav);
+  --card: var(--winter-nav);
+  --button: color-mix(in srgb, var(--button-edge) 87%, white);
+}
+:root[data-winter][data-theme="dark"] body:has(.app-main[data-tab="reports"]) {
+  --day: var(--nav-active);
+  --card: color-mix(in srgb, var(--nav-active) 65%, var(--paper));
+  --button: var(--accent);
+}
+:root[data-winter] body:has(.app-main[data-tab="reports"]) :is(.app-shell, .app-overlay)::before {
+  mask-image: none;
+}
+
 .app-main[data-tab="reports"] { padding-top: clamp(8px, 1.65dvh, 18px); }
 .reports-tab { container-type: inline-size; }
 .reports-tab > .ui-stack { gap: clamp(18px, 5cqi, 25px); }
@@ -46,8 +62,7 @@
   border: 1px solid var(--ui-border);
   border-radius: clamp(22px, 7cqi, 32px);
   box-shadow: var(--clay-raised);
-  background: radial-gradient(ellipse at 50% 34%, #ffcc7b38, transparent 64%),
-    linear-gradient(150deg, #fff6ec19, transparent 60%), var(--day, var(--color-rose-900));
+  background: var(--day, var(--color-rose-900));
 }
 .pair-person:active, .pair-heading button:active { box-shadow: var(--clay-pressed); }
 .pair button:focus-visible { outline: 2px solid var(--ui-gold); outline-offset: 3px; }
@@ -74,7 +89,7 @@
   display: grid;
   place-items: center;
   border-radius: 50%;
-  background: linear-gradient(150deg, #e1fbff, #87cfeb);
+  background: #afe4f5;
   color: #14365e;
   font-size: clamp(19px, 6cqi, 25px);
   font-weight: 800;
@@ -84,7 +99,7 @@
 }
 .pair-avatar > img:not(.clay-icon) { width: 100%; height: 100%; object-fit: cover; }
 .pair-scene .pair-avatar { position: absolute; bottom: -3px; left: 0; }
-.pair-person:last-child .pair-avatar { left: auto; right: 0; background: linear-gradient(155deg, #ffe3d7, #ffae99); color: #682b2a; }
+.pair-person:last-child .pair-avatar { left: auto; right: 0; background: #ffc4b2; color: #682b2a; }
 .pair-name {
   max-width: 95%;
   font-size: clamp(15px, 4.9cqi, 20px);
@@ -106,7 +121,7 @@
   line-height: 1.35;
 }
 .pair-person[data-empty] {
-  background: radial-gradient(ellipse at 50% 35%, #ffffff12, transparent 65%), #536273;
+  background: #536273;
   color: #f9f9fb;
   border: 2px dashed #c3ced68c;
 }
@@ -114,7 +129,7 @@
 [data-theme="light"] .pair-person[data-empty] { background: #d7d6d3; color: #45494e; border-color: #999b9b; }
 [data-theme="light"] .pair-person[data-empty] .pair-handle { color: #545559; }
 .pair-person[data-empty] .pair-avatar {
-  background: linear-gradient(155deg, #fff2aa, #ffc253);
+  background: #ffda78;
   border-color: #ffe4a6;
 }
 .pair-person[data-empty] .pair-avatar img { filter: brightness(.28) sepia(1) saturate(2); }
@@ -178,7 +193,7 @@
 .pair-roles { gap: 12px; }
 .pair-roles button {
   flex: 1;
-  background: linear-gradient(135deg,#d9faff,#88cde4);
+  background: #b0e2f1;
   color: #143654;
   border-radius: 20px;
   min-height: 52px;
@@ -186,7 +201,7 @@
   font-weight: 750;
   box-shadow: inset 0 3px 4px #fff8, inset 0 -4px 3px #422d552d, 0 4px 0 #396281, 0 7px 10px #0f182432;
 }
-.pair-roles button:last-child { background: linear-gradient(135deg,#ffe6db,#ffaea8); color: #632534; box-shadow: inset 0 3px 4px #fff8, inset 0 -4px 3px #422d552d, 0 4px 0 #ae585d, 0 7px 10px #0f182432; }
+.pair-roles button:last-child { background: #ffc7be; color: #632534; box-shadow: inset 0 3px 4px #fff8, inset 0 -4px 3px #422d552d, 0 4px 0 #ae585d, 0 7px 10px #0f182432; }
 .pair-roles button:active, .pair-preview:active, .pair-row:active { transform: translateY(2px); }
 .pair-preview, .pair-row, .pair-call {
   background: var(--day, var(--color-rose-900));
