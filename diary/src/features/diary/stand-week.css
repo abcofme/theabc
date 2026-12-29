@@ -94,6 +94,41 @@
   padding: 6px 12px;
 }
 .stand-day-card .day-card-content strong { line-height: 1.2; }
+.stand-day-card .ui-button--primary img { filter: brightness(.35); }
+.stand-day-card .day-card-content:has(.week-source[open]) { margin-bottom: 8px; }
+.stand-card-attempt {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 6px;
+}
+.stand-card-attempt .intro-book {
+  flex: none;
+  width: 26%;
+  height: auto;
+}
+.stand-card-attempt > div {
+  flex: 1;
+  padding: 12px 14px;
+  border-radius: 20px 20px 20px 7px;
+  background: var(--play-paper);
+  color: var(--play-ink);
+  box-shadow: inset 0 2px 3px #fff8, 0 3px 4px var(--shadow, #21150928);
+  text-align: left;
+}
+.stand-card-attempt h3 { font-weight: 800; font-size: 17px; }
+.stand-card-attempt p { margin: 4px 0 9px; font-weight: 570; text-wrap: pretty; }
+.stand-card-attempt b {
+  display: inline-block;
+  background: var(--play-face);
+  border-radius: 14px;
+  padding: 4px 10px;
+  font-size: 14px;
+}
+.stand-day-card .week-source summary { color: var(--play-accent); min-height: 42px; padding-block: 10px; }
+.stand-day-card .week-source p { overflow-wrap: anywhere; }
+.stand-source-step { display: block; border-top: 1px solid var(--ui-border); margin-top: 10px; padding-top: 10px; }
+.stand-source-step b { margin-top: 4px; }
 @media (max-height: 460px) {
   .stand-card-win { font-size: 15px; padding-block: 4px; }
 }

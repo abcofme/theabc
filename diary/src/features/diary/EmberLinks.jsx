@@ -3,6 +3,7 @@ import { ChevronRight, PenLine, Sparkles } from '../../components/ClayIcon';
 import ClayText from '../../components/ClayText';
 import { isGuest } from '../../utils/platform';
 import { formatDay } from '../reports/reportTypes';
+import { splitMemory } from './standAttempts';
 import still from '../../assets/ember/still.webp';
 import idle from '../../assets/ember/idle.webp';
 import joy from '../../assets/ember/joy.webp';
@@ -30,11 +31,31 @@ export function EmberButton({ links, open }) {
 
 export function CardSources({ card, week }) {
   if (!card.entryIds) return null;
-  return <details className="week-source">
+  function revealSource(event) {
+    const details = event.currentTarget;
+    const pane = details.closest('.day-card-content');
+    if (details.open && pane) {
+      const box = details.getBoundingClientRect();
+      const viewport = pane.getBoundingClientRect();
+      if (box.bottom > viewport.bottom) pane.scrollTop += Math.min(box.top - viewport.top, box.bottom - viewport.bottom);
+    }
+  }
+  return <details className="week-source" onToggle={import.meta.env.BASE_URL === '/test/' ? revealSource : undefined}>
     <summary>{card.ai ? 'На чём основана связь' : card.entryIds.length > 1 ? 'Вспомнить обе записи' : 'Вспомнить запись'}</summary>
     {card.entryIds.map(id => {
       const e = week.find(entry => entry.id === id);
       if (!e) return null;
+      if (import.meta.env.BASE_URL === '/test/' && !card.ai) {
+        const { text, attempts } = splitMemory(e.addition);
+        const other = card.attempt ? attempts.slice(0, -1) : attempts;
+        return <p key={id}>
+          {card.entryIds.length > 1 && <b>{formatDay(e.date)}</b>}
+          {[e.event, e.reaction, text, e.journey?.note].filter(Boolean).join('\n\n')}
+          {other.map(({ step, outcome }, i) =>
+            <span className="stand-source-step" key={i}>{step}<b>{outcome}</b></span>)}
+          {e.journey?.outcome && <span className="stand-source-step">{e.journey.step}<b>{e.journey.outcome}</b></span>}
+        </p>;
+      }
       return <p key={id}><b>{formatDay(e.date)}</b>
         {[e.event, e.reaction, e.addition, e.journey?.note].filter(Boolean).join(' ')}
         {e.journey?.outcome && <span className="block">{e.journey.step} · {e.journey.outcome}</span>}

@@ -4,7 +4,7 @@ import { useProfile } from '../../context/profile';
 import { useAppNav } from '../../navigation/appNav';
 import { api } from '../../utils/api';
 import { currentUser } from '../../utils/platform';
-import { addAttempt, standSteps } from '../diary/standAttempts';
+import { addAttempt, attemptText, outcomes, standSteps } from '../diary/standAttempts';
 import { readDemoAccess } from '../billing/previewPlans';
 import { readJourney, recordDay } from '../path/journey';
 import { recentDays } from '../path/observations';
@@ -64,7 +64,7 @@ export function Finish({ run, next, today, restart, pause, onUpdate, active }) {
     finally { pending.current = false; setBusy(false); }
   };
   const saveAttempt = () => runOnce(async () => {
-    const text = 'Мой шаг — ' + run.action + '. После попытки — ' + outcome.toLowerCase() + '.';
+    const text = attemptText(run.action, outcome);
     await api('/api/diary/' + run.entryId + '/memory', { method: 'POST', body: { text } });
     const task = { action: run.action, day: today, entryId: run.entryId, outcome };
     const attempts = addAttempt(readJourney().log?.[today], { ...task, concern:run.concern });
@@ -130,7 +130,7 @@ export function Finish({ run, next, today, restart, pause, onUpdate, active }) {
     <div className="q-heading"><img src={flame} alt="" /><h2 className="q-title">Как прошёл шаг?</h2></div>
     <p className="q-copy">{run.action}</p>
     {run.concern === 1 && <button className="q-link" onClick={() => openPath('morning')}>Отметить сон и силы</button>}
-    {['Стало легче','Без перемен','Стало труднее'].map(s =>
+    {outcomes.map(s =>
       <button key={s} disabled={busy} className="q-option" aria-pressed={outcome === s} onClick={() => choose(s)}>
         {s}{outcome === s && <Check size={18} />}</button>)}
     {outcome ? <button className="ui-button ui-button--primary" disabled={busy} onClick={saveAttempt}>{busy ? 'Сохраняю…' : 'Добавить итог к записи'}</button>

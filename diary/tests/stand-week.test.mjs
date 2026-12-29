@@ -1,12 +1,62 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { standDeck, standFirst, standLevels, standObservation, standPraise } from '../src/features/diary/weekCards.js';
-import { addAttempt, standAttempts, standSteps } from '../src/features/diary/standAttempts.js';
+import { addAttempt, attemptText, splitMemory, standAttempts, standSteps } from '../src/features/diary/standAttempts.js';
 
 const today = '2026-12-29';
 const entry = { id: 1, date: today, event: 'Коллега попросил о помощи' };
 const prior = { id: 2, date: '2026-12-26', event: 'Попросили задержаться' };
 const profile = { categories: [{ tests: [{ id: 21, passed: true, diary_questions: ['Когда мне хочется отказывать?'] }] }] };
+
+const listening = { categories: [{ tests: [{ id: 11, passed: true, diary_questions: ['Когда лучше оставить паузу?'] }] }] };
+const fromTest = { ...entry, event: 'абвгд', journey: { test_id: 11, question: 'Что помогло мне услышать собеседника?' } };
+
+test('Открытие из теста и стандартный текст шага сами по себе не доказывают совпадение тем', () => {
+  const raw = 'Мой шаг — Найти один пример, когда было иначе. После попытки — стало легче.';
+  const note = Object.freeze({ ...fromTest, journey: Object.freeze(fromTest.journey), addition: raw });
+  const deck = standDeck([note], listening, today);
+  const first = standFirst(deck, today);
+  assert.equal(first.context, 'Найти один пример, когда было иначе');
+  assert.equal(first.attempt.outcome, 'Стало легче');
+  assert.equal(first.question, 'Что из этого хочется повторить?');
+  assert.equal(first.focus, undefined);
+  assert.equal(standPraise(first, 1, 1), '');
+  assert.equal(deck.find(c => c.focus)?.entryIds, undefined);
+  assert.equal(standDeck([fromTest], listening, today).find(c => c.focus)?.entryIds, undefined);
+  assert.doesNotMatch(JSON.stringify(deck), /абвгд/);
+  assert.equal(note.journey.test_id, 11);
+  assert.equal(note.addition, raw);
+});
+
+test('В сопоставлении участвуют только слова человека, включая обычные дополнения', () => {
+  const step = 'Отложить рабочую переписку до утра';
+  const addition = attemptText(step, 'Без перемен');
+  const notes = [{ ...fromTest, addition }];
+  const deck = standDeck(notes, listening, today);
+  assert.equal(standObservation(deck), '');
+  assert.equal(deck.find(c => c.focus)?.entryIds, undefined);
+  assert.equal(standFirst(deck, today).question, 'Что хочется попробовать по-другому?');
+  const linked = { ...fromTest, id: 7, addition: addition + '\n\nНаш разговор длился час.' };
+  const card = standFirst(standDeck([...notes, linked], listening, today), today);
+  assert.deepEqual(card.entryIds, [7]);
+  assert.match(card.context, /Разговор/);
+  assert.doesNotMatch(card.context, /Переписка|Работа/);
+  assert.equal(card.focus.test_id, 11);
+  assert.deepEqual(splitMemory('Мой шаг — Свой текст. После попытки — без перемен.'), {
+    text: 'Мой шаг — Свой текст. После попытки — без перемен.', attempts: [],
+  });
+});
+
+test('Несколько отметок сохраняются отдельно. Карта пропускает отклонённую запись вместе с итогом', () => {
+  const step = 'Оставить себе десять минут тишины';
+  const addition = ['Своё наблюдение', attemptText(step, 'Стало легче'), attemptText(step, 'Стало труднее')].join('\n\n');
+  const note = { ...fromTest, addition };
+  assert.equal(splitMemory(addition).attempts.length, 2);
+  assert.equal(splitMemory(addition).text, 'Своё наблюдение');
+  const first = standFirst(standDeck([note], null, today), today);
+  assert.equal(first.question, 'Что могло бы сделать этот шаг проще?');
+  assert.equal(standFirst(standDeck([{ ...note, portrait_match_score: -1 }], null, today), today).id, 'day');
+});
 
 test('Открывается карта из результата и записи, точный вопрос можно передать в дневник', () => {
   const deck = standDeck([entry], profile, today);

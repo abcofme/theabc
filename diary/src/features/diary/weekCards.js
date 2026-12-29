@@ -1,6 +1,6 @@
 import { diaryTopic } from '../tests/diaryTopics.js';
 import { FEW_ENTRIES } from '../reports/reportHelpers.js';
-import { standSteps } from './standAttempts.js';
+import { splitMemory, standSteps } from './standAttempts.js';
 
 const daily = [
   'Какой момент сегодня хочется запомнить?',
@@ -187,8 +187,31 @@ export function standLevels(profile, week, log) {
 // При неизвестной теме не придумываем название, но даём вернуться к событию.
 // Текст виден только по нажатию «Вспомнить запись» в самой карте.
 export function standDeck(week, profile, today) {
-  const deck = weekCards(week, profile, today);
-  const notes = week.map(describe).filter(Boolean);
+  // test_id хранит, откуда открыли редактор. Для сопоставления на полигоне
+  // нужна общая тема в словах автора, без текста кнопок и вопроса теста.
+  const saved = new Map();
+  const entries = week.filter(Boolean).map(entry => {
+    const { text, attempts } = splitMemory(entry.addition);
+    const journey = { ...entry.journey };
+    delete journey.test_id;
+    if (!journey.step && attempts.length) {
+      const attempt = attempts.at(-1);
+      saved.set('step-' + entry.id, attempt);
+      Object.assign(journey, attempt);
+    }
+    return { ...entry, addition: text, journey };
+  });
+  const deck = weekCards(entries, profile, today);
+  for (const card of deck) {
+    const attempt = saved.get(card.id);
+    if (!attempt) continue;
+    card.attempt = attempt;
+    card.context = attempt.step;
+    card.question = attempt.outcome === 'Стало легче' ? 'Что из этого хочется повторить?'
+      : attempt.outcome === 'Стало труднее' ? 'Что могло бы сделать этот шаг проще?'
+      : 'Что хочется попробовать по-другому?';
+  }
+  const notes = entries.map(describe).filter(Boolean);
   const marked = notes.filter(standPriority);
   const normalize = value => value?.toLowerCase().replaceAll('ё', 'е').replace(/\s+/g, ' ').replace(/^[ .!]+|[ .!]+$/g, '');
   for (const note of marked) {
@@ -223,11 +246,11 @@ export function standFirst(deck, today) {
 }
 
 export function standPraise(card, count, stars) {
-  if (card.ai) return '';
+  if (card.ai || card.attempt) return '';
   if (card.id.startsWith('choices-')) return 'Вот и два выбора для сравнения!';
   if (card.id.startsWith('pair-')) return 'Есть повтор! Сравним?';
   if (card.id === 'energy') return 'Есть две отметки о силах!';
-  if (card.focus && card.entryIds?.length) return 'Нашлась связь с тестом!';
+  if (card.focus && card.entryIds?.length) return 'Общая тема с тестом';
   if (stars && card.id.startsWith('step-') && card.title === 'После шага') return 'Звезда за попытку твоя!';
   if (count >= FEW_ENTRIES) return 'Ура, неделя собрана!';
   if (stars) return stars === 1 ? 'Есть звезда за попытку!' : 'Звёзды за попытки твои!';

@@ -1,3 +1,31 @@
+import { ideas } from '../path/observations.js';
+
+export const outcomes = ['Стало легче', 'Без перемен', 'Стало труднее'];
+
+export function attemptText(step, outcome) {
+  return 'Мой шаг — ' + step + '. После попытки — ' + outcome.toLowerCase() + '.';
+}
+
+// /memory добавляет итог отдельным абзацем. Учитываем только точные
+// сочетания кнопок знакомства, остальные дополнения остаются словами автора.
+export function splitMemory(addition) {
+  const attempts = [];
+  const paragraphs = (addition ?? '').split('\n\n').filter(text => {
+    if (!text.startsWith('Мой шаг — ')) return true;
+    for (const [, ...steps] of ideas) {
+      for (const step of steps) {
+        const outcome = outcomes.find(value => text === attemptText(step, value));
+        if (outcome) {
+          attempts.push({ step, outcome });
+          return false;
+        }
+      }
+    }
+    return true;
+  });
+  return { text: paragraphs.join('\n\n'), attempts };
+}
+
 // Вечернее состояние одно на дату, но к нему могут относиться несколько записей.
 // Старые версии полигона сохраняли только последний шаг дня.
 export function standSteps(days) {

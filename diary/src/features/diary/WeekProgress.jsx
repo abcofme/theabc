@@ -65,7 +65,7 @@ function DailyCards({ visible, week, today, onGo, onClose, initialCard, links, s
   const [history, setHistory] = useState(() => initialCard ? [initialCard] : stand ? [] : ['day']);
   const card = deck.find(c => c.id === history.at(-1)) ?? (stand ? standFirst(deck, today) : deck[0]);
   const praise = stand && standPraise(card, week.length, stars);
-  const mascot = <DiaryMascot key={card.id} initial={card.id === 'day' ? 'curious' : 'joy'} active={visible} />;
+  const mascot = <DiaryMascot key={card.id} initial={card.id === 'day' || card.attempt ? 'curious' : 'joy'} active={visible} />;
   function draw() {
     setHistory(drawCard(deck, history.length ? history : [card.id], card));
     window.Telegram.WebApp.HapticFeedback?.selectionChanged();
@@ -83,12 +83,22 @@ function DailyCards({ visible, week, today, onGo, onClose, initialCard, links, s
         <div className="day-card-content" key={card.id} aria-live="polite">
           <section>
             <p className="ui-secondary">{card.ai && (import.meta.env.BASE_URL === '/test/' && isGuest() ? 'Пример связи · ' : 'Предположение ИИ · ')}{(card.dates || [today]).map(formatDay).join(' · ')}</p>
-            {!compact && mascot}
-            {praise ? <h3 className="stand-card-win">{stars ? <img src={star} alt="" width="24" height="24" /> : <Sparkles size={20} />}{praise}</h3>
-              : card.id !== 'day' && <ClayText as="h3" text={card.title} />}
-            <p className="ui-secondary">{card.context}</p>
-            <CardSources card={card} week={week} />
+            {stand && card.attempt ? <div className="stand-card-attempt">
+              {!compact && mascot}
+              <div>
+                <h3>Твой шаг</h3>
+                <p>{card.context}</p>
+                <b>{card.attempt.outcome}</b>
+              </div>
+            </div> : <>
+              {!compact && mascot}
+              {praise ? <h3 className="stand-card-win">{stars ? <img src={star} alt="" width="24" height="24" /> : <Sparkles size={20} />}{praise}</h3>
+                : card.id !== 'day' && <ClayText as="h3" text={card.title} />}
+              <p className="ui-secondary">{card.context}</p>
+            </>}
+            {!stand && <CardSources card={card} week={week} />}
             <strong>{card.question}</strong>
+            {stand && <CardSources card={card} week={week} />}
           </section>
         </div>
         <footer>
