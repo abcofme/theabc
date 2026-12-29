@@ -1,7 +1,11 @@
 import { useState } from 'react';
-import { Check, ChevronRight, Plus, Trash2 } from '../../../components/ClayIcon';
-import Page from '../../../components/Page';
+import { Check, ChevronRight, Plus, Trash2 } from '../../components/ClayIcon';
+import Page from '../../components/Page';
+import ClayText from '../../components/ClayText';
+import { useLeads } from './useLeads';
 import { alias, groupId, newLead, nextSteps, noteLimit, saveLead, stages, topics } from './standCrm.js';
+import '../reports/compat/friends-lab.css';
+import './cabinet.css';
 
 function Editor({ initial, existing, close, save, remove }) {
   const [item, set] = useState(initial);
@@ -48,30 +52,39 @@ function Editor({ initial, existing, close, save, remove }) {
   </Page>;
 }
 
-export default function StandCrm({ back, leads, update, stored }) {
+export default function StandCrm({ owner }) {
+  const { rows: leads, update, stored } = useLeads(owner);
   const [filter, setFilter] = useState('Все');
   const [selected, select] = useState(null);
   const [message, notify] = useState('');
   const filtered = leads.filter(item => filter === 'Все' || item.stage === filter);
-  const edit = item => { select(item); notify(''); };
+  const edit = item => { select({ item, existing: leads.includes(item) }); notify(''); };
+  if (selected?.existing && !leads.some(item => item.id === selected.item.id)) {
+    select(null);
+    notify('Заявка отменена в другой вкладке.');
+  }
   const save = item => {
-    update(saveLead(leads, item));
+    update(rows => {
+      if (selected.existing && !rows.some(row => row.id === item.id)) return rows;
+      return saveLead(rows, selected.existing ? item : { ...item, id: newLead(rows).id });
+    });
     if (filter !== 'Все' && filter !== item.stage) setFilter('Все');
     select(null);
     notify('Заявка сохранена');
   };
   const remove = () => {
-    update(leads.filter(row => row.id !== selected.id));
+    update(rows => rows.filter(row => row.id !== selected.item.id));
     select(null);
     notify('Заявка удалена');
   };
-  return <Page title="Кабинет психолога" onBack={back}>
-    <div className="friends-stack stand-crm">
-      <p className="ui-secondary">Учебная CRM · Вымышленные заявки этого профиля. Только на устройстве, без отправки.</p>
+  return <main className="app-shell h-full overflow-y-auto bg-rose-950">
+    <div className="friends-stack stand-crm px-4 pb-10 pt-5">
+      <h1 className="page-title"><ClayText text="Кабинет психолога" /></h1>
+      <p className="ui-secondary">Учебный кабинет · Только вымышленные заявки. Данные остаются в этом браузере.</p>
       <button type="button" className="ui-button ui-button--primary" onClick={() => edit(newLead(leads))}>
         <Plus size={18} /> Новая демозаявка
       </button>
-      {!stored && <p role="alert">Хранилище недоступно. Изменения видны до выхода из «Друзей».</p>}
+      {!stored && <p role="alert">Хранилище недоступно. Изменения видны до закрытия страницы.</p>}
       <p role="status">{stored && message}</p>
       <label>Заявки · {filtered.length}
         <select value={filter} onChange={e => setFilter(e.target.value)} className="ui-input mt-2">
@@ -88,8 +101,8 @@ export default function StandCrm({ back, leads, update, stored }) {
         </span>
         <ChevronRight size={17} />
       </button>)}
-      {selected && <Editor initial={selected} existing={leads.some(item => item.id === selected.id)}
+      {selected && <Editor initial={selected.item} existing={selected.existing}
         close={() => select(null)} save={save} remove={remove} />}
     </div>
-  </Page>;
+  </main>;
 }

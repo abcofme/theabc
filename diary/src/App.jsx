@@ -30,6 +30,9 @@ import reportsIcon from './assets/navigation/reports-clay.webp';
 import './components/clay-navigation.css';
 
 const WebApp = window.Telegram.WebApp;
+const Psychologist = import.meta.env.BASE_URL === '/test/' &&
+  ['/test/psychologist/', '/test/psychologist/index.html'].includes(location.pathname)
+  ? lazyScreen(() => import('./features/psychologist/StandCrm.jsx')) : null;
 const BillingPage = import.meta.env.BASE_URL === '/test/'
   ? lazyScreen(() => import('./features/billing/PreviewBilling'))
   : lazyScreen(() => import('./features/billing/BillingPage'));
@@ -75,6 +78,13 @@ export default function App() {
   if (browserAuth.isRestoring) return <div className="login-screen"><ScreenState loading title="Проверяем вход…" /></div>;
   if (browserAuth.handoff) return <HandoffScreen {...browserAuth.handoff} />;
   if (!browserAuth.isSignedIn) return <LoginScreen notice={browserAuth.notice} />;
+
+  if (Psychologist) return (
+    <BackStackProvider key={browserAuth.session.user.id}>
+      <TelegramChrome />
+      <Psychologist owner={browserAuth.session.user.id} />
+    </BackStackProvider>
+  );
 
   return (
     <ProfileProvider key={browserAuth.session?.user.id ?? 'telegram'}>

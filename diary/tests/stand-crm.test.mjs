@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   alias, bookGroup, groupId, newLead, noteLimit, readLeads, saveLead, writeLeads,
-} from '../src/features/reports/compat/standCrm.js';
+} from '../src/features/psychologist/standCrm.js';
 
 function local(t) {
   const values = new Map();

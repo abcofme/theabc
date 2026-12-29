@@ -15,6 +15,20 @@ function testSite() {
       return html.replace(/<link rel="manifest"[^>]+>/, '')
         .replace('<title>Личный дневник Азбука Я</title>', '<title>Азбука Я · Тестовая версия</title>')
     },
+    // У стенда статическая раздача без SPA-fallback. Прямая ссылка должна
+    // работать и при обновлении страницы, с теми же стилями и входом.
+    generateBundle: {
+      order: 'post',
+      handler(_, bundle) {
+        if (!enabled) return
+        const html = bundle['index.html'].source
+        this.emitFile({
+          type: 'asset',
+          fileName: 'psychologist/index.html',
+          source: html.replace(/<title>.*?<\/title>/, '<title>Кабинет психолога · Азбука Я</title>'),
+        })
+      },
+    },
   }
 }
 

@@ -30,7 +30,7 @@ export function saveLead(rows, item) {
     : [item, ...rows];
 }
 
-const key = owner => 'azbuka-test:crm:v1:' + owner;
+export const leadsKey = owner => 'azbuka-test:crm:v1:' + owner;
 const validOwner = owner => Number.isSafeInteger(owner) && owner < -1;
 const validRow = item => item && (Object.hasOwn(aliases, item.id) || (Number.isSafeInteger(item.id) && item.id > 0))
   && topics.includes(item.topic) && stages.includes(item.stage) && nextSteps.includes(item.todo)
@@ -40,7 +40,7 @@ const validRow = item => item && (Object.hasOwn(aliases, item.id) || (Number.isS
 export function readLeads(owner) {
   if (!validOwner(owner)) return { rows: examples(), stored: false };
   try {
-    const raw = localStorage.getItem(key(owner));
+    const raw = localStorage.getItem(leadsKey(owner));
     const rows = raw === null ? examples() : JSON.parse(raw);
     if (Array.isArray(rows) && rows.every(validRow) && new Set(rows.map(row => row.id)).size === rows.length) {
       return { rows, stored: true };
@@ -52,7 +52,7 @@ export function readLeads(owner) {
 export function writeLeads(owner, rows) {
   if (!validOwner(owner) || !rows.every(validRow)) return false;
   try {
-    localStorage.setItem(key(owner), JSON.stringify(rows));
+    localStorage.setItem(leadsKey(owner), JSON.stringify(rows));
     return true;
   } catch { return false; }
 }

@@ -1,8 +1,7 @@
 import { useState } from 'react';
 import { currentUser } from '../../../utils/platform';
-import { bookGroup, groupId, readLeads, writeLeads } from './standCrm.js';
-import StandCrm from './StandCrm.jsx';
-import { CalendarDays, ChevronRight, Heart, MessageCircle, Send, Users } from '../../../components/ClayIcon';
+import { useGroupBooking } from '../../psychologist/useLeads';
+import { CalendarDays, ChevronRight, Heart, MessageCircle, Send } from '../../../components/ClayIcon';
 import ClayText from '../../../components/ClayText';
 import Page from '../../../components/Page';
 import mascot from '../../../assets/intro/diary-wink.webp';
@@ -66,7 +65,7 @@ const needs = [
   ['Чтобы дали время', 'Мне нужна пауза. Давай я побуду в тишине и вернусь к разговору после чая?'],
 ];
 
-function Group({ back, booked, onBook, go, stored }) {
+function Group({ back, booked, onBook, stored }) {
   const [need, setNeed] = useState(null);
   const [confirm, ask] = useState(false);
   return <Page title="Групповой коучинг" onBack={back}>
@@ -77,12 +76,11 @@ function Group({ back, booked, onBook, go, stored }) {
           <ClayText as="h3" text="Как попросить о поддержке" />
         </div>
         <p>Четверг · 19.00 мск · 40 минут · бесплатно</p>
-        <p className="ui-secondary">Демо · Без бронирования и отправки. Заявка попадёт в учебный кабинет.</p>
+        <p className="ui-secondary">Демо · Без бронирования и отправки.</p>
         {booked ? <>
-          <p role="status">Демозапись готова.</p>
-          <button type="button" className="ui-button ui-button--primary" onClick={() => go('crm')}>Открыть кабинет психолога</button>
+          <p role="status">Демозапись на встречу готова.</p>
           {confirm ? <>
-            <p>Удалить и заявку в кабинете, и заметку?</p>
+            <p>Отменить запись на встречу?</p>
             <button type="button" className="ui-button ui-button--outline" onClick={() => { onBook(false); ask(false); }}>Да, отменить</button>
             <button type="button" className="ui-button ui-button--quiet" onClick={() => ask(false)}>Оставить</button>
           </> : <button type="button" className="ui-button ui-button--quiet" onClick={() => ask(true)}>Отменить демозапись</button>}
@@ -111,18 +109,14 @@ function CommunityMenu({ owner }) {
   const [topic, setTopic] = useState(0);
   const [invited, setInvited] = useState(false);
   const [chats, setChats] = useState({});
-  const [{ rows:leads, stored }, setCrm] = useState(() => readLeads(owner));
-  const update = rows => setCrm({ rows, stored:writeLeads(owner, rows) });
+  const { booked, stored, onBook } = useGroupBooking(owner);
   const go = page => setPages([...pages, page]);
   const back = () => setPages(pages.slice(0, -1));
   const screen = pages.at(-1);
-  const booked = leads.some(item => item.id === groupId);
-  const onBook = value => update(bookGroup(leads, value));
   const tiles = [
     { id: 'channel', label: 'Канал Азбуки', icon: <Send /> },
     { id: 'chat', label: 'Общий чат', icon: <MessageCircle /> },
     { id: 'group', label: booked ? 'Моя группа' : 'Бесплатная группа', icon: <CalendarDays /> },
-    { id: 'crm', label: 'Кабинет психолога', icon: <Users /> },
   ];
   return <div className="friends-stack">
     <section className="ui-card friends-stack">
@@ -146,7 +140,6 @@ function CommunityMenu({ owner }) {
     </Page>}
     {screen === 'chat' && <Room back={back} go={go} topic={topic} updateTopic={setTopic} invited={invited}
       invite={() => setInvited(true)} chat={chats[topic] || []} post={messages => setChats({ ...chats, [topic]: messages })} />}
-    {screen === 'group' && <Group back={back} booked={booked} onBook={onBook} go={go} stored={stored} />}
-    {screen === 'crm' && <StandCrm back={back} leads={leads} update={update} stored={stored} />}
+    {screen === 'group' && <Group back={back} booked={booked} onBook={onBook} stored={stored} />}
   </div>;
 }
