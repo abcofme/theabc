@@ -5,6 +5,7 @@ import { useAppNav } from '../../navigation/appNav';
 import { api } from '../../utils/api';
 import { currentUser } from '../../utils/platform';
 import { entriesLabel } from '../diary/reportWeek';
+import { addAttempt, standSteps } from '../diary/standAttempts';
 import { readDemoAccess } from '../billing/previewPlans';
 import { readJourney, recordDay } from '../path/journey';
 import { recentDays } from '../path/observations';
@@ -33,8 +34,8 @@ function Observation({ own, pair, same }) {
   if (!own) return null;
   return <div className="q-bubble">
     <b>{pair ? same ? 'Снова тот же приоритет' : 'Одна ситуация, разный выбор' : 'Сегодня на первом месте'}</b>
-    {pair && <p>{formatDay(pair.date)} · {pair.value}</p>}
-    <p>{pair ? formatDay(own.date) : own.topic} {pair || own.topic ? '· ' : ''}{own.value}</p>
+    {pair && <p>{pair.date === own.date ? 'Сначала' : formatDay(pair.date)} · {pair.value}</p>}
+    <p>{pair ? pair.date === own.date ? 'Теперь' : formatDay(own.date) : own.topic} {pair || own.topic ? '· ' : ''}{own.value}</p>
   </div>;
 }
 
@@ -54,7 +55,7 @@ export function Finish({ run, next, today, restart }) {
   const week = run.stage === 'week' || preview;
   const marked = Boolean(run.outcome);
   const demo = readDemoAccess(currentUser()?.id);
-  const previous = recentDays(readJourney().log, today).reverse().find(row =>
+  const previous = standSteps(recentDays(readJourney().log, today)).find(row =>
     row.outcome && row.action && row.entryId !== run.entryId && row.concern === run.concern);
   useBackHandler(preview, () => show(false));
   useBackHandler(!!result, () => display(null));
@@ -71,8 +72,9 @@ export function Finish({ run, next, today, restart }) {
   const saveAttempt = () => runOnce(async () => {
     const text = 'Мой шаг — ' + run.action + '. После попытки — ' + outcome.toLowerCase() + '.';
     await api('/api/diary/' + run.entryId + '/memory', { method: 'POST', body: { text } });
-    recordDay(today, { action: run.action, outcome, entryId: run.entryId, concern: run.concern });
     const task = { action: run.action, day: today, entryId: run.entryId, outcome };
+    const attempts = addAttempt(readJourney().log?.[today], { ...task, concern:run.concern });
+    recordDay(today, { attempts, ...attempts[0] });
     next('week', { outcome }, { task });
     window.Telegram.WebApp.HapticFeedback?.notificationOccurred('success');
   });
@@ -109,7 +111,7 @@ export function Finish({ run, next, today, restart }) {
       : 'Завтра отметь ещё один приоритет и сравни свой выбор.'}</p>
     <button className="q-main" onClick={() => navigate({ tab:'reports', report:result.id })}>Весь отчёт <ArrowRight /></button>
     {premium}
-    <button className="q-link" onClick={() => display(null)}>Назад к итогу</button>
+    <button className="q-link" onClick={() => display(null)}>{week ? 'Назад к итогу' : 'К моему шагу'}</button>
   </div>;
   if (week) return <div className="q-scene q-finish">
     <div><img className="q-art" src={marked ? spark : heart} alt="" />
@@ -144,10 +146,12 @@ export function Finish({ run, next, today, restart }) {
     <h2 className="q-title">Запись готова!</h2>
     <Observation own={own} pair={pair} same={same} />
     <div className="q-bubble"><b>Попробуй сегодня</b>{run.action}</div>
-    <button className="q-main" onClick={() => next('return', { accepted:today },
+    <button className="q-main" disabled={busy} onClick={() => next('return', { accepted:today },
       { task: { action:run.action, day:today, entryId:run.entryId } })}>Беру задание <Check /></button>
     <p className="q-copy">{run.concern === 1 ? 'Утром отметь, как спалось.' : 'Вернись после попытки. За любой ответ — звезда!'}</p>
-    <button className="q-link" onClick={() => show(true)}>Посмотреть мой итог</button>
+    {pair ? <button className="q-option" disabled={busy} onClick={saveReport}>
+      {busy ? 'Собираю…' : run.reportId ? 'Открыть отчёт' : 'Сравнить в «Моих ценностях»'}
+    </button> : <button className="q-link" onClick={() => show(true)}>Посмотреть мой итог</button>}
     {status}
   </div>;
   return <div className="q-scene">

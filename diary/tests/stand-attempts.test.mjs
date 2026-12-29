@@ -1,12 +1,22 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { standAttempts } from '../src/features/diary/standAttempts.js';
+import { addAttempt, standAttempts, standSteps } from '../src/features/diary/standAttempts.js';
 
 const day = '2026-12-29';
 const entry = { id: 17, date: day, addition: 'Мой шаг — Отдохнуть. После попытки — без перемен.' };
 const local = { day, action: 'Сделать паузу', outcome: 'Стало легче' };
 const linked = { ...local, entryId: entry.id, action: 'Отдохнуть', outcome: 'Без перемен' };
 const completed = { id: 24, date: day, journey: { step: 'Задать вопрос', outcome: 'Стало труднее' } };
+
+test('два разных шага за день сохраняются для сравнения и дают две звезды даже после повтора', () => {
+  const next = { ...local, concern: 2, entryId: 31 };
+  const attempts = addAttempt({ ...linked, concern: 2 }, next);
+  const repeated = addAttempt({ ...next, attempts }, next);
+  const steps = standSteps([{ day, attempts: repeated, ...next }]);
+  assert.deepEqual(steps.map(row => row.entryId), [31, 17]);
+  assert.equal(standAttempts({ week: [entry], outcomes: [], steps }).count, 2);
+  assert.equal(standSteps([{ ...local, attempts }]).length, 3);
+});
 
 test('запись с итогом пути, шаг из ответа дневника и обычный шаг дают по звезде', () => {
   const { count, rows } = standAttempts({ week: [entry, completed], outcomes: [completed], steps: [linked, local] });

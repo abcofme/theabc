@@ -17,6 +17,7 @@ import { currentUser, isGuest } from '../../utils/platform';
 import { dayKey, plural } from './utils';
 import { dailyCardDue, markDailyCardShown } from './dailyCardVisit';
 import { weekProgress } from './reportWeek';
+import { standSteps } from './standAttempts';
 import useJourney from '../path/useJourney';
 import { recentDays } from '../path/observations';
 import { drawCard, weekCards } from './weekCards';
@@ -150,7 +151,8 @@ export default function JournalDay({ active, covered, placeholder, diary, today,
 
   const { log, task, quest } = useJourney();
   const days = recentDays(log, today);
-  const steps = days.filter(day => day.action && day.outcome).reverse();
+  const steps = import.meta.env.BASE_URL === '/test/' ? standSteps(days)
+    : days.filter(day => day.action && day.outcome).reverse();
   const data = { ...weekProgress(diary.entries, today), steps };
   const links = useEmberLinks(data.week, today);
   const currentTask = task && !task.outcome && days.some(d => d.day === task.day) ? task : null;
