@@ -285,23 +285,24 @@ export default function JournalDay({ active, covered, placeholder, diary, today,
   const follow = entry => { close(); onEntry(entry); };
   return <>
     {placeholder || <>
+      {children}
       <section className="week-panel clay-raised-sm" aria-label="Прогресс за неделю">
         <button type="button" className="week-summary" onClick={() => open('week')}>
           <Meter data={data} />
         </button>
-        {links.cards.length > 0 && <button className="week-pending" onClick={() => open('links')}>
-          <Sparkles size={20} />Огонёк заметил связь <ChevronRight size={15} />
-        </button>}
         <div className="week-footer">
           <button type="button" className="week-card-button" aria-haspopup="dialog" onClick={() => open('cards')}>
-            <CardIcon />Карта дня<ChevronRight size={14} />
+            <CardIcon />Карта дня
           </button>
-          {hasStep && <button type="button" onClick={diary.pendingStep ? check : () => path('steps')}>
-            <img src={star} alt="" width="20" height="20" />Как прошёл шаг? <ChevronRight size={14} />
+          {links.cards.length > 0 && <button type="button" className="week-pending" onClick={() => open('links')}
+            title="Огонёк заметил связь">
+            <Sparkles size={20} />{links.cards.length} {plural(links.cards.length, ['связь', 'связи', 'связей'])}
+          </button>}
+          {hasStep && <button type="button" onClick={diary.pendingStep ? check : () => path('steps')} title="Как прошёл шаг?">
+            <img src={star} alt="" width="20" height="20" />Мой шаг
           </button>}
         </div>
       </section>
-      {children}
       {import.meta.env.BASE_URL === '/test/' && <JournalActions onPick={onPick} onPath={path} />}
     </>}
     {!placeholder && screen && <Page key={screen.name} title={titles[screen.name]} onBack={back}>

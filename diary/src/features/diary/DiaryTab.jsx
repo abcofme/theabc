@@ -5,7 +5,6 @@ import { Plus, MessageCircle, ChevronRight } from '../../components/ClayIcon';
 import { useProfile } from '../../context/profile';
 import { useAppNav } from '../../navigation/appNav';
 import useDiary from './useDiary';
-import WeekStrip from './WeekStrip';
 import EntryList, { AnalysisHint } from './EntryList';
 import EntryForm from './EntryForm';
 import { entryDraftKey } from './drafts';
@@ -156,11 +155,10 @@ export default function DiaryTab({ active, covered, today, winter, isMonthOpen, 
   return (
     <>
       <div className="app-screen diary-today flex flex-col flex-1" data-journal style={winter && isMonthOpen ? { display: 'none' } : undefined}>
-        <JournalHeader today={today} winter={winter} onCalendar={() => setIsMonthOpen(true)} />
+        <JournalHeader today={today} winter={winter} onCalendar={() => setIsMonthOpen(true)}
+          daysWithEntries={daysWithEntries} onSelect={selectDay} />
 
-        <WeekStrip today={today} daysWithEntries={daysWithEntries} onSelect={selectDay} />
-
-        <div className="flex flex-col gap-3.5">
+        <div className="journal-body">
           <JournalDay active={active} covered={covered || isMonthOpen || !!openDay || !!picking || !!checking}
             diary={diary} today={today} request={activeRequest} placeholder={placeholder} onEntry={showEntry}
             onCheck={() => setPicking('step')} onPick={() => setPicking('tests')}>
@@ -168,7 +166,10 @@ export default function DiaryTab({ active, covered, today, winter, isMonthOpen, 
           </JournalDay>
           {!placeholder && <>
             {todayEntries.length > 0 && (
-              <EntryList entries={todayEntries} diary={diary} lock={lock} savedEntryId={savedEntryId} />
+              <section className="mt-2">
+                <h2 className="ui-section-label mb-3"><ClayText text="Записи за сегодня" /></h2>
+                <EntryList entries={todayEntries} diary={diary} lock={lock} savedEntryId={savedEntryId} />
+              </section>
             )}
             {!showComposer && <AnalysisHint lock={lock} />}
           </>}

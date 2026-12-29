@@ -18,6 +18,55 @@ export default function EntryForm(props) {
   return <EntryEditor {...props} />;
 }
 
+function useDialogViewport(isDialog, formRef, fieldRef) {
+  // Клавиатура может изменить либо высоту страницы, либо только видимую часть окна.
+  // Пока пишем, оставляем место под кнопками. Длинный текст прокручивается в поле.
+  useEffect(() => {
+    if (!isDialog) return;
+    const field = fieldRef.current;
+    const form = formRef.current;
+    const pane = form.closest('.app-main, .app-overlay .overflow-y-auto');
+    if (!pane) return;
+    const viewport = window.visualViewport;
+    const fit = () => {
+      if (!form.offsetHeight) return;
+      const bounds = pane.getBoundingClientRect();
+      const top = Math.max(bounds.top, viewport?.offsetTop ?? 0) + 10;
+      const bottom = Math.min(bounds.bottom, viewport ? viewport.offsetTop + viewport.height : window.innerHeight) - 12;
+      if (bottom <= top) return;
+      const controls = form.getBoundingClientRect().bottom - field.getBoundingClientRect().bottom;
+      const height = Math.max(60, Math.min(360, Math.floor(bottom - top - controls)));
+      if (field.style.getPropertyValue('--writing-height') !== `${height}px`) {
+        field.style.setProperty('--writing-height', `${height}px`);
+        if (document.activeElement === field && field.selectionStart === field.value.length) {
+          field.scrollTop = field.scrollHeight;
+        }
+      }
+      if (document.activeElement !== field) return;
+      const box = form.getBoundingClientRect();
+      const start = box.height <= bottom - top ? box.top : field.getBoundingClientRect().top;
+      const shift = Math.min(start - top, Math.max(0, box.bottom - bottom));
+      if (Math.abs(shift) >= 1) pane.scrollTop += shift;
+    };
+    let frame;
+    const schedule = () => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(fit);
+    };
+    const observer = new ResizeObserver(schedule);
+    observer.observe(pane);
+    observer.observe(form);
+    field.addEventListener('focus', fit);
+    viewport?.addEventListener('resize', schedule);
+    return () => {
+      cancelAnimationFrame(frame);
+      observer.disconnect();
+      field.removeEventListener('focus', fit);
+      viewport?.removeEventListener('resize', schedule);
+    };
+  }, [isDialog, formRef, fieldRef]);
+}
+
 function EntryEditor({ initial, draftKey, question, focus, cardQuestion, rows = 6, quick = false,
   dialogue,
   askBeforeAnalysis = false, scrollRequestId,
@@ -62,6 +111,7 @@ function EntryEditor({ initial, draftKey, question, focus, cardQuestion, rows = 
   });
   const locked = isSubmitting || dictation.busy;
   const isDialog = !!dialogue;
+  useDialogViewport(isDialog, formRef, fieldRef);
   useEffect(() => {
     if (isDialog && dictation.state === 'recording') formRef.current?.scrollIntoView({ block: 'nearest' });
   }, [isDialog, dictation.state]);
@@ -77,7 +127,10 @@ function EntryEditor({ initial, draftKey, question, focus, cardQuestion, rows = 
     const field = fieldRef.current;
     field.style.height = 'auto';
     if (text && field.scrollHeight) field.style.height = `${Math.min(field.scrollHeight + 2, 360)}px`;
-  }, [text, rows]);
+    if (isDialog && document.activeElement === field && field.selectionStart === text.length) {
+      field.scrollTop = field.scrollHeight;
+    }
+  }, [text, rows, isDialog]);
 
   useLayoutEffect(() => {
     if (!focus) return;
@@ -114,7 +167,7 @@ function EntryEditor({ initial, draftKey, question, focus, cardQuestion, rows = 
   return (
     <div ref={formRef} className={dialogue ? 'quick-entry dialog-editor' : quick ? 'quick-entry' : 'flex flex-col gap-4'}
       role={dialogue ? 'group' : undefined} aria-label={dialogue ? 'Диалог с дневником' : undefined}
-      style={focus || compose || dialogue ? { scrollMarginBottom: 'calc(104px + var(--app-bottom-inset))' } : undefined}>
+      style={focus || compose || dialogue ? { scrollMarginBottom: 'var(--entry-scroll-gap, calc(104px + var(--app-bottom-inset)))' } : undefined}>
       {dialogue ? dialogue.header({ fieldId, locked, dictation }) : title ? <h2 className="text-balance">{label}</h2> : label}
       <DictationField dictation={dictation} disabled={isSubmitting} action={quick ? save : null}>
         <div className="entry-input">
@@ -127,7 +180,6 @@ function EntryEditor({ initial, draftKey, question, focus, cardQuestion, rows = 
             required
             disabled={isSubmitting}
             readOnly={dictation.busy}
-            onFocus={dialogue && !focus ? () => formRef.current?.scrollIntoView({ block: 'nearest' }) : undefined}
             onChange={e => change(e.target.value)}
             placeholder={dialogue ? (dictation.state === 'recording' ? 'Я слушаю…' : 'Твоё сообщение…') : placeholder}
             className="ui-input resize-none self-stretch"

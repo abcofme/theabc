@@ -6,7 +6,7 @@ import { dayKey } from './utils';
 export default function WeekStrip({ today, daysWithEntries, onSelect }) {
   const days = Array.from({ length: 7 }, (_, i) => subDays(parseISO(today), 6 - i));
   return (
-    <div className="calendar-week grid grid-cols-7 gap-1.5 mb-5" aria-label="Последние семь дней">
+    <div className="calendar-week grid grid-cols-7 gap-1.5" aria-label="Последние семь дней">
       {days.map(date => {
         const key = dayKey(date);
         const isToday = key === today;

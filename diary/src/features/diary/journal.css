@@ -1,37 +1,96 @@
 .app-main[data-tab="diary"]:has(.diary-today[data-journal]) { padding-top: clamp(10px, 1.8dvh, 18px); }
+/* Меню занимает свою строку. Видимая область дневника заканчивается над ним. */
+.app-main--with-nav[data-tab="diary"] { padding-bottom: 20px; }
+.app-main[data-tab="diary"] + .clay-navigation {
+  position: relative;
+  flex: none;
+  padding-inline: 8px;
+}
 .diary-today[data-journal] {
   container-type: inline-size;
   max-width: 500px;
-  --journal-gap: clamp(10px, 1.65dvh, 16px);
+  --journal-gap: clamp(10px, 2.5dvh - 6px, 18px);
+}
+[data-winter] .diary-today[data-journal] { max-width: 460px; }
+.journal-body {
+  --entry-scroll-gap: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: var(--journal-gap);
+}
+.journal-body .dialog-editor .entry-input .ui-input {
+  appearance: none;
+  --empty-height: clamp(60px, 33dvh - 190px - var(--app-top-inset) - var(--app-bottom-inset), 136px);
+  min-height: min(var(--writing-height, 136px), var(--empty-height));
+  scroll-margin-bottom: 72px;
 }
 .journal-header {
+  --cover-size: clamp(96px, 33.5cqi, 144px);
+  display: flex;
+  align-items: center;
+  margin-bottom: var(--journal-gap);
+  gap: clamp(9px, 3.6cqi, 18px);
+}
+.journal-dates { flex: 1; min-width: 0; }
+.journal-header:has(.journal-game) .journal-dates {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  min-height: var(--cover-size);
+}
+.journal-header .winter-brand { margin: 0 0 1px; font-size: 15px; }
+.journal-header .winter-brand img { width: 24px; }
+.journal-date {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  margin-bottom: var(--journal-gap);
-  gap: 8px;
+  gap: 5px;
+  width: 100%;
+  min-height: 42px;
 }
-.journal-header .winter-brand { margin: 0 0 5px; font-size: 15px; }
-.journal-header .winter-brand img { width: 26px; }
-.journal-date { display: grid; text-align: left; gap: 2px; min-height: 48px; }
-.journal-date .clay-text { font-size: clamp(24px, 7.6cqi, 32px); line-height: 1.15; }
+.journal-date .clay-text { font-size: clamp(21px, 6.7cqi, 31px); line-height: 1.15; }
 .journal-date > span:last-child {
   display: flex;
   align-items: center;
-  gap: 5px;
-  font-size: clamp(14px, 4.2cqi, 16px);
-  font-weight: 580;
+  gap: 4px;
+  white-space: nowrap;
+  font-size: clamp(13px, 3.95cqi, 16px);
+  font-weight: 600;
   color: var(--ui-secondary);
+}
+.journal-date time + time { display: none; }
+.journal-body .dialog-price { text-wrap: balance; }
+.journal-header .calendar-week { margin: 5px 0 0; }
+.journal-header .calendar-week .calendar-day { min-height: 52px; }
+.journal-header:has(.journal-game) .calendar-week { column-gap: 2px; }
+[data-winter="rink"] .journal-header:has(.journal-game) .calendar-week { column-gap: 0; }
+.journal-header:has(.journal-game) .calendar-day {
+  padding: 3px 0;
+  gap: 1px;
+  border-radius: 16px;
+}
+:root:not([data-winter="pine"]) .journal-header:has(.journal-game) .calendar-day:not(.is-selected) {
+  background: transparent;
+  box-shadow: none;
+}
+.journal-header .calendar-day:active { transform: translateY(2px); }
+.journal-header .calendar-day .text-xs { font-size: clamp(11px, 3.2cqi, 13px); }
+.journal-header .calendar-day .text-base { font-size: clamp(14px, 4.2cqi, 18px); }
+.journal-header .calendar-dot { width: 4px; height: 4px; margin-top: 2px; }
+[data-winter="pine"] .journal-header .calendar-week { margin-top: 9px; }
+@container (max-width: 356px) {
+  .journal-header:has(.journal-game) time:first-child { display: none; }
+  .journal-header:has(.journal-game) time + time { display: inline; }
 }
 .journal-game {
   position: relative;
   flex: none;
-  width: min(49%, clamp(132px, 42cqi, 172px));
+  width: var(--cover-size);
   aspect-ratio: 1;
   padding: 0;
   isolation: isolate;
   overflow: hidden;
-  border-radius: clamp(20px, 7cqi, 29px);
+  border-radius: clamp(18px, 5.8cqi, 26px);
   background: #321954;
   box-shadow: 0 4px 0 #11183955, 0 6px 12px #08163336;
   -webkit-tap-highlight-color: transparent;
@@ -52,7 +111,7 @@
   position: absolute;
   inset: auto 0 6%;
   color: #fff3cc;
-  font-size: clamp(14px, 4.35cqi, 18px);
+  font-size: clamp(11px, 3.55cqi, 16px);
   line-height: 1.2;
   font-weight: 780;
   text-align: center;
@@ -75,31 +134,30 @@
   }
 }
 .journal-game:active { transform: translateY(2px); }
-.diary-today[data-journal] .calendar-week { margin-bottom: var(--journal-gap); }
-.diary-today[data-journal] .calendar-day { min-height: clamp(46px, 7.2dvh, 60px); }
-@media (max-height: 650px) {
+@media (max-height: 750px) {
+  .journal-body .journal-actions button { min-height: 46px; }
+  .journal-body .ui-card.dialog-box { padding-block: 9px 12px; }
+}
+@media (max-height: 690px) {
   .journal-header .winter-brand { display: none; }
-  .journal-game { width: min(48%, 130px); }
-  .journal-game > span { font-size: 14px; }
-  .diary-today[data-journal] { --journal-gap: 8px; }
-  .diary-today[data-journal] > .flex { gap: 9px; }
-  .diary-today[data-journal] .calendar-day { gap: 0; padding-block: 3px; }
+  .journal-header .calendar-week .calendar-day { min-height: 46px; }
   .diary-today[data-journal] .dialog-editor .dialog-question { grid-template-columns: 58px minmax(0, 1fr); gap: 10px; }
   .diary-today[data-journal] .dialog-editor .dialog-bubble { font-size: 15px; line-height: 1.25; padding: 6px 10px; }
   .diary-today[data-journal] .dialog-editor .dialog-bubble button { min-height: 32px; margin-bottom: -4px; }
 }
-@media (max-height: 600px) {
-  /* На низких экранах все даты доступны по нажатию на «Сегодня». */
-  .diary-today[data-journal] > .calendar-week { display: none; }
+@media (max-height: 610px) {
+  .journal-body .dialog-editor:has(textarea:placeholder-shown) .dialog-actions:has(> button:only-child:disabled) {
+    display: none;
+  }
 }
 .journal-actions {
   display: grid;
-  grid-template-columns: 1.3fr 1fr;
+  grid-template-columns: 1fr 1fr;
   background: var(--day, var(--color-rose-900));
   box-shadow: var(--clay-raised-sm);
   border-radius: 20px;
 }
-.dialog-box:has(textarea:read-only) + .journal-actions { visibility: hidden; }
+.dialog-box:has(textarea:read-only) ~ .journal-actions { visibility: hidden; }
 .journal-actions button {
   position: relative;
   display: flex;

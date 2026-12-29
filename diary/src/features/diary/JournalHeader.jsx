@@ -5,20 +5,27 @@ import ClayText from '../../components/ClayText';
 import { useAppNav } from '../../navigation/appNav';
 import { WinterBrand } from '../winter/WinterDecor';
 import cover from '../../assets/yarn/play-square.webp';
+import WeekStrip from './WeekStrip';
 import './journal.css';
 
-export default function JournalHeader({ today, winter, onCalendar }) {
+export default function JournalHeader({ today, winter, onCalendar, daysWithEntries, onSelect }) {
   const { openPath } = useAppNav();
 
+  const date = parseISO(today);
   return <header className="journal-header">
-    <div>
+    <div className="journal-dates">
       {winter && <WinterBrand />}
       <h1>
         <button type="button" className="journal-date" onClick={onCalendar} aria-label="Открыть календарь">
           <ClayText text="Сегодня" />
-          <span>{format(parseISO(today), 'd MMMM', { locale: ru })} <ChevronDown size={14} /></span>
+          <span>
+            <time dateTime={today}>{format(date, 'd MMMM', { locale: ru })}</time>
+            <time dateTime={today}>{format(date, 'd MMM', { locale: ru })}</time>
+            <ChevronDown size={14} />
+          </span>
         </button>
       </h1>
+      <WeekStrip today={today} daysWithEntries={daysWithEntries} onSelect={onSelect} />
     </div>
     {import.meta.env.BASE_URL === '/test/' && <button type="button" className="journal-game" onClick={() => openPath('yarn')}>
       <img src={cover} alt="" width="640" height="640" draggable="false" />

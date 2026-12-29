@@ -58,6 +58,7 @@
   padding: 6px 15px;
   border-radius: 20px 20px 7px 20px;
   min-height: 60px;
+  max-height: var(--writing-height, 360px);
   scroll-margin-bottom: calc(164px + var(--app-bottom-inset, 0px));
   font-size: 16px;
   line-height: 24px;
