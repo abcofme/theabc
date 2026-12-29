@@ -1,4 +1,5 @@
 """Закрытая копия приложения. Запускается только отдельным проектом Compose."""
+import asyncio
 import json
 import os
 import secrets
@@ -35,6 +36,8 @@ if len({a["id"] for a in accounts.values()}) != len(accounts):
 settings.TIMEWEB_AI_TOKEN = secrets.token_urlsafe(32)
 
 app = FastAPI(openapi_url=None, docs_url=None, redoc_url=None)
+app.state.test_dialogue = True
+diary.MAX_ACTIVE_DICTATIONS = 1
 app.add_middleware(RequestLimits)
 
 
@@ -113,6 +116,9 @@ async def example_answer(request: Request):
     messages = (await request.json())["messages"]
     prompt = messages[0]["content"]
     if prompt.startswith(diary.DIARY_ANALYSIS_PROMPT):
+        # У локального примера тоже есть время на ответ. Клиент показывает анимацию,
+        # пока ждёт тот же запрос, без отдельной задержки уже готового ответа.
+        await asyncio.sleep(2)
         answer = (
             "75\n===\n## Зеркало\n\n"
             "**Это пример ответа.** На тестовом стенде я не анализирую твою запись.\n\n"

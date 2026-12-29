@@ -37,7 +37,7 @@ function DictationBar({ dictation, disabled, onLocked, compact }) {
           className="dictation-button"
           aria-label={access === 'locked' ? 'Надиктовать — доступно с Premium' : 'Надиктовать'}
         >
-          <Mic size={20} />{compact ? 'Голосом' : 'Надиктовать'}{access === 'locked' && <Lock size={14} className="dictation-button__lock" />}
+          <Mic size={20} />{state === 'starting' ? 'Включаю микрофон…' : compact ? 'Голосом' : 'Надиктовать'}{access === 'locked' && <Lock size={14} className="dictation-button__lock" />}
         </button>
       )}
     </div>

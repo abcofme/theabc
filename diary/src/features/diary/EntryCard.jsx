@@ -1,5 +1,5 @@
 import ClayText from '../../components/ClayText';
-import { useState, useEffect, useLayoutEffect, useRef, useId } from 'react';
+import { lazy, Suspense, useState, useEffect, useLayoutEffect, useRef, useId } from 'react';
 import { Trash2, Activity, PenLine, Leaf, Plus } from '../../components/ClayIcon';
 import EntryGame from './EntryGame';
 import { Reflection } from './Reflection';
@@ -10,6 +10,8 @@ import ResultContent from '../../components/ResultContent';
 import { currentUser, isTestSite } from '../../utils/platform';
 
 const WebApp = window.Telegram.WebApp;
+const SavedTurn = import.meta.env.BASE_URL === '/test/'
+  ? lazy(() => import('./DialogTurns').then(m => ({ default: m.SavedTurn }))) : null;
 
 const Label = ({ children }) => (
   <span className="entry-label"><ClayText text={children} /></span>
@@ -97,6 +99,7 @@ function AdditionForm({ entryId, canAnswer, onSubmit, onClose }) {
 export default function EntryCard({ entry, newest, analysis, scene, onDelete, onRetry, onEdit, onAddition, diary, onNavigate }) {
   const [adding, setAdding] = useState(false);
   const [reflecting, setReflecting] = useState(false);
+  const dialogue = SavedTurn && !entry.reaction && (entry.journey?.question || entry.journey?.dialogue);
   // В «ask» запись переписывают целиком через «Дописать», пока идёт разбор — ждём его
   const canAdd = onAddition && ['done', 'idle', 'locked'].includes(analysis);
   const addition = canAdd && (adding ? (
@@ -113,7 +116,7 @@ export default function EntryCard({ entry, newest, analysis, scene, onDelete, on
   ));
 
   return (
-    <article id={`diary-entry-${entry.id}`} className="ui-card diary-entry relative">
+    <article id={`diary-entry-${entry.id}`} className={`ui-card diary-entry relative${dialogue ? ' dialog-record' : ''}`}>
       <button
         onClick={onDelete}
         aria-label="Удалить запись"
@@ -121,6 +124,11 @@ export default function EntryCard({ entry, newest, analysis, scene, onDelete, on
       >
         <Trash2 size={16} />
       </button>
+      {dialogue ? <Suspense fallback={<p>{entry.event}</p>}>
+        <SavedTurn entry={entry}>
+          <ResultContent content={entry.event} contents={false} compact variant="entry" />
+        </SavedTurn>
+      </Suspense> : <>
       {entry.journey?.question && <h2 className="journey-context text-lg text-balance"><ClayText text={entry.journey.question} /></h2>}
       <div>
         {(entry.reaction || !entry.journey?.question) && <Label>{entry.reaction ? 'Событие' : 'Запись'}</Label>}
@@ -132,6 +140,7 @@ export default function EntryCard({ entry, newest, analysis, scene, onDelete, on
         <Label>Реакция</Label>
         <ResultContent content={entry.reaction} contents={false} compact variant="entry" />
       </div>}
+      </>}
       {entry.addition && (
         <div className="mt-4">
           <Label>Дополнение</Label>
@@ -139,7 +148,7 @@ export default function EntryCard({ entry, newest, analysis, scene, onDelete, on
         </div>
       )}
 
-      {isTestSite && addition}
+      {isTestSite && !dialogue && addition}
       {(analysis === 'pending' || analysis === 'done') && (
         <EntryGame entry={entry} pending={analysis === 'pending'} scene={scene} diary={diary} />
       )}
@@ -173,7 +182,7 @@ export default function EntryCard({ entry, newest, analysis, scene, onDelete, on
         </button>
       )}
 
-      {!isTestSite && addition}
+      {(!isTestSite || dialogue) && addition}
     </article>
   );
 }

@@ -23,7 +23,7 @@ services:
       REDIS_PASSWORD: ${TEST_REDIS_PASSWORD:?}
       TIMEWEB_AI_URL: http://127.0.0.1:8000/fixtures
       TIMEWEB_AI_TOKEN: demo
-      STT_URL: http://127.0.0.1:8000/disabled
+      STT_URL: http://stt:8000
     mem_limit: 320m
     cpu_shares: 128
     oom_score_adj: 500
@@ -32,6 +32,7 @@ services:
     networks:
       storage:
       ember:
+      voice:
       ingress:
         aliases: [theabc-test-api]
     depends_on:
@@ -102,6 +103,9 @@ services:
       timeout: 3s
 
 networks:
+  voice:
+    external: true
+    name: theabc_test_voice
   ember:
     internal: true
   outbound:

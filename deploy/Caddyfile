@@ -35,7 +35,7 @@ import geo/entry.caddy
 		path /test
 	}
 	redir @test_root /test/ 308
-	@test_hidden path /test/fixtures* /test/api/diary/transcribe
+	@test_hidden path /test/fixtures*
 	handle @test_hidden {
 		respond 404
 	}

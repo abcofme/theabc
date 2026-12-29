@@ -6,6 +6,8 @@ import ReplyPause from './ReplyPause';
 import './entry-game.css';
 
 const ReplyStep = import.meta.env.BASE_URL === '/test/' ? lazy(() => import('./ReplyStep')) : null;
+const Thinking = import.meta.env.BASE_URL === '/test/'
+  ? lazy(() => import('./DialogTurns').then(m => ({ default: m.Thinking }))) : null;
 // Смена версии записи после отметки не должна сбрасывать открытую карточку Markdown.
 const StepContext = createContext(null);
 
@@ -134,7 +136,9 @@ export default function EntryGame({ entry, pending, scene, diary }) {
 
   return (
     <div ref={root} className="diary-reply entry-game">
-      {pending ? <ReplyPause scene={scene} /> : <>
+      {pending ? Thinking ? <Suspense fallback={<p role="status">Думаю над ответом…</p>}>
+        <Thinking />
+      </Suspense> : <ReplyPause scene={scene} /> : <>
         <div className="comparison" role="status">
           <div className="comparison-value">
             <span>Насколько реакция для тебя типична</span><strong>{entry.portrait_match_score}%</strong>

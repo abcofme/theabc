@@ -11,7 +11,7 @@ export const MAX_SECONDS = 300;
 // Первый поддерживаемый формат: Chrome и Android пишут webm/opus, Safari и iPhone — mp4/aac
 const MIME_TYPES = ['audio/webm;codecs=opus', 'audio/mp4', 'audio/ogg;codecs=opus', 'audio/webm'];
 
-const supported = !isTestSite && Boolean(navigator.mediaDevices?.getUserMedia) && typeof window.MediaRecorder !== 'undefined';
+const supported = Boolean(navigator.mediaDevices?.getUserMedia) && typeof window.MediaRecorder !== 'undefined';
 
 // Распознанный текст продолжает уже написанное через пробел
 export function appendDictated(value, text) {
@@ -29,6 +29,9 @@ function micError(err) {
 function finish(current, cancelled) {
   if (!current) return;
   current.cancelled ||= cancelled;
+  if (current.closed) return;
+  current.closed = true;
+  current.detach?.();
   clearInterval(current.timer);
   cancelAnimationFrame(current.frame);
   current.audio?.close().catch(() => {});
@@ -48,7 +51,7 @@ export function useDictation(onText) {
   const { profile, isPremium, refreshProfile } = useProfile();
   // premium — без ограничений, trial — одна пробная диктовка, locked — пробная уже была.
   // Пока профиль грузится, не запрещаем: доступ все равно проверит сервер
-  const access = !profile || isPremium ? 'premium' : profile.dictation_trial ? 'trial' : 'locked';
+  const access = isTestSite || !profile || isPremium ? 'premium' : profile.dictation_trial ? 'trial' : 'locked';
 
   useEffect(() => { onTextRef.current = onText; });
 
@@ -99,38 +102,61 @@ export function useDictation(onText) {
   async function start() {
     if (!supported || session.current?.recorder?.state === 'recording' || state === 'starting' || state === 'processing') return;
     const current = { cancelled: false, chunks: [] };
+    const fail = err => {
+      if (current.cancelled) return;
+      finish(current, true);
+      setError(micError(err));
+      setState('idle');
+    };
     session.current = current;
     setError('');
     setSeconds(0);
     setState('starting');
+    // Вкладки приложения остаются смонтированными. При уходе не записываем в фоне
+    // и не отправляем на распознавание то, что человек ещё не подтвердил.
+    const main = document.querySelector('.app-main');
+    const interrupt = () => {
+      if (current.closed) return;
+      finish(current, true);
+      setError('Диктовка прервана. Можно надиктовать ещё раз.');
+      setState('idle');
+    };
+    const visibility = () => { if (document.hidden) interrupt(); };
+    const observer = new MutationObserver(records => {
+      if (records.some(r => r.target === main || [...r.addedNodes].some(n => n.matches?.('.app-overlay')))) interrupt();
+    });
+    if (main) observer.observe(main, { attributes: true, attributeFilter: ['data-tab'] });
+    observer.observe(document.body, { childList: true });
+    window.addEventListener('pagehide', interrupt);
+    current.detach = () => {
+      observer.disconnect();
+      window.removeEventListener('pagehide', interrupt);
+      document.removeEventListener('visibilitychange', visibility);
+    };
     // AudioContext создаем по нажатию: иначе iOS оставит его на паузе
     try { current.audio = new (window.AudioContext || window.webkitAudioContext)(); } catch { /* без индикатора */ }
     try {
-      current.stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, channelCount: 1 } });
-    } catch (err) {
-      finish(current, true);
-      setError(micError(err));
-      setState('idle');
-      return;
-    }
-    if (current.cancelled) { finish(current, true); return; }
-
-    const mimeType = MIME_TYPES.find(type => MediaRecorder.isTypeSupported?.(type));
-    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, channelCount: 1 } });
+      if (current.cancelled) { stream.getTracks().forEach(track => track.stop()); return; }
+      current.stream = stream;
+      if (document.hidden) { interrupt(); return; }
+      document.addEventListener('visibilitychange', visibility);
+      const mimeType = MIME_TYPES.find(type => MediaRecorder.isTypeSupported?.(type));
       current.recorder = new MediaRecorder(current.stream, mimeType ? { mimeType, audioBitsPerSecond: 32000 } : undefined);
+      current.recorder.ondataavailable = (e) => { if (e.data.size) current.chunks.push(e.data); };
+      current.recorder.onerror = e => fail(e.error);
+      current.recorder.onstop = () => {
+        finish(current, false);
+        if (current.cancelled) return;
+        const blob = new Blob(current.chunks, { type: current.recorder.mimeType || mimeType || 'audio/webm' });
+        current.chunks = [];
+        transcribe(current, blob);
+      };
+      current.recorder.start(1000);
     } catch (err) {
-      finish(current, true);
-      setError(micError(err));
-      setState('idle');
+      fail(err);
       return;
     }
-    current.recorder.ondataavailable = (e) => { if (e.data.size) current.chunks.push(e.data); };
-    current.recorder.onstop = () => {
-      if (current.cancelled) return;
-      const blob = new Blob(current.chunks, { type: current.recorder.mimeType || mimeType || 'audio/webm' });
-      transcribe(current, blob);
-    };
-    current.recorder.start(1000);
     current.startedAt = Date.now();
     current.timer = setInterval(() => {
       const elapsed = Math.floor((Date.now() - current.startedAt) / 1000);

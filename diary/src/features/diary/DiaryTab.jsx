@@ -37,7 +37,7 @@ export default function DiaryTab({ today, winter, isMonthOpen, setIsMonthOpen, r
 
   const [openDay, setOpenDay] = useState(null);
   const [linkedEntryId, setLinkedEntryId] = useState(null);
-  const [isComposerOpen, setIsComposerOpen] = useState(false);
+  const [isComposerOpen, setIsComposerOpen] = useState(isTestSite ? 'initial' : false);
   const [dismissedRequest, setDismissedRequest] = useState(null);
   const [picking, setPicking] = useState(false);
   const activeRequest = request?.date === today && request.id !== dismissedRequest ? request : null;
@@ -75,7 +75,8 @@ export default function DiaryTab({ today, winter, isMonthOpen, setIsMonthOpen, r
   const daysWithEntries = useMemo(() => new Set(entriesByDay.keys()), [entriesByDay]);
 
   const todayEntries = entriesByDay.get(today) || [];
-  const showComposer = todayEntries.length === 0 || isComposerOpen || !!question || compose;
+  const showComposer = todayEntries.length === 0 || !!question || compose ||
+    (isComposerOpen === 'initial' ? !todayEntries.some(e => diary.isPending(e.id)) : isComposerOpen);
   const recentDays = Array.from({ length: 6 }, (_, i) => dayKey(subDays(parseISO(today), i + 1)))
     .filter(key => entriesByDay.has(key))
     .slice(0, 3);
@@ -147,16 +148,17 @@ export default function DiaryTab({ today, winter, isMonthOpen, setIsMonthOpen, r
             </Suspense> : <DiaryStreak streak={streak} bonuses={profile.bonuses} />}
             {!showComposer && (
               <button type="button" onClick={() => setIsComposerOpen(true)} className="ui-button ui-button--primary">
-                <Plus size={20} /> Записать событие
+                <Plus size={20} /> {isTestSite ? 'Новый диалог' : 'Записать событие'}
               </button>
             )}
             {showComposer && (
-              <div className="ui-card winter-composer">
+              <div className={isTestSite ? 'ui-card dialog-box' : 'ui-card winter-composer'}>
                 <EntryForm
                   key={focus || card ? request.id : today}
                   cardQuestion={card ? question : undefined}
                   askBeforeAnalysis={isTestSite}
                   scrollRequestId={compose ? request.id : undefined}
+                  scrollToDialog={isComposerOpen === true}
                   quick={!!focus || (!question && !todayEntries.length)}
                   rows={winter ? 4 : 6}
                   draftKey={draftKey}
@@ -164,7 +166,7 @@ export default function DiaryTab({ today, winter, isMonthOpen, setIsMonthOpen, r
                   focus={focus}
                   onOtherQuestion={focus ? () => navigate({ tab: 'tests', testId: focus.test_id }) : undefined}
                   onSubmit={addToday}
-                  onCancel={todayEntries.length > 0 || question ? () => closeComposer() : undefined}
+                  onCancel={question || (todayEntries.length > 0 && isComposerOpen !== 'initial') ? () => closeComposer() : undefined}
                 />
                 {isTestSite && <AnalysisHint lock={lock} />}
               </div>

@@ -61,10 +61,11 @@ services:
       redis:
         condition: service_healthy
 
-  # Распознавание речи для диктовки в дневнике (stt/app.py): модель на CPU, ходит к нему только api
+  # Один распознаватель для двух API. У стенда своя сеть, без доступа к основной БД.
   stt:
     build: ./stt
     image: theabc-stt
+    networks: [default, test_voice]
     restart: unless-stopped
     logging: *logging
     # Модель занимает ~0,6 ГБ; на сервере еще Postgres и соседние проекты
@@ -128,6 +129,9 @@ services:
       - api
 
 networks:
+  test_voice:
+    name: theabc_test_voice
+    internal: true
   # К этой сети у стенда есть доступ только для приёма запросов от Caddy.
   test_ingress:
     external: true

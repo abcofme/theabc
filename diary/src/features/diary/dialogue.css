@@ -1,0 +1,110 @@
+.app-screen .ui-card.dialog-box, .app-overlay .ui-card.dialog-box { padding: 10px clamp(12px, 3.8vw, 18px) 16px; }
+.dialog-box .dialog-editor, .dialog-editor .dictation-field { gap: 8px; }
+.dialog-question, .dialog-thinking {
+  display: grid;
+  grid-template-columns: clamp(70px, 20vw, 90px) minmax(0, 1fr);
+  align-items: center;
+  gap: 12px;
+}
+.dialog-question picture, .dialog-thinking picture { align-self: center; }
+.dialog-question img, .dialog-thinking img { display: block; width: 100%; height: auto; }
+.dialog-bubble {
+  position: relative;
+  background: linear-gradient(155deg, #fff5dc, #ffe2aa);
+  border-radius: 21px 21px 21px 8px;
+  padding: 10px 15px;
+  color: #582e1d;
+  font-size: clamp(16px, 4.3vw, 18px);
+  line-height: 1.33;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+  box-shadow: inset 0 2px 3px #fff9, inset 0 -3px 4px #b262222b, 0 4px 7px #180c2724;
+}
+.dialog-bubble::before {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: -7px;
+  width: 14px;
+  height: 14px;
+  background: #ffedc8;
+  transform: skewY(-12deg) rotate(45deg);
+  border-radius: 3px;
+}
+.dialog-bubble :is(label, p) { display: block; text-wrap: pretty; }
+.dialog-bubble button, .dialog-actions button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 18px;
+}
+.dialog-bubble button { color: #864821; margin: 0 0 -7px; }
+.dialog-editor .dialog-bubble { padding-block: 9px; }
+.dialog-bubble button:disabled { opacity: .58; }
+.dialog-bubble button:active, .dialog-actions button:active { opacity: .7; }
+.dialog-editor .entry-input .ui-input {
+  padding: 6px 15px;
+  border-radius: 20px 20px 7px 20px;
+  min-height: 60px;
+  scroll-margin-bottom: calc(164px + var(--app-bottom-inset, 0px));
+  font-size: 16px;
+  line-height: 24px;
+}
+.dialog-editor .quick-entry__actions .dictation-bar { min-height: 46px; gap: 6px; padding: 0; }
+.dialog-editor .quick-entry__actions .ui-button { gap: 6px; }
+.dialog-actions {
+  display: flex;
+  justify-content: space-evenly;
+  flex-wrap: wrap;
+  gap: 0 10px;
+  color: var(--ui-secondary);
+  margin-block: -5px;
+}
+.dialog-actions:empty { display: none; }
+.dialog-actions button:disabled { opacity: .64; }
+.dialog-price, .dialog-editor .ui-muted {
+  color: var(--ui-secondary);
+  font-size: 13px;
+  line-height: 18px;
+  text-align: center;
+}
+.dialog-record .dialog-question { margin-right: 32px; grid-template-columns: clamp(54px, 16vw, 76px) minmax(0, 1fr); }
+.dialog-record .dialog-bubble { font-size: 16px; }
+.dialog-sent {
+  width: fit-content;
+  max-width: 90%;
+  margin: 12px 0 0 auto;
+  padding: 12px 16px;
+  border-radius: 20px 20px 7px 20px;
+  background: var(--ui-track);
+  color: var(--ui-text);
+  overflow-wrap: anywhere;
+}
+.diary-entry .entry-game:has(.dialog-thinking) { padding-top: 0; border-top: 0; }
+.dialog-thinking {
+  margin: 0 7px;
+  grid-template-columns: clamp(100px, 32vw, 140px) minmax(0, 1fr);
+  scroll-margin-bottom: calc(105px + var(--app-bottom-inset, 0px));
+}
+.dialog-dots { display: flex; gap: 5px; margin: 3px 0 10px; }
+.dialog-dots i { background: #ba6725; border-radius: 50%; width: 8px; height: 8px; }
+@media (prefers-reduced-motion: no-preference) {
+  .dialog-dots i { animation: dialogue-dot 1.2s ease-in-out infinite; }
+  .dialog-dots i:nth-child(2) { animation-delay: .14s; }
+  .dialog-dots i:nth-child(3) { animation-delay: .28s; }
+  @keyframes dialogue-dot {
+    0%, 60%, 100% { opacity: .45; transform: translateY(0); }
+    30% { opacity: 1; transform: translateY(-4px); }
+  }
+  .dialog-bubble, .dialog-sent { animation: dialogue-arrive .25s ease-out; }
+  @keyframes dialogue-arrive { from { opacity: 0; transform: translateY(5px); } }
+}
+@media (max-width: 360px) {
+  .dialog-bubble { padding: 11px 12px; }
+  .dialog-editor .quick-entry__actions { gap: 6px; }
+  .dialog-editor .quick-entry__actions .ui-button { font-size: 15px; padding-inline: 8px; }
+  .dialog-editor .dictation-button--recording { padding-inline: 10px; }
+}

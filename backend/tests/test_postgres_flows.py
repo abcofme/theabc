@@ -211,6 +211,30 @@ class PostgresFlows(unittest.IsolatedAsyncioTestCase):
         for entry in entries:
             self.assertEqual(format_diary_entry(entry["event"], entry["reaction"]), f"Запись: {text}")
 
+    async def test_diary_dialogue_question_is_separate_and_only_saved_on_test_site(self):
+        question = "Какой момент дня тебе особенно запомнился?"
+        payload = {"date": "2026-12-01", "text": "Первая прогулка в снегопад.", "analyze": False,
+                   "dialogue_question": question}
+        with patch.object(diary, "_start_reaction_analysis") as ai:
+            for expected in (None, {"dialogue": question}):
+                if expected is not None:
+                    self.app.state.test_dialogue = True
+                response = await self.client.post("/api/diary", json=payload)
+                self.assertEqual(response.status_code, 200)
+                created = response.json()
+                self.assertFalse(created["analysis_started"])
+                stored = (await self.client.get(f"/api/diary/{created['id']}")).json()
+                for entry in (created["entry"], stored):
+                    self.assertEqual(entry["journey"], expected)
+                    self.assertEqual(entry["event"], payload["text"])
+                    self.assertEqual(entry["reaction"], "")
+            for invalid, status in (("", 400), ("  ", 400), ("я" * 601, 413)):
+                response = await self.client.post("/api/diary", json=payload | {"dialogue_question": invalid})
+                self.assertEqual(response.status_code, status)
+            ai.assert_not_awaited()
+        async with self.sessions() as db:
+            self.assertEqual(await db.scalar(select(func.count(DiaryEntry.id))), 2)
+
     async def test_diary_test_focus_and_step_survive_the_week_without_extra_entries_or_debits(self):
         async with self.sessions.begin() as db:
             db.add(Category(id=1, name="Привычки", price=0, description=""))

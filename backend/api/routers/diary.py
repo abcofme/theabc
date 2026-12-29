@@ -150,6 +150,7 @@ async def get_diary_entry(
 @router.post("/api/diary")
 async def create_diary_entry(
     data: dict,
+    request: Request,
     user_data: dict = Depends(validate_twa_data),
     session: AsyncSession = Depends(get_session)
 ):
@@ -165,6 +166,9 @@ async def create_diary_entry(
 
     # Не тратим награду за эту запись на автоматический ответ, если до неё листиков не хватало.
     focus = await checked_focus(session, user_id, data.get("focus"))
+    if not focus and getattr(request.app.state, "test_dialogue", False) and "dialogue_question" in data:
+        # Это реплика интерфейса. Не дописываем её к словам человека и не выдаём за вопрос из теста.
+        focus = {"dialogue": _diary_text(data["dialogue_question"], "Нужен вопрос дневника.", 600)}
     can_answer = data.get("analyze", True) is True and can_use(await session.get(User, user_id), "diary_answer")
     created_at = datetime.utcnow()
     new_entry = DiaryEntry(
@@ -216,10 +220,12 @@ async def _transcribe_dictation(request: Request, user_id: int):
     from backend.redis_db import async_redis
 
     # Короткие сессии к базе: соединение не должно висеть, пока запись ждет очереди на распознавание
-    async with async_session() as session:
-        trial = not is_premium(await session.get(User, user_id))
-        if trial and await dictation.trial_used(session, user_id):
-            raise HTTPException(status_code=403, detail="Диктовка доступна с Premium")
+    trial = False
+    if not getattr(request.app.state, "test_dialogue", False):
+        async with async_session() as session:
+            trial = not is_premium(await session.get(User, user_id))
+            if trial and await dictation.trial_used(session, user_id):
+                raise HTTPException(status_code=403, detail="Диктовка доступна с Premium")
     # Пробную диктовку нельзя запустить дважды параллельно
     trial_key = f"dictation-trial:{user_id}"
     if trial and not await async_redis.set(trial_key, 1, ex=10 * 60, nx=True):
