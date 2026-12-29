@@ -24,22 +24,9 @@
   min-height: min(var(--writing-height, 136px), var(--empty-height));
   scroll-margin-bottom: 72px;
 }
-.journal-header {
-  --cover-size: clamp(96px, 33.5cqi, 144px);
-  display: flex;
-  align-items: center;
-  margin-bottom: var(--journal-gap);
-  gap: clamp(9px, 3.6cqi, 18px);
-}
-.journal-dates { flex: 1; min-width: 0; }
-.journal-header:has(.journal-game) .journal-dates {
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
-  min-height: var(--cover-size);
-}
-.journal-header .winter-brand { margin: 0 0 1px; font-size: 15px; }
-.journal-header .winter-brand img { width: 24px; }
+.journal-header { margin-bottom: var(--journal-gap); }
+.journal-header > .winter-brand { margin: 0 0 1px; font-size: 15px; }
+.journal-header > .winter-brand img { width: 24px; }
 .journal-date {
   display: flex;
   align-items: center;
@@ -58,94 +45,78 @@
   font-weight: 600;
   color: var(--ui-secondary);
 }
-.journal-date time + time { display: none; }
 .journal-body .dialog-price { text-wrap: balance; }
 .journal-header .calendar-week { margin: 5px 0 0; }
 .journal-header .calendar-week .calendar-day { min-height: 52px; }
-.journal-header:has(.journal-game) .calendar-week { column-gap: 2px; }
-[data-winter="rink"] .journal-header:has(.journal-game) .calendar-week { column-gap: 0; }
-.journal-header:has(.journal-game) .calendar-day {
-  padding: 3px 0;
-  gap: 1px;
-  border-radius: 16px;
-}
-:root:not([data-winter="pine"]) .journal-header:has(.journal-game) .calendar-day:not(.is-selected) {
-  background: transparent;
-  box-shadow: none;
-}
 .journal-header .calendar-day:active { transform: translateY(2px); }
 .journal-header .calendar-day .text-xs { font-size: clamp(11px, 3.2cqi, 13px); }
 .journal-header .calendar-day .text-base { font-size: clamp(14px, 4.2cqi, 18px); }
 .journal-header .calendar-dot { width: 4px; height: 4px; margin-top: 2px; }
 [data-winter="pine"] .journal-header .calendar-week { margin-top: 9px; }
-@container (max-width: 356px) {
-  .journal-header:has(.journal-game) time:first-child { display: none; }
-  .journal-header:has(.journal-game) time + time { display: inline; }
+[data-winter="pine"] .diary-header + .calendar-week { margin-top: 21px; }
+.progress-header.diary-header {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  padding-top: 0;
+  margin-bottom: clamp(12px, 4cqi, 18px);
 }
-.journal-game {
-  position: relative;
-  flex: none;
-  width: var(--cover-size);
-  aspect-ratio: 1;
-  padding: 0;
-  isolation: isolate;
-  overflow: hidden;
-  border-radius: clamp(18px, 5.8cqi, 26px);
-  background: #321954;
-  box-shadow: 0 4px 0 #11183955, 0 6px 12px #08163336;
-  -webkit-tap-highlight-color: transparent;
+.diary-header .screen-title { font-size: clamp(24px, 8.3cqi, 39px); }
+.diary-header .winter-brand { margin-bottom: 9px; }
+.diary-header .winter-date {
+  gap: 4px;
+  padding-inline: clamp(7px, 2.4cqi, 14px);
+  color: var(--ui-text);
+  background: var(--day, var(--color-rose-900));
 }
-.journal-game > img, .journal-game::after, .journal-sparkles {
-  position: absolute;
-  inset: 0;
+.diary-header .progress-banner__link {
   width: 100%;
-  height: 100%;
+  gap: clamp(4px, 2cqi, 10px);
+  padding-left: clamp(7px, 2.4cqi, 12px);
+  font-size: clamp(11.5px, 4.05cqi, 18px);
+}
+@container (max-width: 325px) {
+  .diary-header .winter-date { font-size: 13px; }
+  .diary-header .winter-date img:last-child { display: none; }
+  .diary-header .progress-banner__link { gap: 4px; }
+}
+.diary-header .progress-banner__progress {
+  width: clamp(94px, min(34cqi, 16dvh), 153px);
+  margin: 0 auto 2px;
+  background: transparent;
+  box-shadow: none;
+}
+.diary-header .progress-banner .progress-banner__art { width: 100%; }
+.journal-star {
+  position: absolute;
+  width: 17%;
+  top: 4%;
+  right: 10%;
   pointer-events: none;
 }
-.journal-game::after {
-  content: "";
-  border-radius: inherit;
-  box-shadow: inset 0 0 0 1.5px #ffe2a994, inset 0 2px 6px #ffdbac78;
-}
-.journal-game > span {
-  position: absolute;
-  inset: auto 0 6%;
-  color: #fff3cc;
-  font-size: clamp(11px, 3.55cqi, 16px);
-  line-height: 1.2;
-  font-weight: 780;
-  text-align: center;
-  text-shadow: 0 2px 1px #211036;
-}
-.journal-sparkles { fill: #fffbe6; opacity: 0; }
+.journal-star:nth-last-child(2) { width: 10%; top: 17%; right: 0; animation-delay: -1s; }
+.journal-star:last-child { width: 13%; top: 52%; left: -7%; animation-delay: -2s; }
 @media (prefers-reduced-motion: no-preference) {
-  .journal-sparkles { opacity: 1; }
-  .journal-sparkles path {
-    opacity: 0;
-    transform-origin: center;
-    transform-box: fill-box;
-    animation: journal-glint 4.6s ease-in-out infinite;
-  }
-  .journal-sparkles g:nth-child(2) path { animation-delay: 1.4s; }
-  .journal-sparkles g:nth-child(3) path { animation-delay: 3s; }
+  .journal-star { animation: journal-glint 3s ease-in-out infinite; }
   @keyframes journal-glint {
-    0%, 32%, 100% { opacity: 0; scale: .35; }
-    16% { opacity: 1; scale: 1; }
+    0%, 60%, 100% { transform: scale(.74); }
+    30% { transform: rotate(12deg) scale(1.09); }
   }
 }
-.journal-game:active { transform: translateY(2px); }
 @media (max-height: 750px) {
   .journal-body .journal-actions button { min-height: 46px; }
   .journal-body .ui-card.dialog-box { padding-block: 9px 12px; }
 }
 @media (max-height: 690px) {
-  .journal-header .winter-brand { display: none; }
+  .diary-header .winter-brand { margin-bottom: 4px; }
+  .diary-header .progress-banner__progress { width: clamp(78px, 13.5dvh, 94px); }
+  .journal-header > .winter-brand { display: none; }
   .journal-header .calendar-week .calendar-day { min-height: 46px; }
   .diary-today[data-journal] .dialog-editor .dialog-question { grid-template-columns: 58px minmax(0, 1fr); gap: 10px; }
   .diary-today[data-journal] .dialog-editor .dialog-bubble { font-size: 15px; line-height: 1.25; padding: 6px 10px; }
   .diary-today[data-journal] .dialog-editor .dialog-bubble button { min-height: 32px; margin-bottom: -4px; }
 }
 @media (max-height: 610px) {
+  .diary-header .winter-brand img { width: 20px; }
+  .diary-header .winter-date { margin-top: 4px; }
   .journal-body .dialog-editor:has(textarea:placeholder-shown) .dialog-actions:has(> button:only-child:disabled) {
     display: none;
   }

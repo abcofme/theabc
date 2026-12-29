@@ -273,9 +273,10 @@ export default function JournalDay({ active, covered, placeholder, diary, today,
   const hasStep = diary.pendingStep || (task && !task.outcome && days.some(d => d.day === task.day));
   const close = () => setPage(null);
   const go = target => { close(); navigate(target); };
+  const playground = import.meta.env.BASE_URL === '/test/';
   const path = target => {
     close();
-    openPath(import.meta.env.BASE_URL === '/test/' ? target : { name: target, pending: !!diary.pendingStep });
+    openPath(playground ? target : { name: target, pending: !!diary.pendingStep });
   };
   const check = () => { close(); onCheck(); };
   const open = target => setPage(page?.from?.name === target ? page.from : { name: target, from: page });
@@ -285,7 +286,7 @@ export default function JournalDay({ active, covered, placeholder, diary, today,
   const follow = entry => { close(); onEntry(entry); };
   return <>
     {placeholder || <>
-      {children}
+      {!playground && children}
       <section className="week-panel clay-raised-sm" aria-label="Прогресс за неделю">
         <button type="button" className="week-summary" onClick={() => open('week')}>
           <Meter data={data} />
@@ -303,7 +304,10 @@ export default function JournalDay({ active, covered, placeholder, diary, today,
           </button>}
         </div>
       </section>
-      {import.meta.env.BASE_URL === '/test/' && <JournalActions onPick={onPick} onPath={path} />}
+      {playground && <>
+        {children}
+        <JournalActions onPick={onPick} onPath={path} />
+      </>}
     </>}
     {!placeholder && screen && <Page key={screen.name} title={titles[screen.name]} onBack={back}>
       <div className="week-page">
