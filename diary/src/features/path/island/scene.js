@@ -4,7 +4,7 @@ import {
   SphereGeometry, Sprite, SpriteMaterial, SRGBColorSpace, Vector3, WebGLRenderer,
 } from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import diary from '../../../assets/island/diary.glb?url';
+import diary from '../../../assets/island/diary.glb?url&inline';
 import { horizon } from './horizon';
 import { decor, haloTexture, land, log, tent, tools } from './craft';
 
@@ -26,10 +26,21 @@ function dispose(root) {
   resources.forEach(o=>o.dispose());
 }
 
+function loadBook() {
+  // The test site's connect-src only permits its API. Parse the bundled GLB
+  // without fetching an asset URL (including data: URLs) in the WebView.
+  const loader=new GLTFLoader();
+  if (import.meta.env.DEV && !diary.startsWith('data:')) return loader.loadAsync(diary);
+  const raw=atob(diary.slice(diary.indexOf(',')+1));
+  const bytes=new Uint8Array(raw.length);
+  for (let i=0;i<raw.length;i++) bytes[i]=raw.charCodeAt(i);
+  return loader.parseAsync(bytes.buffer,'');
+}
+
 export async function makeScene(canvas, { banner=false, capture=false } = {}) {
   const gl=canvas.getContext('webgl2',{ antialias:true, alpha:false, preserveDrawingBuffer:capture });
   if (!gl) throw new Error('WebGL2 unavailable');
-  const {scene:book}=await new GLTFLoader().loadAsync(diary);
+  const {scene:book}=await loadBook();
   const renderer=new WebGLRenderer({canvas, context:gl, antialias:true, preserveDrawingBuffer:capture});
   const scene=new Scene();
   const background=new CanvasTexture(horizon(banner));
