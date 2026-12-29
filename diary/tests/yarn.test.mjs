@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { inspectMoment } from '../src/features/path/island/questions.js';
+import { inspectMoment } from '../src/features/path/yarn/questions.js';
 import { pattern, threads, heartsForDay } from '../src/features/path/yarn/thread.js';
 
 const chat = ['chat','pair','silent','0','guess','hurt','4','clear','1','2'];

@@ -268,7 +268,7 @@ function useKeyboardOpen() {
 function pathFromLink(search) {
   const params = new URLSearchParams(search);
   const name = params.get('activity') ?? params.get('demo');
-  return ['levels', 'yarn', 'island', 'pond', 'pause', 'night', 'track', 'morning', 'steps',
+  return ['levels', 'yarn', 'pond', 'pause', 'night', 'track', 'morning', 'steps',
     'quest', 'questions', 'method', 'picker'].includes(name) ? name : null;
 }
 
@@ -292,9 +292,11 @@ function Shell() {
   useLayoutEffect(() => {
     if (!isTestSite) return;
     const url = new URL(location.href);
-    if (!url.searchParams.has('themes')) return;
+    // Снимаем разовые параметры до того, как игра добавит свои экраны в историю.
     url.searchParams.delete('themes');
-    window.history.replaceState(window.history.state, '', url);
+    if (url.searchParams.get('activity') === 'yarn') url.searchParams.delete('activity');
+    if (['yarn', 'journey'].includes(url.searchParams.get('demo'))) url.searchParams.delete('demo');
+    if (url.href !== location.href) window.history.replaceState(window.history.state, '', url);
   }, []);
   // Пришли по ссылке на установку из Telegram — страница установки и так откроется, окно не нужно
   const [isInstallOfferOpen, setIsInstallOfferOpen] = useState(() => !isTestSite && shouldOfferInstall() && request.page !== 'install');
@@ -399,7 +401,7 @@ function Shell() {
     <AppNavContext.Provider value={nav}>
       <TelegramChrome hideBrand={!!winter && !hasOverlay} />
       <div className="app-shell flex flex-col h-full font-sans bg-rose-950 relative">
-        {pathPage && profile && <PathSheet key={pathPage} initial={pathPage} close={() => openPath(null)} />}
+        {pathPage && profile && <PathSheet key={pathPage} initial={pathPage} sourceNote={isTestSite && journey ? guide?.note : undefined} close={() => openPath(null)} />}
         <main ref={mainRef} data-tab={activeTab} className={`app-main ${isNavHidden ? '' : 'app-main--with-nav'}`}>
           {!profile ? <ScreenState loading={!profileError} error={!!profileError} title={profileError ? 'Не удалось загрузить приложение' : 'Загружаем твои данные…'} onRetry={profileError ? refreshProfile : undefined} /> : <>
           {TABS.filter(tab => mountedTabs.includes(tab.id)).map(({ id, Screen }) => (

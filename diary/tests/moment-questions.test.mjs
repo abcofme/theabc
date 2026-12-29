@@ -1,35 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { arrive, buildings, changeIsland, finishMoment } from '../src/features/path/island/progress.js';
-
-import { inspectMoment } from '../src/features/path/island/questions.js';
-
-test('Остров хранит визиты по дням. Повторный вход не добавляет лишних дней', () => {
-  const today=arrive(null,'2026-12-29');
-  const next=arrive(today,'2026-12-30');
-  assert.deepEqual(next.days,['2026-12-29','2026-12-30']);
-  assert.deepEqual(arrive(next,'2026-12-30'),next);
-});
-
-test('Нельзя построить в долг, потратить дважды или потерять построенное при повторном входе', () => {
-  const day='2026-12-29';
-  const empty=arrive({sparks:-1,items:['fake']},day);
-  assert.equal(changeIsland(empty,'cabin'),empty);
-  let s={...empty,sparks:buildings.reduce((n,b)=>n+b.cost,0)};
-  for(const item of buildings) {
-    const next=changeIsland(s,item.id);
-    assert.equal(next.sparks,s.sparks-item.cost);
-    const hidden=changeIsland(next,item.id);
-    assert.deepEqual(hidden.hidden,[item.id]);
-    assert.deepEqual(changeIsland(arrive(hidden,day),item.id),next);
-    s=next;
-  }
-  assert.equal(s.sparks,0);
-  assert.deepEqual(s.items,buildings.map(b=>b.id));
-  assert.deepEqual(arrive(s,'2026-12-30').items,s.items);
-  assert.equal(changeIsland(s,'unknown'),s);
-});
-
+import { inspectMoment } from '../src/features/path/yarn/questions.js';
 
 const conversation=['chat','pair','silent','0','guess','hurt','4','clear','1','2'];
 const success=['task','work','done','0','proud','unknown','pride','1'];
@@ -79,22 +50,6 @@ test('Каждый контекст, событие и мысль имеют д�
       assert.equal(inspectMoment(route).step,null);
     }
   }
-});
-
-test('Только завершённый разбор даёт искры. Отпущенный момент не сохраняется',()=>{
-  const day='2026-12-29';
-  const empty=arrive({sparks:1,items:['boat']},day);
-  assert.equal(finishMoment(empty,conversation.slice(0,-1),true),empty);
-  const kept=finishMoment(empty,conversation,true);
-  const left=finishMoment(kept,success,false);
-  assert.equal(kept.sparks,4);
-  assert.equal(left.sparks,7);
-  assert.deepEqual(left.lanterns,[conversation]);
-  assert.deepEqual(arrive({...left,lanterns:[null,[],['bad'],conversation]},day),left);
-  const tomorrow=arrive(left,'2026-12-30');
-  assert.deepEqual(tomorrow.lanterns,[]);
-  assert.equal(tomorrow.sparks,left.sparks);
-  assert.deepEqual(tomorrow.items,['boat']);
 });
 
 test('на полигоне от чувства переходим к желанию, от действия сразу к итогам', () => {

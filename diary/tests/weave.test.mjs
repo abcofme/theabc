@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { inspectMoment } from '../src/features/path/island/questions.js';
+import { inspectMoment } from '../src/features/path/yarn/questions.js';
 import { pattern } from '../src/features/path/yarn/thread.js';
 import { award, chapter, chapters, cordColors, puzzleSeed, seam, stitchesTo } from '../src/features/path/yarn/weave.js';
 

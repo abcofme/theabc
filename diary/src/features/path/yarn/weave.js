@@ -22,7 +22,7 @@ export function puzzleSeed(run, path) {
 }
 
 export function cordColors(rows) {
-  const tones = ['#ff606e', '#38d6c6', '#ffbc48', '#bd8bff', '#8ee750', '#61b1ff'];
+  const tones = ['#ff606e', '#38d6c6', '#ffbc48', import.meta.env?.BASE_URL === '/test/' ? '#ff83aa' : '#bd8bff', '#8ee750', '#61b1ff'];
   const primary = rows.at(-1)?.color ?? tones[0];
   const rgb = color => [1,3,5].map(i => parseInt(color.slice(i,i+2),16));
   const channels = rgb(primary);

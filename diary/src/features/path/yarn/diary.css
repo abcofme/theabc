@@ -1,0 +1,42 @@
+.yarn-draft {
+  display:grid;
+  min-width:0;
+  gap:12px;
+  color:var(--ui-text);
+}
+.yarn-draft p {
+  margin:0;
+  padding:15px 17px;
+  border-radius:21px;
+  background:var(--play-paper,#fff0cf);
+  color:var(--play-ink,#4e2c1e);
+  font-size:clamp(16px,4.4vw,19px);
+  font-weight:550;
+  line-height:1.35;
+  white-space:pre-wrap;
+  text-align:left;
+  user-select:text;
+  -webkit-user-select:text;
+  overflow-wrap:anywhere;
+  max-height:34dvh;
+  overflow:auto;
+  box-shadow:inset 0 2px 3px #ffffff80,0 3px 0 #0002;
+}
+.yarn-draft small,.yarn-draft label {
+  text-align:center;
+  font-size:14px;
+  line-height:1.25;
+  font-weight:600;
+}
+.yarn-draft label {display:flex;align-items:center;justify-content:center;gap:8px;min-height:44px;}
+.yarn-draft input {width:20px;height:20px;}
+.yarn[data-diary] > header {gap:6px;}
+.yarn[data-diary] > header h2 {font-size:clamp(18px,6cqi,26px);}
+.yarn[data-diary] .yarn-pill[aria-label="Изменить ответ"] {justify-content:center; min-width:44px;}
+.yarn[data-diary] .yarn-pill[data-preview] {background:var(--play-paper,#fff0cf);color:var(--play-ink,#4e2c1e);}
+.yarn[data-diary] .knot-journey[data-done=true] .yarn-stage {width:min(100%,21dvh,185px);}
+.yarn[data-diary] .yarn-recap span {overflow-wrap:anywhere;}
+.yarn[data-diary] summary {cursor:pointer;text-align:center;padding:12px 0;font-weight:700;}
+.yarn-start {text-align:center;line-height:1.25;font-weight:650;}
+.yarn-start .yarn-link {margin:auto;}
+.yarn[data-diary] :is(.knot-memory,.yarn-question),.yarn-list .yarn-option span {overflow-wrap:anywhere;min-width:0;}

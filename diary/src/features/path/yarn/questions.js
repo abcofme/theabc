@@ -1,5 +1,5 @@
 // A route is a list of choice IDs. The question and the displayed words are
-// reconstructed from the route, both while playing and when opening a lantern.
+// reconstructed from the route, both while playing and when reopening a saved heart.
 const stand = import.meta.env?.BASE_URL === '/test/';
 export const stages = ['Событие', 'Мысль', 'Чувство', 'Что важно', 'Решение', ...(stand ? [] : ['Сейчас'])];
 const topics = {
@@ -186,7 +186,7 @@ const wishes = {
   unknown:['Пока не знаю','Что хочется сделать прямо сейчас?',[
     'Дать себе время','Поделиться с близким','Посидеть в тишине']],
 };
-const colors = { joy:'#ffba32', proud:'#eca1ff', hope:'#75efb3', calm:'#70e4d7', anger:'#ff7457', hurt:'#d29bff', sad:'#77baff', worry:'#ffad72', tired:'#9cb8ff', shame:'#ff96b9', regret:'#e2a8eb' };
+const colors = { joy:'#ffba32', proud:stand?'#ffcd70':'#eca1ff', hope:'#75efb3', calm:'#70e4d7', anger:'#ff7457', hurt:stand?'#ff907c':'#d29bff', sad:'#77baff', worry:'#ffad72', tired:'#9cb8ff', shame:'#ff96b9', regret:stand?'#ffa694':'#e2a8eb' };
 const distinct = items=>[...new Set(items)];
 const options = rows=>rows.map(([id,label])=>({id,label}));
 const labels = items=>items.map((label,i)=>({id:String(i),label}));
@@ -203,7 +203,8 @@ function next(a, withScores) {
   if (!a.place) return ask('place',0,'Контекст',where,options(places));
   const place=places.find(([id])=>id===a.place)[2];
   const [detail,events]=moments[a.topic];
-  if (!a.event) return ask('event',0,'Момент',[detail,place].filter(Boolean).join(' ')+'?',options(events));
+  if (!a.event) return ask('event',0,'Момент',[detail,place].filter(Boolean).join(' ')+'?',
+    options(stand ? events.map(item=>item[0]==='other' ? ['other','Своими словами'] : item) : events));
   const [question,ideas]=thoughts[a.event];
   if (!a.thought) return ask('thought',1,'Первая мысль',question,
     [...labels(ideas.map(([text])=>'«'+text+'»')), {id:'own',label:'Своя мысль'},{id:'none',label:'Не помню'}]);

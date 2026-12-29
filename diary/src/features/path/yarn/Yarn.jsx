@@ -1,10 +1,10 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { Check, ChevronRight, Heart, Plus, Star, Trash2, Undo2 } from 'lucide-react';
+import { NotebookPen, Check, ChevronRight, Heart, Plus, Star, Trash2, Undo2 } from 'lucide-react';
 import ClayText from '../../../components/ClayText';
 import Modal from '../../../components/Modal';
 import { useBackHandler } from '../../../navigation/backStack';
 import { readJourney, setJourney } from '../journey';
-import { inspectMoment, stages } from '../island/questions';
+import { inspectMoment, stages } from './questions';
 import { heartsForDay, pattern, threads } from './thread';
 import { makePlayer } from './player';
 import MomentSummary from '../MomentSummary';
@@ -14,6 +14,11 @@ import FinishSeam from './FinishSeam';
 import { chapters, chapter, cordColors, puzzleSeed, seam } from './weave';
 import './yarn.css';
 import './knots.css';
+import { diaryText } from './diaryText';
+import { OwnWords, YarnDraft } from './YarnDiary';
+
+const stand = import.meta.env.BASE_URL === '/test/';
+if (stand) import('./diary.css');
 
 function Loop({ color }) {
   return <svg viewBox="0 0 34 24" className="yarn-loop" aria-hidden="true">
@@ -78,18 +83,31 @@ function MiniHeart({ path }) {
   </svg>;
 }
 
-function Album({ hearts, remove, close }) {
+function readAlbum(today) {
+  const saved = readJourney().yarn;
+  return heartsForDay(saved, today).map(path => {
+    const words = stand && saved.words?.[saved.hearts.indexOf(path)];
+    return { path, words: {
+      event: typeof words?.event === 'string' ? words.event : '',
+      thought: typeof words?.thought === 'string' ? words.thought : '',
+    } };
+  });
+}
+
+function Album({ hearts, remove, close, today, go }) {
   const [detail,show]=useState(null);
   const [confirm,ask]=useState(false);
   return <Modal title="Сердечки дня" onClose={close}>
-    {detail===null ? <div className="yarn-list">{hearts.map((path,i)=>{
+    {detail===null ? <div className="yarn-list">{hearts.map(({path,words},i)=>{
       const {rows}=inspectMoment(path);
       return <button type="button" className="yarn-option" key={i} onClick={()=>show(i)}>
-        <MiniHeart path={path} /><span>{rows[2].label}<small>{rows[0].label} · {rows[1].label}</small></span><ChevronRight size={17}/>
+        <MiniHeart path={path} /><span>{words.event ? words.event.slice(0,60) : rows[2].label}<small>{rows[0].label} · {rows[1].label}</small></span><ChevronRight size={17}/>
       </button>;
     })}</div> : <>
-      <MiniHeart path={hearts[detail]} />
-      <MomentSummary className="yarn-recap" moment={inspectMoment(hearts[detail])} />
+      <MiniHeart path={hearts[detail].path} />
+      {stand ? <YarnDraft today={today} go={go}
+        text={diaryText(inspectMoment(hearts[detail].path),hearts[detail].words.thought,hearts[detail].words.event)} />
+        : <MomentSummary className="yarn-recap" moment={inspectMoment(hearts[detail].path)} />}
       {confirm ? <div className="yarn-list">
         <p>Удалить это сердечко вместе с ответами?</p>
         <button type="button" className="ui-button ui-button--secondary" onClick={()=>{remove(detail);close();}}>Удалить</button>
@@ -102,14 +120,16 @@ function Album({ hearts, remove, close }) {
   </Modal>;
 }
 
-export default function Yarn({ today, back, children, onContinue }) {
+export default function Yarn({ today, back, go, sourceNote }) {
+  const [quick,setQuick]=useState(false);
+  const [words,setWords]=useState({});
   const [run,newGame]=useState(0);
   const [retry,replay]=useState(null);
   const [scores,setScores]=useState([]);
   const [sewn,stitch]=useState(0);
   const [route,setRoute]=useState([]);
   const [panel,setPanel]=useState(null);
-  const [hearts,setHearts]=useState(()=>heartsForDay(readJourney().yarn,today));
+  const [hearts,setHearts]=useState(()=>readAlbum(today));
   const [temporary,setTemporary]=useState(false);
   const [kept,setKept]=useState(false);
   const stage=useRef(null);
@@ -118,19 +138,21 @@ export default function Yarn({ today, back, children, onContinue }) {
   const moment=inspectMoment(route);
   const {step}=moment;
   const level=retry??chapter(step);
-  const playing=retry!==null || (step && scores.length<=level);
+  const playing=!quick && (retry!==null || (step && scores.length<=level));
+  const text=stand ? diaryText(moment,words.thought,words.event) : '';
+  const draft=text && <YarnDraft today={today} go={go} text={text} sourceNote={sourceNote} />;
   const round=scores[retry];
   const colors=useMemo(()=>round?.colors??cordColors(rows),[round,rows]);
   const seed=round?.seed??puzzleSeed(run,route);
   const threadByLevel=[];
   moment.rows.forEach(({key},i)=>{threadByLevel[chapter({id:key})]=rows[i].color;});
   const total=scores.reduce((n,score)=>n+score.stars,0);
-  const finished=sewn===seam.length;
+  const finished=(!step && quick) || sewn===seam.length;
   const close=()=>setPanel(null);
   const last=moment.rows.at(-1);
   const percent=Math.round((rows.at(-1)?.to ?? 0)*100);
   const leave=()=>setPanel('leave');
-  useBackHandler(!!round || (scores.length>0 && !kept),round?()=>replay(null):leave);
+  useBackHandler(!!round || ((scores.length>0 || (quick && !!last)) && !kept),round?()=>replay(null):leave);
 
   useEffect(()=>{
     const saved=readJourney().yarn;
@@ -160,55 +182,86 @@ export default function Yarn({ today, back, children, onContinue }) {
   }
   function choose(id) {
     window.Telegram?.WebApp?.HapticFeedback?.selectionChanged();
+    if(stand && (step.id==='event' || step.id==='thought')) {
+      if(id===(step.id==='event' ? 'other' : 'own')) {
+        player.current.set(rows);
+        setPanel('words');
+        return;
+      }
+      setWords({...words,[step.id]:''});
+    }
     setRoute([...route,id]);
     close();
   }
   function updateHearts(next) {
-    const saved=setJourney({yarn:{day:today,hearts:next}});
+    const saved=setJourney({yarn:{
+      day:today, hearts:next.map(h=>h.path),
+      ...(stand && { words:next.map(h=>h.words) }),
+    }});
     setTemporary(!saved);
     setHearts(next);
   }
   function rewind(i) {
     const next=route.slice(0,i);
+    if(stand) {
+      // При правке текущей фразы оставляем её в поле. При смене контекста забываем.
+      const current=inspectMoment(next).step.id;
+      if(current==='topic' || current==='place') setWords({});
+      if(current==='event') setWords({event:words.event});
+    }
     setRoute(next);
     stitch(0);
     setScores(scores.slice(0,chapter(inspectMoment(next).step)+1));
   }
   function again() {
     setKept(false);
+    setQuick(false);
+    setWords({});
     setRoute([]);
     setScores([]);
     stitch(0);
     newGame(run+1);
   }
 
-  return <section className="yarn">
+  const summary=stand ? {...moment,rows:moment.rows.map(row=>words[row.key] ? {...row,label:words[row.key]} : row)} : moment;
+  const recap=<MomentSummary className="yarn-recap" moment={summary} edit={kept?null:rewind} />;
+
+  return <section className="yarn" data-diary={stand || undefined}>
     <header>
-      <h2><ClayText text="Клубок" /></h2>
+      <h2><ClayText text={stand && !last ? 'Выговориться' : 'Клубок'} /></h2>
       {!last && hearts.length>0 && <button type="button" className="yarn-pill" aria-label="Сердечки дня" onClick={()=>setPanel('album')}>
         <Heart size={16} fill="#fa8186" color="#fa8186"/>{hearts.length}
       </button>}
-      {!last && children}
       {round && <button type="button" className="yarn-pill" onClick={()=>replay(null)}>К итогам</button>}
-      {!round && last && !kept && <button type="button" className="yarn-pill" onClick={()=>rewind(-1)}><Undo2 size={17}/>Изменить ответ</button>}
+      {text && (step || !finished) && !round && <button type="button" className="yarn-pill" data-preview onClick={()=>setPanel('draft')}>
+        <NotebookPen size={17}/>Черновик
+      </button>}
+      {!round && last && !kept && <button type="button" className="yarn-pill" aria-label="Изменить ответ" onClick={()=>rewind(-1)}>
+        <Undo2 size={17}/>{!text && 'Изменить ответ'}
+      </button>}
     </header>
-    <div className="knot-journey" data-compact={!!playing} data-final={!step && !playing}>
+    {stand && !last && playing && <div className="yarn-start">
+      Из твоих ответов соберу черновик для дневника.
+      <button type="button" className="yarn-link" onClick={()=>setQuick(true)}>Сразу к вопросам <ChevronRight size={17}/></button>
+    </div>}
+    <div className="knot-journey" data-done={stand && !step && finished && !playing} data-compact={!!playing} data-final={!step && !playing}>
       <div className="knot-title">
         <div>
-          <strong>{step || round ? 'Узел '+(level+1)+' из '+chapters.length : 'Все узлы распутаны'}</strong>
-          <span aria-label={'Звёзд '+total+' из 18'}><Star size={18} fill="#ffce53"/>{total}/18</span>
+          <strong>{quick ? (step ? chapters[level][0] : 'Черновик готов') :
+            step || round ? 'Узел '+(level+1)+' из '+chapters.length : 'Все узлы распутаны'}</strong>
+          {!quick && <span aria-label={'Звёзд '+total+' из 18'}><Star size={18} fill="#ffce53"/>{total}/18</span>}
         </div>
         <div className="knot-progress" aria-hidden="true">{chapters.map(([name],i)=>
-          <i key={name} data-current={i===level} style={scores[i] ? {background:threadByLevel[i]??'#ffd36c'} : undefined}/>)}</div>
+          <i key={name} data-current={i===level} style={(scores[i] || (quick && threadByLevel[i])) ? {background:threadByLevel[i]??'#ffd36c'} : undefined}/>)}</div>
         {playing && <h3>{!level?'Распутай день':chapters[level][0]}</h3>}
       </div>
       <div className="yarn-stage" ref={stage} role={step?'img':undefined} aria-label={step?'Сердечко вышито на '+percent+'%':undefined}>
         <canvas aria-hidden="true"/><canvas aria-hidden="true"/>
-        {!step && !playing && <FinishSeam count={sewn} stitch={stitch}/>}
+        {!step && !playing && !quick && <FinishSeam count={sewn} stitch={stitch}/>}
       </div>
     </div>
     {playing ? <>
-      {!round && last && <span className="knot-memory"><Loop color={colors[0]}/>{last.label}</span>}
+      {!round && last && <span className="knot-memory"><Loop color={colors[0]}/>{words[last.key]?.slice(0,55) || last.label}</span>}
       <KnotBoard key={run+'-'+level} level={level} seed={seed} colors={colors}
         replay={!!round} onSolved={solved}/>
     </> : step ? <>
@@ -216,45 +269,58 @@ export default function Yarn({ today, back, children, onContinue }) {
         <span>{stages[step.stage]}</span><div><i style={{width:percent+'%'}}/></div><b>{percent}%</b>
       </div>
       <div className="yarn-question" aria-live="polite" aria-atomic="true">
-        {last && <span>{last.label}</span>}
+        {last && <span>{words[last.key]?.slice(0,55) || last.label}</span>}
         <h3>{step.question}</h3>
       </div>
       <ThreadChoices key={step.id} step={step} route={route} player={player} choose={choose} more={()=>setPanel('more')} />
-      {!last && <p className="yarn-hint">Выбери ответ. Его цвет вплетётся в сердечко и появится в следующем узле.</p>}
+      {!last && <p className="yarn-hint">{stand ? 'Выбери ответ. После третьего вопроса можно открыть черновик.' :
+        'Выбери ответ. Его цвет вплетётся в сердечко и появится в следующем узле.'}</p>}
     </> : !finished ? <div className="knot-final">
       <h3>Закрепи золотую нить</h3>
       <p className="yarn-hint">Веди пальцем по огонькам вдоль сердца или нажимай на них по одному.</p>
       <strong role="status">Стежков {sewn} из {seam.length}</strong>
     </div> : <>
-      <h3 role="status">{kept ? 'Сердечко сохранено' : 'Твоё сердечко готово!'}</h3>
-      <div className="knot-results">
+      {(!quick || kept) && <h3 role="status">{kept ? 'Сердечко сохранено' : stand ? 'Черновик готов' : 'Твоё сердечко готово!'}</h3>}
+      {draft}
+      {stand && !kept && <details><summary>Изменить ответы</summary>{recap}</details>}
+      {!quick && <div className="knot-results">
         <p>Переиграй любой узел. Ответы останутся прежними.</p>
         <div>{scores.map(({stars,moves},i)=><button type="button" key={i} className="yarn-pill"
           aria-label={'Повторить узел '+(i+1)+', звёзд '+stars+', ходов '+moves} onClick={()=>replay(i)}>
           {i+1}
           <span>{[1,2,3].map(n=><Star key={n} size={11} fill={stars>=n?'#ffcd56':'none'} />)}</span>
         </button>)}</div>
-      </div>
-      <MomentSummary className="yarn-recap" moment={moment} edit={kept?null:rewind} />
-      {onContinue && <button type="button" className="ui-button ui-button--secondary" onClick={onContinue}>Продолжить мой путь</button>}
+      </div>}
+      {!stand && recap}
       {kept ? <>
         {temporary && <p className="yarn-hint">Браузер заблокировал сохранение. Сердечко доступно до перезагрузки.</p>}
-        <button type="button" className="ui-button ui-button--primary" onClick={again}><Plus size={18}/>Ещё один момент</button>
+        <button type="button" className={stand ? 'ui-button ui-button--secondary' : 'ui-button ui-button--primary'} onClick={again}><Plus size={18}/>Ещё один момент</button>
         <button className="yarn-link" type="button" onClick={back}><Check size={18}/>Готово</button>
       </> : <>
-        <button type="button" className="ui-button ui-button--primary" onClick={()=>{updateHearts([...hearts,route]);setKept(true);}}>
+        <button type="button" className={stand ? 'ui-button ui-button--secondary' : 'ui-button ui-button--primary'}
+          onClick={()=>{updateHearts([...hearts,{path:route,words}]);setKept(true);}}>
           <Heart size={19}/>Сохранить сердечко
         </button>
-        <p className="yarn-hint">Ответы останутся в этом браузере до первого входа в «Клубок» в другой день.</p>
+        <p className="yarn-hint">{stand ? 'Сердечко с ответами останется в этом браузере до следующего дня.' : 'Ответы останутся в этом браузере до первого входа в «Клубок» в другой день.'}</p>
         <button type="button" className="yarn-link" onClick={back}>Завершить без сохранения</button>
       </>}
     </>}
-    {panel==='album' && <Album hearts={hearts} remove={index=>updateHearts(hearts.filter((_,i)=>i!==index))} close={close} />}
+    {stand && panel==='words' && <OwnWords event={step.id==='event'} initial={words[step.id] || ''} close={close} accept={value=>{
+      setWords({...words,[step.id]:value});
+      setRoute([...route,step.id==='event'?'other':'own']);
+      close();
+    }} />}
+    {stand && panel==='draft' && <Modal title="Черновик записи" onClose={close}>
+      {draft}
+      <button type="button" className="yarn-link" onClick={close}>{quick?'К вопросам':'Продолжить игру'}</button>
+    </Modal>}
+    {panel==='album' && <Album today={today} go={go} hearts={hearts} remove={index=>updateHearts(hearts.filter((_,i)=>i!==index))} close={close} />}
     {panel==='more' && <Modal title={step.question} onClose={close}>
       <div className="yarn-list">{threads(step).slice(step.choices.length).map(c=>
         <button type="button" key={c.id} className="yarn-option" onClick={()=>choose(c.id)}><Loop color={c.color}/>{c.label}</button>)}</div>
     </Modal>}
     {panel==='leave' && <Modal title="Закончить разбор?" onClose={close} footer={<>
+      {text && <button type="button" className="ui-button ui-button--secondary" onClick={()=>setPanel('draft')}>Открыть черновик</button>}
       <button type="button" className="ui-button ui-button--primary" onClick={close}>Продолжить</button>
       <button type="button" className="ui-button ui-button--quiet" onClick={back}>Выйти без сохранения</button>
     </>}><p>Ответы об этом моменте исчезнут. Сохранённые сердечки останутся.</p></Modal>}
