@@ -186,7 +186,8 @@ export default function ProfileTab({ request, active }) {
   const completed = bonuses.filter(b => b.done).length;
   const bonusStatus = !bonuses.length ? 'Пока нет заданий' : completed === bonuses.length ? 'Всё выполнено' : `${completed} из ${bonuses.length} заданий`;
   const maxDiscount = Math.max(0, ...giftOffers(profile).map(offer => offer.discount));
-  const giftHint = profile.payments_enabled && maxDiscount ? `Скидка до ${maxDiscount}%` : 'Отправить подарок по ссылке';
+  const giftHint = isTestSite ? 'От 390 ₽ · открытка к Новому году'
+    : profile.payments_enabled && maxDiscount ? `Скидка до ${maxDiscount}%` : 'Отправить подарок по ссылке';
 
   // Вкладки остаются смонтированными. При уходе из «Я» закрываем её страницы и их обработчики «Назад».
   if (!active && route) setRoute(null);
@@ -220,7 +221,7 @@ export default function ProfileTab({ request, active }) {
         art="bonuses" onClick={() => openPage('bonuses')} />
       <ProfileTile title="Отчёты" caption="Портрет личности и анализ записей"
         art="reports" onClick={() => setRoute({ section: 'reports' })} />
-      <ProfileTile title="Друзья" caption="Приглашения и совместимость"
+      <ProfileTile title="Друзья" caption={isTestSite ? 'Карточки, совместимость и чат' : 'Приглашения и совместимость'}
         art="friends" onClick={() => setRoute({ section: 'compatibility' })} />
       <ProfileTile title="Настройки" caption="Подписка и тема оформления"
         art="settings" onClick={() => setRoute({ section: 'settings' })} />
@@ -229,7 +230,7 @@ export default function ProfileTab({ request, active }) {
   return (
     <div className="app-screen profile-screen ui-stack" lang="ru">
       <div className="profile-home" inert={!!section || page === 'bonuses' || page === 'portrait'}>
-        {IntroHome ? <IntroHome active={active} header={<ProfileHeader />} menu={menu}
+        {IntroHome ? <IntroHome active={active} resetId={route?.showIntro ? route.id : null} header={<ProfileHeader />} menu={menu}
           onSettings={() => setRoute({ section: 'settings' })} /> : <><ProfileHeader />{menu}</>}
       </div>
 

@@ -10,8 +10,9 @@ import events from '../../assets/bonuses/report_repeating_events.webp';
 import reactions from '../../assets/bonuses/report_effective_reactions.webp';
 import energy from '../../assets/bonuses/report_energy.webp';
 import competence from '../../assets/bonuses/report_competence.webp';
+import values from '../../assets/reports/my-values.webp';
 
-// Одна неделя Ани из вступительной истории, четыре разных вопроса к тем же записям.
+// Одна неделя Ани из вступительной истории, пять вопросов к тем же записям.
 const guides = {
   repeating_events: {
     icon: events,
@@ -61,6 +62,23 @@ const guides = {
 
 В обоих случаях ты увидела, какие детали мешают понять идею. В пятницу ты так же упростила свой эскиз, оставив в центре одну фигуру.`,
   },
+  values: {
+    icon: values,
+    question: 'Вспомни недавний выбор. Что для тебя в этот момент было важнее всего, какие были приоритеты?',
+    example: `## Что для тебя важно
+
+В двух записях ты отметила время с близкими. Ещё в двух — помощь коллегам. В пятницу на первом месте оказалось творчество.
+
+## Одна просьба, разный выбор
+
+В четверг ты задержалась ради слайдов. Ты написала «Мне важно поддержать коллегу, он впервые выступает».
+
+Во вторник он снова попросил помочь. Ты разобрала один график и ушла к пруду. В дневнике осталось «Мне важно провести вечер с Леной».
+
+## О чём подумать
+
+Как ты поняла, что во вторник хватит совета по одному графику?`,
+  },
 };
 
 function ReportTypes({ type, onSelect }) {
@@ -72,7 +90,7 @@ function ReportTypes({ type, onSelect }) {
 
 export function WeekReports({ type, onSelect, data, today, onGo, open }) {
   const { profile } = useProfile();
-  const lock = reportLock(profile);
+  const lock = type.id === 'values' ? null : reportLock(profile);
   const { icon, question } = guides[type.id];
   const write = () => onGo({ tab: 'diary', date: today, card: `report-${type.id}`, question, compose: true });
   const showReport = () => onGo({ tab: 'profile', section: 'reports', type: type.id, period: 'week' });
@@ -80,7 +98,7 @@ export function WeekReports({ type, onSelect, data, today, onGo, open }) {
   return <section className="ui-card week-report">
     <ClayText as="h3" text="Выбери отчёт" />
     <p>{periodLabel({ period_start: data.start, period_end: today })} · {entriesLabel(data.week.length)}</p>
-    <p className="ui-secondary">Во всех четырёх отчётах я учту записи за неделю. Пять записей — ориентир для сравнения.</p>
+    <p className="ui-secondary">Для всех пяти отчётов я соберу записи за неделю. Пять записей — ориентир для сравнения.</p>
     <ReportTypes type={type} onSelect={onSelect} />
     {!lock && data.week.length > 0 && <button className="ui-button ui-button--primary" type="button" onClick={showReport}>
       Открыть отчёт <ArrowRight size={17} />

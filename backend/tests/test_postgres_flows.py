@@ -1071,3 +1071,25 @@ class PostgresFlows(unittest.IsolatedAsyncioTestCase):
         settings.PAYMENT_RETURN_URL = "https://checkout.example.org/return"
         await self.client.post("/api/subscription/buy", headers={"Origin": "https://app.example.org"})
         self.assertEqual(self.create.await_args.args[0]["confirmation"]["return_url"], settings.PAYMENT_RETURN_URL)
+
+    async def test_testsite_values_save_report_history_and_ownership(self):
+        from deploy.testing import values
+
+        self.app.include_router(values.router)
+        day = '2026-12-01'
+        data = dict(date=day, text='Просьба коллеги', analyze=False)
+        row = (await self.client.post('/api/diary', json=data)).json()['entry']
+        path = f"/api/diary/{row['id']}/priority"
+        mark = dict(value='Поддержка', topic='Просьба', version=row['version'])
+        self.user_id = 2
+        self.assertEqual((await self.client.post(path, json=mark)).status_code, 404)
+        self.assertEqual((await self.client.get('/api/values')).json(), [])
+        self.user_id = 1
+        self.assertEqual((await self.client.post(path, json=mark)).json()['journey']['priority']['value'], 'Поддержка')
+        self.assertEqual((await self.client.post(path, json=mark)).status_code, 409)
+        self.assertEqual((await self.client.get('/api/values?period=week&today=2026-12-08')).json(), [])
+        report = (await self.client.post('/api/values', json=dict(report_type='values', period='week', today=day))).json()
+        self.assertIn('Поддержка', report['content'])
+        self.assertEqual((await self.client.get('/api/reports')).json(), [report])
+        self.user_id = 2
+        self.assertEqual((await self.client.get('/api/reports')).json(), [])

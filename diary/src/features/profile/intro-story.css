@@ -1,3 +1,4 @@
+.app-overlay > .overflow-y-auto:has(.intro-story) { container: profile / size; }
 .intro-home .intro-story.ui-card {
   padding: clamp(14px, 4cqi, 20px);
   text-align: left;
@@ -101,8 +102,18 @@
   margin-bottom: 4px;
 }
 .story-demo .result-heading__leaf { width: 18px; height: 20px; }
-.story-demo .diary-reply, .story-demo .journey-reflection { padding-top: 0; margin-top: 0; border-top: none; }
-.story-demo .journey-reflection { gap: 8px; }
+.story-demo .diary-reply { padding-top: 0; margin-top: 0; border-top: none; }
+.story-score { display: flex; align-items: center; gap: 10px; }
+.story-score > div { display: flex; gap: 4px; flex: 1; }
+.story-score span {
+  flex: 1;
+  height: 10px;
+  border-radius: 6px;
+  background: var(--ui-track);
+  box-shadow: var(--clay-pressed);
+}
+.story-score [data-lit=true] { background: var(--ui-sage); box-shadow: var(--clay-raised-sm); }
+.story-demo .ui-button { padding: 6px 10px; font-size: inherit; }
 .story-demo .journey-step { padding: 12px; }
 .story-demo .journey-step > strong { color: var(--ui-sage); }
 .story-demo .comparison { margin: 0 0 12px; }
@@ -173,7 +184,7 @@
   .story-demo { font-size: 14px; }
   .story-actions { grid-template-columns: 44px minmax(0, 1fr); gap: 7px; }
 }
-@container profile (max-height: 600px) {
+@container profile (max-height: 600px) or ((max-width: 340px) and (max-height: 670px)) {
   .intro-home .intro-story.ui-card { padding-block: 10px 12px; }
   .intro-story-portrait { width: 25px; }
   .intro-story-header p { display: none; }
@@ -218,7 +229,6 @@
   .story-demo .reply-art { display: none; }
   .story-demo .comparison-value { font-size: 13px; }
   .story-demo .comparison-value strong { min-width: 46px; padding: 3px 6px; font-size: 14px; }
-  .story-demo .journey-reflection { gap: 4px; }
   .story-demo .journey-step { padding: 5px 8px; }
   .story-actions { margin-top: 6px; }
 }

@@ -47,6 +47,14 @@ export default function useDiary(today) {
     });
   }, []);
 
+  useEffect(() => {
+    if (import.meta.env.BASE_URL !== '/test/') return;
+    // Уточнить приоритет можно и в самом отчёте. Обновляем версию записи для задания.
+    const saved = e => upsert([e.detail]);
+    window.addEventListener('diary:priority', saved);
+    return () => window.removeEventListener('diary:priority', saved);
+  }, [upsert]);
+
   const startWaiting = useCallback((id) => {
     const start = Date.now();
     setSceneOrder(rememberScene(owner, id));

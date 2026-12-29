@@ -1,5 +1,5 @@
 import ClayText from '../../../components/ClayText';
-import { useCallback, useEffect, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useState } from 'react';
 import { Check, ChevronRight, User, UserPlus, X } from '../../../components/ClayIcon';
 import Avatar from '../../../components/Avatar';
 import ProfileArt from '../../profile/ProfileArt';
@@ -12,6 +12,8 @@ import { api } from '../../../utils/api';
 
 const InviteModal = lazyScreen(() => import('./InviteModal'));
 const FriendPage = lazyScreen(() => import('./FriendPage'));
+const Conversation = import.meta.env.BASE_URL === '/test/' ? lazy(() => import('./Conversation')) : null;
+const Community = import.meta.env.BASE_URL === '/test/' ? lazy(() => import('./Community')) : null;
 
 const SectionLabel = ({ children }) => (
   <h3 className="ui-section-label"><ClayText text={children} /></h3>
@@ -66,7 +68,11 @@ export default function CompatibilitySection() {
 
   const act = (path) => api(path, { method: 'POST' }).then(load).catch(err => handleError(err));
 
-  if (loadError) return <ScreenState error title="Не удалось загрузить друзей" onRetry={load} />;
+  const demo = Conversation && <Suspense fallback={<Spinner />}>
+    <Conversation showExample />
+    <Community />
+  </Suspense>;
+  if (loadError) return <div className="flex flex-col gap-6">{demo}<ScreenState error title="Не удалось загрузить друзей" onRetry={load} /></div>;
   if (!data) return <Spinner />;
 
   const myPortrait = data.current_user_has_portrait;
@@ -97,7 +103,8 @@ export default function CompatibilitySection() {
 
   return (
     <div className="flex flex-col gap-6">
-      {!hasContacts && introduction}
+      {!hasContacts && !Conversation && introduction}
+      {demo}
 
       {hasRequests && (
         <section className="flex flex-col gap-2">
@@ -127,13 +134,13 @@ export default function CompatibilitySection() {
       {hasContacts && <section className="flex flex-col gap-2">
         <div className="flex items-center justify-between gap-3">
           <SectionLabel>Мои друзья</SectionLabel>
-          <button type="button" onClick={() => setIsInviteOpen(true)} className="ui-button ui-button--outline w-auto! min-h-11! py-1.5! px-3! text-sm!">
+          {!Conversation && <button type="button" onClick={() => setIsInviteOpen(true)} className="ui-button ui-button--outline w-auto! min-h-11! py-1.5! px-3! text-sm!">
             <UserPlus size={16} /> Пригласить
-          </button>
+          </button>}
         </div>
         {data.friends.length === 0 ? (
           <p className="text-sm text-[var(--ui-secondary)] text-center py-6 px-4 leading-relaxed clay-pressed bg-rose-900/40 rounded-3xl">
-            Пока никого. Отправь другу личную ссылку — он появится здесь, как только ее откроет.
+            {Conversation ? 'Приглашение пока ждёт ответа.' : 'Пока никого. Отправь другу личную ссылку — он появится здесь, как только ее откроет.'}
           </p>
         ) : (
           <div className="clay-raised bg-rose-900 rounded-3xl divide-y divide-[var(--ui-text)]/10 overflow-hidden">

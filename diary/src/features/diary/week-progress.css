@@ -79,6 +79,7 @@
   text-wrap: balance;
   padding: 7px 3px;
 }
+.week-types.ui-segmented > button:last-child:nth-child(odd) { grid-column: 1 / -1; }
 .week-report-prompt {
   display: flex;
   align-items: center;
@@ -146,3 +147,7 @@
   .week-question img { height: 72px; }
   .week-question strong { padding-top: 10px; }
 }
+.week-panel .week-shortcuts { grid-template-columns: 1.25fr 1.48fr .85fr; margin-inline: 5px; }
+.week-panel .week-shortcuts button { font-size: clamp(12px,3.8cqi,15px); gap: 3px; }
+.week-panel .week-shortcuts img { width: clamp(23px,7cqi,31px); }
+.week-small-steps { display: flex; gap: 5px; align-items: center; font-size: 13px; font-weight: 650; }

@@ -10,6 +10,8 @@ import EmberLinks, { CardSources, EmberButton } from './EmberLinks';
 import useEmberLinks from './useEmberLinks';
 import { plural } from './utils';
 import { entriesLabel, weekProgress } from './reportWeek';
+import useJourney from '../path/useJourney';
+import { recentDays } from '../path/observations';
 import { situationLabel, weekCards } from './weekCards';
 import spark from '../../assets/ember/spark.webp';
 import idle from '../../assets/ember/idle.webp';
@@ -18,6 +20,7 @@ import still from '../../assets/ember/still.webp';
 import star from '../../assets/ember/star.webp';
 import diaryFace from '../../assets/intro/diary-curious.webp';
 import diarySmile from '../../assets/intro/diary-joy.webp';
+import moon from '../../assets/intro/diary-night.webp';
 import report from '../../assets/bonuses/all_tests.webp';
 import './week-progress.css';
 
@@ -35,14 +38,14 @@ function Flame({ empty, celebrate }) {
 }
 
 function Meter({ data, detail }) {
-  const { week, outcomes, remaining } = data;
+  const { week, outcomes, remaining, steps } = data;
   const count = week.length;
   const label = count ? situationLabel(week[0]) : '';
   const topic = label === 'Запись' ? 'Ещё' : label + ' · ещё';
   const hint = !count ? 'Запиши первое событие'
     : remaining ? `${topic} ${entriesLabel(remaining)}` : `${entriesLabel(count)} за 7 дней`;
   return <span className="week-meter">
-    <Flame key={count + '-' + outcomes.length} empty={!count} celebrate={outcomes.length > 0 || (detail && count > 0)} />
+    <Flame key={count + '-' + outcomes.length} empty={!count} celebrate={steps.length > 0 || outcomes.length > 0 || (detail && count > 0)} />
     <span className="week-meter__body">
       <span className="week-meter__title">
         <ClayText text="Для всех отчётов" />
@@ -61,6 +64,8 @@ function Meter({ data, detail }) {
         <b>{remaining ? `${count} / ${FEW_ENTRIES}` : <Check size={18} />}</b>
       </span>
       <span className="week-meter__hint">{hint}</span>
+      {steps.length > 0 && <span className="week-small-steps"><img src={star} alt="" width="22" height="22" />
+        Шаги за неделю · {steps.length}</span>}
     </span>
   </span>;
 }
@@ -70,9 +75,9 @@ function WeekDetails({ data, today, pending, open, onEntry, onCheck, onGo, type,
   const { week, outcomes, remaining } = data;
   const last = outcomes[0];
   const repeated = !links.enabled && weekCards(week, profile, today).find(c => c.id.startsWith('pair-'));
-  const message = last ? `Звезда за попытку! Я добавил к записи от ${formatDay(last.date)} твою отметку «${last.journey.outcome}». Учту её в отчётах вместе с заданием.`
+  const message = last ? `Поздравляю! Звезда за попытку. Я добавил к записи от ${formatDay(last.date)} твою отметку «${last.journey.outcome}». Учту её в отчётах вместе с заданием.`
     : links.cards.length ? 'Нашёл кое-что интересное. Проверь, похоже ли это на твой опыт.'
-    : repeated ? `${repeated.context} Давай сравним эти два момента.`
+    : repeated ? `${repeated.context} Поздравляю, есть что сравнить! Похоже на закономерность?`
     : !remaining ? 'Поздравляю! У нас уже достаточно событий для сравнения. Выбери, что тебе интересно узнать.'
     : week.length ? 'Начало есть! Вспомни ещё один момент, когда всё сложилось по-другому. Так я смогу сравнить твои реакции.'
       : 'Вспомни один момент дня. Что случилось и как тебе было? Я соберу такие моменты за семь дней.';
@@ -89,6 +94,17 @@ function WeekDetails({ data, today, pending, open, onEntry, onCheck, onGo, type,
         {repeated ? 'Сравнить ситуации' : 'Открыть карту дня'} <ArrowRight size={17} />
       </button>
     </div>
+    {data.steps.length > 0 && <section className="ui-card week-records">
+      <ClayText as="h3" text="Маленькие шаги" />
+      {data.steps.map(row => <button key={row.day} className="ui-row" onClick={() => onGo({
+        tab: 'diary', date: today, compose: true, card: 'habit-' + row.day,
+        question: 'Твой шаг «' + row.action + '». ' + row.outcome + '. Что произошло?',
+      })}>
+        <span className="ui-secondary">{formatDay(row.day)}</span>
+        <span>{row.action}<small>{row.outcome} · В дневник</small></span><ChevronRight size={16} />
+      </button>)}
+      <p className="ui-muted">Эти отметки останутся на устройстве. Добавь событие в дневник, чтобы оно вошло в отчёт.</p>
+    </section>}
     <WeekReports type={type} onSelect={onSelect} data={data} today={today} onGo={onGo} open={open} />
     {week.length > 0 && <section className="ui-card week-records">
       <ClayText as="h3" text="Твои события" />
@@ -140,11 +156,18 @@ function DailyCards({ week, today, onGo, compare, links }) {
 
 const titles = { week: 'Моя неделя', cards: 'Карты дневника', sample: 'Примеры отчётов', links: 'Связи недели' };
 
-export default function WeekProgress({ diary, today, onEntry, onCheck }) {
-  const { navigate } = useAppNav();
+export default function WeekProgress({ diary, today, onEntry, onCheck, request }) {
+  const { navigate, openPath } = useAppNav();
   const [page, setPage] = useState(null);
+  const [handled, setHandled] = useState(null);
+  if (request?.weekPage && request.id !== handled && Object.hasOwn(titles, request.weekPage)) {
+    setHandled(request.id);
+    setPage({ name: request.weekPage });
+  }
   const [type, setType] = useState(REPORT_TYPES[0]);
-  const data = weekProgress(diary.entries, today);
+  const { log } = useJourney();
+  const steps = recentDays(log, today).filter(day => day.action && day.outcome).reverse();
+  const data = { ...weekProgress(diary.entries, today), steps };
   const links = useEmberLinks(data.week, today);
   const count = data.outcomes.length;
   const close = () => setPage(null);
@@ -164,6 +187,7 @@ export default function WeekProgress({ diary, today, onEntry, onCheck }) {
       <div className="week-shortcuts">
         <button onClick={() => open('cards')}><img src={diaryFace} alt="" /> Карта дня</button>
         <button onClick={() => open('sample')}><img src={report} alt="" /> Примеры Ани</button>
+        <button onClick={() => openPath('track')}><img src={moon} alt="" /> Сон</button>
       </div>
     </section>
     {page && <Page key={page.name} title={titles[page.name]} onBack={back}>

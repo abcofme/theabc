@@ -26,7 +26,10 @@ import profileIcon from './assets/navigation/profile-clay.webp';
 import './components/clay-navigation.css';
 
 const WebApp = window.Telegram.WebApp;
-const BillingPage = lazyScreen(() => import('./features/billing/BillingPage'));
+const BillingPage = import.meta.env.BASE_URL === '/test/'
+  ? lazyScreen(() => import('./features/billing/PreviewBilling'))
+  : lazyScreen(() => import('./features/billing/BillingPage'));
+const PathSheet = import.meta.env.BASE_URL === '/test/' ? lazyScreen(() => import('./features/path/PathSheet')) : null;
 const ReceiveGift = lazyScreen(() => import('./features/billing/ReceiveGift'));
 const loadDiary = () => import('./features/diary/DiaryTab');
 const loadProfile = () => import('./features/profile/ProfileTab');
@@ -244,6 +247,7 @@ function Shell() {
   // Вкладка загружается при открытии и остаётся смонтированной, чтобы сохранить её состояние.
   const [mountedTabs, setMountedTabs] = useState(() => [request.tab]);
   const [billingPage, setBillingPage] = useState(['billing', 'gifts', 'gift'].includes(request.page) ? request.page : null);
+  const [pathPage, openPath] = useState(() => isTestSite && !request.page ? new URLSearchParams(location.search).get('demo') : null);
   // Пришли по ссылке на установку из Telegram — страница установки и так откроется, окно не нужно
   const [isInstallOfferOpen, setIsInstallOfferOpen] = useState(() => !isTestSite && shouldOfferInstall() && request.page !== 'install');
   useEffect(() => { if (!isTestSite && shouldOfferInstall()) markInstallOffered(); }, []);
@@ -304,7 +308,7 @@ function Shell() {
   }, [activeTab, winterMonth]);
 
   const navigate = useCallback((target) => {
-    if (target.section) scrollTops.current[target.tab] = 0;
+    if (target.section || target.showIntro) scrollTops.current[target.tab] = 0;
     selectTab(target.tab);
     setRequest(previous => ({
       ...target,
@@ -313,7 +317,7 @@ function Shell() {
     }));
   }, [selectTab, activeTab]);
   const openBilling = useCallback(page => setBillingPage(page === 'gifts' ? 'gifts' : 'billing'), []);
-  const nav = useMemo(() => ({ navigate, openBilling }), [navigate, openBilling]);
+  const nav = useMemo(() => ({ navigate, openBilling, openPath }), [navigate, openBilling]);
 
   const requestFor = (tab) => (request.tab === tab ? request : null);
 
@@ -321,7 +325,9 @@ function Shell() {
     <AppNavContext.Provider value={nav}>
       <TelegramChrome hideBrand={!!winter && !hasOverlay} />
       <div className="app-shell flex flex-col h-full font-sans bg-rose-950 relative">
-        {isTestSite && <div className="shrink-0 text-xs text-center py-1 bg-rose-900 text-[var(--ui-secondary)]">Тестовая версия · ИИ только у огонька</div>}
+        {isTestSite && <button className="shrink-0 text-xs text-center py-1 bg-rose-900 text-[var(--ui-secondary)]"
+          onClick={() => openPath('plan')}>Макет · Все 18 пунктов ›</button>}
+        {PathSheet && pathPage && profile && <PathSheet initial={pathPage} close={() => openPath(null)} />}
         <main ref={mainRef} data-tab={activeTab} className={`app-main ${isNavHidden ? '' : 'app-main--with-nav'}`}>
           {!profile ? <ScreenState loading={!profileError} error={!!profileError} title={profileError ? 'Не удалось загрузить приложение' : 'Загружаем твои данные…'} onRetry={profileError ? refreshProfile : undefined} /> : <>
           {TABS.filter(tab => mountedTabs.includes(tab.id)).map(({ id, Screen }) => (
@@ -360,9 +366,9 @@ function Shell() {
           </nav>
         )}
 
-        {billingPage && profile && (billingPage === 'gift'
+        {billingPage && profile && (billingPage === 'gift' && !isTestSite
           ? <ReceiveGift onBack={() => setBillingPage(null)} />
-          : <BillingPage gifts={billingPage === 'gifts'} onBack={() => setBillingPage(null)} />)}
+          : <BillingPage gifts={billingPage !== 'billing'} onBack={() => setBillingPage(null)} />)}
         {isInstallOfferOpen && profile && !billingPage && <InstallOffer onClose={() => setIsInstallOfferOpen(false)} />}
         <BonusToast />
       </div>

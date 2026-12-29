@@ -144,7 +144,7 @@ export default function DiaryTab({ today, winter, isMonthOpen, setIsMonthOpen, r
         ) : (
           <div className="flex flex-col gap-3.5">
             {WeekProgress ? <Suspense fallback={<div className="h-32" />}>
-              <WeekProgress diary={diary} today={today} onEntry={showEntry} onCheck={() => setPicking('step')} />
+              <WeekProgress diary={diary} today={today} request={activeRequest} onEntry={showEntry} onCheck={() => setPicking('step')} />
             </Suspense> : <DiaryStreak streak={streak} bonuses={profile.bonuses} />}
             {!showComposer && (
               <button type="button" onClick={() => setIsComposerOpen(true)} className="ui-button ui-button--primary">
@@ -154,7 +154,7 @@ export default function DiaryTab({ today, winter, isMonthOpen, setIsMonthOpen, r
             {showComposer && (
               <div className={isTestSite ? 'ui-card dialog-box' : 'ui-card winter-composer'}>
                 <EntryForm
-                  key={focus || card ? request.id : today}
+                  key={focus || card || activeRequest?.freshDraft ? request.id : today}
                   cardQuestion={card ? question : undefined}
                   askBeforeAnalysis={isTestSite}
                   scrollRequestId={compose ? request.id : undefined}

@@ -1,0 +1,113 @@
+.preview-billing {
+  display: grid;
+  width: min(100%, 464px);
+  margin-inline: auto;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px;
+  color: var(--ui-text);
+  overflow-wrap: anywhere;
+}
+.preview-billing .ui-segmented > button { padding-inline: 5px; }
+.preview-notice { text-align: center; color: var(--ui-secondary); font-size: 13px; font-weight: 600; }
+.preview-billing > .ui-segmented + .preview-notice { margin-top: -6px; }
+.preview-lead {
+  display: grid;
+  grid-template-columns: clamp(72px, 23vw, 106px) minmax(0, 1fr);
+  gap: 12px;
+  align-items: center;
+}
+.preview-lead img, .preview-postcard img { filter: drop-shadow(0 6px 6px #240a1933); }
+.preview-lead h3 { font-size: clamp(18px, 5vw, 22px); line-height: 1.15; text-wrap: balance; margin-bottom: 6px; }
+.preview-lead p, .preview-billing section.ui-card p, .preview-wallet {
+  font-size: 14px;
+  line-height: 1.4;
+  text-wrap: pretty;
+  color: var(--ui-secondary);
+}
+.preview-billing :is(.preview-trial, .preview-select, .preview-write) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 13px;
+}
+.preview-trial h3, .preview-write h3, .preview-periods legend, .preview-wallet summary {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  font-weight: 700;
+  font-size: 17px;
+  line-height: 1.25;
+  color: var(--ui-text);
+}
+.preview-trial small, .preview-write small { color: var(--ui-secondary); font-size: 13px; text-align: center; }
+.preview-periods { min-width: 0; }
+.preview-periods > div {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin-block: 10px 15px;
+}
+.preview-periods button {
+  display: grid;
+  justify-items: start;
+  border-radius: 18px;
+  padding: 11px 14px;
+  color: var(--ui-text);
+  background: var(--day, var(--color-rose-800));
+  line-height: 1.32;
+}
+.preview-periods button:active { transform: translateY(2px); }
+.preview-periods button[aria-pressed=true] {
+  background: linear-gradient(160deg, #fff4d5, #ffcb74);
+  color: #612e1c;
+  box-shadow: inset 0 2px 3px #fff9, inset 0 -3px 4px #b262222b, 0 3px #ac632e, 0 6px 10px #180c2724;
+}
+.preview-periods button .clay-icon { filter: brightness(.36) sepia(1); }
+.preview-periods button span { display: flex; gap: 6px; align-items: center; font-size: 15px; font-weight: 600; }
+.preview-periods button strong { font-size: 22px; }
+.preview-periods button small { font-size: 13px; opacity: .9; }
+.preview-write label { font-weight: 600; }
+.preview-write label textarea { margin-top: 6px; display: block; font-weight: 400; resize: vertical; }
+.preview-write small { margin-top: -6px; }
+.preview-postcard {
+  position: relative;
+  padding: 20px 26px 26px;
+  overflow: hidden;
+  border-radius: 28px;
+  background: radial-gradient(ellipse at top, #fffbdb, transparent 70%), linear-gradient(167deg, #ffcf8f, #f8e5c4);
+  outline: 2px dashed #bd744885;
+  outline-offset: -9px;
+  box-shadow: 0 4px #aa5a2e, 0 10px 18px #301f2a55, inset 0 3px 3px #fff9;
+  text-align: center;
+  color: #613520;
+}
+.preview-postcard img { margin: 0 auto 8px; }
+.preview-postcard h3 { font-size: 23px; font-weight: 800; color: #9c3224; }
+.preview-postcard p { font-size: 17px; line-height: 1.4; margin: 8px 0 18px; white-space: pre-wrap; text-wrap: pretty; }
+.preview-postcard strong {
+  display: block;
+  padding-top: 14px;
+  border-top: 1px solid #bd744885;
+  color: #26574e;
+}
+.preview-postcard small { display: block; margin-top: 6px; font-size: 14px; line-height: 1.4; }
+.preview-row { display: grid; align-items: center; gap: 10px; grid-template-columns: 46px minmax(0, 1fr) 16px; text-align: left; }
+.preview-row span span { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 14px; }
+.preview-row small, .preview-row span span { color: var(--ui-secondary); }
+.preview-wallet summary { cursor: pointer; }
+.preview-wallet summary::after { content: '+'; margin-left: auto; }
+.preview-wallet[open] summary::after { content: '−'; }
+.preview-wallet p { margin-block: 14px; }
+.preview-wallet div { display: flex; justify-content: space-between; gap: 8px; padding: 5px 0; }
+@media (max-width: 370px) {
+  .preview-periods button { padding: 10px; }
+  .preview-periods button span, .preview-billing .ui-segmented button { font-size: 13px; }
+  .preview-billing .preview-write .ui-segmented button { padding-inline: 2px; font-size: 12px; }
+  .preview-billing .ui-button { padding-inline: 8px; font-size: 15px; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .preview-postcard img { animation: parcel-arrive .55s ease-out; }
+  @keyframes parcel-arrive {
+    0% { transform: translateY(-12px) rotate(12deg) scale(.8); }
+    65% { transform: rotate(-6deg) scale(1.05); }
+  }
+}

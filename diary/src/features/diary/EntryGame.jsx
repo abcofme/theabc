@@ -6,6 +6,7 @@ import ReplyPause from './ReplyPause';
 import './entry-game.css';
 
 const ReplyStep = import.meta.env.BASE_URL === '/test/' ? lazy(() => import('./ReplyStep')) : null;
+const PriorityCard = import.meta.env.BASE_URL === '/test/' ? lazy(() => import('../reports/PriorityEditor')) : null;
 const Thinking = import.meta.env.BASE_URL === '/test/'
   ? lazy(() => import('./DialogTurns').then(m => ({ default: m.Thinking }))) : null;
 // Смена версии записи после отметки не должна сбрасывать открытую карточку Markdown.
@@ -65,6 +66,8 @@ function ReplyCards({ children }) {
   const card = cards[index];
   if (!card) return null;
   const title = card.props['data-reply-title'];
+  const priority = PriorityCard && task && title === 'Что можно дополнить' &&
+    task.entry.portrait_match_explanation.includes('Что для тебя в этот момент было важнее всего?');
   const face = index === stepIndex ? 'step' : Object.hasOwn(faces, title) ? faces[title] : 'detail';
   const action = stepIndex >= 0 && <Suspense fallback={<div role="status">Открываю задание…</div>}>
     <ReplyStep {...task} showStep={separate}
@@ -90,7 +93,7 @@ function ReplyCards({ children }) {
   return (
     <div ref={root} className="reply-game reply-stack" data-face={face} aria-label="Ответ дневника" role="region">
       <div className="reply-sheet"
-        onTouchStart={event => { touch.current = event.touches.length === 1 ? event.touches[0] : null; }}
+        onTouchStart={event => { touch.current = event.touches.length === 1 && !event.target.closest('input') ? event.touches[0] : null; }}
         onTouchCancel={() => { touch.current = null; }} onTouchEnd={swipe}>
         <div className="reply-progress" aria-hidden="true">
           {cards.map((item, i) => <span key={item.key} data-state={i === index ? 'now' : i < index ? 'read' : ''} />)}
@@ -102,7 +105,9 @@ function ReplyCards({ children }) {
               <strong>{title || 'Ответ дневника'}</strong>
               <span>{index + 1} из {cards.length}</span>
             </div>
-            {card}
+            {priority ? <Suspense fallback={<span role="status">Открываю приоритет…</span>}>
+              <PriorityCard entry={task.entry} />
+            </Suspense> : card}
           </div>
         </div>
         {action}

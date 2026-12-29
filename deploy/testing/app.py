@@ -15,6 +15,7 @@ from backend.api.routers import auth, diary, friends, portrait, profile, reports
 from backend.api.security import require_same_origin, validate_twa_data
 from backend.database.models import BehavioralReport, ContentLog, DiaryEntry
 from deploy.testing.ember import EmberRequest, analyze
+from deploy.testing.values import router as values_router
 from settings import settings
 
 if (
@@ -39,6 +40,7 @@ app = FastAPI(openapi_url=None, docs_url=None, redoc_url=None)
 app.state.test_dialogue = True
 diary.MAX_ACTIVE_DICTATIONS = 1
 app.add_middleware(RequestLimits)
+app.include_router(values_router)
 
 
 def browser_result(result):

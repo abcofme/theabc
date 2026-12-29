@@ -1,0 +1,57 @@
+.path-screen, .pause-flow, .pause-card, .path-list, .pause-method[open] {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px;
+}
+.path-screen { width: min(100%, 496px); margin-inline: auto; line-height: 1.4; overflow-wrap: anywhere; }
+.path-screen .ui-card.pause-card { padding: clamp(13px, 4vw, 20px); }
+.path-screen h3, .path-screen .pause-delta { font-size: clamp(19px, 5vw, 23px); line-height: 1.22; text-wrap: pretty; font-weight: 750; }
+.path-screen .ui-muted { font-size: 13px; line-height: 1.4; }
+.path-screen textarea { resize: vertical; font-size: 16px; }
+.path-screen label textarea { margin-top: 6px; }
+.pause-say { display: flex; gap: 12px; align-items: center; padding: 3px 0; }
+.pause-say img { width: clamp(74px, 24vw, 106px); height: auto; flex: none; }
+.pause-say p { margin: 6px 0 0; color: var(--ui-secondary); }
+.path-dashes { display: flex; gap: 5px; }
+.path-dashes i { flex: 1; background: var(--ui-track); border-radius: 9px; height: 6px; }
+.path-dashes i[data-lit=true] { background: var(--ui-sage); }
+.pause-scale { min-width: 0; }
+.pause-scale legend, .pause-card label { font-weight: 600; }
+.pause-scale > div { margin-block: 9px; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 7px; }
+.pause-scale small { display: flex; justify-content: space-between; color: var(--ui-secondary); }
+.pause-scale button,.pause-pills button,.pause-choices button,.pause-option,.path-list button {
+  background: var(--day, var(--color-rose-800));
+  color: var(--ui-text);
+  border-radius: 18px;
+  min-height: 43px;
+  font-weight: 650;
+  box-shadow: var(--clay-raised-sm);
+  padding: 8px;
+  overflow-wrap: anywhere;
+}
+.pause-scale button { font-size: 18px; border-radius: 14px; }
+.pause-pills { display: flex; flex-wrap: wrap; gap: 9px; }
+.pause-pills button { font-size: 14px; padding: 8px 12px; flex: 1 1 auto; min-height: 40px; }
+:is(.pause-scale, .pause-pills, .pause-choices) button[aria-pressed=true], .pause-option[aria-pressed=true], .path-list button[data-on=true] b {
+  background: linear-gradient(#ffe69e,#ffca65);
+  color: #522817;
+}
+.pause-choices { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 11px; }
+.pause-choices img { margin: 2px auto 6px; }
+.pause-note { padding: 12px 14px; border-radius: 16px; background: var(--ui-inset); box-shadow: var(--clay-pressed); white-space: pre-wrap; }
+.pause-option, .path-list button { display: flex; flex-wrap: nowrap; justify-content: space-between; gap: 10px; align-items: center; text-align: left; padding: 13px; }
+.path-list { gap: 10px; }
+.path-list button { min-height: 72px; border-radius: 21px; }
+.path-list button[aria-current] { outline: 2px solid var(--ui-sage); }
+.path-list b { display: grid; place-items: center; width: 36px; height: 36px; flex: none; border-radius: 50%; background: var(--ui-inset); box-shadow: var(--clay-pressed); }
+.path-list button > span { flex: 1; line-height: 1.22; }
+.path-list small { display: block; font-size: 14px; font-weight: 450; margin-top: 4px; color: var(--ui-secondary); }
+.path-screen button:active:not(:disabled) { transform: translateY(1px); }
+.path-screen select { max-width: 100%; }
+.pause-method { font-size: 14px; color: var(--ui-secondary); }
+.pause-method summary { padding: 10px 0; cursor: pointer; font-weight: 700; }
+.pause-method a, .path-link { display: block; padding-block: 6px; text-decoration: underline; text-underline-offset: 3px; }
+.pause-chart { display: grid; grid-template-columns: repeat(7,minmax(0,1fr)); font-size: 12px; gap: 3px; min-height: 158px; }
+.pause-chart > div { display: flex; flex-direction: column; justify-content: end; align-items: center; gap: 6px; text-align: center; white-space: nowrap; }
+.pause-chart i { width: min(84%,28px); border-radius: 9px; background: linear-gradient(#ffdf94,#f4a647); box-shadow: var(--clay-raised-sm); }
+@media (max-width: 370px) { .pause-chart { font-size: 11px; } .path-list button { padding: 12px 9px; gap: 8px; } }

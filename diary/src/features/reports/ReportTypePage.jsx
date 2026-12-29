@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef, useId } from 'react';
+import { lazy, Suspense, useState, useEffect, useRef, useId } from 'react';
 import { AlertTriangle, ChevronRight, FileText, Lock } from '../../components/ClayIcon';
 import Page from '../../components/Page';
 import ReportCover from './ReportCover';
@@ -13,6 +13,7 @@ import { api, apiStream } from '../../utils/api';
 import { isTestSite } from '../../utils/platform';
 
 const WebApp = window.Telegram.WebApp;
+const ValuesForm = import.meta.env.BASE_URL === '/test/' ? lazy(() => import('./ValuesForm')) : null;
 
 function NewReportForm({ type, onBack, onCreated, isGenerating, onGeneratingChange, initialPeriod }) {
   const handleError = useErrorHandler();
@@ -147,7 +148,11 @@ export default function ReportTypePage({ type, reports, onOpenReport, onCreated,
           </button>
         )}
 
-        {lock ? (
+        {ValuesForm && type.id === 'values' ? (
+          <Suspense fallback={<p role="status">Собираю записи…</p>}>
+            <ValuesForm initialPeriod={initialPeriod} onCreated={onCreated} />
+          </Suspense>
+        ) : lock ? (
           <section className="ui-card flex gap-3">
             <Lock size={18} className="shrink-0 mt-1 text-[var(--ui-secondary)]" />
             <div className="flex-1 min-w-0">

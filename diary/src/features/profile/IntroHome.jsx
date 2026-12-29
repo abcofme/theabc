@@ -1,6 +1,6 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Settings } from 'lucide-react';
-import { ArrowRight, BalanceLeaf, Check, ChevronDown, ChevronUp, PenLine } from '../../components/ClayIcon';
+import { ArrowRight, BalanceLeaf, ChevronDown, ChevronUp, PenLine } from '../../components/ClayIcon';
 import ClayText from '../../components/ClayText';
 import { useProfile } from '../../context/profile';
 import { useTheme } from '../../context/theme';
@@ -15,55 +15,55 @@ import ProfileArt from './ProfileArt';
 import IntroStory from './IntroStory';
 import { introStage } from './introStage';
 import DiaryMascot from './DiaryMascot';
+import night from '../../assets/intro/diary-night.webp';
+import { readDemoAccess, trialDays } from '../billing/previewPlans';
+import useJourney from '../path/useJourney';
 import './intro-home.css';
 
 const captions = ['Самооценка и выбор', 'Общение и близкие', 'Силы и отдых', 'Дело и призвание'];
 
-function Milestones({ profile }) {
-  const { first_answer_at, has_step, has_outcome, has_report } = profile.intro;
-  const items = [
-    ['Пройти первый тест', profile.passed_tests > 0],
-    ['Получить ответ дневника', first_answer_at],
-    ['Выбрать маленький шаг', has_step],
-    ['Отметить, как всё прошло', has_outcome],
-    ['Получить первый отчёт', has_report],
-  ];
-  return <details className="intro-progress ui-card">
-    <summary>
-      <span className="flex items-center justify-between gap-2">
-        <ClayText text="Знакомство с собой" />
-        <span className="text-sm font-bold">{items.filter(([, done]) => done).length} из {items.length}</span>
-        <ChevronDown size={16} />
-      </span>
-      <span className="intro-segments" aria-hidden="true">{items.map(([name, done]) =>
-        <i key={name} data-done={!!done} />)}</span>
-    </summary>
-    <ul>{items.map(([name, done]) => <li key={name}>
-      {done ? <Check size={18} aria-label="Готово" /> : <span aria-hidden="true" />}{name}
-    </li>)}</ul>
-  </details>;
-}
-
-export default function IntroHome({ header, menu, onSettings, active }) {
+export default function IntroHome({ header, menu, onSettings, active, resetId }) {
   const { profile, isPremium } = useProfile();
   const { today, logo } = useTheme();
-  const { navigate, openBilling } = useAppNav();
+  const { navigate, openBilling, openPath } = useAppNav();
   const user = currentUser();
   const key = 'azbuka-test-intro-' + user.id;
   const [skipped, setSkipped] = useState(() => {
     try { return localStorage.getItem(key) === 'skip'; } catch { return false; }
   });
+  const [previewId, preview] = useState(null);
+  const showingIntro = resetId != null && previewId !== resetId;
+  const [access, updateAccess] = useState(() => readDemoAccess(user.id));
+  const { task, log, after } = useJourney();
+  useEffect(() => {
+    const update = () => updateAccess(readDemoAccess(user.id));
+    window.addEventListener('preview-access', update);
+    window.addEventListener('focus', update);
+    return () => {
+      window.removeEventListener('preview-access', update);
+      window.removeEventListener('focus', update);
+    };
+  }, [user.id]);
   const [topic, setTopic] = useState(null);
   const [expanded, setExpanded] = useState(false);
   const root = useRef(null);
   const topics = useRef(null);
   const next = nextTestStep(user.id, profile.categories.flatMap(c => c.tests));
-  const stage = introStage(profile, today, skipped, next.progress);
-  const full = stage === 'active' || skipped;
-  const picking = stage === 'new' || stage === 'saved';
-  const pending = profile.intro.pending_step;
+  const stage = showingIntro ? 'new' : introStage(profile, today, skipped, next.progress);
+  const full = stage === 'active' || stage === 'skipped';
+  const [unloadedPreview, setUnloadedPreview] = useState(null);
+  useEffect(() => {
+    if (!showingIntro) return;
+    const finish = () => setUnloadedPreview(resetId);
+    window.addEventListener('pause-finished', finish);
+    return () => window.removeEventListener('pause-finished', finish);
+  }, [showingIntro, resetId]);
+  const firstVisit = stage === 'new' && (showingIntro ? unloadedPreview !== resetId : !after);
+  const picking = (stage === 'new' && !firstVisit) || stage === 'saved';
+  const pending = !showingIntro && profile.intro.pending_step;
   const compose = () => navigate({ tab: 'diary', date: today, compose: true });
   const toggleIntro = () => {
+    if (showingIntro) { preview(resetId); return; }
     try {
       if (skipped) localStorage.removeItem(key);
       else localStorage.setItem(key, 'skip');
@@ -73,7 +73,9 @@ export default function IntroHome({ header, menu, onSettings, active }) {
     root.current.closest('.app-main')?.scrollTo({ top: 0 });
   };
   const prompts = {
-    new: ['welcome', 'Привет! Я твой дневник', 'Расскажи, что волнует тебя сейчас. Вместе заметим, куда уходят силы.'],
+    new: firstVisit
+      ? ['welcome', 'Привет! Я твой дневник', 'Выговорись за пару минут. Сравним напряжение до и после, выберем один шаг на сегодня.']
+      : ['wink', 'Что хочется понять?', 'Первая отметка есть. Давай найдём тест по тому, что волнует именно сейчас.'],
     saved: ['wink', 'Запись сохранена', 'Пройди первый тест. Потом можно вернуться к записи и попросить меня о разборе.'],
     resume: ['curious', 'Продолжим тест?', 'Твои ответы сохранены на этом устройстве. После теста я смогу ответить на запись.'],
     tested: ['wink', user.first_name + ', мы уже знакомы!', 'Расскажи о ситуации из жизни. Посмотрим, как в ней проявляется то, что показал тест.'],
@@ -88,7 +90,8 @@ export default function IntroHome({ header, menu, onSettings, active }) {
       ? ['Продолжить тест', () => navigate({ tab: 'tests', testId: next.test.id, resume: true })]
       : stage === 'tested' && profile.intro.has_entry
         ? ['Вернуться к записям', () => navigate({ tab: 'diary' })]
-        : [picking ? 'Выговориться' : 'Рассказать о своём дне', compose];
+        : firstVisit ? ['Разгрузить голову', () => openPath('pause')]
+        : ['Рассказать о своём дне', compose];
 
   return <div className="intro-home" ref={root}>
     {full ? header : <header className="intro-account">
@@ -106,15 +109,18 @@ export default function IntroHome({ header, menu, onSettings, active }) {
     </header>}
 
     {!full && expanded && menu}
-    {!skipped && <>
+    {stage !== 'skipped' && <>
       <div className="intro-greeting">
         <DiaryMascot key={book} initial={book} active={active && topic === null} />
         <div><ClayText as={full ? 'h2' : 'h1'} text={title} /><p>{body}</p></div>
       </div>
-      <button className="ui-button ui-button--primary intro-action" type="button" onClick={action[1]}>
-        {picking && <PenLine size={20} />}{action[0]} <ArrowRight size={18} />
-      </button>
-      {picking && <section className="intro-topics" ref={topics} tabIndex={-1} aria-label="Подбор теста">
+      {!picking && <button className="ui-button ui-button--primary intro-action" type="button" onClick={action[1]}>
+        {firstVisit && <PenLine size={20} />}{action[0]} <ArrowRight size={18} />
+      </button>}
+    </>}
+    {firstVisit && <p className="intro-why">Завтра сравним два дня. В Premium отчёты покажут, что чаще всего возвращает тебе силы.</p>}
+    {full && menu}
+    {picking && <section className="intro-topics" ref={topics} tabIndex={-1} aria-label="Подбор теста">
         <ClayText as="h2" text="О чём думаешь?" />
         <p>Подберу бесплатный тест за 5 вопросов.</p>
         <div className="intro-grid">
@@ -125,12 +131,7 @@ export default function IntroHome({ header, menu, onSettings, active }) {
           </button>)}
         </div>
       </section>}
-      {!full && !picking && <Milestones profile={profile} />}
-    </>}
-    {full && menu}
-    {skipped && <button type="button" className="ui-button ui-button--quiet" onClick={toggleIntro}>
-      Вернуть знакомство
-    </button>}
+
     <IntroStory onStart={() => {
       if (!topics.current) return action[1]();
       // Прокручиваем только профиль, чтобы в WebKit не сдвигалась шапка приложения.
@@ -138,9 +139,27 @@ export default function IntroHome({ header, menu, onSettings, active }) {
       root.current.closest('.app-main')?.scrollTo({ top: top - 12 });
       topics.current.focus({ preventScroll: true });
     }} />
-    {stage === 'new' && <p className="intro-benefit">Вернись завтра и сравни, как прошли два дня. С Premium ответы дневника и отчёты доступны без ограничений.</p>}
+    <div className="intro-routines">
+      <button type="button" onClick={() => openPath('night')}>
+        <img src={night} alt="" />Перед сном</button>
+      <button type="button" onClick={() => openPath('track')}>Мои отметки
+        <small>{log?.[today]?.sleep ? 'Сон · ' + log[today].sleep + ' из 5' : 'Сон и состояние'}</small></button>
+    </div>
+    <div className="intro-paths">
+      <button type="button" onClick={() => openPath('levels')}>Мои 5 уровней</button>
+      <button type="button" onClick={() => openPath('steps')}>{task && !task.outcome ? 'Как прошёл шаг?' : 'Маленький шаг'}</button>
+      {!firstVisit && <button type="button" onClick={() => openPath('pause')}>Выговориться</button>}
+      <button type="button" onClick={() => openPath('method')}>Как это работает</button>
+    </div>
+    <button className="intro-benefit" type="button" onClick={openBilling}>
+      {access ? access.title + ' · Пример в макете' : 'Завтра сравни два дня. С Premium можно получать ответы и отчёты без листиков.'}
+      <b>{access ? 'Открыть подписку' : 'Попробовать ' + trialDays + ' день бесплатно'} ›</b>
+    </button>
+    {stage === 'skipped' && <button type="button" className="ui-button ui-button--quiet" onClick={toggleIntro}>
+      Вернуть знакомство
+    </button>}
     {!full && <button type="button" className="ui-button ui-button--quiet" onClick={toggleIntro}>
-      Пропустить знакомство
+      {showingIntro ? 'Вернуться к моему профилю' : 'Пропустить знакомство'}
     </button>}
     {active && topic !== null && <TestPicker initialTopic={topic} onClose={() => setTopic(null)} />}
   </div>;

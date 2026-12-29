@@ -1,4 +1,4 @@
-import { lazy, Suspense, useLayoutEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { ChevronRight } from '../../components/ClayIcon';
 import Page from '../../components/Page';
 import { useProfile } from '../../context/profile';
@@ -16,7 +16,7 @@ import { illustrations } from './topicArt';
 
 const ReplyStep = import.meta.env.BASE_URL === '/test/' ? lazy(() => import('./ReplyStep')) : null;
 
-export default function TestPicker({ diary, onClose, initialTopic = null, checkFirst = true }) {
+export default function TestPicker({ diary, onClose, onBack = onClose, initialTopic = null, checkFirst = true }) {
   const { profile } = useProfile();
   const { navigate } = useAppNav();
   const [topic, setTopic] = useState(initialTopic);
@@ -35,6 +35,16 @@ export default function TestPicker({ diary, onClose, initialTopic = null, checkF
   const showQuestions = best?.test.passed && !choosing;
   const progress = best && nextTestStep(currentUser()?.id, [best.test]).progress;
   const reasons = best?.reasons.filter(text => text !== subjects[best.id][1]);
+  const matchedId = choosing ? null : best?.id;
+  const goal = history.at(-1)?.question.options[history.at(-1)?.index]?.label;
+  useEffect(() => {
+    if (import.meta.env.BASE_URL !== '/test/' || !matchedId || !theme) return;
+    let live = true;
+    import('../path/journey').then(({ rememberMatch }) => {
+      if (live) rememberMatch(theme.name, matchedId, goal || subjects[matchedId][1]);
+    });
+    return () => { live = false; };
+  }, [theme, matchedId, goal]);
   const explanation = reasons?.length > 0 && (
     <div>
       <ClayText text="Что повлияло на выбор" />
@@ -52,7 +62,7 @@ export default function TestPicker({ diary, onClose, initialTopic = null, checkF
     else if (showAll) setShowAll(false);
     else if (history.length) setHistory(history.slice(0, -1));
     else if (theme && initialTopic === null) setTopic(null);
-    else onClose();
+    else onBack();
   };
   const open = id => {
     onClose();
@@ -86,7 +96,7 @@ export default function TestPicker({ diary, onClose, initialTopic = null, checkF
           caption={illustrations[i].caption} onClick={() => setTopic(i)} />)}
         {diary?.pendingStep && <button type="button" className="ui-button ui-button--secondary"
           onClick={() => setChecking(true)}>Вернуться к шагу</button>}
-        <button type="button" className="ui-button ui-button--quiet" onClick={onClose}>{diary ? 'В дневник' : 'Назад'}</button>
+        <button type="button" className="ui-button ui-button--quiet" onClick={onBack}>{diary ? 'В дневник' : 'Назад'}</button>
       </> : question ? <>
         <div className="flex items-center gap-3">
           <span className="text-[var(--ui-secondary)] font-semibold text-sm">Вопрос {history.length + 1} из {totalQuestions}</span>

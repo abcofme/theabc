@@ -1,19 +1,32 @@
 import { useRef, useState } from 'react';
 import { ArrowLeft, ArrowRight } from '../../components/ClayIcon';
 import ClayText from '../../components/ClayText';
-import { TestResult, Note, Reply, Step, Report } from './StoryExamples';
+import { Pause, Career, TestResult, Note, Reply, Step, Report, Sleep, Values } from './StoryExamples';
 import avatar from '../../assets/intro/anya-avatar.webp';
 import workday from '../../assets/intro/anya-evening.webp';
 import notebook from '../../assets/intro/diary-curious.webp';
 import diary from '../../assets/intro/anya-diary.webp';
 import morning from '../../assets/intro/anya-morning.webp';
 import friends from '../../assets/intro/anya-friends.webp';
+import night from '../../assets/intro/diary-night.webp';
+import values from '../../assets/reports/my-values.webp';
+import career from '../../assets/intro/topic-work.webp';
 import './intro-story.css';
 
 const scenes = [
   {
+    title: 'В голове шумно', when: '31 мая · 21:40', image: diary,
+    body: 'Аня закрыла рабочий чат, но мысленно всё ещё отвечала на сообщения. «Может, я вообще не ту профессию выбрала?» Она открыла дневник.',
+    example: 'Разгрузка · напряжение', Demo: Pause, next: 'Как выбрать тест?',
+  },
+  {
+    title: 'А что мне интересно?', when: '1 июня · 8:00', image: career,
+    body: 'Из четырёх тем Аня выбрала «О работе». По пяти ответам дневник предложил тест Холланда. Аня прошла его и достала альбом для эскизов.',
+    example: 'Профориентация', Demo: Career, next: 'В конце рабочего дня',
+  },
+  {
     title: 'Всего на пять минут', when: '1 июня · 17:30', image: workday,
-    body: 'Аня спешила к Лене. «Поможешь со слайдами?» — спросил коллега. Почти как в утреннем тесте.',
+    body: 'Аня спешила к Лене. «Поможешь со слайдами?» — спросил коллега. Утром Аня прошла ещё один тест. Там был почти такой же вопрос.',
     example: 'Тест о помощи другим', Demo: TestResult, next: 'Что было дальше?',
   },
   {
@@ -34,7 +47,17 @@ const scenes = [
   {
     title: 'В семь у пруда', when: '30 июня · 18:55', image: friends,
     body: 'В конце месяца Аня читала отчёт на той самой скамейке у пруда. На этот раз она пришла раньше Лены.',
-    Demo: Report, next: 'Хочу разобраться в себе',
+    Demo: Report, next: 'Спустя три месяца',
+  },
+  {
+    title: 'До утра подождёт', when: '31 августа · 22:15', image: night,
+    body: 'За три месяца Аня заметила, сколько радости в мелочах. В тёплой кружке на балконе. В десяти минутах тишины утром. В прогулке с альбомом.',
+    example: 'Дневник и сон', Demo: Sleep, next: 'Что Аня сказала Лене?',
+  },
+  {
+    title: 'Давай вдвоём?', when: '1 сентября · 18:30', image: values,
+    body: 'Лена позвала Аню на вечеринку. Впервые Аня прямо сказала, как ей хочется общаться. Теперь они у пруда. Лена рассказывает про отпуск, Аня рисует уток.',
+    example: 'Мои ценности', Demo: Values, next: 'Хочу разобраться в себе',
   },
 ];
 
@@ -50,7 +73,7 @@ export default function IntroStory({ onStart }) {
     setIndex(next);
 
     // Если видна лишь часть истории, доводим её до края окна над нижним меню.
-    const pane = root.current.closest('.app-main');
+    const pane = root.current.closest('.app-main, .app-overlay .overflow-y-auto');
     if (!pane) return;
     const rect = root.current.getBoundingClientRect();
     const bounds = pane.getBoundingClientRect();

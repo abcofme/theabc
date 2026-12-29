@@ -1,5 +1,5 @@
 import ClayText from '../../../components/ClayText';
-import { useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import ResultContent from '../../../components/ResultContent';
 import ScreenState from '../../../components/ScreenState';
 import { useProfile } from '../../../context/profile';
@@ -14,6 +14,7 @@ import { friendName } from './friends';
 const WebApp = window.Telegram.WebApp;
 
 const GENDERS = ['Мужской', 'Женский'];
+const Conversation = import.meta.env.BASE_URL === '/test/' ? lazy(() => import('./Conversation')) : null;
 
 function Choice({ options, value, onChange }) {
   return (
@@ -95,6 +96,8 @@ export default function FriendPage({ friend, myGender: knownMyGender, myPortrait
   return (
     <Page title={name} onBack={onBack}>
       <div className="ui-stack">
+        {Conversation && mode !== 'loading' && mode !== 'generating' &&
+          <Suspense fallback={<Spinner />}><Conversation content={content} /></Suspense>}
         {!canCompare && !friend.has_compatibility ? (
           <section className="ui-card flex gap-3">
             <Lock size={18} className="shrink-0 mt-0.5 text-[var(--ui-secondary)]" />
