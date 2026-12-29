@@ -7,7 +7,7 @@ export const useBackDepth = () => useContext(BackStackContext).depth;
 export const useBackStack = () => useContext(BackStackContext);
 
 // Пока active, onBack закрывает этот экран по кнопке «Назад» Telegram
-export function useBackHandler(active, onBack) {
+export function useBackHandler(active, onBack, { keepLayout = false } = {}) {
   const { push } = useContext(BackStackContext);
   const onBackRef = useRef(onBack);
   useEffect(() => {
@@ -16,6 +16,6 @@ export function useBackHandler(active, onBack) {
   // Шапка и нижнее меню зависят от глубины стека. Переключаем их до отрисовки страницы.
   useLayoutEffect(() => {
     if (!active) return;
-    return push({ onBack: onBackRef });
-  }, [active, push]);
+    return push({ onBack: onBackRef, keepLayout });
+  }, [active, push, keepLayout]);
 }

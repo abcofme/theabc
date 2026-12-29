@@ -4,18 +4,19 @@ import { isTelegram } from '../utils/platform';
 
 const WebApp = window.Telegram.WebApp;
 
-// Открытые страницы и окна лежат стопкой: системная кнопка «Назад» Telegram закрывает верхнее,
-// а пока стопка не пуста, нижнее меню спрятано
+// Системная кнопка «Назад» закрывает верхнее окно. Всплывающие карточки
+// с keepLayout оставляют шапку, меню и позицию прокрутки под затемнением.
 export default function BackStackProvider({ children }) {
   const stackRef = useRef([]);
-  const [depth, setDepth] = useState(0);
+  const [stack, setStack] = useState([]);
+  const depth = stack.length;
 
   const push = useCallback((entry) => {
     stackRef.current = [...stackRef.current, entry];
-    setDepth(stackRef.current.length);
+    setStack(stackRef.current);
     return () => {
       stackRef.current = stackRef.current.filter(e => e !== entry);
-      setDepth(stackRef.current.length);
+      setStack(stackRef.current);
     };
   }, []);
 
@@ -40,7 +41,8 @@ export default function BackStackProvider({ children }) {
 
   // Закрыть верхний экран: кнопка «Назад» в шапке браузера (components/TelegramChrome.jsx)
   const back = useCallback(() => stackRef.current.at(-1)?.onBack.current?.(), []);
-  const value = useMemo(() => ({ push, depth, back }), [push, depth, back]);
+  const layoutDepth = stack.filter(entry => !entry.keepLayout).length;
+  const value = useMemo(() => ({ push, depth: layoutDepth, back }), [push, layoutDepth, back]);
   return <BackStackContext.Provider value={value}>{children}</BackStackContext.Provider>;
 }
 

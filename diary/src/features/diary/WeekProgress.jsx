@@ -1,9 +1,11 @@
-import { useEffect, useState } from 'react';
-import { ArrowRight, Check, ChevronRight, RefreshCw, PenLine, MessageCircle, Sparkles } from '../../components/ClayIcon';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
+import { ArrowLeft, ArrowRight, Check, ChevronRight, RefreshCw, PenLine, MessageCircle, Sparkles, X } from '../../components/ClayIcon';
 import ClayText from '../../components/ClayText';
 import Page from '../../components/Page';
 import Modal from '../../components/Modal';
 import { useAppNav } from '../../navigation/appNav';
+import { useBackHandler } from '../../navigation/backStack';
 import { useProfile } from '../../context/profile';
 import { FEW_ENTRIES, formatDay, REPORT_TYPES } from '../reports/reportTypes';
 import { WeekReports, WeekExamples } from './WeekReports';
@@ -98,7 +100,7 @@ function WeekDetails({ data, today, pending, open, onPath, onEntry, onCheck, onG
       </div>
       <EmberButton links={links} open={open} />
       {pending && <button className="ui-button ui-button--primary" onClick={onCheck}>Как прошло задание?</button>}
-      <button className="ui-button ui-button--secondary" onClick={() => open('cards')}>
+      <button className="ui-button ui-button--secondary" aria-haspopup="dialog" onClick={() => open('cards')}>
         {repeated ? 'Сравнить ситуации' : 'Открыть карту дня'} <ArrowRight size={17} />
       </button>
     </div>
@@ -127,8 +129,20 @@ function WeekDetails({ data, today, pending, open, onPath, onEntry, onCheck, onG
   </>;
 }
 
-function DailyCards({ week, today, onGo, compare, links }) {
+function CardIcon() {
+  return <span className="day-card-icon" aria-hidden="true"><img src={star} alt="" /></span>;
+}
+
+function DailyCards({ week, today, onGo, onClose, compare, links }) {
   const { profile } = useProfile();
+  const dialog = useRef(null);
+  useBackHandler(true, onClose, { keepLayout: true });
+  useLayoutEffect(() => {
+    const node = dialog.current;
+    node.showModal();
+    node.querySelector('h2').focus({ preventScroll: true });
+    return () => node.close();
+  }, []);
   const deck = [...weekCards(week, profile, today), ...links.cards];
   const [history, setHistory] = useState(() => [compare && deck.find(c => c.id.startsWith('pair-'))?.id || 'day']);
   const card = deck.find(c => c.id === history.at(-1)) ?? deck[0];
@@ -144,28 +158,44 @@ function DailyCards({ week, today, onGo, compare, links }) {
     setHistory(reset ? [card.id, next.id] : [...history, next.id]);
     window.Telegram.WebApp.HapticFeedback?.selectionChanged();
   }
-  return <div className="week-deck">
-    <section className="ui-card week-question" key={card.id} aria-live="polite">
-      <p className="ui-secondary">{card.ai && 'Предположение ИИ · '}{(card.dates || [today]).map(formatDay).join(' · ')}</p>
-      <img src={card.id === 'day' ? diaryFace : diarySmile} alt="" draggable="false" width="125" height="125" />
-      <ClayText as="h3" text={card.title} />
-      <p className="ui-secondary">{card.context}</p>
-      <CardSources card={card} week={week} />
-      <strong>{card.question}</strong>
-    </section>
-    <button className="ui-button ui-button--primary" onClick={() => onGo({
-      tab: 'diary', date: today, card: card.id, question: card.question, focus: card.focus, compose: true,
-    })}><PenLine size={17} /> Ответить в дневнике</button>
-    <button className="ui-button ui-button--secondary" onClick={draw}><RefreshCw size={17} /> Другая карта</button>
-    {history.length > 1 && <button className="ui-button ui-button--quiet"
-      onClick={() => setHistory(history.slice(0, -1))}>Предыдущая карта</button>}
-  </div>;
+  return createPortal(
+    <dialog ref={dialog} className="day-dialog" aria-label="Карта дня"
+      onCancel={e => { e.preventDefault(); onClose(); }}
+      onClick={e => { if (e.target === e.currentTarget) onClose(); }}>
+      <div className="day-card">
+        <header>
+          <CardIcon />
+          <ClayText as="h2" tabIndex={-1} text="Карта дня" />
+          <button type="button" className="ui-icon-button" aria-label="Закрыть" onClick={onClose}><X size={20} /></button>
+        </header>
+        <div className="day-card-content" key={card.id} aria-live="polite">
+          <section>
+            <p className="ui-secondary">{card.ai && 'Предположение ИИ · '}{(card.dates || [today]).map(formatDay).join(' · ')}</p>
+            <img src={card.id === 'day' ? diaryFace : diarySmile} alt="" draggable="false" width="125" height="125" />
+            {card.id !== 'day' && <ClayText as="h3" text={card.title} />}
+            <p className="ui-secondary">{card.context}</p>
+            <CardSources card={card} week={week} />
+            <strong>{card.question}</strong>
+          </section>
+        </div>
+        <footer>
+          <button type="button" className="ui-button ui-button--primary" onClick={() => onGo({
+            tab: 'diary', date: today, card: card.id, question: card.question, focus: card.focus, compose: true,
+          })}><PenLine size={17} /> Ответить в дневнике</button>
+          <div className="day-card-browse">
+            {history.length > 1 && <button type="button" aria-label="Предыдущая карта" className="ui-icon-button"
+              onClick={() => setHistory(history.slice(0, -1))}><ArrowLeft size={18} /></button>}
+            <button type="button" className="ui-button ui-button--quiet" onClick={draw}><RefreshCw size={17} /> Другая карта</button>
+          </div>
+        </footer>
+      </div>
+    </dialog>, document.body,
+  );
 }
 
-function JournalActions({ open, onPick, onPath }) {
+function JournalActions({ onPick, onPath }) {
   const [more, setMore] = useState(false);
   const items = [
-    [diaryFace, 'Карта дня', 'Вопрос для размышления', () => open('cards')],
     [book, 'Подобрать тест', 'О чём думаешь?', onPick],
     [anya, 'История Ани', 'От первой паузы до отчёта', () => onPath('story')],
     [diarySmile, 'Как это работает', 'О разгрузке и маленьких шагах', () => onPath('method')],
@@ -211,29 +241,37 @@ export default function JournalDay({ diary, today, onEntry, onCheck, onPick, req
   const check = () => { close(); onCheck(); };
   const open = target => setPage(page?.from?.name === target ? page.from : { name: target, from: page });
   const back = () => setPage(page.from ?? null);
+  const cardsOpen = page?.name === 'cards';
+  const screen = cardsOpen ? page.from : page;
   const follow = entry => { close(); onEntry(entry); };
   return <>
     <section className="week-panel clay-raised-sm" aria-label="Прогресс за неделю">
       <button type="button" className="week-summary" onClick={() => open('week')}>
         <Meter data={data} />
       </button>
-      {hasStep && <button className="week-pending" onClick={diary.pendingStep ? check : () => path('steps')}>
-        <img src={star} alt="" width="20" height="20" />Как прошёл шаг? <ChevronRight size={15} />
-      </button>}
       {links.cards.length > 0 && <button className="week-pending" onClick={() => open('links')}>
         <Sparkles size={20} />Огонёк заметил связь <ChevronRight size={15} />
       </button>}
+      <div className="week-footer">
+        <button type="button" className="week-card-button" aria-haspopup="dialog" onClick={() => open('cards')}>
+          <CardIcon />Карта дня<ChevronRight size={14} />
+        </button>
+        {hasStep && <button type="button" onClick={diary.pendingStep ? check : () => path('steps')}>
+          <img src={star} alt="" width="20" height="20" />Как прошёл шаг? <ChevronRight size={14} />
+        </button>}
+      </div>
     </section>
     {children}
-    <JournalActions open={open} onPick={onPick} onPath={path} />
-    {page && <Page key={page.name} title={titles[page.name]} onBack={back}>
+    <JournalActions onPick={onPick} onPath={path} />
+    {screen && <Page key={screen.name} title={titles[screen.name]} onBack={back}>
       <div className="week-page">
-        {page.name === 'week' && <WeekDetails data={data} today={today} pending={diary.pendingStep}
+        {screen.name === 'week' && <WeekDetails data={data} today={today} pending={diary.pendingStep}
           open={open} onPath={path} onGo={go} onEntry={follow} onCheck={check} type={type} onSelect={setType} links={links} />}
-        {page.name === 'cards' && <DailyCards week={data.week} today={today} onGo={go} compare={page.from?.name === 'week' && !links.enabled} links={links} />}
-        {page.name === 'links' && <EmberLinks week={data.week} today={today} onGo={go} open={open} links={links} />}
-        {page.name === 'sample' && <WeekExamples type={type} onSelect={setType} open={open} />}
+        {screen.name === 'links' && <EmberLinks week={data.week} today={today} onGo={go} open={open} links={links} />}
+        {screen.name === 'sample' && <WeekExamples type={type} onSelect={setType} open={open} />}
       </div>
     </Page>}
+    {cardsOpen && <DailyCards week={data.week} today={today} onGo={go} onClose={back}
+      compare={screen?.name === 'week' && !links.enabled} links={links} />}
   </>;
 }
