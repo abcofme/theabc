@@ -30,7 +30,11 @@ export function weekProgress(entries, today) {
   const start = dayKey(subDays(parseISO(today), 6));
   const week = entries.filter(e => e.date >= start && e.date <= today)
     .sort((a, b) => b.date.localeCompare(a.date) || newestEntryFirst(a, b));
-  const outcomes = week.filter(e => e.journey?.outcome);
+  const outcomes = entries.filter(e => {
+    const day = e.journey?.finished_on || e.journey?.attempted_on || e.date;
+    return e.journey?.outcome && day >= start && day <= today;
+  }).sort((a, b) => (b.journey.finished_on || b.journey.attempted_on || b.date)
+    .localeCompare(a.journey.finished_on || a.journey.attempted_on || a.date) || newestEntryFirst(a, b));
   const remaining = Math.max(0, FEW_ENTRIES - week.length);
   return { start, week, outcomes, remaining };
 }

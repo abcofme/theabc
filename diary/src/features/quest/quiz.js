@@ -10,11 +10,11 @@ const key = ownerId => 'azbuka-test:quest:quiz:v1:' + ownerId;
 
 // У каждого профиля один активный маршрут. В хранилище только номера вариантов,
 // без текста дневника, вопросов, результатов теста и ответов на сам тест.
-export function readQuiz(ownerId, runId, concern) {
+export function readQuiz(ownerId, runId, concern, hint = 0) {
   if (ownerId != null && runId) {
     try {
       const row = JSON.parse(localStorage.getItem(key(ownerId)));
-      if (row?.runId === runId && row.concern === concern && Array.isArray(row.answers)
+      if (row?.runId === runId && row.concern === concern && (row.hint ?? 0) === hint && Array.isArray(row.answers)
         && row.answers.length <= totalQuestions && (row.topic === null || (Number.isInteger(row.topic) && themes[row.topic]))) {
         const state = { topic: row.topic, answers: row.answers, selectedId: row.selectedId };
         if (Number.isInteger(row.catalogId)) state.catalogId = row.catalogId;
@@ -32,11 +32,19 @@ export function quizResult(catalog, id, incoming) {
     ?? (incoming?.id === id && incoming?.passed ? incoming : null);
 }
 
-export function saveQuiz(ownerId, runId, concern, state) {
+export function saveQuiz(ownerId, runId, concern, state, hint = 0) {
   if (ownerId == null || !runId) return;
   try {
-    localStorage.setItem(key(ownerId), JSON.stringify({ runId, concern, ...state }));
+    localStorage.setItem(key(ownerId), JSON.stringify({ runId, concern, hint, ...state }));
   } catch { /* Можно пройти маршрут в открытой вкладке. */ }
+}
+
+// Результат из каталога закрываем без потери ответов. Из любой рекомендации
+// возвращаемся к пятому вопросу, даже если тест выбран вручную из списка.
+export function previousQuizStep(state, history, direct) {
+  if (direct) return { ...state, catalogId: null };
+  if (!history.length) return null;
+  return { topic: state.topic, answers: state.answers.slice(0, history.length - 1) };
 }
 
 // Восстанавливаем именно объекты вопросов из банка: подбор исключает их по ссылке.

@@ -9,7 +9,7 @@ import MomentSummary from '../MomentSummary';
 import { arrive, buildings, changeIsland, finishMoment } from './progress';
 import { inspectMoment, stages } from './questions';
 import { campGame } from './play';
-import { Choices, FlameControl, Heat, Launch } from './Moves';
+import { Choices, Launch } from './Moves';
 import crackle from '../../../assets/island/campfire.mp3';
 import './island.css';
 
@@ -88,7 +88,6 @@ function Lanterns({ state, remove, close }) {
 function promptHint(step,ending) {
   if (ending) return '';
   if (!step) return 'Фонарик вверх — оставить, вниз — отпустить';
-  if (step.meter) return 'Веди пальцем по огню или выбери число';
   return 'Нажми на ответ или брось его в костёр';
 }
 
@@ -100,20 +99,15 @@ export default function Island({ today, back, onContinue }) {
   const [ending,end]=useState('');
   const [panel,setPanel]=useState('');
   const [temporary,setTemporary]=useState(false);
-  const [heat,setHeat]=useState(null);
   const memories=useMemo(()=>state.lanterns.map(r=>inspectMoment(r).color).reverse().slice(0,6),[state.lanterns]);
   const moment=inspectMoment(route);
   const {step,answers,rows,color}=moment;
   const last=rows.at(-1);
   const stage=step?.stage??6;
   const bands=step ? Math.max(last ? 1:0, stage,answers.feel?3:0):6;
-  const level=heat??(Number.isFinite(Number(answers.now))?Number(answers.now):Number(answers.then)||3);
-  const feel=rows.find(r=>r.key===(answers.sense?'sense':'feel'))?.label;
-  const feelingContext=[feel,Number(answers.then)?answers.then+' из 5':''].filter(Boolean).join(' · ');
-  const context=step?.id==='now'||step?.id==='wish' ? feelingContext:last?.label;
+  const context=last?.label;
   const close=()=>setPanel('');
   const rewind=index=>{
-    setHeat(null);
     setRoute(route.slice(0,index));
     close();
   };
@@ -125,8 +119,8 @@ export default function Island({ today, back, onContinue }) {
     return ()=>{ game.dispose();engine.current=null; };
   },[]);
   useEffect(()=>{
-    engine.current.sync(state,{bands,color,level,ending,memories},Boolean(panel));
-  },[state,bands,color,level,ending,panel,memories]);
+    engine.current.sync(state,{bands,color,level:3,ending,memories},Boolean(panel));
+  },[state,bands,color,ending,panel,memories]);
   useEffect(()=>{
     const saved=setJourney({island:state});
     if(!saved) queueMicrotask(()=>setTemporary(true));
@@ -145,7 +139,6 @@ export default function Island({ today, back, onContinue }) {
   function choose(id) {
     engine.current.choose();
     close();
-    setHeat(null);
     setRoute([...route,id]);
   }
   function finish(keep) {
@@ -168,7 +161,7 @@ export default function Island({ today, back, onContinue }) {
     </header>
     <div className="camp-frame">
       <div className="camp-scene" ref={board} role="group" aria-label="Остров с дневничком у костра"
-        data-ending={ending} data-bands={bands} style={{'--heat':0.55+level*0.17}}>
+        data-ending={ending} data-bands={bands}>
         <canvas aria-hidden="true"/>
         <div className="camp-fallback" aria-hidden="true">
           <i className="camp-flare"/><span className="camp-lamp"><Lamp/></span>
@@ -179,7 +172,6 @@ export default function Island({ today, back, onContinue }) {
         </div>
         <FireSound/>
         <button type="button" className="camp-album" onClick={()=>setPanel('album')}><Lamp size={16}/>{lampLabel}</button>
-        {step?.meter && <FlameControl min={step.id==='then'?1:0} value={heat} set={setHeat}/>}
         {review && <Launch finish={finish}/>}
         <span className="camp-hint">{promptHint(step,ending)}</span>
       </div>
@@ -196,8 +188,7 @@ export default function Island({ today, back, onContinue }) {
         {context && <small>{context}</small>}
         <h3>{step.question}</h3>
       </div>
-      {step.meter ? <Heat step={step} then={answers.then} value={heat} set={setHeat} choose={choose}/> :
-        <Choices key={step.id} step={step} board={board} engine={engine} choose={choose} expand={()=>setPanel('more')}/>}
+      <Choices key={step.id} step={step} board={board} engine={engine} choose={choose} expand={()=>setPanel('more')}/>
     </>}
     {review && <>
       <h3 aria-live="polite">Что прояснилось за разговор</h3>

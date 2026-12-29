@@ -1,12 +1,11 @@
 import { useState } from 'react';
-import { ArrowRight, Check, ChevronRight } from 'lucide-react';
+import { ArrowRight, ChevronRight } from 'lucide-react';
 import { useAppNav } from '../../navigation/appNav';
 import { Question } from '../diary/DialogTurns';
-import { ideas, recentDays } from '../path/observations';
-import { readJourney } from '../path/journey';
-import { formatDay } from '../reports/reportTypes';
+import useJourney from '../path/useJourney';
+import { ideas } from '../path/observations';
 import { situation } from './context';
-import { themes, contrast } from './route';
+import { themes } from './route';
 import sleep from '../../assets/intro/diary-night.webp';
 import work from '../../assets/intro/topic-work.webp';
 import moon from '../../assets/intro/topic-rest.webp';
@@ -33,7 +32,7 @@ export function Start({ choose, pause }) {
       <button className="q-link" type="button" onClick={pause}>Писать без подсказок <ChevronRight size={16} /></button>
     </div>
     {more && <ol className="q-preview">
-      <li><b>Сейчас</b>Сравни напряжение до выбора шага и при мысли о нём.</li>
+      <li><b>Сейчас</b>Запиши, что беспокоит, и выбери один шаг.</li>
       <li><b>Завтра</b>Отметь, как прошла попытка. Любой итог пригодится.</li>
       <li><b>За неделю</b>Увидишь в отчёте, что повторяется и какие действия помогают.</li>
       <li>Записи бесплатны. За тесты получишь листики на ответы и отчёты.</li>
@@ -45,26 +44,14 @@ export function Pause({ run, next, back }) {
   const custom = situation(run.hint, run.concern).action;
   const steps = ideas[run.concern].slice(1);
   if (custom) steps.unshift(custom);
-  const [action, choose] = useState(run.action);
-  const [after, mark] = useState(run.after);
   const { openPath } = useAppNav();
   return <div className="q-scene">
     <Question active prompt={themes[run.concern].cue}>
-      <small>{action ? 'Представь свой шаг.' : 'Выбери один шаг.'}</small>
+      <small>Выбери один шаг.</small>
     </Question>
-    {steps.map(text =>
-      <button key={text} className="q-option" aria-pressed={action === text} onClick={() => {
-        if (action !== text) mark(null);
-        choose(text);
-      }}>{text}{text === action && <Check size={23} strokeWidth={3} />}</button>)}
-    {action && <>
-      <fieldset className="stand-tension">
-        <legend>Какое напряжение при мысли о шаге?</legend>
-        <div>{[1,2,3,4,5].map(n => <button className="clay-raised-sm" key={n} aria-pressed={after === n} onClick={() => mark(n)}>{n}</button>)}</div>
-        <span><small>Спокойно</small><small>Сильное</small></span>
-      </fieldset>
-      <button className="ui-button ui-button--primary" disabled={!after} onClick={() => next({ after, action })}>Сравнить <ArrowRight size={19} /></button>
-    </>}
+    {steps.map(action =>
+      <button key={action} className="q-option" aria-pressed={run.action === action}
+        onClick={() => next({ action })}>{action}<ChevronRight size={20} /></button>)}
     <div className="q-buttons">
       <button className="q-link" onClick={back}>Назад</button>
       <button className="q-link" onClick={() => openPath('yarn')}>Распутать клубок</button>
@@ -72,39 +59,29 @@ export function Pause({ run, next, back }) {
   </div>;
 }
 
-export function Score({ run }) {
-  return <div className="q-score" aria-label="Напряжение до выбора и при мысли о шаге">
-    <span>Вначале<b>{run.before}</b></span><ArrowRight size={23} /><span>При мысли о шаге<b>{run.after}</b></span>
-  </div>;
-}
-
 export function Insight({ run, today, next, back }) {
   const { openPath } = useAppNav();
   const night = run.concern === 1;
-  const previous = recentDays(readJourney().log, run.day).reverse().find(row =>
-    row.day !== run.day && row.before && row.after && row.concern === run.concern);
+  const { log } = useJourney();
+  const described = Boolean(log?.[today]?.morning);
   if (night && run.resting) return <div className="q-scene">
     <div className="q-heading"><img src={sleep} alt="" />
-      <h2 className="q-title">{run.day < today ? 'Доброе утро!' : 'До утра!'}</h2></div>
-    <p className="q-copy">Вечернее напряжение · {run.before} → {run.after}</p>
+      <h2 className="q-title">{run.day < today ? described ? 'Утро записано!' : 'Доброе утро!' : 'До утра!'}</h2></div>
     <div className="q-bubble"><b>Мой шаг</b>{run.action}</div>
-    {run.day < today
-      ? <button className="ui-button ui-button--primary" onClick={() => openPath('morning')}>Отметить сон и силы <ArrowRight /></button>
-      : <p className="q-copy">Утром здесь можно будет отметить сон и силы.</p>}
+    {run.day < today && described ? null : run.day < today
+      ? <button className="ui-button ui-button--primary" onClick={() => openPath('morning')}>Как спалось? <ArrowRight /></button>
+      : <p className="q-copy">Утром здесь можно будет рассказать, как спалось.</p>}
     <button className="q-link" onClick={back}>Продолжить путь</button>
   </div>;
   return <div className="q-scene">
-    <Question active prompt={contrast(run.before, run.after)}>
-      <small>Это первая отметка. Сам шаг ещё предстоит проверить.</small>
+    <Question active prompt="Шаг выбран!">
+      <small>{[
+        'После попытки проверим, стало ли спокойнее.',
+        'Утром расскажешь, как спалось.',
+        'Завтра проверим, удалось ли сберечь силы.',
+        'Завтра проверим, легче ли переключиться.',
+      ][run.concern]}</small>
     </Question>
-    <Score run={run} />
-    <small className="ui-secondary">{[
-      'После попытки проверим, стало ли спокойнее.',
-      'Утром сравним вечернее напряжение, сон и запас сил.',
-      'Завтра отметим, удалось ли сберечь силы.',
-      'Завтра проверим, легче ли переключиться.',
-    ][run.concern]}</small>
-    {previous && <small className="ui-secondary">В прошлый раз · {formatDay(previous.day)} · {previous.before} → {previous.after}</small>}
     <div className="q-bubble"><b>Мой шаг</b>{run.action}</div>
     <button className="ui-button ui-button--primary" onClick={() => next('quiz')}>Подобрать тест <ArrowRight size={20} /></button>
     <p className="ui-muted">5 вопросов о том, что тебе сейчас важно</p>

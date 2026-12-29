@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { startsJourney, openStand } from '../src/features/auth/standSession.js';
-import { compareRows, contrast, newRun, noteKey, readNote, resumeRun, writeNote } from '../src/features/quest/route.js';
+import { compareRows, newRun, noteKey, readNote, resumeRun, writeNote } from '../src/features/quest/route.js';
 
 test('первый вход и рекламная ссылка открывают путь, отдельные сценарии сохраняют свою точку входа', () => {
   for (const search of ['', '?utm_source=social', '?demo=journey']) assert.equal(startsJourney(search), true);
@@ -57,10 +57,4 @@ test('сравнение игнорирует пустые отметки и д�
   assert.ok(result.same);
   assert.ok(!compareRows(rows, 6).pair);
   assert.ok(!compareRows(rows, 7).own);
-});
-
-test('дневник различает рост, снижение и неизменившееся напряжение', () => {
-  assert.match(contrast(2, 4), /выросло/);
-  assert.match(contrast(3, 3), /без перемен/);
-  assert.match(contrast(5, 2), /спокойнее/);
 });

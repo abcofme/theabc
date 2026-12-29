@@ -1,6 +1,7 @@
 // A route is a list of choice IDs. The question and the displayed words are
 // reconstructed from the route, both while playing and when opening a lantern.
-export const stages = ['Событие', 'Мысль', 'Чувство', 'Что важно', 'Решение', 'Сейчас'];
+const stand = import.meta.env?.BASE_URL === '/test/';
+export const stages = ['Событие', 'Мысль', 'Чувство', 'Что важно', 'Решение', ...(stand ? [] : ['Сейчас'])];
 const topics = {
   talk: ['Разговор', 'С кем был этот разговор?', [
     ['close','С близким человеком','с близким человеком'], ['friend','С другом','с другом'],
@@ -192,7 +193,7 @@ const labels = items=>items.map((label,i)=>({id:String(i),label}));
 const unsure = {id:'unknown',label:'Пока не знаю'};
 const levels = ['Едва заметно','Слабо','Заметно','Сильно','Очень сильно'];
 
-function next(a) {
+function next(a, withScores) {
   function ask(id,stage,title,question,choices,more=[]) {
     return { id, stage, title, question, choices, more };
   }
@@ -231,7 +232,7 @@ function next(a) {
       ...levels.map((text,i)=>({id:String(i+1),label:(i+1)+' из 5 · '+text})),unsure,
     ]),meter:true};
   }
-  if (!a.then && a.sense!=='unknown') return scale('then','Насколько сильным было это чувство?');
+  if (withScores && !a.then && a.sense!=='unknown') return scale('then','Насколько сильным было это чувство?');
   if (!a.wish) {
     const pool=distinct([wish,...feelings[a.feel].slice(2),...ideas.map(row=>row[1]),'support','rest',...Object.keys(wishes)].filter(id=>id && id!=='unknown'));
     const choice=id=>({id,label:wishes[id][0]});
@@ -261,20 +262,31 @@ function next(a) {
     return ask('action',4,'Мой выбор',a.event==='silent' && a.wish==='clear'?'Как хочется поступить с сообщением?':prompt,
       [...labels(specific),{id:'pause',label:'Пока ничего не делать'}]);
   }
-  if (!a.now && a.then && a.then!=='unknown') return scale('now','А сейчас насколько сильно ощущается '+name+'?');
+  if (withScores && !a.now && a.then && a.then!=='unknown') return scale('now','А сейчас насколько сильно ощущается '+name+'?');
   return null;
 }
 
-export function inspectMoment(route) {
+function readRoute(route, withScores) {
   const answers={}, rows=[];
-  let step=next(answers);
+  let step=next(answers, withScores);
   for (const id of route) {
     if (!step || typeof id!=='string') return null;
     const picked=step.choices.concat(step.more).find(c=>c.id===id);
     if (!picked) return null;
     answers[step.id]=id;
     rows.push({key:step.id,title:step.title,stage:step.stage,label:picked.label});
-    step=next(answers);
+    step=next(answers, withScores);
   }
   return { answers, rows, step, color:colors[answers.feel] || '#ffce67' };
+}
+
+// Сохранённые ранее маршруты остаются в хранилище как есть. Для показа
+// фонарика или узора на стенде пропускаем оба старых вопроса о баллах.
+export function inspectMoment(route, { withoutScores = stand } = {}) {
+  const state = readRoute(route, !withoutScores);
+  if (state || !withoutScores) return state;
+  const previous = readRoute(route, true);
+  if (!previous || previous.step) return null;
+  const shortened = route.filter((_, i) => !['then', 'now'].includes(previous.rows[i].key));
+  return { ...readRoute(shortened, false), shortened };
 }

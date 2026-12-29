@@ -1,0 +1,41 @@
+.pause-history {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+  text-align: left;
+}
+.pause-history li {
+  list-style: none;
+  position: relative;
+  padding: 14px 16px;
+  border-radius: 22px;
+  background: var(--ui-inset);
+  box-shadow: var(--clay-pressed);
+  overflow-wrap: anywhere;
+}
+.pause-history li > div + div {
+  padding-top: 12px;
+  margin-top: 12px;
+  border-top: 1px solid var(--ui-border);
+}
+.pause-history strong {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 4px;
+  font-size: 15px;
+  color: var(--ui-secondary);
+}
+.pause-history p { line-height: 1.4; white-space: pre-wrap; }
+.pause-history .pause-remove {
+  display: grid;
+  place-items: center;
+  position: absolute;
+  right: 3px;
+  top: 3px;
+  min-height: 44px;
+  min-width: 44px;
+  color: var(--ui-secondary);
+}
+.pause-history li:has(.pause-remove) > div:first-child strong { padding-right: 32px; }

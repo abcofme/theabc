@@ -37,11 +37,6 @@ export function compareRows(rows, id) {
   return { own, pair, count: marked.length, same: !!pair && normalize(pair.value) === normalize(own.value) };
 }
 
-export function contrast(before, after) {
-  if (after === before) return 'Пока без перемен. Какую мысль хочется проверить?';
-  return after < before ? 'При мысли о шаге стало спокойнее.' : 'Напряжение выросло. Можно сделать паузу.';
-}
-
 export const themes = [
   { title: 'Стресс', prompt: 'Что тебя напрягает?', cue: 'Что сейчас в твоих силах?' },
   { title: 'Не спится', prompt: 'Что не даёт уснуть?', cue: 'Что подождёт до утра?' },

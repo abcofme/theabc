@@ -1,7 +1,36 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { depths, messageFor, pickConversation } from '../src/features/reports/compat/conversationDeck.js';
+import { depths, matchConversation, messageFor, pickConversation } from '../src/features/reports/compat/conversationDeck.js';
 import { themes } from '../src/features/diary/picker.js';
+import { selection } from '../src/features/quest/quiz.js';
+
+test('Карточки учитывают прямо выбранную цель даже при противоречивых ответах', () => {
+  for (const theme of themes) {
+    const tests = theme.ids.map(id => ({ id }));
+    for (const target of theme.ids) {
+      const { history } = selection(theme, [0, 0, 0, 0, target], tests);
+      assert.equal(matchConversation(theme, history, tests, 'Я устала').best.id, target);
+    }
+  }
+});
+
+test('При пропуске вопросов подсказка опирается на черновик', () => {
+  const theme = themes[0];
+  const tests = theme.ids.map(id => ({ id }));
+  const { history } = selection(theme, [-1, -1, -1, -1, -1], tests);
+  assert.equal(matchConversation(theme, history, tests, 'Не могу сделать выбор').best.id, 19);
+});
+
+test('Старые шкалы не меняют глубину разговора', () => {
+  const tests = [{ id: 11, passed: true }];
+  const compatibility = 'Поддержка';
+  for (const quest of [{}, { before: 5 }, { after: 5 }, { tension: 5 }]) {
+    const journey = { quest };
+    assert.equal(pickConversation({ journey }).suggested, 0);
+    assert.equal(pickConversation({ journey, tests }).suggested, 1);
+    assert.equal(pickConversation({ journey, tests, compatibility }).suggested, 2);
+  }
+});
 
 test('Для каждого теста можно выбрать все три глубины, даже без портрета друга', () => {
   for (const theme of themes) {

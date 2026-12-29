@@ -31,6 +31,22 @@ class StepTests(unittest.TestCase):
         with self.assertRaises(HTTPException):
             self.act("finish", outcome=guide.OUTCOMES[0])
 
+    def test_next_action_and_local_dates(self):
+        day = guide.datetime.now(guide.timezone.utc).date()
+        self.act("plan", step="Убрать телефон", concern=1)
+        self.act("attempt", day=day)
+        saved = self.act("finish", day=day, outcome="Дам себе время")
+        self.assertEqual(saved["attempted_on"], day.isoformat())
+        self.assertEqual(saved["finished_on"], day.isoformat())
+        self.assertEqual(saved["outcome"], "Дам себе время")
+
+    def test_defer_clears_attempt(self):
+        self.act("plan", step="Убрать телефон")
+        self.act("attempt")
+        with self.assertRaises(HTTPException):
+            self.act("finish", outcome="4")
+        self.assertEqual(self.act("defer"), {"priority": "Сон"})
+
     def test_without_suggestion_and_sensitive(self):
         with self.assertRaises(HTTPException):
             self.act("take")
@@ -50,6 +66,57 @@ class StepTests(unittest.TestCase):
 
 
 class QuestionsTests(unittest.IsolatedAsyncioTestCase):
+    def test_questions_avoid_scales_but_allow_concrete_time_and_actions(self):
+        rows = ["Что я могу сделать за 5 минут?", "Кому я могу написать сегодня?",
+                "Когда мне удалось ответить иначе?", "Какой маленький шаг сделает разговор легче?"]
+        self.assertEqual(guide.parse_questions(json.dumps(rows, ensure_ascii=False).encode()), rows)
+        for question in [
+            "Как я оцениваю сон по шкале от 1 до 5?", "Сколько баллов у меня сегодня?",
+            "Моя тревога сейчас от одного до десяти?", "Как мне сейчас (1–5)?",
+            "Я бы поставил себе 4 из 5?", "На сколько процентов я доволен?",
+            "Насколько мне трудно?", "Как сильно я устал?",
+            "Сегодня моя энергия низкая, средняя или высокая?", "Мне легче или труднее?",
+        ]:
+            with self.subTest(question=question):
+                self.assertEqual(guide.parse_questions(json.dumps([*rows[:3], question])), [])
+
+    async def test_old_scale_and_invalid_cache_are_replaced_with_valid_bank_questions(self):
+        data = guide.Interest(test_id=3, topic=1, concern=1)
+        result = SimpleNamespace(test_id=3, progress_id=47, text="Мой результат", name="Уверенность")
+        bank = guide.diary_questions(3, None)
+        scale = "Как я оценю тревогу от 1 до 5?"
+        invalid = json.dumps([scale, *bank[:3]])
+        reply = {"choices": [{"message": {"content": invalid}}]}
+
+        def load(slot):
+            return cached
+
+        def store(slot, encoded, ex, nx=False):
+            nonlocal cached
+            if nx and cached is not None:
+                return False
+            cached = encoded.encode()
+            return True
+
+        for old in [invalid.encode(), b"{", b"\xff"]:
+            with self.subTest(old=old):
+                cached = old
+                with patch.object(guide, "latest", AsyncMock(return_value=result)), \
+                        patch.object(guide.guests, "limit", AsyncMock()), \
+                        patch.object(guide.async_redis, "get", AsyncMock(side_effect=load)), \
+                        patch.object(guide.async_redis, "set", AsyncMock(side_effect=store)), \
+                        patch.object(guide, "bank_questions", AsyncMock(return_value=bank)), \
+                        patch.object(guide, "_request", AsyncMock(return_value=reply)) as request:
+                    focus = {"test_id": 3, "question": scale, "guide_key": "a" * 64}
+                    with self.assertRaises(HTTPException) as error:
+                        await guide.checked_question(None, 5, focus)
+                    self.assertEqual(error.exception.status_code, 409)
+                    answer = await guide.questions(data, None, {"id": 5}, None)
+                    self.assertEqual(answer["questions"], [*guide.contextual(data, []), *bank[:3]])
+                    self.assertEqual(json.loads(cached), answer["questions"])
+                    self.assertEqual(await guide.questions(data, None, {"id": 5}, None), answer)
+                    request.assert_awaited_once()
+
     async def test_saved_question_is_bound_to_owner_and_latest_progress(self):
         rows = [f"Что для меня важно в случае {index}?" for index in range(4)]
         self.assertEqual(guide.parse_questions(json.dumps(rows)), rows)

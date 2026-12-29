@@ -1,4 +1,5 @@
-import { subjects, themes } from '../../diary/picker.js';
+import { matchTests, subjects, themes } from '../../diary/picker.js';
+import { hintFor, recommend, situation } from '../../quest/context.js';
 
 // Только редакторские формулировки могут попасть в отправляемую карточку.
 // Результаты, текст портрета и личные заметки влияют лишь на порядок тем.
@@ -65,6 +66,13 @@ export function deckFor(card) {
   return decks.find(deck => deck.art === card?.topic && deck.questions[card.depth]);
 }
 
+export function matchConversation(theme, history, tests, draft, journey = {}) {
+  const match = matchTests(theme, history, tests);
+  const hint = hintFor(draft) || journey.quest?.hint;
+  const { test } = situation(hint, journey.concern ?? journey.quest?.concern);
+  return { ...match, best: recommend(match.ranked, history, test) };
+}
+
 export function pickConversation({ journey = {}, tests = [], compatibility = '' }) {
   const { quest = {} } = journey;
   const preferred = Number(journey.testId || quest?.focus?.test_id);
@@ -84,7 +92,7 @@ export function pickConversation({ journey = {}, tests = [], compatibility = '' 
   // В отчёте начинаем с темы пары. Среди совпадений учитываем и личный маршрут.
   }).sort((a, b) => Number(!!b.matched) - Number(!!a.matched) || b.points - a.points);
   // Глубина всегда остаётся выбором обоих. Без подсказок предлагаем лёгкое начало.
-  const suggested = (quest?.after ?? quest?.before ?? quest?.tension) >= 4 ? 0 : result && ranked[0].matched ? 2 : result || ranked[0].matched ? 1 : 0;
+  const suggested = Number(!!result) + Number(!!ranked[0].matched);
   return { ranked, result, suggested };
 }
 

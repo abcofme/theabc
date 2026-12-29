@@ -67,6 +67,73 @@ class Consultations(unittest.IsolatedAsyncioTestCase):
         members = (await self.api.get(self.url)).json()["members"]
         return self.url + "/participants/" + next(p["id"] for p in members if p["alias"] == name)
 
+    async def preview(self):
+        return await self.api.post("meetings/preview", json={"token": self.token})
+
+    async def test_private_invitation_reopens_only_own_active_booking(self):
+        await self.create()
+        decision = await self.join(2, "Клиент")
+        self.assertIsNone((await self.api.get(self.url)).json()["token"])
+        self.uid = 3
+        self.assertEqual((await self.preview()).status_code, 410)
+        self.assertEqual((await self.api.post("meetings/book", json=self.booking)).status_code, 410)
+        self.uid = 2
+        pending = (await self.preview()).json()
+        self.assertEqual(pending["stage"], "pending")
+        self.assertEqual(self.url, "meetings/" + pending["id"])
+        self.assertEqual(set(pending), {"id", "kind", "date", "host", "title", "stage"})
+        self.assertEqual((await self.api.post("meetings/book", json=self.booking)).status_code, 410)
+        self.uid = 1
+        await self.api.post(decision, json={"accept": True})
+        self.uid = 2
+        with patch.object(consultations, "now_msk", return_value=self.form["date"]):
+            self.assertEqual((await self.preview()).json()["stage"], "accepted")
+        await self.api.post(self.url + "/leave")
+        self.assertEqual((await self.preview()).status_code, 410)
+        self.uid = 3
+        self.assertEqual((await self.api.post("meetings/book", json=self.booking)).status_code, 410)
+
+    async def test_legacy_private_link_without_token_is_not_guessed(self):
+        await self.create()
+        await self.join(2, "Клиент")
+        with self.db.begin() as conn:
+            conn.execute(consultations.meetings.update().values(token=None))
+        self.uid = 2
+        self.assertEqual((await self.preview()).status_code, 410)
+        self.assertEqual((await self.api.get(self.url)).json()["stage"], "pending")
+
+    async def test_cancelled_booking_does_not_affect_a_new_invitation(self):
+        await self.create()
+        await self.join(2, "Клиент")
+        previous = self.token
+        self.uid = 2
+        self.assertEqual((await self.api.post(self.url + "/leave")).json()["stage"], "left")
+        self.uid = 1
+        await self.create()
+        self.assertNotEqual(previous, self.token)
+        self.uid = 2
+        self.assertEqual((await self.preview()).status_code, 200)
+        await self.join(2, "Клиент")
+        self.uid = 2
+        self.assertEqual((await self.preview()).json()["stage"], "pending")
+        self.assertEqual((await self.api.post("meetings/preview", json={"token": previous})).status_code, 410)
+
+    async def test_group_link_after_start_requires_active_participation(self):
+        self.form["kind"] = "group"
+        await self.create()
+        decision = await self.join(2, "Клиент")
+        await self.api.post(decision, json={"accept": True})
+        with patch.object(consultations, "now_msk", return_value=self.form["date"]):
+            self.uid = 2
+            self.assertEqual((await self.preview()).json()["stage"], "accepted")
+            self.uid = 3
+            self.assertEqual((await self.preview()).status_code, 410)
+            self.assertEqual((await self.api.post("meetings/book", json=self.booking)).status_code, 410)
+            self.uid = 1
+            await self.api.post(decision, json={"accept": False})
+            self.uid = 2
+            self.assertEqual((await self.preview()).status_code, 410)
+
     async def test_declared_fields_consent_and_origin(self):
         self.assertEqual((await self.api.post("meetings", json=self.form,
                                              headers={"Origin": "https://other.local"})).status_code, 403)

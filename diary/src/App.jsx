@@ -371,13 +371,14 @@ function Shell() {
     if (!isTestSite) return;
     // Повторная вставка ссылки в открытой вкладке меняет только фрагмент.
     // Браузер в таком случае не запускает обычную загрузку приложения.
-    const openMeeting = () => {
-      if (!/^#help=[A-Za-z0-9_-]{32}$/.test(location.hash)) return;
+    const openInvitation = () => {
+      const match = /^#(help|invite)=[A-Za-z0-9_-]{32}$/.exec(location.hash);
+      if (!match) return;
       setPathPage(null);
-      navigate({ tab:'profile', page:'help' });
+      navigate(match[1] === 'help' ? { tab:'profile', page:'help' } : { tab:'reports', section:'compat' });
     };
-    window.addEventListener('hashchange', openMeeting);
-    return () => window.removeEventListener('hashchange', openMeeting);
+    window.addEventListener('hashchange', openInvitation);
+    return () => window.removeEventListener('hashchange', openInvitation);
   }, [navigate]);
   const guide = useGuide(today, navigate, journey, showJourney);
   const guideTab = guide?.run.stage === 'quiz' ? 'tests' : 'diary';

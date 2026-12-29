@@ -12,39 +12,5 @@
   text-wrap: pretty;
 }
 .stand-note-consent input { flex: none; }
-.stand-tension {
-  min-width: 0;
-  margin: 4px 0 0;
-  color: var(--ui-text);
-}
-.stand-tension legend {
-  margin: 0 auto 9px;
-  font-size: clamp(16px, 4.4vw, 19px);
-  font-weight: 750;
-  line-height: 1.25;
-}
-.stand-tension div, .stand-tension span {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-}
-.stand-tension button {
-  flex: 1;
-  min-width: 0;
-  min-height: clamp(46px, 13vw, 58px);
-  border-radius: 17px;
-  font-size: 21px;
-  font-weight: 800;
-  background: var(--color-rose-800);
-}
-.stand-tension button[aria-pressed="true"] {
-  background: var(--play-gold);
-  color: var(--play-ink);
-  box-shadow: inset 0 2px 2px #fff8, inset 0 -3px 2px #d5621940, 0 4px var(--play-gold-lip);
-  transform: translateY(-2px);
-}
-.stand-tension span { margin-top: 8px; line-height: 1.2; color: var(--ui-secondary); }
-.stand-tension small { font-size: 13px; font-weight: 600; }
 .stand-unload.ui-button { min-height: 52px; border-radius: 22px; font-size: 17px; }
 .stand-note-back.ui-button { min-height: 44px; margin-block: -3px -6px; padding: 8px; font-size: 15px; }

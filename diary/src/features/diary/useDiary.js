@@ -5,6 +5,20 @@ import { api } from '../../utils/api';
 import { currentUser } from '../../utils/platform';
 import { POLL_TIMEOUT, readWaiting, trackWaiting } from './replyGame';
 import { recordBody, saveRecord } from '../quest/record';
+import { readJourney, setJourney } from '../path/journey';
+import { stepProgress, withoutEntry } from '../quest/stepProgress';
+
+function syncStep(owner, update) {
+  if (owner !== currentUser()?.id) return;
+  const state = readJourney();
+  const patch = update(state);
+  if (!Object.keys(patch).length) return;
+  if (patch.log) patch.log = Object.fromEntries(Object.keys(patch.log).sort().slice(-90).map(d => [d, patch.log[d]]));
+  setJourney(patch);
+  if ('quest' in patch) window.dispatchEvent(new CustomEvent('diary:step', {
+    detail:{ runId: state.quest.runId, quest: patch.quest },
+  }));
+}
 
 const POLL_INTERVAL = 3000;
 
@@ -96,7 +110,7 @@ export default function useDiary(today) {
   const addEntry = useCallback(async (date, text, options, mode) => {
     let res;
     if (import.meta.env.BASE_URL === '/test/' && mode?.guided) {
-      const body = recordBody({ today: date, note: text, focus: options?.focus, analyze: options?.analyze, question: options?.dialogue_question });
+      const body = recordBody({ today: date, runId:mode.runId, note: text, focus: options?.focus, analyze: options?.analyze, question: options?.dialogue_question });
       let started = false;
       const entry = await saveRecord(api, body, () => { started = true; });
       res = { id: entry.id, entry, analysis_started: started };
@@ -114,9 +128,10 @@ export default function useDiary(today) {
     try {
       const step = import.meta.env.BASE_URL === '/test/' && ['plan','take','attempt','finish','defer'].includes(values.action);
       const saved = await api(step ? '/api/guide/step/' + entry.id : `/api/diary/${entry.id}/reflection`, {
-        method: 'POST', body: { ...values, version: entry.version },
+        method: 'POST', body: { ...values, version: entry.version, ...(step && { day:today }) },
       });
       upsert([saved]);
+      if (step) syncStep(owner, state => stepProgress(state, saved, today));
       window.dispatchEvent(new Event('diary:changed'));
       await loadOverview();
       return saved;
@@ -124,7 +139,7 @@ export default function useDiary(today) {
       if (error.status === 409 || error.status === 404) await loadOverview();
       throw error;
     }
-  }, [loadOverview, upsert]);
+  }, [loadOverview, upsert, owner, today]);
 
   const updateEntry = useCallback(async (entry, text) => {
     const res = await api(`/api/diary/${entry.id}`, { method: 'PATCH', body: { text } });
@@ -146,12 +161,13 @@ export default function useDiary(today) {
 
   const deleteEntry = useCallback(async (id, day) => {
     await api(`/api/diary/${id}`, { method: 'DELETE' });
+    if (import.meta.env.BASE_URL === '/test/') syncStep(owner, state => withoutEntry(state, id));
     updatedDays.current.set(day, ++revision.current);
     setEntriesById(prev => withoutKey(prev, id));
     window.dispatchEvent(new Event('diary:changed'));
     stopWaiting(id);
     loadOverview();
-  }, [stopWaiting, loadOverview]);
+  }, [stopWaiting, loadOverview, owner]);
 
   // Ручной разбор записи, если у неё ещё нет ответа.
   const retryAnalysis = useCallback(async (id) => {

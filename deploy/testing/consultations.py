@@ -1,4 +1,5 @@
-"""Встречи полигона. Ссылка разрешает только посмотреть анонс и подать заявку."""
+"""Встречи полигона. Ссылка не заменяет проверку участия при входе в чат."""
+import hashlib
 import secrets
 from datetime import datetime
 from typing import Annotated, Literal
@@ -131,9 +132,23 @@ async def by_token(db, token, user_id, lock=False):
     return row
 
 
+def private_marker(token):
+    # После первой заявки исходный токен отозван. В том же поле (32 символа)
+    # остаётся отпечаток для возврата участника. «!» запрещён в кодах приглашений.
+    return "!" + hashlib.sha256(token.encode("ascii")).hexdigest()[:31]
+
+
 @router.post("/preview", dependencies=write)
 async def preview(data: Invitation, request: Request, user: Account, db: Database):
     await guests.limit(request, "meeting_preview", 60, 600, 60)
+    # Срок записи не ограничивает доступ к уже поданной заявке или открытому чату.
+    own = (await db.execute(
+        select(meetings, P.stage).join(participants, P.meeting == M.id)
+        .where(M.token.in_((data.token, private_marker(data.token))),
+               P.account == user["id"], P.stage.in_(("pending", "accepted")))
+    )).mappings().one_or_none()
+    if own:
+        return {**summary(own), "stage": own.stage}
     row = await by_token(db, data.token, user["id"])
     return summary(row)
 
@@ -159,7 +174,7 @@ async def book(data: Booking, request: Request, user: Account, db: Database):
         meeting=row.id, account=user["id"], lead=lead_id, alias=data.alias, stage="pending",
     ))
     if row.kind == "private":
-        await db.execute(meetings.update().where(M.id == row.id).values(token=None))
+        await db.execute(meetings.update().where(M.id == row.id).values(token=private_marker(data.token)))
     await db.commit()
     return {**summary(row), "stage": "pending"}
 
@@ -169,7 +184,7 @@ async def detail(room_id: UUID, user: Account, db: Database, before: int | None 
     row, member = await access(db, room_id, user["id"])
     result = {**summary(row), "hosting": member is None, "messages": []}
     if member is None:
-        result["token"] = row.token if row.date > now_msk() else None
+        result["token"] = row.token if row.token and not row.token.startswith("!") and row.date > now_msk() else None
         members = (await db.execute(select(P.id, P.alias, P.stage, P.lead).where(
             P.meeting == room_id,
         ).order_by(P.alias))).mappings()

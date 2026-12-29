@@ -3,12 +3,11 @@ import { ArrowRight, Check } from 'lucide-react';
 import { useProfile } from '../../context/profile';
 import { useAppNav } from '../../navigation/appNav';
 import { api } from '../../utils/api';
-import { addAttempt, outcomes, standSteps } from '../diary/standAttempts';
-import { readJourney, recordDay } from '../path/journey';
+import { nextActions, standSteps } from '../diary/standAttempts';
+import { readJourney } from '../path/journey';
 import { recentDays } from '../path/observations';
 import { formatDay } from '../reports/reportTypes';
 import { compareRows } from './route';
-import { Score } from './Scenes';
 import flame from '../../assets/ember/still.webp';
 import spark from '../../assets/ember/star.webp';
 
@@ -64,19 +63,11 @@ export function Finish({ run, next, today, restart, pause, diary, entry, active 
     finally { pending.current = false; setBusy(false); }
   };
   const accept = fromReply => runOnce(async () => {
-    const updated = await diary.reflect(entry, fromReply ? { action:'take', concern:run.concern }
+    await diary.reflect(entry, fromReply ? { action:'take', concern:run.concern }
       : { action:'plan', step:original, concern:run.concern });
-    const chosen = updated.journey.step;
-    if (run.concern === 1) recordDay(run.day || today, { nightAction:chosen });
-    next('return', { original, action:chosen, accepted:today },
-      { task:{ action:chosen, day:today, entryId:run.entryId } });
   });
   const saveAttempt = () => runOnce(async () => {
     await diary.reflect(entry, { action:'finish', outcome });
-    const task = { action, day: today, entryId: run.entryId, outcome };
-    const attempts = addAttempt(readJourney().log?.[today], { ...task, concern:run.concern });
-    recordDay(today, { attempts, ...attempts[0] });
-    next('week', { outcome }, { task });
     window.Telegram.WebApp.HapticFeedback?.notificationOccurred('success');
   });
   const display = report => navigate({ tab:'reports', report:report.id, journeyReport:report });
@@ -112,7 +103,6 @@ export function Finish({ run, next, today, restart, pause, diary, entry, active 
     {previous && <div className="q-bubble"><b>В прошлый раз · {formatDay(previous.day)}</b>
       {previous.action} · {previous.outcome}</div>}
     <Observation own={own} pair={pair} same={same} />
-    {!own && <Score run={run} />}
     {values}
     {count > 0 && !run.reportId && <small className="ui-muted">Бесплатно · Отчёт сохранится в «Отчётах»</small>}
     {status}
@@ -132,12 +122,12 @@ export function Finish({ run, next, today, restart, pause, diary, entry, active 
     {status}
   </div>;
   return <div className="q-scene">
-    <div className="q-heading"><img src={flame} alt="" /><h2 className="q-title">{saved.attempted ? 'Как прошёл шаг?' : 'Шаг принят!'}</h2></div>
+    <div className="q-heading"><img src={flame} alt="" /><h2 className="q-title">{saved.attempted ? 'Что дальше?' : 'Шаг принят!'}</h2></div>
     <p className="q-copy">{action}</p>
-    {run.concern === 1 && today === run.day && <p className="ui-secondary">Утром дневник спросит про сон и силы.</p>}
+    {run.concern === 1 && today === run.day && <p className="ui-secondary">Утром дневник спросит, как спалось.</p>}
     {!saved.attempted ? <button className="ui-button ui-button--primary" disabled={busy}
       onClick={() => runOnce(() => diary.reflect(entry, { action:'attempt' }))}>Отметить попытку <Check size={18}/></button>
-      : <><p className="ui-secondary">{saved.check}</p>{outcomes.map(s =>
+      : <>{nextActions.map(s =>
       <button key={s} disabled={busy} className="q-option" aria-pressed={outcome === s} onClick={() => choose(s)}>
         {s}{outcome === s && <Check size={18} />}</button>)}</>}
     {outcome && saved.attempted ? <button className="ui-button ui-button--primary" disabled={busy} onClick={saveAttempt}>{busy ? 'Сохраняю…' : 'Добавить итог к записи'}</button>

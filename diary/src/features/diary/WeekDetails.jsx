@@ -186,19 +186,19 @@ function WeekSteps({ outcomes, steps, count, today, pending, task, onCheck, onEn
       <ClayText as="h3" text={count ? starsLabel(count) + ' за неделю' : 'Первая звезда'} />
       <p className="ui-secondary">Отметь, как прошёл шаг. Звезда за попытку появится при любом результате.</p>
       {outcomes.map(entry => <button type="button" key={entry.id} className="ui-row" onClick={() => onEntry(entry)}>
-        <span><small>{formatDay(entry.date)} · {stand ? 'Открыть запись' : 'Из дневника'}</small>
+        <span><small>{formatDay(entry.journey.finished_on || entry.journey.attempted_on || entry.date)} · {stand ? 'Открыть запись' : 'Из дневника'}</small>
           <b>{entry.journey.step}</b><span className="week-result"><img src={star} width="20" height="20" alt="" />{entry.journey.outcome}</span>
         </span><ChevronRight size={16} />
       </button>)}
-      {steps.map(row => stand && row.entryId ? (
+      {steps.map((row, i) => stand && row.entryId ? (
         <button key={'entry-' + row.entryId} type="button" className="ui-row" disabled={!row.entry}
           onClick={() => onEntry(row.entry)}>
           <span><small>{formatDay(row.day)} · {row.entry ? 'Открыть запись' : 'Записи нет на этой неделе'}</small>
             <b>{row.action}</b><span className="week-result"><img src={star} width="20" height="20" alt="" />{row.outcome}</span>
           </span>{row.entry && <ChevronRight size={16} />}
         </button>
-      ) : <button key={row.day} type="button" className="ui-row" onClick={() => onGo({
-        tab: 'diary', date: today, compose: true, card: 'habit-' + row.day,
+      ) : <button key={row.day + '-' + i} type="button" className="ui-row" onClick={() => onGo({
+        tab: 'diary', date: today, compose: true, card: 'habit-' + row.day + (stand ? '-' + i : ''),
         question: 'Твой шаг «' + row.action + '». ' + row.outcome + '. Что произошло?',
       })}>
         <span><small>{formatDay(row.day)} · Добавить в дневник</small>

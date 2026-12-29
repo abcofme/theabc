@@ -8,7 +8,7 @@ export default function MomentSummary({ moment, edit, className }) {
     ['event','Что случилось',row('event'),row('topic')+' · '+row('place')],
     ['thought','Первая мысль',row('thought'),row('evidence')],
     ['feel','Чувство',row('sense') || row('feel'),
-      then && Number.isFinite(now) ? 'Тогда '+then+'/5   →   сейчас '+now+'/5' : then ? 'Тогда '+then+'/5' : null],
+      import.meta.env.BASE_URL === '/test/' ? null : then && Number.isFinite(now) ? 'Тогда '+then+'/5   →   сейчас '+now+'/5' : then ? 'Тогда '+then+'/5' : null],
     ['wish','Мне хотелось',row('wish')],
     ['action','Мой выбор',row('action')],
   ];

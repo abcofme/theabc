@@ -11,6 +11,7 @@ import DiaryTopicBanner from '../tests/DiaryTopicBanner';
 import { Pause, Tracker, Morning, Say, Choice, Method } from './Pause';
 import { Levels, Steps } from './JournalPath';
 import './path.css';
+import './PauseHistory.css';
 
 const Pond = lazyScreen(() => import('./pond/Pond'));
 const Yarn = lazyScreen(() => import('./yarn/Yarn'));
@@ -74,15 +75,15 @@ export default function PathSheet({ initial, close }) {
       {page === 'island' && <Island key={today} today={today} back={back} onContinue={() => open('home')} />}
       {['pause','night'].includes(page) && <Pause night={page === 'night'} {...props} />}
       {page === 'track' && <Tracker {...props} />}
-      {page === 'morning' && <Morning {...props} />}
+      {page === 'morning' && <Morning key={today} {...props} />}
       {page === 'levels' && <Levels {...props} />}
       {page === 'questions' && <Questions {...props} />}
       {['quest','steps'].includes(page) && <Steps quest={page === 'quest'} pending={profile.intro.pending_step} {...props} />}
       {page === 'method' && <>
         <Say title="Пара минут для себя"><p>Выбери то, что мешает больше всего. Посмотрим, какое действие доступно сегодня.</p></Say>
         <div className="ui-card pause-card"><h3>С чего начать</h3>
-          <p>Стресс и выгорание · заметь, что отнимает силы. Отложи одно дело и сравни своё состояние.</p>
-          <p>Бессонница · оставь одну мысль до утра. Утром отметь сон и ясность.</p>
+          <p>Стресс и выгорание · заметь, что отнимает силы. Отложи одно дело и посмотри, что изменилось.</p>
+          <p>Бессонница · оставь одну мысль до утра. Утром расскажи, как спалось.</p>
           <p>Негативные мысли · отдели факты от догадки и подбери другую формулировку.</p>
         </div>
         <button className="ui-button ui-button--primary" onClick={() => open('yarn')}>Выговориться</button>

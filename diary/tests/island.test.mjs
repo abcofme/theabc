@@ -96,3 +96,17 @@ test('Только завершённый разбор даёт искры. От
   assert.equal(tomorrow.sparks,left.sparks);
   assert.deepEqual(tomorrow.items,['boat']);
 });
+
+test('на полигоне от чувства переходим к желанию, от действия сразу к итогам', () => {
+  const inspect = route => inspectMoment(route, { withoutScores: true });
+  const short = ['chat','pair','silent','0','guess','hurt','clear','1'];
+  assert.equal(inspect(short.slice(0,6)).step.id, 'wish');
+  assert.equal(inspect(short.slice(0,-1)).step.id, 'action');
+  assert.equal(inspect(short).step, null);
+  assert.equal(inspect(quiet).step, null);
+  assert.deepEqual(inspect(conversation).rows, inspect(short).rows);
+  assert.equal(inspect(conversation).answers.then, undefined);
+  assert.equal(inspect(conversation).answers.now, undefined);
+  assert.equal(inspect(success).step, null);
+  assert.equal(inspect(success).answers.then, undefined);
+});

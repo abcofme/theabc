@@ -2,6 +2,7 @@ import asyncio
 import re
 from datetime import datetime, timedelta
 from pathlib import Path
+from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Request
 from loguru import logger
@@ -184,8 +185,23 @@ async def create_diary_entry(
 
     # Не тратим награду за эту запись на автоматический ответ, если до неё листиков не хватало.
     raw = data.get("focus")
-    if (settings.POSTGRES_DB == "theabc_preview" and user_data.get("auth_provider") == "browser"
-            and isinstance(raw, dict) and "guide_key" in raw):
+    stand = settings.POSTGRES_DB == "theabc_preview" and user_data.get("auth_provider") == "browser"
+    run_id = None
+    if stand and data.get("guide_run") is not None:
+        try:
+            run_id = str(UUID(str(data["guide_run"])))
+        except ValueError:
+            raise HTTPException(400, "Не удалось определить начало записи.") from None
+        # Один путь — одна запись даже при параллельной отправке из двух вкладок.
+        # Одинаковый текст в новом пути — самостоятельная запись.
+        await session.execute(select(User.id).where(User.id == user_id).with_for_update())
+        existing = await session.scalar(select(DiaryEntry).where(
+            DiaryEntry.user_id == user_id, DiaryEntry.journey["guide_run"].as_string() == run_id,
+        ))
+        if existing:
+            return {"id": existing.id, "status": "success", "entry": _serialize_diary_entry(existing),
+                    "analysis_started": existing.portrait_match_score is None and has_active_ai_job(user_id)}
+    if stand and isinstance(raw, dict) and "guide_key" in raw:
         from deploy.testing.guide import checked_question
         focus = await checked_question(session, user_id, raw)
     else:
@@ -193,6 +209,8 @@ async def create_diary_entry(
     if not focus and "dialogue_question" in data:
         # Это реплика интерфейса. Не дописываем её к словам человека и не выдаём за вопрос из теста.
         focus = {"dialogue": _diary_text(data["dialogue_question"], "Нужен вопрос дневника.", 600)}
+    if run_id:
+        focus = {**(focus or {}), "guide_run": run_id}
     can_answer = data.get("analyze", True) is True and can_use(await session.get(User, user_id), "diary_answer")
     created_at = datetime.utcnow()
     new_entry = DiaryEntry(
@@ -616,7 +634,8 @@ async def _run_reaction_analysis(
             system_prompt += (
                 "\nНе приписывай окружающим чувства или мотивы по тесту. То, что записано как план, "
                 "может ещё не случиться. Время создания записи неизвестно. В «Зеркале» начни с наблюдения "
-                "о конкретных словах автора, а не с предложения пройти ещё тесты."
+                "о конкретных словах автора. Сохраняй время и степень уверенности автора. Если человек переживает, "
+                "что не успевает, не утверждай, что срок уже пропущен. Не проси оценивать состояние по шкале."
             )
         messages = [
             {"role": "system", "content": system_prompt},

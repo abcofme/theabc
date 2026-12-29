@@ -1,5 +1,5 @@
 import { useRef } from 'react';
-import { ArrowDownUp, Bell, BriefcaseBusiness, Check, ChevronRight, Ellipsis, Flame,
+import { Bell, BriefcaseBusiness, ChevronRight, Ellipsis, Flame,
   Leaf, MessageCircle, MessagesSquare, Send, Sparkles } from 'lucide-react';
 
 const icons={talk:MessagesSquare,chat:MessageCircle,task:BriefcaseBusiness,news:Bell,alone:Leaf,other:Ellipsis};
@@ -66,43 +66,6 @@ export function Choices({ step, board, engine, choose, expand }) {
       {step.id==='feel'?'Другие чувства':'Другие варианты'} <ChevronRight size={16}/>
     </button>}
   </>;
-}
-
-export function FlameControl({ min, value, set }) {
-  function locate(e) {
-    const rect=e.currentTarget.getBoundingClientRect();
-    const relative=1-(e.clientY-rect.top)/rect.height;
-    set(Math.max(min,Math.min(5,Math.round(min+(5-min)*relative))));
-  }
-  return <div className="camp-fire-control" aria-hidden="true"
-    onPointerDown={e=>{
-      if(!e.isPrimary || e.button!==0) return;
-      e.currentTarget.setPointerCapture(e.pointerId);
-      locate(e);
-    }}
-    onPointerMove={e=>{ if(e.currentTarget.hasPointerCapture(e.pointerId)) locate(e); }}>
-    <span><ArrowDownUp size={16}/>{value??'?'}</span>
-  </div>;
-}
-
-export function Heat({step,value,set,choose,then}) {
-  const options=step.choices.filter(o=>o.id!=='unknown');
-  return <div className="camp-scale">
-    <div role="group" aria-label="Сила чувства" className="camp-heat">
-      {options.map(o=><button type="button" key={o.id} aria-label={o.label}
-        aria-pressed={Number(o.id)===value} data-warm={value!=null && Number(o.id)<=value}
-        onClick={()=>set(Number(o.id))}>
-        <Flame size={15+Number(o.id)*2} fill="currentColor"/>{o.id}
-      </button>)}
-    </div>
-    <div className="camp-meter-caption">
-      <span>{step.id==='now'?'Тогда · '+then+' из 5':'Едва заметно'}</span>
-      <span>{value==null?'Очень сильно':options.find(o=>Number(o.id)===value)?.label.split(' · ').at(-1)}</span>
-    </div>
-    <button className="ui-button ui-button--primary" disabled={value==null} type="button"
-      onClick={()=>choose(String(value))}><Check size={18}/>{step.id==='then'?'Так было тогда':'Так чувствую сейчас'}</button>
-    <button type="button" className="camp-more" onClick={()=>choose('unknown')}>Трудно оценить</button>
-  </div>;
 }
 
 // The same choice is available by releasing the lantern in the sky or on the water.

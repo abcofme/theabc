@@ -63,12 +63,12 @@ export default function DiaryGuide({ guide, today, active, diary, covered }) {
   }, [active, stage, entryId, run.resting, writing]);
 
   const save = async (text, options) => {
-    const id = await diary.addEntry(today, text, options, { guided:true });
+    const id = await diary.addEntry(today, text, options, { guided:true, runId:run.runId });
     onSaved(id, options?.analyze);
   };
   return <section className="ui-card dialog-box quest" ref={panel} aria-label="Подсказки дневника" data-stage={stage}>
     {lost && <p className="ui-secondary" role="alert">Текст доступен до обновления страницы.</p>}
-    {stage === 'start' && <Start pause={guide.pause} choose={value => next('thought', { concern:value, before:null, action:null, after:null, focus:null })} />}
+    {stage === 'start' && <Start pause={guide.pause} choose={value => next('thought', { concern:value, action:null, focus:null })} />}
     {writing && <EntryForm key={stage} journal quick guide={guide} draftKey={'guide:' + run.runId}
       focus={stage === 'record' ? focus : null}
       question={stage === 'record' ? focus?.question || ideas[concern][0] : undefined}

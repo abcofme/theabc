@@ -22,7 +22,6 @@ const past = [
 
 function GuidedDialog({ Editor, guide, ...props }) {
   const { run, keep, toggle, onNext, onBack } = guide;
-  const [before, mark] = useState(run.before);
   const [stale, setStale] = useState(false);
   const thought = run.stage === 'thought';
   const theme = themes[run.concern];
@@ -42,15 +41,8 @@ function GuidedDialog({ Editor, guide, ...props }) {
     </label> : null,
     controls: ({ locked, canAsk }) => <>
       {thought ? <>
-        <fieldset className="stand-tension" disabled={locked}>
-          <legend>Какое сейчас напряжение?</legend>
-          <div>{[1, 2, 3, 4, 5].map(level =>
-            <button type="button" className="clay-raised-sm" key={level} aria-pressed={before === level}
-              onClick={() => mark(level)}>{level}</button>)}</div>
-          <span><small>Спокойно</small><small>Сильное</small></span>
-        </fieldset>
         <button type="button" className="ui-button ui-button--primary stand-unload"
-          disabled={locked || !before} onClick={() => onNext({ before })}>
+          disabled={locked} onClick={onNext}>
           {guide.note.trim() ? 'Разгрузить голову' : 'Продолжить без текста'}
         </button>
       </> : stale ? <p className="dialog-price" role="alert">Результат теста изменился. Можно сохранить вопрос и текст без связи с тестом.</p>

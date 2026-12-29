@@ -1,6 +1,6 @@
 import { currentUser, isTestSite } from '../../utils/platform';
 
-// В метках нет свободного текста. Черновики дневника живут отдельно.
+// Здесь хранятся шаги и утренние заметки для этого профиля. Черновики дневника живут отдельно.
 const storageKey = () => (isTestSite ? 'azbuka-test' : 'azbuka') + ':journey:v1:' + currentUser()?.id;
 const volatile = new Map();
 

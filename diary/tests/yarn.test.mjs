@@ -34,3 +34,11 @@ test('Хранятся только целые сегодняшние серде
   assert.deepEqual(heartsForDay(saved, '2026-12-30'), []);
   assert.deepEqual(heartsForDay(null, saved.day), []);
 });
+
+test('на полигоне новое и прежнее сердечко можно открыть без оценок чувств', () => {
+  const options = { withoutScores: true };
+  const short = ['chat','pair','silent','0','guess','hurt','clear','1'];
+  assert.deepEqual(pattern(chat, options), pattern(short, options));
+  assert.equal(pattern(short, options).at(-1).to, 1);
+  assert.equal(pattern(task, options).at(-1).to, 1);
+});

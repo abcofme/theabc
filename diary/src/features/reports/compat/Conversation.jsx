@@ -3,10 +3,10 @@ import { Copy, Send, Shuffle } from 'lucide-react';
 import Page from '../../../components/Page';
 import { useProfile } from '../../../context/profile';
 import { useAppNav } from '../../../navigation/appNav';
-import { matchTests, subjects, themes, totalQuestions } from '../../diary/picker';
+import { subjects, themes, totalQuestions } from '../../diary/picker';
 import { readJourney, rememberMatch } from '../../path/journey';
 import { concerns } from '../../path/observations';
-import { depths, messageFor, pickConversation } from './conversationDeck';
+import { depths, matchConversation, messageFor, pickConversation } from './conversationDeck';
 import friends from '../../../assets/intro/topic-relationships.webp';
 import care from '../../../assets/pairs/care.webp';
 import everyday from '../../../assets/pairs/everyday.webp';
@@ -53,15 +53,15 @@ function Card({ deck, depth, next, index, total, onPlay }) {
 }
 
 // Одинаковые пять вопросов и подбор теста в дневнике и в карточках для двоих.
-function Tune({ tests, onPick, onClose }) {
+function Tune({ tests, journey, onPick, onClose }) {
   const { navigate } = useAppNav();
   const [unloaded, setUnloaded] = useState(false);
   const [draft, setDraft] = useState('');
   const [theme, setTheme] = useState(null);
   const [history, setHistory] = useState([]);
   const top = useRef(null);
-  const { question, ranked, unclear } = theme ? matchTests(theme, history, tests) : {};
-  const best = ranked?.[0];
+  const { question, best, unclear } = theme ? matchConversation(theme, history, tests, draft, journey) : {};
+  const answer = index => setHistory([...history, { question, index }]);
   const back = () => {
     if (history.length) setHistory(history.slice(0, -1));
     else if (theme) setTheme(null);
@@ -90,16 +90,17 @@ function Tune({ tests, onPick, onClose }) {
         <p className="talk-note">{theme.name} · Вопрос {history.length + 1} из {totalQuestions}</p>
         <h3 aria-live="polite">{question.title}</h3>
         {question.options.map(({ label }, index) => <button key={label} className="talk-key"
-          onClick={() => setHistory([...history, { question, index }])}>{label}</button>)}
+          onClick={() => answer(index)}>{label}</button>)}
+        <button className="ui-button ui-button--quiet" onClick={() => answer(-1)}>Пока не знаю</button>
       </> : best ? <>
         <p className="talk-note">{unclear ? 'Один из подходящих тестов' : 'Тебе подойдёт тест'}</p>
         <h3>{subjects[best.id][0]}</h3>
         <p>{best.test.passed ? best.test.result_text : subjects[best.id][1]}</p>
         <button className="talk-key" onClick={() => onPick({
-          topic: theme.name, testId: best.id, goal: best.reasons[0], draft,
+          topic: theme.name, testId: best.id, goal: subjects[best.id][1], draft,
         })}>{best.test.passed ? 'Подобрать по результату' : 'Подобрать по теме'}</button>
         {!best.test.passed && <button className="talk-key" onClick={() => {
-          rememberMatch(theme.name, best.id, best.reasons[0]);
+          rememberMatch(theme.name, best.id, subjects[best.id][1]);
           navigate({ tab: 'tests', testId: best.id, resume: true });
         }}>Пройти тест</button>}
       </> : <button className="talk-key" onClick={() => onPick({ topic: theme.name, draft })}>Подобрать по теме</button>}
@@ -148,8 +149,8 @@ function Deck({ content, onClose, initialDepth, onPlay }) {
         {!focus && !result && !content && !concerns[journey.concern] && <p>Начнём с общих вопросов. Можно подобрать тему под свою ситуацию.</p>}
       </details>
       <button className="talk-key" onClick={() => setTuning(true)}>Подобрать тему</button>
-      {tuning && <Tune tests={tests} onClose={() => setTuning(false)} onPick={pick => {
-        setJourney({ ...journey, ...pick }); setDepth(0); setIndex(0); setTuning(false);
+      {tuning && <Tune tests={tests} journey={journey} onClose={() => setTuning(false)} onPick={pick => {
+        setJourney({ ...journey, ...pick }); setIndex(0); setTuning(false);
         top.current.closest('.overflow-y-auto').scrollTop = 0;
       }} />}
     </div>

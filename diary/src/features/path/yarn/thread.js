@@ -13,12 +13,13 @@ export function threads(step) {
   }));
 }
 
-export function pattern(route) {
+export function pattern(route, options) {
+  route = inspectMoment(route, options)?.shortened ?? route;
   let from = 0;
   return route.map((id,i) => {
-    const { step } = inspectMoment(route.slice(0,i));
+    const { step } = inspectMoment(route.slice(0,i), options);
     const { color } = threads(step).find(c => c.id === id);
-    const final = step.id === 'action' && !inspectMoment(route.slice(0,i+1)).step;
+    const final = step.id === 'action' && !inspectMoment(route.slice(0,i+1), options).step;
     const row = { from, to:final ? 1 : ends[step.id], color };
     from = row.to;
     return row;

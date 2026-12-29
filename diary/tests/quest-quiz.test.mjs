@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { subjects, themes } from '../src/features/diary/picker.js';
-import { preview, quizResult, readQuiz, saveQuiz, selection, suggestedTopic } from '../src/features/quest/quiz.js';
+import { previousQuizStep, preview, quizResult, readQuiz, saveQuiz, selection, suggestedTopic } from '../src/features/quest/quiz.js';
 
 const catalog = Object.keys(subjects).map(id => ({ id: Number(id), passed: id === '21' }));
 
@@ -33,8 +33,34 @@ test('продолжение подбора привязано к профилю
   const continued = readQuiz(-18, 'first', 1);
   assert.deepEqual(continued.answers, [1, 0]);
   assert.equal(continued.catalogId, 21);
+  // «Сроки» и «Работа» ведут в одну группу тестов, но это разные ситуации.
+  const manual = { ...state, catalogId: 8 };
+  saveQuiz(-18, 'first', 1, manual, 4);
+  assert.deepEqual(readQuiz(-18, 'first', 1, 4), manual);
+  assert.deepEqual(readQuiz(-18, 'first', 1, 5), { topic: null, answers: [] });
+  assert.deepEqual(readQuiz(-18, 'first', 1, 0), { topic: null, answers: [] });
   values.set(values.keys().next().value, '{');
   assert.equal(readQuiz(-18, 'first', 1).topic, null);
+});
+
+test('после «Другой тест» и ручного выбора «Назад» позволяет изменить пятый ответ', () => {
+  const state = { topic: 2, answers: [-1, -1, -1, -1, -1], selectedId: 27 };
+  const theme = themes[state.topic];
+  const { history, unclear } = selection(theme, state.answers, catalog);
+  assert.ok(unclear);
+  const back = previousQuizStep(state, history, null);
+  assert.deepEqual(back, { topic: 2, answers: [-1, -1, -1, -1] });
+  assert.ok(selection(theme, back.answers, catalog).question.final);
+});
+
+test('«К подбору» из каталога сохраняет текущий вопрос, в том числе первый', () => {
+  for (const answers of [[], [0, 1]]) {
+    const state = { topic: 1, answers, catalogId: 21 };
+    const { history } = selection(themes[state.topic], answers, catalog);
+    const back = previousQuizStep(state, history, quizResult(catalog, 21));
+    assert.deepEqual(back, { topic: 1, answers, catalogId: null });
+  }
+  assert.equal(previousQuizStep({ topic: 1, answers: [] }, [], null), null);
 });
 
 test('восстановление пяти вопросов сохраняет выбор цели по ID и уже пройденный тест', () => {

@@ -147,14 +147,14 @@ export default function EntryGame({ entry, pending, diary }) {
       {pending ? <Suspense fallback={<p role="status">Думаю над ответом…</p>}>
         <Thinking />
       </Suspense> : <>
-        <div className="comparison" role="status">
+        {import.meta.env.BASE_URL !== '/test/' && <div className="comparison" role="status">
           <div className="comparison-value">
             <span>Насколько реакция для тебя типична</span><strong>{entry.portrait_match_score}%</strong>
           </div>
           <div className="comparison-bar" aria-hidden="true">
             <div style={{ width: entry.portrait_match_score + '%' }} />
           </div>
-        </div>
+        </div>}
         {entry.portrait_match_explanation && <StepContext.Provider value={task}>
           <ResultContent key={entry.portrait_match_explanation} content={entry.portrait_match_explanation} contents={false} compact
             variant="reply" foldReply="cards" components={components} />

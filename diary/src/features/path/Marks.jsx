@@ -1,6 +1,7 @@
 import './marks.css';
 
 export function Score({ label, score }) {
+  if (import.meta.env.BASE_URL === '/test/') return null;
   return <div className="mark-score" aria-live="polite">
     <strong>{label} · {score} из 5</strong>
     <div aria-hidden="true">{[1, 2, 3, 4, 5].map(n => <span key={n} data-lit={n <= score} />)}</div>
@@ -15,6 +16,7 @@ export function Switcher({ label, options, value, onChange }) {
 }
 
 export function PauseComparison({ label = 'Напряжение', before, after, view, onChange, day }) {
+  if (import.meta.env.BASE_URL === '/test/') return null;
   return <>
     <Switcher label={label} options={[['before', 'До паузы'], ['after', 'После паузы']]}
       value={view} onChange={onChange} />

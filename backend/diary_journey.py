@@ -123,6 +123,6 @@ async def pending_step(session, user_id: int, *, stand=False) -> dict | None:
         "id": pending.id, "date": pending.date.isoformat(), "version": pending.updated_at.isoformat(),
         "journey": {
             "step": pending.journey["step"], "check": pending.journey["check"],
-            **({k: pending.journey[k] for k in ("attempted", "concern") if k in pending.journey} if stand else {}),
+            **({k: pending.journey[k] for k in ("attempted", "attempted_on", "concern") if k in pending.journey} if stand else {}),
         },
     }

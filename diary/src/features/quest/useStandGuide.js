@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { currentUser } from '../../utils/platform';
 import { readJourney, recordDay, setJourney } from '../path/journey';
 import { hintFor } from './context';
@@ -14,6 +14,22 @@ export default function useStandGuide(today, navigate, visible, setVisible) {
   const [lost, warn] = useState(false);
   const activeRun = useRef(run.runId);
   const current = () => currentUser()?.id === owner && activeRun.current === run.runId;
+
+  useEffect(() => {
+    const sync = ({ detail }) => {
+      if (owner !== currentUser()?.id || activeRun.current !== detail.runId) return;
+      const updated = resumeRun(detail.quest);
+      activeRun.current = updated.runId;
+      setRun(updated);
+      if (!detail.quest) {
+        setNote('');
+        allow(false);
+        warn(false);
+      }
+    };
+    window.addEventListener('diary:step', sync);
+    return () => window.removeEventListener('diary:step', sync);
+  }, [owner]);
 
   const onNote = (text, save = keep) => {
     if (!current()) return;
@@ -54,18 +70,24 @@ export default function useStandGuide(today, navigate, visible, setVisible) {
     }
   };
 
-  const settle = ({ action, after }) => {
-    const { before, concern } = run;
-    recordDay(today, { before, after, concern, lastMark:'after', ...(concern === 1 ? { night:true, nightAction:action } : {}) });
-    next('insight', { action, after, day:today }, { before, after, concern, topic:null, testId:null, goal:action });
+  const settle = ({ action }) => {
+    const { concern } = run;
+    recordDay(today, { unloaded:true, pauseAction:action, pauseEntryId:null, concern,
+      ...(concern === 1 ? { night:true, nightAction:action, nightEntryId:null } : {}) });
+    next('insight', { action, day:today }, { concern, topic:null, testId:null, goal:action });
   };
   const onSaved = (entryId, analyze) => {
+    if (!current()) return;
+    const row = readJourney().log?.[run.day];
+    if (row?.pauseAction === run.action && !row.pauseEntryId) {
+      recordDay(run.day, { pauseEntryId:entryId, ...(run.concern === 1 && { nightEntryId:entryId }) });
+    }
     onNote('', false);
     allow(false);
-    next(analyze ? 'answer' : 'record', { entryId });
+    next(analyze ? 'answer' : 'record', { entryId, entryDay:today });
   };
   const onQuestion = ({testId,question,guideKey}) => next('record', { focus:{ test_id:testId, question, guide_key:guideKey } });
   const pause = () => { setVisible(false); setJourney({ guideHidden:true }); };
   return { run, note, onNote, keep, toggle, lost, next, settle, onBack, onSaved, onQuestion, restart,
-    onNext:fields => next('pause', { ...fields, hint:hintFor(note), action:null, after:null }), pause, visible };
+    onNext:() => next('pause', { hint:hintFor(note), action:null }), pause, visible };
 }

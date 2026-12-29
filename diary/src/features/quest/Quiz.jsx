@@ -12,7 +12,7 @@ import { DiaryTopicArt } from '../tests/DiaryTopicBanner';
 import { nextTestStep } from '../tests/testProgress';
 import useQuestions from './useQuestions';
 import { recommend, situation } from './context';
-import { preview, quizResult, readQuiz, saveQuiz, selection, suggestedTopic } from './quiz';
+import { previousQuizStep, preview, quizResult, readQuiz, saveQuiz, selection, suggestedTopic } from './quiz';
 import './quest.css';
 import './quiz.css';
 
@@ -65,7 +65,7 @@ export default function Quiz({ guide, active, onOpen, onRetake, incoming, clearR
   const { profile, refreshProfile } = useProfile();
   const context = situation(hint, concern);
   const [state, setState] = useState(() => {
-    const saved = readQuiz(ownerId, runId, concern);
+    const saved = readQuiz(ownerId, runId, concern, hint);
     return { ...saved, topic: saved.topic ?? context.topic };
   });
   const [showAll, list] = useState(false);
@@ -96,8 +96,8 @@ export default function Quiz({ guide, active, onOpen, onRetake, incoming, clearR
     : !theme ? 'topics' : choosing ? 'choose' : 'match';
 
   useEffect(() => {
-    saveQuiz(ownerId, runId, concern, state);
-  }, [ownerId, runId, concern, state]);
+    saveQuiz(ownerId, runId, concern, state, hint);
+  }, [ownerId, runId, concern, state, hint]);
 
   useEffect(() => {
     if (!active || !id) return;
@@ -128,12 +128,13 @@ export default function Quiz({ guide, active, onOpen, onRetake, incoming, clearR
     const value = question.final && index !== -1 ? question.options[index].ids[0] : index;
     move({ topic: state.topic, answers: [...state.answers.slice(0, history.length), value] });
   };
+  const changeTopic = () => move({ topic: null, answers: [] });
   const back = () => {
-    if (direct) return move(state);
     if (showAll) return list(false);
-    if (!theme) return onBack();
-    if (selected && unclear && !result) { list(true); return; }
-    move({ topic: history.length ? state.topic : null, answers: state.answers.slice(0, history.length - 1) });
+    if (!direct && ranked?.length === 0) return changeTopic();
+    const previous = previousQuizStep(state, history, direct);
+    if (previous) move(previous);
+    else onBack();
   };
   useBackHandler(active && !folded, back, { keepLayout: true });
   const launch = () => {
@@ -158,7 +159,7 @@ export default function Quiz({ guide, active, onOpen, onRetake, incoming, clearR
           <div className="quiz-count">
             <img src={illustrations[state.topic].image} alt="" draggable="false" />
             <span>{history.length + 1} из {totalQuestions}</span>
-            {history.length === 0 && <button className="q-link" onClick={back}>Другая тема</button>}
+            {history.length === 0 && <button type="button" className="q-link" onClick={changeTopic}>Другая тема</button>}
           </div>
           <h2 className="q-title quiz-prompt">{question.title}</h2>
           <div className="quiz-options">
@@ -187,7 +188,7 @@ export default function Quiz({ guide, active, onOpen, onRetake, incoming, clearR
           <NextTestBanner name={test.name} label="Пройти тест" progress={progress} onOpen={launch} />
         </>}
         <div className="quiz-nav">
-          <button type="button" className="q-link" onClick={question && !history.length ? onBack : back}><ArrowLeft size={17} />{direct ? 'К подбору' : 'Назад'}</button>
+          <button type="button" className="q-link" onClick={back}><ArrowLeft size={17} />{direct ? 'К подбору' : 'Назад'}</button>
           {!theme && !result && <button type="button" className="q-link" onClick={guide.pause}>Без подсказок</button>}
           {!result && question && <button type="button" className="q-link" onClick={() => answer(-1)}>Пока не знаю</button>}
           {!direct && match && ranked.length > 1 &&

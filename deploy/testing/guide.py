@@ -3,6 +3,7 @@ import asyncio
 import hashlib
 import json
 import re
+from datetime import date, datetime, timezone
 from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Request
@@ -25,7 +26,8 @@ from deploy.testing.ember import _request
 router = APIRouter(prefix="/api/guide", dependencies=[Depends(require_same_origin)])
 CONCERNS = ("стресс", "трудно уснуть", "мало сил", "повторяющиеся мысли")
 TOPICS = ("", "переписка", "спор", "разговор", "сроки", "работа", "усталость", "решение", "сон", "самооценка")
-OUTCOMES = ("Стало легче", "Без перемен", "Стало труднее")
+NEXT_ACTIONS = ("Хочу повторить", "Попробую иначе", "Дам себе время")
+OUTCOMES = ("Стало легче", "Без перемен", "Стало труднее", *NEXT_ACTIONS)
 
 
 # Подменяем только восемь конкретных трактовок. Обе исходные шкалы и
@@ -108,16 +110,33 @@ async def latest(session, owner, test_id):
     raise HTTPException(409, "Выбери вопрос из нового результата.")
 
 
+# Вопросы дневника просят вспомнить эпизод или действие. Само число
+# допустимо, например «Что я могу сделать за 5 минут?».
+RATING_QUESTION = re.compile(
+    r"%|\b(?:шкал\w*|балл\w*|процент\w*|насколько|оцени\w*|уровень|степень|градаци\w*)\b"
+    r"|\b(?:как сильно|в какой (?:мере|степени)|какую оценку|на сколько из)\b"
+    r"|\b\d+\s*(?:[-‐‑–—−…/]|\.{2,}|до|из)\s*\d+\b(?!\s*(?:минут|час|секунд|дн))"
+    r"|\bот (?:нуля|единицы|одного|одной) до (?:тр[её]х|пяти|семи|десяти|ста)\b"
+    r"|\b(?:низк\w*|высок\w*|слаб\w*|сильн\w*|легче|хуже|лучше|труднее|меньше|больше)\b"
+    r"\s*(?:[,/–—-]|или)\s*(?:средн\w*|умеренн\w*|без перемен|без изменений|так же|столько же|"
+    r"высок\w*|низк\w*|сильн\w*|слаб\w*|труднее|легче|хуже|лучше|меньше|больше)\b",
+    re.I,
+)
+
+
 def parse_questions(text):
-    if not isinstance(text, str):
+    if not isinstance(text, (str, bytes)):
         return []
     try:
-        questions = json.loads(text.strip().removeprefix("```json").removesuffix("```"))
+        if isinstance(text, str):
+            text = text.strip().removeprefix("```json").removesuffix("```")
+        questions = json.loads(text)
     except ValueError:
         return []
     if not isinstance(questions, list) or len(questions) != 4 or any(
         not isinstance(q, str) or not 12 <= len(q) <= 135 or not q.endswith("?")
         or q.count("?") != 1 or re.search(r"[<>{}\n]|диагноз|расстройств|https?:", q, re.I)
+        or RATING_QUESTION.search(" ".join(q.split()))
         for q in questions
     ):
         return []
@@ -164,9 +183,9 @@ async def questions(data: Interest, request: Request, user=Depends(validate_twa_
     result = await latest(session, owner, data.test_id)
     key = hashlib.sha256(f"{result.progress_id}/{data.concern}/{data.topic}".encode()).hexdigest()
     slot = f"guide:{owner}:{result.progress_id}:{key}"
-    cached = await async_redis.get(slot)
+    cached = parse_questions(await async_redis.get(slot))
     if cached:
-        return {"guide_key": key, "questions": json.loads(cached)}
+        return {"guide_key": key, "questions": cached}
     await guests.limit(request, "guide", 20, 90, 60)
     # Отправляем только готовый результат и две метки. Черновик остаётся в браузере.
     concern = CONCERNS[data.concern] if data.concern is not None else "понять свой результат"
@@ -176,6 +195,8 @@ async def questions(data: Interest, request: Request, user=Depends(validate_twa_
             "вопросов на русском от первого лица, до 95 символов каждый, каждый заканчивается знаком вопроса. "
             "Первый о ситуации и теме запроса, второй о связи с результатом теста, третий о возможном исключении, "
             "четвёртый о небольшом действии. Простой язык без оценок и предположений о других людях. "
+            "Спрашивай о конкретных событиях и поступках. Не проси измерять силу чувств, выбирать "
+            "градации, ставить баллы или оценивать себя по шкале. "
             "Результат теста — гипотеза, не факт. Не ставь диагнозов, не выдумывай событий."
         )},
         {"role": "user", "content": json.dumps({
@@ -198,7 +219,13 @@ async def questions(data: Interest, request: Request, user=Depends(validate_twa_
         rows = contextual(data, rows)
     encoded = json.dumps(rows, ensure_ascii=False)
     if not await async_redis.set(slot, encoded, ex=604800, nx=True):
-        rows = json.loads(await async_redis.get(slot) or encoded)
+        # Одновременный запрос мог уже сохранить свой набор. Старые вопросы
+        # со шкалами и повреждённый кеш заменяем проверенным набором.
+        existing = parse_questions(await async_redis.get(slot))
+        if existing:
+            rows = existing
+        else:
+            await async_redis.set(slot, encoded, ex=604800)
     return {"guide_key": key, "questions": rows}
 
 
@@ -207,8 +234,8 @@ async def checked_question(session, owner, focus):
     if type(test_id) is not int or not isinstance(key, str) or not re.fullmatch("[0-9a-f]{64}", key):
         raise HTTPException(400, "Выбери вопрос из результата.")
     result = await latest(session, owner, test_id)
-    saved = await async_redis.get(f"guide:{owner}:{result.progress_id}:{key}")
-    if not saved or focus.get("question") not in json.loads(saved):
+    saved = parse_questions(await async_redis.get(f"guide:{owner}:{result.progress_id}:{key}"))
+    if focus.get("question") not in saved:
         raise HTTPException(409, "Выбери вопрос из нового результата.")
     return {"test_id": test_id, "question": focus["question"]}
 
@@ -217,10 +244,14 @@ class Step(diary.Reflection):
     action: Literal["take", "plan", "attempt", "finish", "defer"]
     concern: int | None = Field(default=None, ge=0, le=3)
     step: str = Field(default="", max_length=220)
+    day: date | None = None
+    outcome: str | None = Field(default=None, max_length=50)
 
 
 def update_step(entry, data):
     current = dict(entry.journey or {})
+    today = datetime.now(timezone.utc).date()
+    local_day = data.day if data.day and abs((data.day - today).days) <= 1 else today
     if current.get("outcome") or (entry.portrait_match_score is not None and entry.portrait_match_score < 0):
         raise HTTPException(409, "Шаг уже закрыт или для этой записи нужно уточнение.")
     if data.action in {"take", "plan"}:
@@ -242,11 +273,13 @@ def update_step(entry, data):
         raise HTTPException(409, "Сначала прими задание.")
     elif data.action == "attempt":
         current["attempted"] = True
+        current.setdefault("attempted_on", local_day.isoformat())
     elif data.action == "defer":
-        for key in ("step", "check", "planned", "attempted", "concern"):
+        for key in ("step", "check", "planned", "attempted", "attempted_on", "concern"):
             current.pop(key, None)
     elif current.get("attempted") and data.outcome in OUTCOMES:
         current["outcome"] = data.outcome
+        current["finished_on"] = max(current.get("attempted_on", ""), local_day.isoformat())
     else:
         raise HTTPException(409, "Сначала отметь попытку и выбери итог.")
     return current

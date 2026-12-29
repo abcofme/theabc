@@ -43,15 +43,11 @@
   letter-spacing: -.025em; font-weight: 820; min-width: 0;
 }
 .q-tile img { width: 100%; height: clamp(42px,6.7svh,68px); object-fit: contain; filter: drop-shadow(0 3px 2px #0a30433f); }
-.q-bubble, .q-score {
+.q-bubble {
   background: var(--play-well); border-radius: 18px; padding: 12px 15px;
   font-size: 17px; font-weight: 640; text-wrap: pretty;
 }
 .q-bubble b { font-size: 14px; display: block; margin-bottom: 3px; color: var(--ui-secondary); }
-.q-score { display: flex; align-items: center; justify-content: space-evenly; }
-.q-score span { display: flex; align-items: center; gap: 8px; font-size: 15px; }
-.q-score b { font-size: 27px; color: var(--ui-gold); }
-.q-score span:last-child b { font-size: 27px; color: var(--ui-text); }
 .quest .ui-button { line-height: 1.23; }
 @media (min-height: 761px) and (max-height: 880px) {
   .quest .q-start { gap: 9px; }
@@ -73,7 +69,6 @@
 @keyframes diary-suggest-in { from { opacity: .7; translate: 0 4px; } }
 .quest[data-stage=answer] .entry-game { text-align: left; min-width: 0; }
 .quest[data-stage=answer] .reply-stack { max-width: 100%; }
-.quest .q-score span { font-size: clamp(13px,3.8vw,15px); line-height: 1.18; }
 .quest .quiz-count .q-link { min-height: 37px; margin-inline-start: auto; font-size: 14px; }
 .quest .q-start .q-buttons { gap: 5px; flex-wrap: wrap; }
 .quest .q-start .q-buttons .q-link { font-size: clamp(13px,3.55vw,15px); }

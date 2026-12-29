@@ -7,6 +7,7 @@ import { useTheme } from '../../context/theme';
 import { useAppNav } from '../../navigation/appNav';
 import { api } from '../../utils/api';
 import { overviewPath } from '../diary/useDiary';
+import { addAttempt, nextActions, outcomes } from '../diary/standAttempts';
 import { weekProgress } from '../diary/reportWeek';
 import { reportGoal, selectedGoal } from '../diary/standGoal';
 import { REPORT_TYPES } from '../reports/reportTypes';
@@ -14,7 +15,7 @@ import { standLevels } from '../diary/weekCards';
 import { FEW_ENTRIES } from '../reports/reportHelpers';
 import { Say } from './Pause';
 import { ideas, levels } from './observations';
-import { recordDay, setJourney } from './journey';
+import { readJourney, recordDay, setJourney } from './journey';
 import useJourney from './useJourney';
 import flame from '../../assets/ember/still.webp';
 import star from '../../assets/ember/star.webp';
@@ -92,7 +93,12 @@ export function Steps({ today, open, go, quest, pending }) {
   };
   function complete(outcome) {
     setJourney({ task: { ...current, outcome } });
-    recordDay(today, { outcome, action: current.action, ...(import.meta.env.BASE_URL === '/test/' ? { entryId: null, concern: current.concern ?? topic } : {}) });
+    if (stand) {
+      const attempts = addAttempt(readJourney().log?.[today], {
+        entryId: null, action: current.action, concern: current.concern ?? topic, outcome,
+      });
+      recordDay(today, { attempts });
+    } else recordDay(today, { outcome, action: current.action });
   }
   if (stand && current?.entryId && current.entryId === run?.entryId && !current.outcome) {
     return <>
@@ -102,7 +108,7 @@ export function Steps({ today, open, go, quest, pending }) {
   }
   return <>
     <Say image={current?.outcome ? star : flame} title={current?.outcome ? 'Попытка засчитана!' : quest ? 'Могу предложить попробовать' : 'Один шаг на сегодня'}>
-      <p>{stand ? current?.outcome ? 'На шкале недели появилась звезда.' : 'Попробуй в жизни. За любой итог получишь звезду.'
+      <p>{stand ? current?.outcome ? 'В «Моей неделе» появилась звезда.' : 'Попробуй и реши, что делать дальше. За попытку получишь звезду.'
         : quest ? 'Выбери шаг и попробуй его в жизни. За отметку о попытке огонёк даст звезду.' : 'Выбирай то, что можно проверить за один день.'}</p>
     </Say>
     {pending && <button className="ui-button ui-button--primary"
@@ -114,12 +120,12 @@ export function Steps({ today, open, go, quest, pending }) {
       <button className="ui-button ui-button--secondary" onClick={() => change(true)}>Выбрать другой шаг</button>
     </div> : current ? <section className="ui-card pause-card">
       <strong className="pause-note">{current.action}</strong>
-      {current.outcome ? <p role="status">Твоя отметка · {current.outcome}. Что хочется запомнить?</p> : stand && !current.attempted ? <>
+      {current.outcome ? <p role="status">{stand ? 'Твоё решение' : 'Твоя отметка'} · {current.outcome}. Что хочется запомнить?</p> : stand && !current.attempted ? <>
         <button className="ui-button ui-button--primary" onClick={() => setJourney({ task: { ...current, attempted: true } })}>Уже попробовал(а)</button>
         <button className="ui-button ui-button--quiet" onClick={() => go({ tab: 'diary', date: today })}>Вернуться позже</button>
       </> : <>
-        <b>Как стало после попытки?</b>
-        {['Стало легче', 'Без перемен', 'Стало труднее'].map(s =>
+        <b>{stand ? 'Что дальше?' : 'Как стало после попытки?'}</b>
+        {(stand ? nextActions : outcomes).map(s =>
           <button key={s} onClick={() => complete(s)} className="pause-option">{s}<ChevronRight size={16} /></button>)}
       </>}
       {current.outcome && <button className="ui-button ui-button--secondary" onClick={() => go({ tab: 'diary', date: today, weekPage: 'week', weekSection: 'steps' })}>Моя звезда у огонька</button>}
@@ -134,7 +140,7 @@ export function Steps({ today, open, go, quest, pending }) {
       go({ tab: 'diary', date: today, compose: true, card: 'habit-' + current.day,
         question: 'Твой шаг «' + current.action + '». ' + (current.outcome ? current.outcome + '. ' : '') + 'Что произошло?' })
       : open('diary')}>{current ? 'Рассказать об этом дневнику' : 'Перейти в дневник'}</button>
-    <p className="ui-muted">{stand ? 'За самостоятельный шаг — одна звезда в день. Чтобы учесть его в отчёте, сохрани в дневнике.'
+    <p className="ui-muted">{stand ? 'Шаги остаются на устройстве. Для отчёта по дневнику сохрани шаг в записи.'
       : 'Одна звезда за день с маленьким шагом. Эти шаги остаются на устройстве. В отчёт попадёт только то, что ты сохранишь в дневнике.'}</p>
   </>;
 }

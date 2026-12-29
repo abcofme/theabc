@@ -180,7 +180,7 @@ export function standLevels(profile, week, log, premium = false) {
     profile?.passed_tests > 0 || goal.tests.covered > 0,
     intro.has_entry || week.length,
     intro.has_outcome || attempted,
-    !goal.remaining && !goal.lock && (goal.available || intro.has_full_report),
+    intro.has_full_report || (!goal.remaining && !goal.lock && goal.available),
     intro.has_full_report,
   ];
   return levels.map((_, i) => levels.slice(0, i + 1).every(Boolean));
@@ -241,6 +241,7 @@ export function standDeck(week, profile, today) {
     const { text, attempts } = splitMemory(entry.addition);
     const journey = { ...entry.journey };
     delete journey.test_id;
+    delete journey.energy;
     if (journey.step && journey.outcome && journey.attempted !== false) {
       saved.set('step-' + entry.id, { step: journey.step, outcome: journey.outcome });
     } else if (!journey.step && attempts.length) {
@@ -256,7 +257,9 @@ export function standDeck(week, profile, today) {
     if (!attempt) continue;
     card.attempt = attempt;
     card.context = attempt.step;
-    card.question = attempt.outcome === 'Стало легче' ? 'Что из этого хочется повторить?'
+    card.question = attempt.outcome === 'Хочу повторить' ? 'Когда этот шаг пригодится снова?'
+      : attempt.outcome === 'Дам себе время' ? 'Что можно отложить без спешки?'
+      : attempt.outcome === 'Стало легче' ? 'Что из этого хочется повторить?'
       : attempt.outcome === 'Стало труднее' ? 'Что могло бы сделать этот шаг проще?'
       : 'Что хочется попробовать по-другому?';
   }

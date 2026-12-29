@@ -136,7 +136,7 @@ function Booking({ token, done, close, meetings, listError }) {
   const data = preview.data;
   // Знакомая ссылка ведёт к статусу заявки или чату. Повторно
   // спрашивать согласие у участника этой же встречи не нужно.
-  if (data && meetings?.some(row => row.id === data.id)) {
+  if (data && (data.stage || meetings?.some(row => row.id === data.id))) {
     return <Room id={data.id} close={close} refreshLeads={noop} />;
   }
   if (data && !meetings && !listError) return <Page title="Приглашение" onBack={close}><Spinner /></Page>;
