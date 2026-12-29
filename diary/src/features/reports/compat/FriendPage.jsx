@@ -110,6 +110,9 @@ export default function FriendPage({ friend, myGender: knownMyGender, myPortrait
         ) : mode === 'view' && content ? (
           <>
             <ResultContent content={content} contents={false} variant="document" clayHeadings />
+            {Conversation && <Suspense fallback={<Spinner />}>
+              <Conversation content={content} />
+            </Suspense>}
             {canCompare && (
               <button onClick={() => setMode('form')} className="ui-button ui-button--outline">
                 Пересчитать совместимость
@@ -146,8 +149,6 @@ export default function FriendPage({ friend, myGender: knownMyGender, myPortrait
           </section>
         )}
 
-        {Conversation && !relation && mode !== 'loading' && mode !== 'generating' &&
-          <Suspense fallback={<Spinner />}><Conversation content={content} /></Suspense>}
         <button onClick={() => removeFriend(friend)} className="ui-button ui-button--quiet">
           <UserMinus size={16} /> Удалить из друзей
         </button>

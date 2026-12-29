@@ -102,7 +102,7 @@ function Album({ hearts, remove, close }) {
   </Modal>;
 }
 
-export default function Yarn({ today, back, children }) {
+export default function Yarn({ today, back, children, onContinue }) {
   const [run,newGame]=useState(0);
   const [retry,replay]=useState(null);
   const [scores,setScores]=useState([]);
@@ -236,6 +236,7 @@ export default function Yarn({ today, back, children }) {
         </button>)}</div>
       </div>
       <MomentSummary className="yarn-recap" moment={moment} edit={kept?null:rewind} />
+      {onContinue && <button type="button" className="ui-button ui-button--secondary" onClick={onContinue}>Продолжить мой путь</button>}
       {kept ? <>
         {temporary && <p className="yarn-hint">Браузер заблокировал сохранение. Сердечко доступно до перезагрузки.</p>}
         <button type="button" className="ui-button ui-button--primary" onClick={again}><Plus size={18}/>Ещё один момент</button>

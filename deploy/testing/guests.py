@@ -59,7 +59,15 @@ async def open_guest(request: Request, response: Response, session: AsyncSession
     user_id = -secrets.randbelow(2**52) - 2**52
     if user_id in reserved or await session.get(User, user_id) is not None:
         raise HTTPException(503, "Попробуй открыть полигон ещё раз.")
-    user = await seed_guest(session, user_id, local_day(request))
+    # При обычном входе начинаем с первой собственной записи. Старые ссылки
+    # на отдельные макеты по-прежнему открываются с примерами Саши.
+    if request.headers.get("X-ABC-Start") == "journey":
+        user = User(id=user_id, tg_first_name="Саша", balance=300, diary_reminders=False,
+                    admin=False, first_opened_at=datetime.utcnow())
+        session.add(user)
+        await session.flush()
+    else:
+        user = await seed_guest(session, user_id, local_day(request))
     await session.execute(guests.insert().values(
         user_id=user_id, expires_at=datetime.now(timezone.utc) + timedelta(seconds=GUEST_TTL),
     ))

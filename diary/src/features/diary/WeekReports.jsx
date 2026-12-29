@@ -81,6 +81,8 @@ const guides = {
   },
 };
 
+const stand = import.meta.env.BASE_URL === '/test/';
+
 function ReportTypes({ type, onSelect }) {
   return <div className="week-types ui-segmented" role="group" aria-label="Вид отчёта">
     {REPORT_TYPES.map(item => <button key={item.id} type="button" aria-pressed={type.id === item.id}
@@ -109,7 +111,7 @@ function ReportOption({ item, expanded, lock, hasEntries, today, onSelect, onGo,
       {expanded ? <ChevronUp size={17} /> : <ChevronDown size={17} />}
     </button>
     {expanded && <div className="week-option-body">
-      {lock && <p className="ui-secondary">{lock.text} {lock.progress}</p>}
+      {lock && !stand && <p className="ui-secondary">{lock.text} {lock.progress}</p>}
       {hasEntries && !lock && <button className="ui-button ui-button--primary" type="button" onClick={showReport}>
         Перейти к отчёту <ArrowRight size={17} />
       </button>}
@@ -128,14 +130,25 @@ export function WeekReports({ type, onSelect, data, today, onGo, open }) {
   const { profile } = useProfile();
   const lock = reportLock(profile);
   const count = data.week.length;
+  const values = stand && REPORT_TYPES.find(item => item.id === 'values');
   return <section className="ui-card week-report">
-    <p className="ui-secondary">
+    {stand ? <div className="stand-week-values">
+      <button type="button" className="week-option-toggle" onClick={() => onGo(count
+        ? { tab: 'reports', section: 'reports', type: 'values', period: 'week' }
+        : { tab: 'diary', date: today, card: 'report-values', question: guides.values.question, compose: true })}>
+        <img src={guides.values.icon} width="42" height="42" alt="" />
+        <span><b>{values.shortTitle}</b><small>{count ? 'Сверить приоритеты за неделю' : 'Сделать первую запись'}</small></span>
+        <ArrowRight size={20} />
+      </button>
+      <button type="button" className="ui-button ui-button--secondary mb-3"
+        onClick={() => open('sample', { type: values })}>Пример отчёта Ани</button>
+    </div> : <p className="ui-secondary">
       {!count ? 'Добавь первую запись или посмотри примеры Ани.'
         : data.remaining ? 'Можно начать с одной записи. Пять помогут заметить повторы.'
           : `Для сравнения доступны все записи за неделю (${count}).`}
       {lock && <span className="week-requirement"><Lock size={15} /> Для тем с замком нужны тесты</span>}
-    </p>
-    {REPORT_TYPES.map(item => <ReportOption key={item.id} item={item} expanded={type?.id === item.id}
+    </p>}
+    {REPORT_TYPES.map(item => stand && item.id === 'values' ? null : <ReportOption key={item.id} item={item} expanded={type?.id === item.id}
       lock={item.id === 'values' ? null : lock} hasEntries={count > 0}
       today={today} onSelect={onSelect} onGo={onGo} open={open} />)}
   </section>;

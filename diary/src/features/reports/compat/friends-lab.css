@@ -10,8 +10,7 @@
 .friends-stack :is(p, .friends-log):empty { display: none; }
 .friends-stack h3 { font-size: 19px; line-height: 1.28; text-wrap: pretty; }
 .friends-stack .ui-secondary { font-size: 14px; line-height: 1.4; }
-.friends-stack .ui-segmented > button { padding-inline: 5px; }
-.friends-heading, .friends-card-index, .friends-card-index button {
+.friends-heading {
   display: flex;
   align-items: center;
   gap: 12px;
@@ -22,31 +21,6 @@
 .friends-stack textarea { resize: vertical; }
 .friends-stack :is(input, select) { display: block; min-width: 0; width: 100%; max-width: 100%; }
 .friends-stack input[type='datetime-local'] { appearance: none; min-height: 46px; }
-.friends-card-index {
-  justify-content: space-between;
-  color: var(--ui-secondary);
-  font-size: 14px;
-  margin-block: -6px;
-}
-.friends-card-index button { gap: 6px; min-height: 44px; font-weight: 600; }
-.friends-postcard {
-  border-radius: 22px;
-  padding: clamp(14px, 4vw, 22px);
-  color: #532e23;
-  background: #ffe6b1;
-  box-shadow: inset 0 2px 3px #fff9, inset 0 -3px 4px #a95f1f3b, 0 3px 0 #d2934d, 0 7px 9px #2c130e35;
-  user-select: text;
-  -webkit-user-select: text;
-}
-.friends-postcard strong {
-  display: block;
-  padding-bottom: 10px;
-  margin-bottom: 12px;
-  border-bottom: 1px dashed #7b442865;
-  color: #7b4428;
-  font-size: 14px;
-}
-.friends-postcard p { font-weight: 600; font-size: 17px; line-height: 1.35; white-space: pre-line; text-wrap: pretty; }
 .friends-link { text-decoration: underline; text-underline-offset: 4px; text-align: center; padding: 8px; }
 .friends-bot { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
 .friends-bot button {

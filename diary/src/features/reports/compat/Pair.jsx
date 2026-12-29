@@ -22,6 +22,7 @@ import './pair.css';
 const FriendPage = lazyScreen(() => import('./FriendPage'));
 const Friends = lazyScreen(() => import('./CompatibilitySection'));
 const stand = import.meta.env.BASE_URL === '/test/';
+const ExampleCards = stand ? lazyScreen(() => import('./Conversation')) : null;
 const InviteModal = lazyScreen(() => import('./InviteModal'));
 const SendInvite = stand ? lazyScreen(() => import('./PairInvite').then(m => ({ default: m.SendInvite }))) : null;
 const ReceiveInvite = stand ? lazyScreen(() => import('./PairInvite').then(m => ({ default: m.ReceiveInvite }))) : null;
@@ -59,16 +60,22 @@ function Person({ person, self, animate, onClick }) {
 }
 
 function Example({ onClose, invite, role }) {
+  const scene = [
+    'Аня рассказывает, как поссорилась с подругой. У тебя сразу есть идея, что ей написать. А Аня замолкает.',
+    'Для тебя предложить решение — способ быть рядом. Ане сначала важно услышать, что ты понимаешь, как ей обидно.',
+    'Попробуй спросить «Хочешь, я просто послушаю или вместе придумаем ответ?»',
+  ];
   return <Page title="Совместимость с Аней" onBack={onClose}>
     <div className="ui-stack">
       <p className="ui-secondary">Пример на вымышленных данных. Твои записи и тесты здесь не используются.</p>
       <section className="ui-card ui-stack">
         <ClayText as="h3" className="text-xl" text={role==='partner'?'Забота на двух языках':'Как поддержать друга'} />
-        <p>Аня рассказывает, как поссорилась с подругой. У тебя сразу есть идея, что ей написать. А Аня замолкает.</p>
-        <p>Для тебя предложить решение — способ быть рядом. Ане сначала важно услышать, что ты понимаешь, как ей обидно.</p>
+        <p>{scene[0]}</p>
+        <p>{scene[1]}</p>
         <strong>Что поможет вам сблизиться?</strong>
-        <p>Попробуй спросить «Хочешь, я просто послушаю или вместе придумаем ответ?»</p>
+        <p>{scene[2]}</p>
       </section>
+      {ExampleCards && <ExampleCards content={scene.join(' ')} demo />}
       <button className="ui-button ui-button--primary" onClick={invite}>{role==='friend'?'Пригласить друга':'Пригласить партнёра'}</button>
     </div>
   </Page>;

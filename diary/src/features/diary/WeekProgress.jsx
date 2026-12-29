@@ -148,7 +148,7 @@ export default function JournalDay({ active, covered, placeholder, diary, today,
     }
   }
 
-  const { log, task } = useJourney();
+  const { log, task, quest } = useJourney();
   const days = recentDays(log, today);
   const steps = days.filter(day => day.action && day.outcome).reverse();
   const data = { ...weekProgress(diary.entries, today), steps };
@@ -160,6 +160,9 @@ export default function JournalDay({ active, covered, placeholder, diary, today,
   const playground = import.meta.env.BASE_URL === '/test/';
   const path = target => {
     close();
+    if (playground && target === 'steps' && currentTask?.entryId && quest?.entryId === currentTask.entryId) {
+      return openPath('journey');
+    }
     openPath(playground ? target : { name: target, pending: !!diary.pendingStep });
   };
   const check = () => { close(); onCheck(); };

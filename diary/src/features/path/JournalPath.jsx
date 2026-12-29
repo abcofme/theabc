@@ -32,6 +32,8 @@ export function Levels({ open, go, today }) {
   }, [today]);
   const entries = records?.week ?? [];
   const done = levels({ ...profile, intro: records?.history ?? profile.intro }, entries, Object.values(log ?? {}).some(day => day.outcome));
+  // На стенде первый отчёт можно собрать уже по одной отметке. Цель недели независима.
+  if (import.meta.env.BASE_URL === '/test/') done[3] = entries.length >= FEW_ENTRIES;
   const order = [
     ['Узнать себя', 'Пройти тест по своей теме', 'picker'],
     ['Заметить событие', 'Написать или надиктовать запись', 'diary'],
@@ -67,7 +69,7 @@ export function Steps({ today, open, go, quest, pending }) {
   };
   function complete(outcome) {
     setJourney({ task: { ...current, outcome } });
-    recordDay(today, { outcome, action: current.action });
+    recordDay(today, { outcome, action: current.action, ...(import.meta.env.BASE_URL === '/test/' ? { entryId: null } : {}) });
   }
   return <>
     <Say image={current?.outcome ? star : flame} title={current?.outcome ? 'Попытка засчитана!' : quest ? 'Могу предложить попробовать' : 'Один шаг на сегодня'}>

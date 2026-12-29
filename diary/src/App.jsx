@@ -13,7 +13,7 @@ import DepthMotion from './components/DepthMotion';
 import { useProfile } from './context/profile';
 import { useTheme } from './context/theme';
 import LoginScreen from './features/auth/LoginScreen';
-import { openStand } from './features/auth/standSession';
+import { openStand, startsJourney } from './features/auth/standSession';
 import InstallOffer from './features/install/InstallOffer';
 import BonusToast from './features/bonuses/BonusToast';
 import { markInstallOffered, shouldOfferInstall } from './features/install/offerTiming';
@@ -34,6 +34,7 @@ const BillingPage = import.meta.env.BASE_URL === '/test/'
 const PathSheet = import.meta.env.BASE_URL === '/test/' ? lazyScreen(() => import('./features/path/PathSheet'))
   : lazyScreen(() => import('./features/path/JournalPath'));
 const ReceiveGift = lazyScreen(() => import('./features/billing/ReceiveGift'));
+const Quest = import.meta.env.BASE_URL === '/test/' ? lazyScreen(() => import('./features/quest/Quest')) : null;
 const loadDiary = () => import('./features/diary/DiaryTab');
 const loadProfile = () => import('./features/profile/ProfileTab');
 const loadReports = () => import('./features/reports/ReportsTab');
@@ -147,7 +148,7 @@ function useBrowserSession() {
       }).finally(() => { if (active && current === revision) setIsRestoring(false); });
     }
     // Создаём гостя только при запуске. Выход из другой вкладки просто закрывает сеанс.
-    startup.current ??= isTestSite ? openStand(api, window.location.search) : restoreBrowserSession();
+    startup.current ??= isTestSite ? openStand(api, location.search, navigator.locks, location.hash) : restoreBrowserSession();
     applySession(startup.current);
     const unsubscribeTab = onSessionChangeInAnotherTab(() => {
       clearSession({ announce: false });
@@ -255,7 +256,15 @@ function Shell() {
   // Вкладка загружается при открытии и остаётся смонтированной, чтобы сохранить её состояние.
   const [mountedTabs, setMountedTabs] = useState(() => [request.tab]);
   const [billingPage, setBillingPage] = useState(['billing', 'gifts', 'gift'].includes(request.page) ? request.page : null);
-  const [pathPage, openPath] = useState(() => isTestSite && !request.page ? new URLSearchParams(location.search).get('demo') : null);
+  const [journey, showJourney] = useState(() => isTestSite && startsJourney(location.search, location.hash));
+  const [journeyDraft, setJourneyDraft] = useState(null);
+  const [pathPage, setPathPage] = useState(() => isTestSite && !request.page && !journey ? new URLSearchParams(location.search).get('demo') : null);
+  const openPath = useCallback(name => {
+    if (isTestSite && name === 'journey') {
+      setPathPage(null);
+      showJourney(true);
+    } else setPathPage(name);
+  }, []);
   // Пришли по ссылке на установку из Telegram — страница установки и так откроется, окно не нужно
   const [isInstallOfferOpen, setIsInstallOfferOpen] = useState(() => !isTestSite && shouldOfferInstall() && request.page !== 'install');
   useEffect(() => { if (!isTestSite && shouldOfferInstall()) markInstallOffered(); }, []);
@@ -316,6 +325,7 @@ function Shell() {
   }, [activeTab, winterMonth]);
 
   const navigate = useCallback((destination) => {
+    if (isTestSite) showJourney(false);
     const target = tabTarget(destination);
     if (target.section || target.showIntro) scrollTops.current[target.tab] = 0;
     selectTab(target.tab);
@@ -326,19 +336,22 @@ function Shell() {
     }));
   }, [selectTab, activeTab]);
   const openBilling = useCallback(page => setBillingPage(page === 'gifts' ? 'gifts' : 'billing'), []);
-  const nav = useMemo(() => ({ navigate, openBilling, openPath }), [navigate, openBilling]);
+  const nav = useMemo(() => ({ navigate, openBilling, openPath }), [navigate, openBilling, openPath]);
 
   const requestFor = (tab) => (request.tab === tab ? request : null);
 
   return (
     <AppNavContext.Provider value={nav}>
-      <TelegramChrome hideBrand={!!winter && !hasOverlay} />
+      <TelegramChrome hideBrand={journey ? !pathPage && !billingPage : !!winter && !hasOverlay} />
       <div className="app-shell flex flex-col h-full font-sans bg-rose-950 relative">
-        {isTestSite && <button className="shrink-0 text-xs text-center py-1 bg-rose-900 text-[var(--ui-secondary)]"
-          onClick={() => openPath('plan')}>{isGuest()
-            ? 'Тестовые данные · Гость на 24 ч · 18 пунктов ›'
-            : 'Макет · Все 18 пунктов ›'}</button>}
-        {pathPage && profile && <PathSheet initial={pathPage} close={() => openPath(null)} />}
+        {isTestSite && !journey && <div className="shrink-0 flex justify-between bg-rose-900 px-4 text-sm">
+          <button type="button" className="py-2 font-bold" onClick={() => openPath('journey')}>Мой путь</button>
+          <button type="button" className="py-2" onClick={() => openPath('plan')}>{isGuest() ? 'Гость 24 ч' : 'Макет'} · 18 пунктов ›</button>
+        </div>}
+        {pathPage && profile && <PathSheet key={pathPage} initial={pathPage} close={() => openPath(null)} />}
+        {journey && profile && Quest ? (
+          <Quest today={today} covered={!!(pathPage || billingPage)} draft={journeyDraft} setDraft={setJourneyDraft} />
+        ) : <>
         <main ref={mainRef} data-tab={activeTab} className={`app-main ${isNavHidden ? '' : 'app-main--with-nav'}`}>
           {!profile ? <ScreenState loading={!profileError} error={!!profileError} title={profileError ? 'Не удалось загрузить приложение' : 'Загружаем твои данные…'} onRetry={profileError ? refreshProfile : undefined} /> : <>
           {TABS.filter(tab => mountedTabs.includes(tab.id)).map(({ id, Screen }) => (
@@ -378,6 +391,7 @@ function Shell() {
           </nav>
         )}
 
+        </>}
         {billingPage && profile && (billingPage === 'gift' && !isTestSite
           ? <ReceiveGift onBack={() => setBillingPage(null)} />
           : <BillingPage gifts={billingPage !== 'billing'} onBack={() => setBillingPage(null)} />)}

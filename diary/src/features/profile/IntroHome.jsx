@@ -101,7 +101,7 @@ export default function IntroHome({ ProfileHeader, menu, onSettings, active, res
       ? ['Продолжить тест', () => navigate({ tab: 'tests', testId: next.test.id, resume: true })]
       : stage === 'tested' && profile.intro.has_entry
         ? ['Вернуться к записям', () => navigate({ tab: 'diary' })]
-        : firstVisit ? ['Разгрузить голову', () => openPath('pause')]
+        : firstVisit ? ['Разгрузить голову', () => openPath('journey')]
         : ['Рассказать о своём дне', compose];
 
   return <div className="intro-home" ref={root}>

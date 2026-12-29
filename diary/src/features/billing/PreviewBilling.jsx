@@ -1,6 +1,6 @@
 import { useState } from 'react';
-import { BalanceLeaf, Check, ChevronRight, PenLine, Sparkles } from '../../components/ClayIcon';
-import ClayText from '../../components/ClayText';
+import { Check, ChevronRight, PenLine } from 'lucide-react';
+import { BalanceLeaf } from '../../components/ClayIcon';
 import Page from '../../components/Page';
 import { useProfile } from '../../context/profile';
 import { currentUser } from '../../utils/platform';
@@ -11,6 +11,7 @@ import { plans, previewChange, readPreview, savings, storePreview, trialDays } f
 import parcel from './new-year-parcel.webp';
 import happy from '../../assets/intro/diary-joy.webp';
 import motion from '../../assets/intro/diary-joy-motion.webp';
+import star from '../../assets/ember/star.webp';
 import './preview-billing.css';
 
 const money = amount => amount.toLocaleString('ru-RU') + ' ₽';
@@ -20,26 +21,35 @@ const messages = [
   'Я рядом. А когда захочется побыть наедине с собой, пусть этот дневник тебя выслушает.',
   'Пусть в твоих записях будет много маленьких радостей, к которым захочется вернуться.',
 ];
-const personal = [
-  'Сравни, когда ты выбираешь по своему желанию, а когда стараешься соответствовать ожиданиям.',
-  'Посмотри, после каких разговоров вы с близкими лучше понимаете друг друга.',
-  'Узнай, что помогает тебе отдохнуть после трудного дня и какие дела чаще забирают силы.',
-  'Сравни задачи, которые увлекают тебя, с теми, после которых хочется сделать паузу.',
+const byTopic = [
+  'Заметь, когда ты слушаешь себя и когда подстраиваешься под других.',
+  'Заметь, после каких разговоров вы лучше понимаете друг друга.',
+  'Узнай, что возвращает тебе силы, а что их отнимает.',
+  'Сравни, какие задачи тебя увлекают, а какие утомляют.',
+];
+const byConcern = [
+  'Посмотри, что помогает успокоиться после трудного дня.',
+  'Сравни вечерние привычки с тем, как ты спишь.',
+  'Найди в записях то, что помогает восстановить силы.',
+  'Узнай, какие мысли возвращаются и что помогает их отпустить.',
 ];
 
+function suggestion() {
+  const { topic, testId, concern } = readJourney();
+  const index = themes.findIndex(t => t.name === topic || t.ids.includes(testId));
+  return byTopic[index] ?? byConcern[concern] ?? 'Сравни свои недели и узнай, что чаще приносит радость.';
+}
+
 function Benefit({ gift }) {
-  // Содержание личного маршрута никогда не попадает в открытку.
-  const path = gift ? {} : readJourney();
-  const i = themes.findIndex(t => path.topic === t.name || t.ids.includes(path.testId));
+  // Никакие данные личного маршрута не попадают в открытку.
   return <section className="preview-lead">
     {gift ? <img src={parcel} alt="" draggable="false" /> : <picture>
       <source media="(prefers-reduced-motion: no-preference)" srcSet={motion} />
       <img src={happy} alt="" draggable="false" />
     </picture>}
     <div>
-      <ClayText as="h3" text={gift ? 'Подари время на себя' : 'Premium для тебя'} />
-      <p>{gift ? 'Перед Новым годом столько забот! Подари близкому пару тихих минут в день, чтобы выговориться и заметить, что радует.'
-        : personal[i] ?? 'Рассказывай о своём дне. В отчётах увидишь, что тебя радует и после чего хочется отдохнуть.'}</p>
+      <h2>{gift ? 'Подари Premium' : 'Мой Premium'}</h2>
+      <p>{gift ? 'В новогодней суете подари близкому пару тихих минут для себя.' : suggestion()}</p>
     </div>
   </section>;
 }
@@ -48,14 +58,12 @@ function Periods({ plan, select }) {
   return <fieldset className="preview-periods">
     <legend>На какой срок?</legend>
     <div>{plans.map(option => <button key={option.months} type="button" aria-pressed={option === plan}
-      className="clay-raised-sm" onClick={() => select(option)}>
-      <span>{option.title}{option === plan && <Check size={16} />}</span>
+      onClick={() => select(option)}>
+      <span>{option.title}{option === plan && <Check size={17} strokeWidth={3} />}</span>
       <strong>{money(option.price)}</strong>
       <small>{option.months === 1 ? 'за месяц' : money(option.price / option.months) + ' в месяц'}</small>
     </button>)}</div>
-    <p className="ui-secondary" role="status">{savings(plan) > 0
-      ? 'За весь срок на ' + money(savings(plan)) + ' дешевле, чем по месяцам.'
-      : 'Месяц с дневником за ' + money(plan.price) + '. Разовый платёж.'}</p>
+    {savings(plan) > 0 && <p className="preview-note" role="status">Экономия {money(savings(plan))} за весь срок</p>}
   </fieldset>;
 }
 
@@ -65,7 +73,7 @@ function Card({ message, plan, accepted }) {
     <h3>{accepted ? 'Подарок открыт!' : 'Тебе подарок!'}</h3>
     <p>{message}</p>
     <strong>Азбука Я · Premium · {plan.title}</strong>
-    <small>Диктуй записи, обсуждай их с дневником и возвращайся к важным событиям в отчётах.</small>
+    <small>Диктуй мысли и замечай перемены в отчётах.</small>
   </article>;
 }
 
@@ -114,98 +122,103 @@ export default function PreviewBilling({ onBack, gifts = false }) {
   const price = money(plan.price);
   return <Page key={screen} title={titles[screen]} onBack={back}>
     <div className="preview-billing">
-      {['gifts', 'premium', 'history'].includes(screen) && <div className="ui-segmented" role="group" aria-label="Подписка и подарки">
-        {[['premium', 'Себе'], ['gifts', 'Подарить'], ['history', 'Открытки']].map(([key, text]) =>
-          <button type="button" key={key} aria-pressed={screen === key} onClick={() => open(key)}>{text}</button>)}
-      </div>}
-      <p className="preview-notice">Макет · без списаний и отправки</p>
-      {!persisted && <p role="alert" className="ui-secondary">На устройстве не удалось сохранить изменения. Они видны до закрытия страницы.</p>}
+      {['premium', 'gifts', 'history'].includes(screen)
+        ? <div className="preview-tabs" role="group" aria-label="Подписка и подарки">
+          {[['premium', 'Себе'], ['gifts', 'Подарить'], ['history', 'Открытки']].map(([key, text]) =>
+            <button type="button" key={key} aria-pressed={screen === key} onClick={() => open(key)}>{text}</button>)}
+        </div>
+        : <h2>{titles[screen]}</h2>}
+      <p className="preview-note">Демо · без списаний и отправки</p>
+      {!persisted && <p role="alert">Изменения видны только до закрытия страницы.</p>}
 
       {(screen === 'premium' || gift) && <>
         <Benefit gift={gift} />
-        {!gift && (access ? <section className="ui-card preview-trial">
-          <h3><Sparkles size={20} /> {accessTitle}</h3>
-          <p>До {date(access.until)}. Продления и списаний не будет.</p>
-        </section> : !data.tried && <section className="ui-card preview-trial">
-          <h3><Sparkles size={20} /> Три недели с дневником</h3>
-          <p>Сначала собери записи, потом попробуй шаг из ответа. На третьей неделе сравни, что изменилось.</p>
-          <button type="button" className="ui-button ui-button--primary" onClick={() => activate('trial')}>Попробовать {trialDays} день бесплатно</button>
-          <small>Без карты и автопродления. Только в макете.</small>
-        </section>)}
-        <section className="ui-card preview-select">
-          <p>В Premium входят диктовка, ответы дневника с заданиями, пять отчётов, портрет личности и карточки для двоих.</p>
-          <Periods plan={plan} select={setPlan} />
-          <button type="button" className="ui-button ui-button--primary" onClick={() => open(gift ? 'write' : 'confirm')}>
-            {gift ? <><PenLine size={17} /> Создать открытку</> : 'Выбрать срок'} · {price}
+        {!gift && (access ? <section className="preview-panel">
+          <h3>{accessTitle} до {date(access.until)}</h3>
+          <p>Без автопродления. Доступ на полигоне прежний.</p>
+        </section> : !data.tried && <section className="preview-trial">
+          <button type="button" className="preview-key" onClick={() => activate('trial')}>
+            <img src={star} width="36" height="36" alt="" />Попробовать на {trialDays} день
           </button>
-        </section>
-        {!gift && profile && <details className="ui-card preview-wallet">
+          <p className="preview-note">Бесплатно, без карты и автопродления</p>
+        </section>)}
+        <Periods plan={plan} select={setPlan} />
+        <button type="button" className="preview-key preview-mint" onClick={() => open(gift ? 'write' : 'confirm')}>
+          {gift ? <><PenLine size={18} /> Создать открытку</> : 'Выбрать срок'} · {price}
+        </button>
+        <details className="preview-wallet">
+          <summary>Что входит в Premium</summary>
+          <p>Диктовка, ответы дневника с заданиями, пять отчётов, портрет личности и карточки для двоих.</p>
+        </details>
+        {!gift && profile && <details className="preview-wallet">
           <summary><BalanceLeaf size={18} /> Баланс · {formatLeaves(profile.balance)}</summary>
-          <p>Этот профиль {isPremium ? 'уже с Premium' : 'использует листики'}. Пробный период и подарки в макете не меняют баланс или доступ на стенде.</p>
+          <p>Сейчас {isPremium ? 'есть Premium' : 'доступны листики'}. Проба и подарки в демо не меняют баланс или доступ.</p>
           {Object.entries({ diary_answer: 'Ответ дневника', report: 'Отчёт', portrait: 'Портрет', compatibility: 'Совместимость' }).map(([k, label]) =>
             <div key={k}><span>{label}</span><b>{formatLeaves(profile.prices[k])}</b></div>)}
         </details>}
       </>}
 
-      {screen === 'write' && <section className="ui-card preview-write">
+      {screen === 'write' && <section className="preview-write">
+        <img src={parcel} alt="" width="90" height="90" />
         <h3>Premium · {plan.title} · {price}</h3>
-        <p>Выбери пожелание или напиши своё.</p>
-        <div className="ui-segmented" role="group" aria-label="Повод">
+        <div className="preview-tabs" role="group" aria-label="Повод">
           {['Новый год', 'Поддержка', 'Радость'].map((name, i) => <button key={name}
             type="button" aria-pressed={message === messages[i]} onClick={() => setMessage(messages[i])}>{name}</button>)}
         </div>
         <label>Твоё пожелание
-          <textarea className="ui-input" value={message} onChange={e => setMessage(e.target.value)}
+          <textarea value={message} onChange={e => setMessage(e.target.value)}
             maxLength={250} rows={5} placeholder="Пара слов от себя…" />
         </label>
         <small>{message.length} из 250 · Только на этом устройстве</small>
-        <button type="button" disabled={!message.trim()} className="ui-button ui-button--primary" onClick={() => open('preview')}>Как увидит друг <ChevronRight size={16} /></button>
+        <button type="button" disabled={!message.trim()} className="preview-key" onClick={() => open('preview')}>Как увидит друг <ChevronRight size={18} /></button>
       </section>}
 
       {screen === 'preview' && <>
         <Card message={message.trim()} plan={plan} />
-        <p className="ui-secondary">Видно только тебе. Сохрани открытку, чтобы примерить подарок от лица друга.</p>
-        <button type="button" className="ui-button ui-button--primary" onClick={save}>Сохранить в «Открытки»</button>
-        <button type="button" className="ui-button ui-button--secondary" onClick={back}>Изменить пожелание</button>
+        <p>Сохрани и открой подарок от лица друга.</p>
+        <button type="button" className="preview-key" onClick={save}>Сохранить в «Открытки»</button>
+        <button type="button" className="preview-key preview-white" onClick={back}>Изменить пожелание</button>
       </>}
       {screen === 'receive' && card && <>
         <Card message={card.message} plan={plans.find(p => p.months === card.months)} accepted={card.accepted} />
-        {card.accepted ? <p role="status" className="ui-secondary">Подарок принят в макете {date(card.accepted)}. Срок до {date(card.until)}. Профиль на стенде не изменился.</p>
+        {card.accepted ? <p role="status">Подарок принят в демо до {date(card.until)}. Доступ на полигоне прежний.</p>
           : <>
-            <p className="ui-secondary">Так выглядит подарок у друга. {access ? 'Срок добавится к текущему периоду.' : 'Срок начнётся после принятия подарка.'}</p>
-            <button type="button" className="ui-button ui-button--primary" onClick={() => apply({ kind: 'gift', id: card.id })}>Принять в макете</button>
+            <p>{access ? 'Срок добавится к текущему периоду.' : 'Срок начнётся после принятия подарка.'}</p>
+            <button type="button" className="preview-key" onClick={() => apply({ kind: 'gift', id: card.id })}>Принять в макете</button>
           </>}
-        <button type="button" className="ui-button ui-button--secondary" onClick={back}>К открыткам</button>
-        <button type="button" className="ui-button ui-button--quiet" onClick={() => { apply({ kind: 'delete', id: card.id }); back(); }}>Удалить открытку</button>
+        <button type="button" className="preview-key preview-white" onClick={() => open('history')}>К открыткам</button>
+        <button type="button" className="preview-link" onClick={() => { apply({ kind: 'delete', id: card.id }); open('history'); }}>Удалить открытку</button>
       </>}
       {screen === 'history' && <>
         {data.cards.length ? <>
-          <p className="ui-secondary">Последние 25 открыток на этом устройстве.</p>
-          {data.cards.map(item => <button type="button" key={item.id} className="ui-card preview-row"
+          <p>Последние 25 открыток на устройстве</p>
+          {data.cards.map(item => <button type="button" key={item.id} className="preview-row"
             onClick={() => { setSelected(item.id); open('receive'); }}>
             <img src={parcel} width="46" height="46" alt="" />
             <span><b>{plans.find(p => p.months === item.months).title} · {item.accepted ? 'Открыта' : 'Готова'}</b>
-              <span>{item.message}</span><small>{date(item.id)}</small></span><ChevronRight size={16} />
+              <span>{item.message}</span><small>{date(item.id)}</small></span><ChevronRight size={18} />
           </button>)}
-        </> : <p className="ui-secondary">Здесь появятся твои открытки. Их можно открыть и принять в роли друга.</p>}
-        <button type="button" className="ui-button ui-button--secondary" onClick={() => open('gifts')}>Новая открытка</button>
+        </> : <div className="preview-empty"><img src={parcel} alt="" width="148" height="148" />Здесь будут твои открытки</div>}
+        <button type="button" className="preview-key" onClick={() => open('gifts')}>Новая открытка</button>
       </>}
-      {screen === 'confirm' && <section className="ui-card preview-trial">
+      {screen === 'confirm' && <section className="preview-panel">
+        <img src={happy} width="120" height="140" alt="" />
         <h3>Premium · {plan.title} · {price}</h3>
-        <p>{access ? 'Выбранный срок добавится к доступу в макете.' : 'Срок начнётся после подтверждения.'} Этот пример не изменит профиль или баланс. Оплаты и автопродления нет.</p>
-        <button type="button" className="ui-button ui-button--primary" onClick={() => activate('plan')}>Подключить в макете</button>
-        <button type="button" className="ui-button ui-button--quiet" onClick={back}>Изменить срок</button>
+        <p>{access ? 'Срок добавится к текущему периоду.' : 'Срок начнётся после подтверждения.'} Только в демо.</p>
+        <button type="button" className="preview-key" onClick={() => activate('plan')}>Подключить в макете</button>
+        <button type="button" className="preview-link" onClick={back}>Изменить срок</button>
       </section>}
-      {screen === 'complete' && access && <section className="ui-card preview-trial">
-        <h3><Check size={22} /> {accessTitle} до {date(access.until)}</h3>
-        <p>Срок показан для примера. На стенде остаются прежние условия доступа. Деньги и листики не списываются.</p>
-        <button type="button" className="ui-button ui-button--primary" onClick={onBack}>Готово</button>
+      {screen === 'complete' && access && <section className="preview-panel">
+        <img src={happy} width="120" height="140" alt="" />
+        <h3>{accessTitle} до {date(access.until)}</h3>
+        <p>Демо не меняет доступ на полигоне. Деньги и листики остались на месте.</p>
+        <button type="button" className="preview-key" onClick={onBack}>Готово</button>
       </section>}
-      {screen === 'premium' && (data.tried || data.access || data.cards.length > 0) && (reset ? <section className="ui-card preview-trial">
-        <p>Очистить открытки и начать пробный период заново? Очистка затронет только этот макет на устройстве.</p>
-        <button type="button" className="ui-button ui-button--secondary" onClick={() => { apply({ kind: 'reset' }); setReset(false); }}>Очистить макет</button>
-        <button type="button" className="ui-button ui-button--quiet" onClick={() => setReset(false)}>Отмена</button>
-      </section> : <button type="button" className="ui-button ui-button--quiet" onClick={() => setReset(true)}>Сбросить пробу и открытки</button>)}
+      {screen === 'premium' && (data.tried || data.access || data.cards.length > 0) && (reset ? <section className="preview-panel">
+        <p>Очистить открытки и перезапустить пробу на этом устройстве?</p>
+        <button type="button" className="preview-key" onClick={() => { apply({ kind: 'reset' }); setReset(false); }}>Очистить макет</button>
+        <button type="button" className="preview-link" onClick={() => setReset(false)}>Отмена</button>
+      </section> : <button type="button" className="preview-link" onClick={() => setReset(true)}>Сбросить пробу и открытки</button>)}
     </div>
   </Page>;
 }

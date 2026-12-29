@@ -20,7 +20,7 @@ const Yarn = lazyScreen(() => import('./yarn/Yarn'));
 const Island = lazyScreen(() => import('./island/Island'));
 
 const checklist = [
-  ['Знакомство с дневником', 'Первый экран и пример результата', 'home'],
+  ['Мой путь', 'От первой мысли до личного отчёта', 'home'],
   ['Огонёк недели', 'Общая шкала и пять видов отчётов', 'week'],
   ['Задание из ответа', 'Принять шаг, попробовать и зажечь звезду', 'quest'],
   ['Карты дневника', 'Вопросы, совпадения и поиск связей с ИИ', 'cards'],
@@ -69,14 +69,14 @@ function Questions({ open, close, go, today }) {
 export default function PathSheet({ initial, close }) {
   const { today } = useTheme();
   const { profile } = useProfile();
-  const { navigate, openBilling } = useAppNav();
+  const { navigate, openBilling, openPath } = useAppNav();
   const [stack, set] = useState([['levels', 'yarn', 'island', 'pond', 'pause', 'night', 'track', 'morning', 'steps',
     'quest', 'questions', 'story', 'review', 'audience', 'pricing', 'method', 'picker'].includes(initial) ? initial : 'plan']);
   const [topic, pick] = useState(undefined);
   const page = stack.at(-1);
   const go = target => { close(); navigate(target); };
   const open = key => {
-    if (key === 'home') return go({ tab: 'profile', showIntro: true });
+    if (key === 'home') return openPath('journey');
     if (key === 'diary') return go({ tab: 'diary', compose: true, date: today });
     if (key === 'friends') return go({ tab: 'profile', section: 'compatibility' });
     if (['reports', 'values'].includes(key)) return go({ tab: 'profile', section: 'reports', type: key === 'values' ? 'values' : null });
@@ -106,19 +106,19 @@ export default function PathSheet({ initial, close }) {
         <button className="ui-button ui-button--primary" onClick={() => open('diary')}>Открыть диалог <ArrowRight size={18} /></button>
       </>}
       {page === 'pond' && <Pond today={today} go={go} back={back} />}
-      {page === 'yarn' && <Yarn key={today} today={today} back={back}>
+      {page === 'yarn' && <Yarn key={today} today={today} back={back} onContinue={() => open('home')}>
         <button type="button" className="yarn-pill" onClick={() => open('island')}>
           <Flame size={18} fill="#ffb452" color="#ff8d48" />У костра<ChevronRight size={15} />
         </button>
       </Yarn>}
-      {page === 'island' && <Island key={today} today={today} back={back} />}
+      {page === 'island' && <Island key={today} today={today} back={back} onContinue={() => open('home')} />}
       {['pause','night'].includes(page) && <Pause night={page === 'night'} {...props} />}
       {page === 'track' && <Tracker {...props} />}
       {page === 'morning' && <Morning {...props} />}
       {page === 'levels' && <Levels {...props} />}
       {page === 'questions' && <Questions {...props} />}
       {['quest','steps'].includes(page) && <Steps quest={page === 'quest'} pending={profile.intro.pending_step} {...props} />}
-      {page === 'story' && <div className="intro-home"><IntroStory onStart={() => open('pause')} /></div>}
+      {page === 'story' && <div className="intro-home"><IntroStory onStart={() => open('home')} /></div>}
       {page === 'method' && <>
         <Say title="Пара минут для себя"><p>Выбери то, что мешает больше всего. Посмотрим, какое действие доступно сегодня.</p></Say>
         <div className="ui-card pause-card"><h3>С чего начать</h3>

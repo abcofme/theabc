@@ -9,12 +9,14 @@ import { EmberButton } from './EmberLinks';
 import { CardIcon, Meter } from './WeekMeter';
 import { WeekReports } from './WeekReports';
 import { groupWeekDays, starsLabel } from './reportWeek';
+import { standAttempts } from './standAttempts';
 import { situationLabel, weekCards, weekPrompt } from './weekCards';
 import star from '../../assets/ember/star.webp';
 import diaryFace from '../../assets/intro/diary-curious.webp';
 import diarySmile from '../../assets/intro/diary-joy.webp';
 
 const sections = [['overview', 'Обзор'], ['steps', 'Шаги'], ['reports', 'Отчёты']];
+const stand = import.meta.env.BASE_URL === '/test/';
 
 function WeekEvents({ week, today, onGo, onEntry }) {
   const write = () => onGo({ tab: 'diary', date: today, compose: true });
@@ -89,9 +91,7 @@ function WeekOverview({ week, today, links, open, hasStep, onStep, onGo, onEntry
   </>;
 }
 
-function WeekSteps({ data, today, pending, task, onCheck, onEntry, onPath, onGo }) {
-  const { outcomes, steps } = data;
-  const count = outcomes.length + steps.length;
+function WeekSteps({ outcomes, steps, count, today, pending, task, onCheck, onEntry, onPath, onGo }) {
   return <>
     {pending && <section className="ui-card week-task">
       <ClayText as="h3" text="Задание дневника" />
@@ -114,11 +114,18 @@ function WeekSteps({ data, today, pending, task, onCheck, onEntry, onPath, onGo 
       <ClayText as="h3" text={count ? starsLabel(count) + ' за неделю' : 'Первая звезда'} />
       <p className="ui-secondary">Отметь, как прошёл шаг. Звезда за попытку появится при любом результате.</p>
       {outcomes.map(entry => <button type="button" key={entry.id} className="ui-row" onClick={() => onEntry(entry)}>
-        <span><small>{formatDay(entry.date)} · Из дневника</small>
+        <span><small>{formatDay(entry.date)} · {stand ? 'Открыть запись' : 'Из дневника'}</small>
           <b>{entry.journey.step}</b><span className="week-result"><img src={star} width="20" height="20" alt="" />{entry.journey.outcome}</span>
         </span><ChevronRight size={16} />
       </button>)}
-      {steps.map(row => <button key={row.day} type="button" className="ui-row" onClick={() => onGo({
+      {steps.map(row => stand && row.entryId ? (
+        <button key={'entry-' + row.entryId} type="button" className="ui-row" disabled={!row.entry}
+          onClick={() => onEntry(row.entry)}>
+          <span><small>{formatDay(row.day)} · {row.entry ? 'Открыть запись' : 'Записи нет на этой неделе'}</small>
+            <b>{row.action}</b><span className="week-result"><img src={star} width="20" height="20" alt="" />{row.outcome}</span>
+          </span>{row.entry && <ChevronRight size={16} />}
+        </button>
+      ) : <button key={row.day} type="button" className="ui-row" onClick={() => onGo({
         tab: 'diary', date: today, compose: true, card: 'habit-' + row.day,
         question: 'Твой шаг «' + row.action + '». ' + row.outcome + '. Что произошло?',
       })}>
@@ -126,7 +133,8 @@ function WeekSteps({ data, today, pending, task, onCheck, onEntry, onPath, onGo 
           <b>{row.action}</b><span className="week-result"><img src={star} width="20" height="20" alt="" />{row.outcome}</span>
         </span><ChevronRight size={16} />
       </button>)}
-      {steps.length > 0 && <p className="ui-muted">Маленькие шаги хранятся на устройстве. Чтобы учесть их в отчёте, добавь их в дневник.</p>}
+      {stand ? steps.some(row => !row.entryId) && <p className="ui-muted">Шаги с пометкой «Добавить в дневник» пока только на устройстве.</p>
+        : steps.length > 0 && <p className="ui-muted">Маленькие шаги хранятся на устройстве. Чтобы учесть их в отчёте, добавь их в дневник.</p>}
     </section>
   </>;
 }
@@ -134,7 +142,8 @@ function WeekSteps({ data, today, pending, task, onCheck, onEntry, onPath, onGo 
 export default function WeekDetails({ data, today, links, pending, task, section = 'overview', onSection,
   open, onPath, onEntry, onCheck, onGo, type, onSelect }) {
   const header = useRef(null);
-  const attempts = data.outcomes.length + data.steps.length;
+  const { rows, count: attempts } = stand ? standAttempts(data)
+    : { rows: data.steps, count: data.outcomes.length + data.steps.length };
   const hasStep = Boolean(pending || task);
   function select(key) {
     header.current.scrollIntoView({ block: 'nearest' });
@@ -147,14 +156,14 @@ export default function WeekDetails({ data, today, links, pending, task, section
         onClick={() => select(key)}>
         {title}
         {key === 'steps' && hasStep && <span className="week-notice" role="img" aria-label="Есть задание" />}
-        {key === 'steps' && !hasStep && attempts > 0 && <span className="week-earned" role="img" aria-label={starsLabel(attempts)}>
+        {key === 'steps' && (stand || !hasStep) && attempts > 0 && <span className="week-earned" role="img" aria-label={starsLabel(attempts)}>
           <img alt="" src={star} width="17" height="17" />{attempts}
         </span>}
       </button>)}
     </div>
     {section === 'overview' && <WeekOverview week={data.week} today={today} links={links} open={open}
       hasStep={hasStep} onStep={pending ? onCheck : () => onPath('steps')} onGo={onGo} onEntry={onEntry} />}
-    {section === 'steps' && <WeekSteps data={data} today={today} pending={pending} task={task}
+    {section === 'steps' && <WeekSteps outcomes={data.outcomes} steps={rows} count={attempts} today={today} pending={pending} task={task}
       onCheck={onCheck} onEntry={onEntry} onPath={onPath} onGo={onGo} />}
     {section === 'reports' && <WeekReports type={type} onSelect={onSelect} data={data} today={today} onGo={onGo} open={open} />}
   </>;

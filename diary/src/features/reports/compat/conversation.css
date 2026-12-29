@@ -1,0 +1,144 @@
+/* Этот модуль загружается только вместе с Conversation на полигоне. */
+:root .app-overlay:not(.app-overlay--modal):has(.talk-game) {
+  background: #4b42bb;
+}
+.app-overlay:has(.talk-game) > .page-header { display: none; }
+body:has(.talk-game) .telegram-brand .clay-text { filter: brightness(0) invert(1); }
+.talk-game, .talk-launch {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  gap: 16px;
+  width: min(100%, 440px);
+  margin-inline: auto;
+  padding-block: 10px 24px;
+  color: #fff;
+  text-align: center;
+  font-family: ui-rounded, 'Arial Rounded MT Bold', system-ui, sans-serif;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+  --ui-gold: #ffeb99;
+}
+.talk-launch {
+  padding: clamp(14px, 4vw, 22px);
+  border-radius: 30px;
+  background: #564bcc;
+  box-shadow: inset 0 3px 4px #ffffff42, 0 5px #34228f, 0 9px 16px #211e6e45;
+  gap: 10px;
+}
+.talk-launch > div:first-child {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 12px;
+  text-align: left;
+}
+.talk-launch > div:first-child img { width: clamp(64px, 19vw, 84px); }
+.talk-launch h3, .talk-game h2, .talk-tune h3, .talk-tune label {
+  font-size: clamp(21px, 6vw, 27px);
+  font-weight: 850;
+  line-height: 1.12;
+  text-wrap: balance;
+  text-shadow: 0 3px #312192;
+}
+.talk-game h2 { font-size: clamp(23px, 7vw, 30px); }
+.talk-launch img, .talk-game img { filter: drop-shadow(0 5px 3px #23184c44); object-fit: contain; }
+.talk-game .talk-key, .talk-launch .talk-key {
+  min-height: 52px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 9px;
+  background: var(--talk-color, #ffdb57);
+  color: #29235f;
+  border-radius: 20px;
+  box-shadow: inset 0 3px 3px #ffffff99, inset 0 -3px 3px #74381917,
+    0 4px var(--talk-base, #d4922d), 0 9px 12px #29206e4d;
+  font-weight: 800;
+  font-size: 17px;
+  line-height: 1.16;
+}
+:is(.talk-game, .talk-launch) .talk-key:active { transform: translateY(3px); }
+.talk-depths, .talk-moves {
+  display: flex;
+  gap: 9px;
+  margin-bottom: 4px;
+}
+:is(.talk-game, .talk-launch) .talk-depths .talk-key {
+  min-width: 0;
+  flex: 1;
+  font-size: clamp(14px, 4.3vw, 17px);
+  padding-inline: 3px;
+  border-radius: 18px;
+}
+.talk-depths > :first-child, .talk-moves > :last-child, .talk-tune .talk-key:only-of-type {
+  --talk-color: #83f6d4;
+  --talk-base: #2fb399;
+}
+.talk-depths > :last-child {
+  --talk-color: #ff9a8d;
+  --talk-base: #d65b69;
+}
+.talk-depths > [aria-pressed=false], .talk-moves > :not(:first-child, :last-child),
+.talk-game > .talk-key, .talk-tune .talk-key {
+  --talk-color: #fff;
+  --talk-base: #b7b2f6;
+}
+.talk-depths > [aria-pressed=true] { transform: translateY(-2px); }
+.talk-depths > [aria-pressed=true]::before { content: '✓'; font-size: .85em; }
+.talk-example, .talk-why summary { min-height: 44px; padding-block: 12px; font-size: 15px; font-weight: 700; }
+.talk-example { margin-bottom: -8px; }
+.talk-card {
+  position: relative;
+  margin: 20px 4px 4px;
+  padding: 0 clamp(16px, 6vw, 30px) 25px;
+  border-radius: 32px;
+  color: #29235f;
+  background: #fffdf6;
+  box-shadow: inset 0 -4px 5px #d29b6021, 0 5px #c5bafa, 0 10px #948ced, 0 15px 20px #211e6e52;
+  user-select: text;
+  -webkit-user-select: text;
+}
+.talk-card img { height: 96px; margin: -26px auto 8px; }
+.talk-card small {
+  display: inline-block;
+  padding: 4px 12px;
+  border-radius: 15px;
+  background: #c4f9ea;
+  color: #225854;
+  font-size: 13px;
+  font-weight: 750;
+}
+.talk-card h3 { margin: 9px 0 12px; font-size: clamp(21px, 6vw, 27px); font-weight: 850; line-height: 1.13; }
+.talk-card p {
+  font-size: clamp(16px, 4.6vw, 19px);
+  font-weight: 600;
+  line-height: 1.36;
+  white-space: pre-line;
+  text-wrap: pretty;
+}
+.talk-game .talk-moves .talk-key { min-width: 50px; }
+.talk-game .talk-moves .talk-key:first-child { flex: 1; }
+.talk-game .talk-note { font-size: 14px; color: #f1edff; }
+.talk-why { background: #3c329d; border-radius: 22px; padding-inline: 16px; }
+.talk-why p { font-size: 15px; padding-bottom: 12px; }
+.talk-tune > img { margin-inline: auto; }
+.talk-tune textarea {
+  display: block;
+  width: 100%;
+  margin-top: 20px;
+  padding: 14px;
+  border-radius: 22px;
+  color: #29235f;
+  background: #fff;
+  font: 500 17px/1.35 system-ui, sans-serif;
+  box-shadow: inset 0 3px 4px #44227733;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .talk-card { animation: talk-deal .32s ease-out; }
+  @keyframes talk-deal {
+    from { opacity: .3; transform: translateY(12px) rotate(3deg) scale(.96); }
+    to { opacity: 1; transform: none; }
+  }
+}

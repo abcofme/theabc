@@ -1,0 +1,125 @@
+.quest .quiz-grid { gap: 18px 12px; margin-top: 14px; }
+.quest .quiz-tile { position: relative; padding: 14px 5px; }
+.quest .quiz-tile.q-tile-3 { --surface: #e8ddff; --edge: #ad94e8; }
+.quest .quiz-tile[data-suggested=true] { --surface: #ffe487; --edge: #ee9b40; }
+.quest .quiz-tile span,
+.quest .quiz-count span {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  border-radius: 20px;
+  background: #ffcd42;
+  color: #4a2d68;
+  padding: 5px 11px;
+  font-size: 13px;
+  font-weight: 850;
+  line-height: 1.15;
+  box-shadow: 0 3px 0 #e49435;
+}
+.quest .quiz-tile span { position: absolute; top: -13px; z-index: 1; }
+.quest .quiz-tile img,
+.quest .quiz-count img {
+  width: 100%;
+  height: clamp(78px, 13svh, 126px);
+  object-fit: contain;
+  filter: drop-shadow(0 5px 2px #33246a38);
+}
+.quest .quiz-count {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 6px;
+}
+.quest .quiz-count img { width: 72px; height: clamp(46px, 9svh, 78px); }
+.quest .quiz-prompt.q-title { font-size: clamp(24px, 6.9vw, 31px); text-wrap: balance; }
+.quest .quiz-options { display: grid; width: 100%; gap: 12px; }
+.quest .quiz-options .quiz-answer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  text-align: left;
+  letter-spacing: -.015em;
+  font-size: clamp(16px, 4.25vw, 18px);
+  line-height: 1.2;
+  padding: 13px 15px;
+  min-height: 54px;
+  gap: 8px;
+  text-wrap: pretty;
+}
+.quest .quiz-answer > svg { flex: none; color: #7657c6; }
+.quest .quiz-choice > span:nth-child(2) { flex: 1; }
+.quest .quiz-choice small { display: flex; align-items: center; gap: 3px; color: #31725a; font-size: 13px; }
+.quest .quiz-choice .journey-topic-art { width: 46px; }
+.quest .quiz-options .quiz-choice { padding-block: 9px; }
+.quest .quiz-caption { font-weight: 800; color: #ffdf71; font-size: 18px; }
+.quest .quiz-award {
+  display: grid;
+  place-items: center;
+  margin: 0 auto 6px;
+  width: clamp(146px, 24svh, 202px);
+  aspect-ratio: 1;
+  background: #ffffff24;
+  border-radius: 50%;
+  box-shadow: 0 0 0 9px #ffffff12, inset 0 3px 1px #ffffff38;
+}
+.quest .quiz-award .journey-topic-art { width: 89%; }
+.quest .quiz-prize {
+  background: #41318a;
+  color: white;
+  text-align: left;
+  border-radius: 28px;
+  box-shadow: inset 0 2px #ffffff3d, 0 5px #312370;
+  padding: 12px 17px;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+.quest .quiz-heading { display: flex; align-items: center; gap: 12px; margin-bottom: 8px; }
+.quest .quiz-heading small { color: #ffdf71; font-weight: 800; font-size: 14px; }
+.quest .quiz-heading h2 { font-size: 20px; font-weight: 850; line-height: 1.12; }
+.quest .quiz-heading .journey-topic-art { width: 63px; }
+.quest .quiz-prize > button { padding: 8px 0; color: #ffdf71; font-size: 15px; font-weight: 800; }
+.quest .quiz-prize .result-reader { color: white; --ui-text: white; --ui-secondary: #e8e4ff; --ui-gold: #ffdf71; }
+.quest .quiz-ask.q-title { font-size: clamp(21px, 5.85vw, 26px); margin-top: 4px; }
+.quest .quiz-nav { width: 100%; display: flex; justify-content: space-between; gap: 6px; }
+.quest .quiz-nav .q-link { display: inline-flex; align-items: center; justify-content: center; gap: 5px; width: auto; margin: 0; min-height: 44px; padding: 6px; }
+
+/* Только тесты, открытые из маршрута. Тот же TestRunner в каталоге сохраняет свою тему. */
+.quest .test-runner.app-overlay:not(.app-overlay--modal) {
+  background: var(--violet);
+  color: #fff;
+  --ui-secondary: #f3edff;
+  --ui-gold: #ffe487;
+  --ui-sage: #79f4bc;
+  --card: #fff5e3;
+  --ui-text: #fff;
+}
+.quest .test-runner.app-overlay::before { display: none; }
+.quest .test-runner .test-question-card { background: #fff6e3; --ui-text: #312460; box-shadow: 0 6px #cec2fc; }
+.quest .test-runner .ui-button.ui-button--outline {
+  background: #fff;
+  color: #302658;
+  border-radius: 20px;
+  border: none;
+  box-shadow: 0 4px #c5bafa;
+  font-weight: 800;
+  margin-bottom: 5px;
+}
+.quest .test-runner .ui-icon-button img { filter: brightness(0) invert(1); }
+.quest .test-runner .ui-button--outline img { filter: brightness(.55); }
+.quest .test-runner .ui-card { color: #312460; --ui-text: #312460; --ui-secondary: #493c74; }
+@media (max-height: 700px) {
+  .quest .quiz-options { gap: 9px; }
+  .quest .quiz-options .quiz-answer { min-height: 48px; padding-block: 9px; font-size: 15px; }
+  .quest .quiz-count img { width: 42px; height: 40px; }
+  .quest .quiz-heading .journey-topic-art { width: 48px; }
+  .quest .quiz-prize { font-size: 15px; padding: 10px 15px 6px; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .quest .quiz-count img, .quest .quiz-award, .quest .quiz-tile img { animation: quiz-arrive .32s ease-out; }
+  @keyframes quiz-arrive {
+    from { transform: scale(.8) rotate(-8deg); }
+    65% { transform: scale(1.05) rotate(3deg); }
+    to { transform: none; }
+  }
+}

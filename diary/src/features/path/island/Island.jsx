@@ -92,7 +92,7 @@ function promptHint(step,ending) {
   return 'Нажми на ответ или брось его в костёр';
 }
 
-export default function Island({ today, back }) {
+export default function Island({ today, back, onContinue }) {
   const engine=useRef(null);
   const board=useRef(null);
   const [state,setState]=useState(()=>arrive(readJourney().island,today));
@@ -214,6 +214,7 @@ export default function Island({ today, back }) {
       <h3>{ending==='keep'?'Фонарик зажёгся на острове':'Фонарик уплыл'}</h3>
       <p>{ending==='keep'?'Свой разбор можно посмотреть в фонариках дня.':'Ответы не сохранились. Искры остались у тебя.'}</p>
       <button type="button" className="ui-button ui-button--primary" onClick={reset}><Plus size={19}/>Ещё один момент дня</button>
+      {onContinue && <button type="button" className="ui-button ui-button--secondary" onClick={onContinue}>Продолжить мой путь</button>}
       <button type="button" className="camp-more" onClick={back}>Завершить</button>
     </div>}
     {panel==='album' && <Lanterns state={state} close={close} remove={index=>setState({...state,lanterns:state.lanterns.filter((_,i)=>i!==index)})}/>}

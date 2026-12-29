@@ -35,7 +35,10 @@ function storage(action) {
 }
 
 // Прохождение теста отдельной страницей: старт, карточки-свайпы «да/нет», результат
-export default function TestRunner({ ownerId, test, resume = false, categoryName, categoryStyle, onClose }) {
+export default function TestRunner(props) {
+  const { ownerId, test, resume = false, categoryName, categoryStyle, onClose } = props;
+  const quest = import.meta.env.BASE_URL === '/test/' ? props.quest : null;
+  const quickStart = Boolean(quest);
   const { theme, winter } = useTheme();
   preload(symbolSprite(theme), { as: 'image' });
   const image = categoryStyle?.image;
@@ -82,14 +85,14 @@ export default function TestRunner({ ownerId, test, resume = false, categoryName
         if (saved.answers.length && !restored.answers.length) clearTestProgress(ownerId, test.id);
         setIndex(restored.index);
         setAnswers(restored.answers);
-        if (restored.pending || (resume && restored.index > 0)) setIsStarted(true);
+        if (quickStart || restored.pending || (resume && restored.index > 0)) setIsStarted(true);
         if (restored.pending) setSubmitError('Ответы сохранены. Повтори отправку результата.');
       })
       .catch(err => {
         handleError(err, 'Не удалось загрузить тест');
         onCloseRef.current();
       });
-  }, [test.id, handleError, saved, ownerId, resume]);
+  }, [test.id, handleError, saved, ownerId, resume, quickStart]);
 
   // Прогресс сохраняется, чтобы продолжить с того же вопроса
   useEffect(() => {
@@ -105,7 +108,7 @@ export default function TestRunner({ ownerId, test, resume = false, categoryName
     storage(s => s.setItem(TUTORIAL_KEY, '1'));
   };
 
-  const exit = () => onClose();
+  const exit = () => { if (!quest || !submissionLock.current) onClose(); };
   useBackHandler(true, exit);
 
   const submitAnswers = async (submittedAnswers) => {
@@ -119,6 +122,7 @@ export default function TestRunner({ ownerId, test, resume = false, categoryName
       clearTestProgress(ownerId, test.id);
       WebApp.HapticFeedback?.notificationOccurred('success');
       refreshProfile();
+      quest?.onResult(data);
     } catch (err) {
       if (err.status === 422) {
         clearTestProgress(ownerId, test.id);
@@ -232,6 +236,8 @@ export default function TestRunner({ ownerId, test, resume = false, categoryName
 
 
       <header className={`relative z-10 shrink-0 w-full mx-auto flex items-center gap-2 px-4 pt-3 pb-2 ${result ? 'max-w-2xl' : 'max-w-md'}`}>
+        {quest && <button type="button" aria-label="Вернуться к подбору" className="ui-icon-button shrink-0"
+          disabled={isSubmitting} onClick={exit}><ArrowLeft size={22} /></button>}
         {isStarted && !result && details ? (
           <>
             <span className="text-[var(--ui-secondary)] font-semibold text-sm whitespace-nowrap">Вопрос {index + 1} из {questions.length}</span>
@@ -416,6 +422,6 @@ export default function TestRunner({ ownerId, test, resume = false, categoryName
         </div>
       )}
     </div>,
-    document.body,
+    quest?.target ?? document.body,
   );
 }

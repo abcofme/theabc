@@ -5,8 +5,9 @@ import { subjects, themes } from '../../diary/picker.js';
 export const depths = ['Легко', 'Лично', 'Глубже'];
 const decks = [
   {
+    art: 'care',
     title: 'Как быть рядом',
-    cues: /поддерж|слуша|слыш|совет|помо[гщ]|эмпати/giu,
+    cues: /поддерж|слуша|слыш|совет|помо[гщ]|эмпати|быть рядом/giu,
     tests: [11, 20, 2],
     questions: [
       'Если день не задался, что тебя порадует больше всего — звонок, смешная картинка или немного тишины?',
@@ -15,6 +16,7 @@ const decks = [
     ],
   },
   {
+    art: 'everyday',
     title: 'Время для себя',
     cues: /границ|устал|отдых|пауз|напряж|тишин|усталост|перегруз|уедин|сил[ыау]/giu,
     tests: [6, 10, 5, 21, 27],
@@ -25,6 +27,7 @@ const decks = [
     ],
   },
   {
+    art: 'trust',
     title: 'Когда мы спорим',
     cues: /конфликт|спор|ссор|мирить|обид|несогласи|разноглас|раздраж/giu,
     tests: [13, 14],
@@ -35,6 +38,7 @@ const decks = [
     ],
   },
   {
+    art: 'future',
     title: 'Общие планы',
     cues: /цели|цел[ья]|работ|карьер|мечт|решени|договор|план|команд|професс/giu,
     tests: [4, 12, 16, 17, 18, 19],
@@ -45,6 +49,7 @@ const decks = [
     ],
   },
   {
+    art: 'memories',
     title: 'Увидеть друг друга',
     cues: /самооцен|себ[ея]|мечт|уверен|желани|волнени|замеча|ценност|признан/giu,
     tests: [3, 8, 9, 15],
@@ -64,13 +69,14 @@ export function pickConversation({ journey = {}, tests = [], compatibility = '' 
   const concern = ['поддержка', 'тишина', 'отдых', 'самооценка'][journey.concern];
   const context = [concern, journey.topic, journey.goal, result?.result_text, ...(result?.diary_questions || [])].join(' ');
   // Заголовки отчётов фиксированные и сами по себе ничего не говорят о паре.
-  const body = compatibility.replace(/^#+.*$/gm, '');
+  const body = (compatibility || '').replace(/^#+.*$/gm, '');
   const ranked = decks.map(deck => {
     const matched = body.match(deck.cues)?.length || 0;
     const points = Math.min(3, matched) * 2 + Math.min(3, context.match(deck.cues)?.length || 0)
       + (deck.tests.includes(preferred) ? 3 : 0) + (deck.tests.includes(result?.id) ? 2 : 0);
     return { ...deck, matched, points };
-  }).sort((a, b) => b.points - a.points);
+  // В отчёте начинаем с темы пары. Среди совпадений учитываем и личный маршрут.
+  }).sort((a, b) => Number(!!b.matched) - Number(!!a.matched) || b.points - a.points);
   return { ranked, result };
 }
 
