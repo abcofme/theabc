@@ -103,8 +103,7 @@ export function Finish({ run, next, today, restart, pause, diary, entry, active 
     disabled={busy} onClick={saveReport}>
     {busy ? 'Сохраняю…' : run.reportId ? 'Открыть «Мои ценности»' : pair ? 'Сравнить в «Моих ценностях»' : 'Собрать «Мои ценности»'}
     <ArrowRight size={17} />
-  </button> : rows && <button className="q-link" onClick={() => navigate({ tab:'reports', type:'values', period:'week' })}>
-    Отметить приоритет <ArrowRight size={16} /></button>;
+  </button> : null;
   if (week) return <div className="q-scene q-finish">
     <div className="q-heading"><img src={spark} alt="" /><h2 className="q-title">Звезда за попытку!</h2></div>
     <div className="q-copy"><strong>{saved.outcome || run.outcome}</strong></div>

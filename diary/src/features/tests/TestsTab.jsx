@@ -5,7 +5,6 @@ import ClayBanner from '../../components/ClayBanner';
 import ClayText from '../../components/ClayText';
 import Page from '../../components/Page';
 import { lazyScreen } from '../../components/lazyScreen';
-import ResultContent from '../../components/ResultContent';
 import PortraitProgress from './PortraitProgress';
 import NextTestBanner from './NextTestBanner';
 import { categoryBanners } from './categoryBanners';
@@ -13,7 +12,7 @@ import { readTestProgress, clearTestProgress, nextTestStep } from './testProgres
 import { useProfile } from '../../context/profile';
 import { useTheme } from '../../context/theme';
 import { useErrorHandler } from '../../navigation/appNav';
-import DiaryTopicBanner from './DiaryTopicBanner';
+import { TestResult } from './DiaryTopicBanner';
 import { api } from '../../utils/api';
 import { currentUser } from '../../utils/platform';
 
@@ -149,9 +148,8 @@ export default function TestsTab({ request, active = true, guide }) {
         </div>
       </>}
       {selectedResult && !selectedResult.routeId && <Page title={selectedResult.name} onBack={() => setSelectedResult(null)}>
-        <DiaryTopicBanner testId={selectedResult.id} questions={selectedResult.diary_questions}
+        <TestResult testId={selectedResult.id} name={selectedResult.name} text={selectedResult.result_text} questions={selectedResult.diary_questions}
           onClose={() => setSelectedResult(null)} />
-        <ResultContent content={selectedResult.result_text || 'Нет детального описания результата.'} titles={[selectedResult.name, 'Результат']} contents={false} variant="document" clayHeadings testResult />
         <div className="flex flex-col gap-3 mt-6">
         {nextTest && <button type="button" onClick={() => { setSelectedResult(null); openTest(nextTest); }} className="ui-button ui-button--primary">Продолжить тесты</button>}
         <button type="button" onClick={() => retake(selectedResult)} className="ui-button test-retake-button"><RefreshCw size={24} className="clay-icon--dark" /> Пройти тест заново</button>

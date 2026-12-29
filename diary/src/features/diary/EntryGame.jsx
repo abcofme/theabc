@@ -5,9 +5,10 @@ import './entry-game.css';
 
 const ReplyStep = lazy(() => import('./ReplyStep'));
 const PriorityCard = lazy(() => import('../reports/PriorityEditor'));
+const StandPriority = import.meta.env.BASE_URL === '/test/' ? lazy(() => import('../quest/Record.jsx')) : null;
 const Thinking = lazy(() => import('./DialogTurns').then(m => ({ default: m.Thinking })));
 // Смена версии записи после отметки не должна сбрасывать открытую карточку Markdown.
-const StepContext = createContext(null);
+const ReplyContext = createContext(null);
 
 const faces = {
   '': 'main',
@@ -38,7 +39,7 @@ function fitCard(root, justArrived) {
 
 function ReplyCards({ children }) {
   const [{ index: page, direction }, setPage] = useState({ index: 0, direction: 0 });
-  const task = useContext(StepContext);
+  const { task, entry, concern } = useContext(ReplyContext);
   const root = useRef(null);
   const touch = useRef(null);
 
@@ -69,13 +70,17 @@ function ReplyCards({ children }) {
   const card = cards[index];
   if (!card) return null;
   const title = card.props['data-reply-title'];
-  const priority = task && title === 'Что можно дополнить';
+  const priority = !StandPriority && task && title === 'Что можно дополнить';
+  // Приоритет принадлежит всему ответу, включая ответы без задания и без заголовков.
+  const mark = StandPriority && <Suspense fallback={null}>
+    <StandPriority entry={entry} concern={concern} />
+  </Suspense>;
   const face = index === stepIndex ? 'step' : Object.hasOwn(faces, title) ? faces[title] : 'detail';
   const action = stepIndex >= 0 && <Suspense fallback={<div role="status">Открываю задание…</div>}>
     <ReplyStep {...task} showStep={separate}
       onOpen={index === stepIndex ? undefined : () => setPage({ index: stepIndex, direction: Math.sign(stepIndex - index) })} />
   </Suspense>;
-  if (cards.length === 1) return <div className="reply-single"><h3>{title || 'Ответ дневника'}</h3>{card}{action}</div>;
+  if (cards.length === 1) return <div className="reply-single"><h3>{title || 'Ответ дневника'}</h3>{card}{mark}{action}</div>;
 
   const move = step => {
     const next = index + step;
@@ -113,6 +118,7 @@ function ReplyCards({ children }) {
             </Suspense>}
           </div>
         </div>
+        {mark}
         {action}
         <div className="reply-buttons">
           <button type="button" disabled={index === 0} onClick={() => move(-1)}>
@@ -129,7 +135,7 @@ function ReplyCards({ children }) {
 
 const components = { article: ReplyCards };
 
-export default function EntryGame({ entry, pending, diary }) {
+export default function EntryGame({ entry, pending, diary, concern }) {
   const root = useRef(null);
   const wasPending = useRef(pending);
   const task = diary?.guideEntryId !== entry.id && diary?.reflect && entry.version && Number.isFinite(entry.portrait_match_score) && entry.portrait_match_score >= 0 &&
@@ -155,10 +161,10 @@ export default function EntryGame({ entry, pending, diary }) {
             <div style={{ width: entry.portrait_match_score + '%' }} />
           </div>
         </div>}
-        {entry.portrait_match_explanation && <StepContext.Provider value={task}>
+        {entry.portrait_match_explanation && <ReplyContext.Provider value={{ task, entry, concern }}>
           <ResultContent key={entry.portrait_match_explanation} content={entry.portrait_match_explanation} contents={false} compact
             variant="reply" foldReply="cards" components={components} />
-        </StepContext.Provider>}
+        </ReplyContext.Provider>}
       </>}
     </div>
   );

@@ -6,7 +6,6 @@ import { ideas } from '../path/observations';
 import EntryForm from '../diary/EntryForm';
 import { Start, Pause, Insight } from './Scenes';
 import { Finish } from './Finish';
-import Mark from './Record.jsx';
 import '../diary/guide-editor.css';
 import './quest.css';
 
@@ -82,8 +81,7 @@ export default function DiaryGuide({ guide, today, active, diary, covered }) {
         <button className="q-link" onClick={guide.pause}>К дневнику</button>
       </> : <p role="status">Открываю запись…</p>}
     </div>}
-    {stage === 'answer' && entry && <Answer entry={entry} diary={diary} next={next} pause={guide.pause} />}
-    {stage === 'record' && entry && <Mark concern={concern} entryId={entryId} onDone={() => next('step')} />}
+    {stage === 'answer' && entry && <Answer entry={entry} diary={diary} concern={concern} next={next} pause={guide.pause} />}
     {(stage === 'week' || (entry && ['step','return'].includes(stage))) &&
       <Finish key={stage} run={run} today={today} next={next} restart={restart} pause={guide.pause}
         diary={diary} entry={entry} active={active} />}

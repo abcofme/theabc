@@ -4,7 +4,6 @@ import { ArrowLeft, ArrowRight, Undo2, Wand2, LoaderCircle, BalanceLeaf } from '
 import Spinner from '../../components/Spinner';
 import ClayBanner from '../../components/ClayBanner';
 import ClayText from '../../components/ClayText';
-import ResultContent from '../../components/ResultContent';
 import ScreenState from '../../components/ScreenState';
 import { symbolSprite } from '../../components/clayFont';
 import { useTheme } from '../../context/theme';
@@ -17,7 +16,7 @@ import { useProfile, portraitState } from '../../context/profile';
 import { api } from '../../utils/api';
 import { formatLeaves } from '../diary/utils';
 import { leavesForAnswers } from '../bonuses/testRewards';
-import DiaryTopicBanner from './DiaryTopicBanner';
+import { TestResult } from './DiaryTopicBanner';
 import './test-runner.css';
 
 const WebApp = window.Telegram.WebApp;
@@ -272,10 +271,8 @@ export default function TestRunner(props) {
                 {submission.first_test ? 'за первый тест' : 'за прохождение теста'}
               </p>
             )}
-            {submission.saved && (
-              <DiaryTopicBanner testId={test.id} questions={submission.diary_questions} onClose={onClose} unlock={submission.first_test} />
-            )}
-            <ResultContent content={result} titles={[test.name, 'Результат']} contents={false} variant="document" clayHeadings testResult />
+            <TestResult testId={test.id} name={test.name} text={result} questions={submission.saved ? submission.diary_questions : null}
+              onClose={onClose} unlock={submission.first_test} />
               {portraitState(profile) === 'ready' ? (
                 <div className="mt-6 border-t border-[var(--ui-text)]/10 pt-6">
                   <p className="text-sm text-[var(--ui-secondary)] mt-2">Все тесты пройдены — можно сформировать портрет личности.</p>

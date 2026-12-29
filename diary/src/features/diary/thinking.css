@@ -1,0 +1,28 @@
+.dialog-thinking.is-pondering {
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  gap:6px;
+  margin:2px auto 6px;
+  line-height:1.2;
+  color:var(--ui-text);
+  font-size:clamp(16px,4.2vw,19px);
+  font-weight:700;
+}
+.is-pondering picture {
+  width:min(80%,30dvh,224px);
+  display:block;
+  aspect-ratio:21 / 16;
+  filter:drop-shadow(0 5px 3px #4c2b2126);
+}
+.is-pondering > span {display:flex;align-items:baseline;gap:4px;}
+.is-pondering .dialog-dots {margin:0;gap:3px;}
+.is-pondering .dialog-dots i {background:currentColor;width:5px;height:5px;}
+.dialog-recall {margin-right:38px;line-height:1.25;font-weight:720;overflow-wrap:anywhere;}
+/* Не повторяем персонажа в соседних репликах, пока он готовит ответ. */
+:is(.app-screen,.app-overlay):has(.is-pondering) .dialog-question .dialog-mascot {display:none;}
+:is(.app-screen,.app-overlay):has(.is-pondering) .dialog-question {grid-template-columns:minmax(0,1fr);}
+:is(.app-screen,.app-overlay):has(.is-pondering) .dialog-question .dialog-bubble::before {display:none;}
+/* Если запрошены сразу два разбора, второй статус остаётся текстовым. */
+.diary-entry:has(.is-pondering) ~ .diary-entry .is-pondering picture,
+.journal-body:has(.quest .is-pondering) .diary-entry .is-pondering picture {display:none;}

@@ -84,7 +84,7 @@ export default function useStandGuide(today, navigate, visible, setVisible) {
     }
     onNote('', false);
     allow(false);
-    next(analyze ? 'answer' : 'record', { entryId, entryDay:today });
+    next(analyze ? 'answer' : 'step', { entryId, entryDay:today });
   };
   const onQuestion = ({testId,question,guideKey}) => next('record', { focus:{ test_id:testId, question, guide_key:guideKey } });
   const pause = () => { setVisible(false); setJourney({ guideHidden:true }); };

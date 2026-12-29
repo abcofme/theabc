@@ -8,6 +8,8 @@ export function newRun() {
 export function resumeRun(run) {
   if (!run?.runId || !stages.includes(run.stage)) return newRun();
   if (run.stage !== 'start' && ![0,1,2,3].includes(run.concern)) return newRun();
+  // В старом пути запись с id ждала на отдельном экране выбора приоритета.
+  if (run.stage === 'record' && run.entryId) return { ...run, stage:'step' };
   return run;
 }
 

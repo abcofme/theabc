@@ -1,6 +1,5 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { ArrowLeft, Check, ChevronDown, ChevronRight, ChevronUp, Star } from 'lucide-react';
-import ResultContent from '../../components/ResultContent';
 import { useProfile } from '../../context/profile';
 import { useBackHandler } from '../../navigation/backStack';
 import { currentUser } from '../../utils/platform';
@@ -8,11 +7,11 @@ import { subjects, themes, totalQuestions } from '../diary/picker';
 import { illustrations } from '../diary/topicArt';
 import { rememberMatch } from '../path/journey';
 import NextTestBanner from '../tests/NextTestBanner';
-import { DiaryTopicArt } from '../tests/DiaryTopicBanner';
+import { DiaryTopicArt, TestPreview } from '../tests/DiaryTopicBanner';
 import { nextTestStep } from '../tests/testProgress';
 import useQuestions from './useQuestions';
 import { recommend, situation } from './context';
-import { previousQuizStep, preview, quizResult, readQuiz, saveQuiz, selection, suggestedTopic } from './quiz';
+import { previousQuizStep, quizResult, readQuiz, saveQuiz, selection, suggestedTopic } from './quiz';
 import './quest.css';
 import './quiz.css';
 
@@ -31,38 +30,32 @@ function Topics({ concern, choose }) {
 }
 
 function Result({ test, onQuestion, retake, concern, hint = 0 }) {
-  const [expanded, expand] = useState(false);
-  const { id, name, result_text: text, diary_questions: questions } = test;
-  const summary = preview(text, name);
+  const { id, name, diary_questions: questions } = test;
+  const { refreshProfile } = useProfile();
   const { rows, loading, guideKey } = useQuestions(id, questions, concern, hint);
   return <>
-    <section className="quiz-prize">
+    <TestPreview test={test} retake={retake} guided>
       <div className="quiz-heading">
         <DiaryTopicArt testId={id} />
         <h2>{subjects[id]?.[0] ?? name}</h2>
       </div>
-      {expanded ? <ResultContent content={text} titles={[name, 'Результат', 'Твой результат']} contents={false} testResult />
-        : <p>{summary}</p>}
-      {text &&
-        <button type="button" aria-expanded={expanded} onClick={() => expand(!expanded)}>
-          {expanded ? 'Свернуть' : 'Весь результат'}
-        </button>}
-      {expanded && <button type="button" onClick={retake}>Пройти заново</button>}
-    </section>
-    <h2 className="q-title quiz-ask">Что спросить у дневника?</h2>
-    <div className="quiz-options">
-      {loading ? <p role="status" className="q-copy">Подбираю 4 вопроса по результату…</p> : rows.map(question => <button type="button" key={question} className="q-option quiz-answer"
-        onClick={() => onQuestion({ testId: id, question, guideKey })}>
-        {question}<ChevronRight size={20} />
-      </button>)}
-    </div>
+    </TestPreview>
+    {questions?.length ? <>
+      <h2 className="q-title quiz-ask">Что спросить у дневника?</h2>
+      <div className="quiz-options">
+        {loading ? <p role="status" className="q-copy">Подбираю 4 вопроса по результату…</p> : rows.map(question => <button type="button" key={question} className="q-option quiz-answer"
+          onClick={() => onQuestion({ testId: id, question, guideKey })}>
+          {question}<ChevronRight size={20} />
+        </button>)}
+      </div>
+    </> : <button type="button" className="q-main" onClick={refreshProfile}>Обновить результат</button>}
   </>;
 }
 
 export default function Quiz({ guide, active, onOpen, onRetake, incoming, clearResult }) {
   const { run: { runId, concern, hint }, onBack, onQuestion } = guide;
   const ownerId = currentUser()?.id;
-  const { profile, refreshProfile } = useProfile();
+  const { profile } = useProfile();
   const context = situation(hint, concern);
   const [state, setState] = useState(() => {
     const saved = readQuiz(ownerId, runId, concern, hint);
@@ -151,9 +144,8 @@ export default function Quiz({ guide, active, onOpen, onRetake, incoming, clearR
     </button>
     <div id={panelId} hidden={folded}>
       <div className="q-scene quiz-scene" key={stage + ':' + id}>
-        {result ? result.diary_questions?.length ?
+        {result ?
           <Result key={id} concern={concern} hint={hint} test={result} onQuestion={question => { clearResult(); onQuestion(question); }} retake={() => onRetake(result)} />
-          : <button type="button" className="q-main" onClick={refreshProfile}>Обновить результат</button>
         : !theme ? <Topics concern={concern} choose={topic => move({ topic, answers: [] })} />
         : question ? <>
           <div className="quiz-count">

@@ -20,7 +20,8 @@ import { weekProgress } from './reportWeek';
 import { standAttempts, standSteps } from './standAttempts';
 import useJourney from '../path/useJourney';
 import { morningReturn, recentDays } from '../path/observations';
-import { drawCard, standDeck, standFirst, standPraise, weekCards } from './weekCards';
+import DayDraw from './DayDraw';
+import { drawCard, standDeck, standFirst, weekCards } from './weekCards';
 import { CardIcon, Meter } from './WeekMeter';
 import star from '../../assets/ember/star.webp';
 import diarySmile from '../../assets/intro/diary-joy.webp';
@@ -29,6 +30,7 @@ import book from '../../assets/tests/diary-answers.webp';
 import './week-progress.css';
 
 const stand = import.meta.env.BASE_URL === '/test/';
+if (stand) import('./day-draw.css');
 
 function listenVisibility(sync) {
   document.addEventListener('visibilitychange', sync);
@@ -63,17 +65,22 @@ function DailyCards({ visible, week, today, onGo, onClose, initialCard, links, s
   // Пока человек не листал колоду, можно дождаться данных из дневника.
   const [history, setHistory] = useState(() => initialCard ? [initialCard] : stand ? [] : ['day']);
   const card = deck.find(c => c.id === history.at(-1)) ?? (stand ? standFirst(deck, today) : deck[0]);
-  const praise = stand && standPraise(card, week.length, stars);
+  const previous = history.length > 1 ? () => setHistory(history.slice(0, -1)) : null;
+  const answer = () => onGo({
+    tab:'diary', date:today, card:card.id, question:card.question, focus:card.focus, compose:true,
+  });
   const mascot = <DiaryMascot key={card.id} initial={card.id === 'day' || card.attempt ? 'curious' : 'joy'} active={visible} />;
   function draw() {
     setHistory(drawCard(deck, history.length ? history : [card.id], card));
     window.Telegram.WebApp.HapticFeedback?.selectionChanged();
   }
   return createPortal(
-    <dialog ref={dialog} className="day-dialog" aria-label="Карта дня"
+    <dialog ref={dialog} className={stand ? 'day-dialog draw-screen' : 'day-dialog'} aria-label="Карта дня"
       onCancel={e => { e.preventDefault(); onClose(); }}
       onClick={e => { if (e.target === e.currentTarget) onClose(); }}>
-      <div className={stand ? 'day-card stand-day-card' : 'day-card'}>
+      {stand ? <DayDraw card={card} week={week} stars={stars} today={today} visible={visible}
+        draw={draw} previous={previous} answer={answer} close={onClose} /> :
+      <div className="day-card">
         <header>
           {compact ? mascot : <CardIcon />}
           <ClayText as="h2" tabIndex={-1} text="Карта дня" />
@@ -82,35 +89,22 @@ function DailyCards({ visible, week, today, onGo, onClose, initialCard, links, s
         <div className="day-card-content" key={card.id} aria-live="polite">
           <section>
             <p className="ui-secondary">{card.ai && 'Предположение ИИ · '}{(card.dates || [today]).map(formatDay).join(' · ')}</p>
-            {stand && card.attempt ? <div className="stand-card-attempt">
-              {!compact && mascot}
-              <div>
-                <h3>Твой шаг</h3>
-                <p>{card.context}</p>
-                <b>{card.attempt.outcome}</b>
-              </div>
-            </div> : <>
-              {!compact && mascot}
-              {praise ? <h3 className="stand-card-win">{stars ? <img src={star} alt="" width="24" height="24" /> : <Sparkles size={20} />}{praise}</h3>
-                : card.id !== 'day' && <ClayText as="h3" text={card.title} />}
-              <p className="ui-secondary">{card.context}</p>
-            </>}
-            {!stand && <CardSources card={card} week={week} />}
+            {!compact && mascot}
+            {card.id !== 'day' && <ClayText as="h3" text={card.title} />}
+            <p className="ui-secondary">{card.context}</p>
+            <CardSources card={card} week={week} />
             <strong>{card.question}</strong>
-            {stand && <CardSources card={card} week={week} />}
           </section>
         </div>
         <footer>
-          <button type="button" className="ui-button ui-button--primary" onClick={() => onGo({
-            tab: 'diary', date: today, card: card.id, question: card.question, focus: card.focus, compose: true,
-          })}><PenLine size={17} /> Ответить в дневнике</button>
+          <button type="button" className="ui-button ui-button--primary" onClick={answer}><PenLine size={17} /> Ответить в дневнике</button>
           <div className="day-card-browse">
-            {history.length > 1 && <button type="button" aria-label="Предыдущая карта" className="ui-icon-button"
-              onClick={() => setHistory(history.slice(0, -1))}><ArrowLeft size={18} /></button>}
+            {previous && <button type="button" aria-label="Предыдущая карта" className="ui-icon-button"
+              onClick={previous}><ArrowLeft size={18} /></button>}
             <button type="button" className="ui-button ui-button--quiet" onClick={draw}><RefreshCw size={17} /> Другая карта</button>
           </div>
         </footer>
-      </div>
+      </div>}
     </dialog>, document.body,
   );
 }

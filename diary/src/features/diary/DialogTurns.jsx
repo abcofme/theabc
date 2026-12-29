@@ -1,8 +1,11 @@
-import { useEffect, useRef, useState } from 'react';
+import { lazy, useEffect, useRef, useState } from 'react';
 import DiaryMascot from '../profile/DiaryMascot';
 import thinking from '../../assets/intro/diary-thinking.webp';
 import thinkingMotion from '../../assets/intro/diary-thinking-motion.webp';
 import './dialogue.css';
+
+const stand = import.meta.env.BASE_URL === '/test/';
+const Pondering = stand ? lazy(() => import('./Pondering')) : null;
 
 // Дневник остаётся в DOM при переключении вкладок. Запускаем клипы только
 // у видимых реплик, в том числе у сохранённых разговоров в календаре.
@@ -32,9 +35,10 @@ export function Question({ prompt, fieldId, children, active, listening }) {
   </div>;
 }
 
-export function SavedTurn({ entry, children }) {
+export function SavedTurn({ entry, pending, children }) {
+  const prompt = entry.journey.question || entry.journey.dialogue;
   return <>
-    <Question prompt={entry.journey.question || entry.journey.dialogue} />
+    {stand && pending ? <p className="dialog-recall">{prompt}</p> : <Question prompt={prompt} />}
     <div className="dialog-sent">{children}</div>
   </>;
 }
@@ -53,6 +57,7 @@ export function Thinking() {
     });
     return () => cancelAnimationFrame(frame);
   }, []);
+  if (Pondering) return <Pondering root={root} />;
   return <div ref={root} className="dialog-thinking" role="status">
     <picture>
       <source media="(prefers-reduced-motion: no-preference)" srcSet={thinkingMotion} />

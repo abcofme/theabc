@@ -28,6 +28,15 @@ test('прогресс возвращает на незаконченный ша
   assert.notEqual(newRun().runId, run.runId);
 });
 
+test('выбор приоритета больше не останавливает путь после сохранения записи', () => {
+  const writing = { ...newRun(), concern: 1, stage: 'record' };
+  assert.equal(resumeRun(writing), writing);
+  const old = { ...writing, entryId: 321 };
+  assert.deepEqual(resumeRun(old), { ...old, stage: 'step' });
+  const reply = { ...old, stage: 'answer' };
+  assert.equal(resumeRun(reply), reply);
+});
+
 test('черновик разделён по гостю и пути, его можно удалить до конца сессии', t => {
   const rows = new Map();
   const old = Object.getOwnPropertyDescriptor(globalThis, 'sessionStorage');

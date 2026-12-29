@@ -1,14 +1,19 @@
 import { useEffect, useRef, useState } from 'react';
 import { Check, Pencil } from 'lucide-react';
 import { api } from '../../utils/api';
+import Modal from '../../components/Modal';
 import heart from '../../assets/reports/my-values.webp';
 import moon from '../../assets/intro/topic-rest.webp';
 import hearts from '../../assets/intro/topic-relationships.webp';
 import mirror from '../../assets/intro/topic-self.webp';
 import star from '../../assets/ember/star.webp';
+import leaf from '../../assets/icons/leaf.webp';
+import friendship from '../../assets/pairs/friendship.webp';
+import './quest.css';
 import './record.css';
 
-const choices = [['Спокойствие', moon], ['Близость', hearts], ['Забота о себе', mirror], ['Развитие', star]];
+const choices = [['Спокойствие', moon], ['Близость', hearts], ['Забота о себе', mirror], ['Развитие', star],
+  ['Свобода', leaf], ['Поддержка', friendship]];
 const topics = ['Стресс', 'Сон', 'Усталость', 'Мысли'];
 
 function notify(entry) {
@@ -17,7 +22,24 @@ function notify(entry) {
   window.dispatchEvent(new Event('diary:changed'));
 }
 
-export default function Mark({ entryId, concern, onDone }) {
+// Отметка относится к записи. Список для выбора запрашиваем только при открытии,
+// даже если на экране сразу несколько ответов за день.
+export default function ReplyPriority({ entry, concern }) {
+  const [open, setOpen] = useState(false);
+  const value = entry.journey?.priority?.value;
+  const label = value ? 'Изменить приоритет' : 'Отметить приоритет';
+  return <>
+    <button className="reply-priority" type="button" aria-haspopup="dialog" aria-label={label}
+      onClick={() => setOpen(true)}>
+      <img src={heart} alt="" width="34" height="34" />
+      <span>{value ? 'Мой приоритет · ' + value : label}</span>
+      {value && <Pencil size={15} aria-hidden="true" />}
+    </button>
+    {open && <Mark entryId={entry.id} concern={concern ?? entry.journey?.concern} close={() => setOpen(false)} />}
+  </>;
+}
+
+function Mark({ entryId, concern, close }) {
   const [row, setRow] = useState(null);
   const [retry, setRetry] = useState(0);
   const [error, setError] = useState('');
@@ -38,15 +60,15 @@ export default function Mark({ entryId, concern, onDone }) {
     return () => { active = false; };
   }, [entryId, retry]);
 
-  async function save() {
-    if (!row || busy.current || !value.trim() || !subject.trim()) return;
+  async function save(clear) {
+    if (!row || busy.current || (!clear && (!value.trim() || !subject.trim()))) return;
     busy.current = true;
     setSaving(true);
     setError('');
     let entry;
     try {
       entry = await api('/api/diary/' + entryId + '/priority', { method: 'POST',
-        body: { value: value.trim(), topic: subject.trim(), version: row.version } });
+        body: { value: clear ? '' : value.trim(), topic: subject.trim(), version: row.version } });
     } catch (e) {
       if (e.status === 409) {
         setRow(null);
@@ -62,12 +84,11 @@ export default function Mark({ entryId, concern, onDone }) {
       return;
     }
     notify(entry);
-    onDone({ priority: entry.journey.priority.value, topic: entry.journey.priority.topic });
+    close();
   }
 
-  return <div className="q-scene q-mark">
-    <div className="q-heading"><img src={heart} alt="" />
-      <h2 className="q-title">Что было важнее всего?</h2></div>
+  return <Modal title="Что было важнее всего?" onClose={() => { if (!busy.current) close(); }}>
+    <div className="quest q-scene q-mark" onTouchStart={event => event.stopPropagation()}>
     {row ? <>
       <label className="q-subject">
         <span>Ситуация</span>
@@ -86,13 +107,15 @@ export default function Mark({ entryId, concern, onDone }) {
         aria-label="Свой приоритет" placeholder="Свой вариант" onChange={e => setChoice({ text: e.target.value, custom: true })} />
     </> : !error && <p className="q-copy" role="status">Открываю запись…</p>}
     {error && <p role="alert" className="q-copy">{error}</p>}
-    {row ? <button className="q-main" type="button" disabled={saving || !value.trim() || !subject.trim()} onClick={save}>
-      {saving ? 'Сохраняю…' : 'Отметить для «Моих ценностей»'}
+    {row ? <button className="q-main" type="button" disabled={saving || !value.trim() || !subject.trim()} onClick={() => save(false)}>
+      {saving ? 'Сохраняю…' : 'Сохранить приоритет'}
     </button> : error && <button className="q-main" type="button" onClick={() => { setError(''); setRetry(n => n + 1); }}>
       Загрузить ещё раз
     </button>}
-    <button className="q-link" type="button" disabled={saving} onClick={() => onDone({ priority: '', topic: '' })}>
-      Пропустить
-    </button>
-  </div>;
+    {row?.value && <button className="q-link" type="button" disabled={saving} onClick={() => save(true)}>
+      Убрать из отчёта
+    </button>}
+    {row && <small className="ui-muted">Для отчёта «Мои ценности»</small>}
+    </div>
+  </Modal>;
 }

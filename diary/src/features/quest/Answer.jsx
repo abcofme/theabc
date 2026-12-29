@@ -4,9 +4,10 @@ import { useState } from 'react';
 import { useProfile } from '../../context/profile';
 import ResultContent from '../../components/ResultContent';
 import EntryGame from '../diary/EntryGame';
+import ReplyPriority from './Record.jsx';
 import { formatLeaves } from '../diary/utils';
 
-export default function Answer({ entry, diary, next, pause }) {
+export default function Answer({ entry, diary, next, pause, concern }) {
   const { profile, isPremium } = useProfile();
   const [error, show] = useState('');
   const [expanded, expand] = useState(false);
@@ -23,9 +24,11 @@ export default function Answer({ entry, diary, next, pause }) {
   </div>;
   return <div className="q-scene">
     {pending && <h2 className="q-title">Запись сохранена</h2>}
-    {excerpt && !expanded ? <Question active prompt={excerpt} />
+    {excerpt && !expanded ? <Question active prompt={excerpt}>
+        <ReplyPriority entry={entry} concern={concern} />
+      </Question>
       : pending || entry.portrait_match_score != null
-      ? <EntryGame entry={entry} pending={pending} />
+      ? <EntryGame entry={entry} pending={pending} concern={concern} />
       : <>
         <p className="q-copy">Запись сохранена. Ответ пока не получен.</p>
         <button className="q-option" onClick={retry}>Запросить ответ{!isPremium && ' · ' + formatLeaves(profile.prices.diary_answer)}</button>
@@ -35,6 +38,6 @@ export default function Answer({ entry, diary, next, pause }) {
       {expanded ? 'Свернуть ответ' : 'Весь ответ дневника'}
     </button>}
     {pending ? <button className="q-link" onClick={pause}>Посмотрю в дневнике позже</button>
-      : <button className="ui-button ui-button--primary" onClick={() => next('record')}>К моему шагу</button>}
+      : <button className="ui-button ui-button--primary" onClick={() => next('step')}>К моему шагу</button>}
   </div>;
 }

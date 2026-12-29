@@ -49,3 +49,16 @@
 как `play.webp`, а зацикленная анимация как `play-motion.webp` с задержкой
 50 мс на кадр. Если в системе выбрано уменьшение движения, показывается
 только первый кадр.
+
+## Размышление
+
+Пятисекундный цикл в тестовой версии использует персонажа из `Azbuka-Diary.blend`.
+Скрипт ставит позы и освещение, не перезаписывая сцену. Для планшетов и телефонов
+со снижением движения служит один кадр с вопросительным знаком.
+
+```sh
+frames=$(mktemp -d)
+blender -b design/diary/Azbuka-Diary.blend -P design/diary/thinking.py -- "$frames"
+img2webp -loop 0 -lossy -q 79 -m 5 -d 50 "$frames"/*.png -o diary/src/assets/intro/pondering-motion.webp
+cwebp -q 92 "$frames/032.png" -o diary/src/assets/intro/pondering.webp
+```

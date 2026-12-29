@@ -11,7 +11,7 @@ import ResultContent from '../../components/ResultContent';
 import { currentUser } from '../../utils/platform';
 
 const WebApp = window.Telegram.WebApp;
-const StandPriority = import.meta.env.BASE_URL === '/test/' ? lazy(() => import('../reports/PriorityEditor')) : null;
+const AdditionPage = import.meta.env.BASE_URL === '/test/' ? lazy(() => import('./AdditionPage')) : null;
 const SavedTurn = lazy(() => import('./DialogTurns').then(m => ({ default: m.SavedTurn })));
 
 const Label = ({ children }) => (
@@ -31,20 +31,23 @@ function Reply({ text }) {
 // Дополнение к сохранённой записи: что вспомнилось позже или о чём спросил дневник
 function AdditionForm({ entry, canAnswer, onSubmit, onClose, cost }) {
   const entryId = entry.id;
-  const [priorityBusy, setPriorityBusy] = useState(false);
   const owner = currentUser()?.id || 'current';
   const draftKey = `addition:${entryId}`;
   const [text, setText] = useState(() => readTextDraft(owner, draftKey));
-  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [saved, setSaved] = useState(true);
+  const [sending, setSending] = useState(null);
+  const isSubmitting = sending !== null;
+  const submitting = useRef(false);
   const fieldRef = useRef(null);
   const fieldId = useId();
-  const changeText = value => { setText(value); saveTextDraft(owner, draftKey, value); };
+  const changeText = value => { setText(value); setSaved(saveTextDraft(owner, draftKey, value)); };
   const dictation = useDictation(dictated => {
     changeText(appendDictated(text, dictated));
     requestAnimationFrame(() => { if (fieldRef.current) fieldRef.current.scrollTop = fieldRef.current.scrollHeight; });
   });
 
   useLayoutEffect(() => {
+    if (AdditionPage) return;
     const field = fieldRef.current;
     if (!field) return;
     field.style.height = 'auto';
@@ -52,24 +55,36 @@ function AdditionForm({ entry, canAnswer, onSubmit, onClose, cost }) {
   }, [text]);
 
   useEffect(() => {
+    if (AdditionPage) return;
     const field = fieldRef.current;
     field?.focus();
     field?.setSelectionRange(field.value.length, field.value.length);
   }, []);
 
   const submit = async analyze => {
-    if (isSubmitting || priorityBusy || !text.trim()) return;
-    setIsSubmitting(true);
+    if (submitting.current || dictation.busy || !text.trim()) return;
+    submitting.current = true;
+    setSending(analyze ? 'answer' : 'save');
     try {
       await onSubmit(text.trim(), analyze);
       saveTextDraft(owner, draftKey, '');
       WebApp.HapticFeedback?.notificationOccurred('success');
       onClose();
+      if (AdditionPage && !analyze) requestAnimationFrame(() => {
+        document.querySelector(`#diary-entry-${entryId} .diary-addition`)?.scrollIntoView({ block: 'end' });
+      });
     } catch (err) {
       WebApp.showAlert(err.message || 'Не удалось сохранить дополнение. Попробуйте ещё раз.');
-      setIsSubmitting(false);
+      submitting.current = false;
+      setSending(null);
     }
   };
+
+  if (AdditionPage) return <Suspense fallback={<p role="status">Открываю запись…</p>}>
+    <AdditionPage entry={entry} canAnswer={canAnswer} cost={cost} dictation={dictation}
+      text={text} saved={saved} changeText={changeText} fieldRef={fieldRef}
+      sending={sending} submit={submit} onClose={onClose} />
+  </Suspense>;
 
   return (
     <div className="mt-5 flex flex-col gap-3">
@@ -87,19 +102,13 @@ function AdditionForm({ entry, canAnswer, onSubmit, onClose, cost }) {
           className="ui-input resize-none"
         />
       </DictationField>
-      {StandPriority && !entry.journey?.priority?.value && (entry.portrait_match_score ?? 0) >= 0 && <Suspense fallback={<span>Ищу приоритет…</span>}>
-        <StandPriority entry={entry} onBusy={setPriorityBusy} disabled={isSubmitting || dictation.busy} />
-      </Suspense>}
       {canAnswer && <p className="ui-muted">Дневник перечитает запись вместе с дополнением и ответит заново{cost}</p>}
       <div className="flex gap-3">
-        <button type="button" onClick={onClose} disabled={isSubmitting || priorityBusy} className="ui-button ui-button--outline w-auto!">Позже</button>
-        <button type="button" onClick={() => submit(canAnswer)} disabled={!text.trim() || isSubmitting || dictation.busy || priorityBusy} className="ui-button ui-button--primary flex-1">
+        <button type="button" onClick={onClose} disabled={isSubmitting} className="ui-button ui-button--outline w-auto!">Позже</button>
+        <button type="button" onClick={() => submit(canAnswer)} disabled={!text.trim() || isSubmitting || dictation.busy} className="ui-button ui-button--primary flex-1">
           {isSubmitting ? 'Сохраняю…' : canAnswer ? 'Отправить дневнику' : 'Сохранить'}
         </button>
       </div>
-      {StandPriority && canAnswer && <button type="button" className="ui-button ui-button--secondary"
-        disabled={!text.trim() || isSubmitting || dictation.busy || priorityBusy} onClick={() => submit(false)}>
-        Дополнить бесплатно без ответа</button>}
     </div>
   );
 }
@@ -107,9 +116,8 @@ function AdditionForm({ entry, canAnswer, onSubmit, onClose, cost }) {
 // analysis: pending | done | ask | idle | locked (см. analysisState)
 export default function EntryCard({ entry, analysis, onDelete, onRetry, onEdit, onAddition, diary }) {
   const { profile, isPremium } = useProfile();
-  const cost = StandPriority && !isPremium ? ' · ' + formatLeaves(profile.prices.diary_answer) : '';
+  const cost = import.meta.env.BASE_URL === '/test/' && !isPremium ? ' · ' + formatLeaves(profile.prices.diary_answer) : '';
   const [adding, setAdding] = useState(false);
-  const [showPriority, setPriority] = useState(false);
   const dialogue = !entry.reaction && (entry.journey?.question || entry.journey?.dialogue);
   // В «ask» запись переписывают целиком через «Дописать», пока идёт разбор — ждём его
   const canAdd = onAddition && ['done', 'idle', 'locked'].includes(analysis);
@@ -137,7 +145,7 @@ export default function EntryCard({ entry, analysis, onDelete, onRetry, onEdit, 
         <Trash2 size={16} />
       </button>
       {dialogue ? <Suspense fallback={<p>{entry.event}</p>}>
-        <SavedTurn entry={entry}>
+        <SavedTurn entry={entry} pending={analysis === 'pending'}>
           <ResultContent content={entry.event} contents={false} compact variant="entry" />
         </SavedTurn>
       </Suspense> : <>
@@ -154,7 +162,7 @@ export default function EntryCard({ entry, analysis, onDelete, onRetry, onEdit, 
       </div>}
       </>}
       {entry.addition && (
-        <div className="mt-4">
+        <div className={AdditionPage ? 'mt-4 diary-addition' : 'mt-4'}>
           <Label>Дополнение</Label>
           <ResultContent content={entry.addition} contents={false} compact variant="entry" />
         </div>
@@ -189,14 +197,6 @@ export default function EntryCard({ entry, analysis, onDelete, onRetry, onEdit, 
       )}
 
       {dialogue && addition}
-      {StandPriority && !adding && ['idle','locked'].includes(analysis) && <details
-        className="mt-3" onToggle={event => setPriority(event.currentTarget.open)}>
-        <summary className="cursor-pointer py-2 font-semibold">{entry.journey?.priority?.value
-          ? 'Мой приоритет · ' + entry.journey.priority.value : 'Что было важнее всего?'}</summary>
-        {showPriority && <Suspense fallback={<span>Открываю приоритет…</span>}>
-          <StandPriority entry={entry} />
-        </Suspense>}
-      </details>}
     </article>
   );
 }
