@@ -11,10 +11,31 @@ test('Отдельная вкладка отчётов есть только в 
   assert.equal(readStandLink('?tab=reports&report=24').report, '24');
   assert.equal(readStandLink('').tab, 'profile');
   assert.equal(readStandLink('?tab=profile&page=portrait').page, 'portrait');
-  assert.equal(readStandLink('?tab=profile&page=friends').section, 'compatibility');
   const weekly = { tab: 'profile', section: 'reports', period: 'week', type: 'energy' };
   assert.deepEqual(standTarget(weekly), { ...weekly, tab: 'reports' });
   assert.equal(standTarget({ tab: 'profile', page: 'admin', section: 'reports' }).tab, 'profile');
+});
+
+test('Макет открывает прежние ссылки на друзей и задания из бонусов в списке друзей внутри отчётов', () => {
+  for (const search of ['?tab=profile&page=friends', '?tab=profile&section=friends',
+    '?tab=profile&section=compatibility', '?tab=reports&page=friends', '?tab=reports&section=friends']) {
+    const link = readStandLink(search);
+    assert.equal(link.tab, 'reports');
+    assert.equal(link.openFriends, true);
+    assert.equal(link.page, null);
+    assert.equal(link.id, 0);
+  }
+  const bonus = { tab: 'profile', section: 'compatibility' };
+  assert.deepEqual(standTarget(bonus), { ...bonus, tab: 'reports', openFriends: true });
+  assert.equal(readStandLink('?tab=profile&page=friends').section, 'compatibility');
+});
+
+test('Прямая ссылка на совместимость в отчётах макета открывает пару без списка друзей', () => {
+  const pair = { tab: 'reports', section: 'compatibility' };
+  assert.deepEqual(standTarget(pair), pair);
+  assert.deepEqual(readStandLink('?tab=reports&section=compatibility'), { ...pair, id: 0, page: null, report: null });
+  assert.equal(readStandLink('?tab=reports').openFriends, undefined);
+  assert.equal(readStandLink('?tab=profile&page=bonuses&section=compatibility').tab, 'profile');
 });
 
 test('Обычный запуск открывает тесты, напоминание — дневник', () => {

@@ -26,15 +26,19 @@ export function profileSection({ page, section, report, type }) {
   return section === 'settings' ? 'settings' : null;
 }
 
-// В макете каталог живёт в нижнем меню. Старые переходы из дневника и бонусов
-// сохраняют тип, период и номер отчёта. «Друзья» по-прежнему открывают сообщество.
+// В макете прежние переходы из «Я» и бонусов открывают список друзей
+// внутри «Отчётов». Сама вкладка «Отчёты» начинается с выбора пары.
 export function standTarget(target) {
-  return target.tab === 'profile' && !target.page && profileSection(target) === 'reports'
-    ? { ...target, tab: 'reports' } : target;
+  if (target.tab !== 'profile' || target.page) return target;
+  const section = profileSection(target);
+  if (section === 'compatibility') return { ...target, tab: 'reports', openFriends: true };
+  return section === 'reports' ? { ...target, tab: 'reports' } : target;
 }
 
 export function readStandLink(search) {
   const link = readDeepLink(search, undefined, 'profile');
-  if (new URLSearchParams(search).get('tab') === 'reports' && !link.page) return { ...link, tab: 'reports' };
+  const params = new URLSearchParams(search);
+  const friends = params.get('page') === 'friends' || link.section === 'friends';
+  if (params.get('tab') === 'reports' && !link.page && !friends) return { ...link, tab: 'reports' };
   return standTarget(link);
 }

@@ -61,7 +61,7 @@ const scenes = [
   },
 ];
 
-export default function IntroStory({ onStart }) {
+export default function IntroStory({ id, onStart }) {
   const [index, setIndex] = useState(0);
   const root = useRef(null);
   const touch = useRef(null);
@@ -99,7 +99,7 @@ export default function IntroStory({ onStart }) {
     show(index + (event.clientX - left < width / 2 ? -1 : 1));
   }
 
-  return <section className="intro-story ui-card" ref={root} tabIndex={-1}
+  return <section id={id} className="intro-story ui-card" ref={root} tabIndex={-1}
     aria-label="История Ани" aria-roledescription="карусель"
     onKeyDown={event => {
       if (event.altKey || event.metaKey || event.ctrlKey) return;

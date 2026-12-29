@@ -1,4 +1,4 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import ClayText from '../../components/ClayText';
 import { lazyScreen } from '../../components/lazyScreen';
 import PortraitTile from '../profile/PortraitTile';
@@ -10,6 +10,9 @@ const PortraitPage = lazyScreen(() => import('../profile/PortraitPage'));
 
 export default function ReportsTab({ request, active }) {
   const [portrait, setPortrait] = useState(false);
+  // Pair размонтируется при смене вкладки. Храним обработанный переход выше,
+  // чтобы при возвращении не открывать список друзей или выбор пары повторно.
+  const handledPairRequest = useRef(null);
   const storageKey='azbuka-test:pair:'+currentUser()?.id;
   const [selected,setSelected]=useState(()=>{
     try {return JSON.parse(localStorage.getItem(storageKey));} catch {return null;}
@@ -28,7 +31,8 @@ export default function ReportsTab({ request, active }) {
 
   return <div className="app-screen reports-tab" lang="ru">
     <ReportsSection request={request} active={active}>
-      <Pair active={active} selected={selected} select={select} onPortrait={showPortrait} request={request} example={example} saveExample={saveExample} />
+      <Pair active={active} selected={selected} select={select} onPortrait={showPortrait}
+        request={request} handled={handledPairRequest} example={example} saveExample={saveExample} />
       <div className="reports-personal">
         <ClayText as="h2" className="report-group-title" text="Мои отчёты" />
         <PortraitTile onClick={showPortrait} />

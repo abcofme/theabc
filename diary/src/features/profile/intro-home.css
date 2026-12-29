@@ -6,6 +6,68 @@
   width: min(100%, 464px);
   margin: 0 auto;
 }
+/* Полный профиль. Справа вместо сезонной сцены — переход к открытым сторис. */
+.intro-home .ui-card.profile-header,
+.intro-home .profile-header .winter-header {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 46%;
+  align-items: center;
+  column-gap: clamp(8px, 3cqi, 16px);
+}
+.intro-home .profile-header .winter-header {
+  margin: 0;
+  min-height: 0;
+  padding: clamp(10px, 3.8cqi, 17px) 0 4px;
+  row-gap: 8px;
+}
+.intro-home .winter-header::before { content: none; }
+.intro-home .ui-card.profile-header { margin-top: 10px; padding: 10px clamp(9px, 3cqi, 14px) 13px; }
+.intro-home .profile-header__content {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: clamp(6px, 2.2cqi, 10px);
+}
+.intro-home .profile-header__avatar { width: clamp(38px, 13cqi, 62px); }
+.intro-home .profile-header__balance {
+  grid-column: 1 / -1;
+  width: fit-content;
+  max-width: 100%;
+}
+.intro-story-banner {
+  grid-column: 2;
+  grid-row: 1 / -1;
+  display: grid;
+  justify-items: center;
+  align-self: center;
+  border-radius: 20px;
+}
+.intro-home .winter-header .intro-story-banner { grid-row: 1 / 3; }
+.intro-story-banner img {
+  width: 100%;
+  max-width: 196px;
+  height: auto;
+  filter: drop-shadow(0 3px 3px #24100840);
+}
+.intro-story-banner span {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  width: 100%;
+  margin-top: -9%;
+  border-radius: 24px;
+  padding: 8px 0 9px;
+  font-size: clamp(13px, 4.3cqi, 18px);
+  font-weight: 800;
+  line-height: 1.2;
+  background: var(--ui-action);
+  color: var(--ui-on-action);
+  box-shadow: var(--clay-raised-sm);
+}
+.intro-story-banner:active { transform: translateY(2px); }
+.intro-story-banner:active span { box-shadow: var(--clay-pressed); }
+
 .intro-account, .intro-person, .intro-wallet, .intro-greeting {
   display: flex;
   align-items: center;

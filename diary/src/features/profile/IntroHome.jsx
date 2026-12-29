@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState } from 'react';
-import { Settings } from 'lucide-react';
+import { useEffect, useId, useRef, useState } from 'react';
+import { Play, Settings } from 'lucide-react';
 import { ArrowRight, BalanceLeaf, ChevronDown, ChevronUp, PenLine } from '../../components/ClayIcon';
 import ClayText from '../../components/ClayText';
 import { useProfile } from '../../context/profile';
@@ -13,6 +13,7 @@ import { formatLeaves } from '../diary/utils';
 import TestPicker from '../diary/TestPicker';
 import ProfileArt from './ProfileArt';
 import IntroStory from './IntroStory';
+import storyCover from '../../assets/intro/anya-story.webp';
 import { introStage } from './introStage';
 import DiaryMascot from './DiaryMascot';
 import { readDemoAccess, trialDays } from '../billing/previewPlans';
@@ -21,7 +22,7 @@ import './intro-home.css';
 
 const captions = ['Самооценка и выбор', 'Общение и близкие', 'Силы и отдых', 'Дело и призвание'];
 
-export default function IntroHome({ header, menu, onSettings, active, resetId }) {
+export default function IntroHome({ ProfileHeader, menu, onSettings, active, resetId }) {
   const { profile, isPremium } = useProfile();
   const { today, logo } = useTheme();
   const { navigate, openBilling, openPath } = useAppNav();
@@ -47,6 +48,17 @@ export default function IntroHome({ header, menu, onSettings, active, resetId })
   const [expanded, setExpanded] = useState(false);
   const root = useRef(null);
   const topics = useRef(null);
+  const storyId = useId();
+
+  // Двигаем только содержимое вкладки, чтобы в WebKit не сдвигалась шапка приложения.
+  const scrollToSection = target => {
+    const pane = root.current.closest('.app-main');
+    const top = pane.scrollTop + target.getBoundingClientRect().top - pane.getBoundingClientRect().top;
+    const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    pane.scrollTo({ top: top - 8, behavior: reduceMotion ? 'instant' : 'smooth' });
+    target.focus({ preventScroll: true });
+  };
+
   const next = nextTestStep(user.id, profile.categories.flatMap(c => c.tests));
   const stage = showingIntro ? 'new' : introStage(profile, today, skipped, next.progress);
   const full = stage === 'active' || stage === 'skipped';
@@ -93,7 +105,13 @@ export default function IntroHome({ header, menu, onSettings, active, resetId })
         : ['Рассказать о своём дне', compose];
 
   return <div className="intro-home" ref={root}>
-    {full ? header : <header className="intro-account">
+    {full ? <ProfileHeader>
+      <button type="button" className="intro-story-banner" aria-controls={storyId}
+        onClick={() => scrollToSection(document.getElementById(storyId))}>
+        <img src={storyCover} width="540" height="433" alt="" draggable="false" />
+        <span><Play size={15} fill="currentColor" aria-hidden="true" />История Ани</span>
+      </button>
+    </ProfileHeader> : <header className="intro-account">
       <button type="button" className="intro-person" onClick={() => setExpanded(!expanded)}
         aria-label="Меню профиля" aria-expanded={expanded}>
         <img src={logo} alt="" width="34" height="34" /><strong className="truncate">{user.first_name}</strong>
@@ -131,13 +149,7 @@ export default function IntroHome({ header, menu, onSettings, active, resetId })
         </div>
       </section>}
 
-    <IntroStory onStart={() => {
-      if (!topics.current) return action[1]();
-      // Прокручиваем только профиль, чтобы в WebKit не сдвигалась шапка приложения.
-      const top = topics.current.getBoundingClientRect().top - root.current.getBoundingClientRect().top;
-      root.current.closest('.app-main')?.scrollTo({ top: top - 12 });
-      topics.current.focus({ preventScroll: true });
-    }} />
+    <IntroStory id={storyId} onStart={() => topics.current ? scrollToSection(topics.current) : action[1]()} />
     <button className="intro-benefit" type="button" onClick={openBilling}>
       {access ? access.title + ' · Пример в макете' : 'Завтра сравни два дня. С Premium можно получать ответы и отчёты без листиков.'}
       <b>{access ? 'Открыть подписку' : 'Попробовать ' + trialDays + ' день бесплатно'} ›</b>

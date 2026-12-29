@@ -47,7 +47,7 @@ function MenuRow({ icon: Icon, label, hint, onClick, children }) {
   );
 }
 
-function ProfileHeader() {
+function ProfileHeader({ children }) {
   const { logo, winter } = useTheme();
   const { profile, isPremium } = useProfile();
   const { openBilling } = useAppNav();
@@ -80,6 +80,7 @@ function ProfileHeader() {
             <BalanceLeaf size={16} /> {balance}
           </button>
         </div>
+        {children}
       </Header>
     </div>
   );
@@ -215,8 +216,8 @@ export default function ProfileTab({ request, active }) {
         art="bonuses" onClick={() => openPage('bonuses')} />
       {!isTestSite && <ProfileTile title="Отчёты" caption="Портрет личности и анализ записей"
         art="reports" onClick={() => setRoute({ section: 'reports' })} />}
-      <ProfileTile title="Друзья" caption={isTestSite ? 'Карточки, совместимость и чат' : 'Приглашения и совместимость'}
-        art="friends" onClick={() => setRoute({ section: 'compatibility' })} />
+      {!isTestSite && <ProfileTile title="Друзья" caption="Приглашения и совместимость"
+        art="friends" onClick={() => setRoute({ section: 'compatibility' })} />}
       <ProfileTile title="Настройки" caption="Подписка и тема оформления"
         art="settings" onClick={() => setRoute({ section: 'settings' })} />
     </div>
@@ -224,14 +225,14 @@ export default function ProfileTab({ request, active }) {
   return (
     <div className="app-screen profile-screen ui-stack" lang="ru">
       <div className="profile-home" inert={!!section || page === 'bonuses' || page === 'portrait'}>
-        {IntroHome ? <IntroHome active={active} resetId={route?.showIntro ? route.id : null} header={<ProfileHeader />} menu={menu}
+        {IntroHome ? <IntroHome active={active} resetId={route?.showIntro ? route.id : null} ProfileHeader={ProfileHeader} menu={menu}
           onSettings={() => setRoute({ section: 'settings' })} /> : <><ProfileHeader />{menu}</>}
       </div>
 
       {!isTestSite && <ReportsSection request={route} active={section === 'reports'} onBack={goHome}>
         <PortraitTile onClick={() => openPage('portrait')} />
       </ReportsSection>}
-      {section === 'compatibility' && (
+      {!isTestSite && section === 'compatibility' && (
         <Page title="Друзья" onBack={goHome}><CompatibilitySection /></Page>
       )}
       {section === 'settings' && (

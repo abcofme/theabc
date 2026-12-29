@@ -82,7 +82,7 @@ function RoleChoices({choose,active}) {
   </div>;
 }
 
-export default function Pair({ active, selected, select, onPortrait, request, example, saveExample }) {
+export default function Pair({ active, selected, select, onPortrait, request, handled, example, saveExample }) {
   const { profile } = useProfile();
   const depth=useBackDepth();
   const [data,setData]=useState(null);
@@ -93,7 +93,6 @@ export default function Pair({ active, selected, select, onPortrait, request, ex
   const [notice,notify]=useState('');
   const [busy,setBusy]=useState(false);
   const current=useRef(null);
-  const handled=useRef(null);
   const lock=useRef(false);
   const close=()=>{ if(!lock.current) {show(null);notify('');plan({});} };
   const load=useCallback(async()=>{
@@ -146,9 +145,11 @@ export default function Pair({ active, selected, select, onPortrait, request, ex
     };
   },[load,profile.portrait,active,request?.id]);
   useEffect(()=>{
-    if(!active || !data || !request?.pickPair || handled.current===request.id)return;
+    if(!active || !request || handled.current===request.id)return;
+    if(!request.openFriends && !(request.pickPair && data))return;
     const task=setTimeout(()=>{
       handled.current=request.id;
+      if(request.openFriends) return show('friends');
       const picked=data.friends.find(f=>f.id===request.pickPair);
       if(picked?.role)select(choiceFor(picked));
       else {
@@ -157,7 +158,7 @@ export default function Pair({ active, selected, select, onPortrait, request, ex
       }
     },0);
     return ()=>clearTimeout(task);
-  },[request,data,select,active]);
+  },[request,data,select,active,handled]);
 
   const friends=data?.friends??[];
   const partner=pairedPerson(friends,selected);
