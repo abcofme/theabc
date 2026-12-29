@@ -19,6 +19,7 @@ from backend.database import async_session
 from backend.database.models import DiaryEntry
 from backend.diary_journey import report_notes
 from backend.redis_db import async_redis
+from deploy.testing.campfire import CampRequest
 
 
 class EmberRequest(BaseModel):
@@ -80,29 +81,61 @@ def fingerprint(data):
     return hashlib.sha256(json.dumps(data, ensure_ascii=False, sort_keys=True).encode()).hexdigest()
 
 
-async def request_cards(data):
+async def _request(data, path):
     secret = os.environ.get("EMBER_SECRET", "")
     if len(secret) < 32:
         raise HTTPException(503)
     try:
         async with asyncio.timeout(53), httpx.AsyncClient(timeout=52, trust_env=False) as client:
             response = await client.post(
-                "http://test-ember:8001/links", json=data,
+                "http://test-ember:8001/" + path, json=data,
                 headers={"Authorization": f"Bearer {secret}"},
             )
             response.raise_for_status()
-            return response.json()["cards"]
+            payload = response.json()
+            return payload["cards"] if path == "links" else payload
     except (TimeoutError, httpx.HTTPError, ValueError, KeyError, TypeError):
         raise HTTPException(503) from None
 
 
-async def reserve(user_id):
+async def request_cards(data):
+    return await _request(data, "links")
+
+
+async def reserve(user_id, bucket="ember"):
     # Только промахи кэша. В Redis не сохраняем ни события, ни текст анализа.
-    key = f"ember:budget:{user_id}:{datetime.now(timezone.utc).date()}"
+    key = f"{bucket}:budget:{user_id}:{datetime.now(timezone.utc).date()}"
     async with async_redis.pipeline() as pipe:
         count, _ = await pipe.incr(key).expire(key, 86400).execute()
     if count > 24:
         raise HTTPException(429)
+
+
+async def fireside(user_id: int, request: CampRequest):
+    def clean(words, limit):
+        return "" if _sensitive.search(words) else _contacts.sub("…", words).strip()[:limit]
+
+    words = clean(request.words, 4000)
+    if not words or not any(c.isalpha() for c in words):
+        raise HTTPException(422, "Можно оставить эту мысль в личном черновике без ответа ИИ.")
+    if abs((request.today - datetime.now(timezone.utc).date()).days) > 1:
+        raise HTTPException(422, "Проверь дату на устройстве.")
+    history = [
+        {"words": message, "reply": clean(turn.reply, 420)}
+        for turn in request.history if (message := clean(turn.words, 1000))
+    ]
+    await reserve(user_id, "campfire")
+    week = []
+    if request.include_week:
+        async with async_session() as session:
+            entries = (await session.execute(
+                select(DiaryEntry).where(
+                    DiaryEntry.user_id == user_id,
+                    DiaryEntry.date.between(request.today - timedelta(days=7), request.today - timedelta(days=1)),
+                ).order_by(DiaryEntry.date.desc(), DiaryEntry.id.desc()).limit(7)
+            )).scalars().all()
+        week = [e["text"][:500] for e in materials(entries, [])["entries"]]
+    return await _request({"words": words, "history": history, "week": week}, "campfire")
 
 
 # У тестового API один процесс и фиксированное число тестеров. Не больше одного

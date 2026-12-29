@@ -14,7 +14,8 @@ from backend.api.limits import RequestLimits
 from backend.api.routers import auth, diary, friends, portrait, profile, reports, tests
 from backend.api.security import require_same_origin, validate_twa_data
 from backend.database.models import BehavioralReport, ContentLog, DiaryEntry
-from deploy.testing.ember import EmberRequest, analyze, schedule
+from deploy.testing.campfire import CampRequest
+from deploy.testing.ember import EmberRequest, analyze, fireside, schedule
 from deploy.testing.invitations import invitation_router
 from deploy.testing.values import router as values_router
 from settings import settings
@@ -125,6 +126,13 @@ async def ember_links(req: EmberRequest, user_data: dict = Depends(validate_twa_
     if user_id not in account_ids:
         raise HTTPException(403)
     return await analyze(user_id, req)
+
+
+@app.post("/api/campfire", dependencies=[Depends(require_same_origin)])
+async def campfire_answer(req: CampRequest, user_data: dict = Depends(validate_twa_data)):
+    if user_data["id"] not in account_ids:
+        raise HTTPException(403)
+    return await fireside(user_data["id"], req)
 
 
 @app.post("/fixtures/chat/completions")

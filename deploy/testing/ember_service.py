@@ -9,6 +9,7 @@ import httpx
 from fastapi import FastAPI, HTTPException, Request
 from loguru import logger
 
+from deploy.testing import campfire
 from deploy.testing.ember_prompt import parse, prompt
 
 app = FastAPI(openapi_url=None, docs_url=None, redoc_url=None)
@@ -31,11 +32,11 @@ async def health():
     return {"status": "ok"}
 
 
-async def generate(data):
+async def generate(data, *, conversation=False):
     payload = {
         "model": "claude-haiku-5-5",  # Агент Timeweb выбирает модель в своей конфигурации.
-        "max_tokens": 3200,
-        "messages": [{"role": "user", "content": prompt(data)}],
+        "max_tokens": 650 if conversation else 3200,
+        "messages": [{"role": "user", "content": campfire.prompt(data) if conversation else prompt(data)}],
     }
     async with httpx.AsyncClient(timeout=45, trust_env=False) as client:
         response = await client.post(
@@ -46,10 +47,12 @@ async def generate(data):
     choice = response.json()["choices"][0]
     if choice.get("finish_reason") not in (None, "stop", "end_turn"):
         raise ValueError("incomplete")
-    return parse(choice["message"]["content"], data)
+    text = choice["message"]["content"]
+    return campfire.parse(text) if conversation else {"cards": parse(text, data)}
 
 
 @app.post("/links")
+@app.post("/campfire")
 async def links(request: Request):
     if not configured() or not secrets.compare_digest(
         request.headers.get("authorization", "").encode(), ("Bearer " + os.environ["EMBER_SECRET"]).encode(),
@@ -62,10 +65,9 @@ async def links(request: Request):
         raise HTTPException(413)
     try:
         async with slots, asyncio.timeout(48):
-            cards = await generate(await request.json())
+            return await generate(await request.json(), conversation=request.url.path == "/campfire")
     except Exception as error:
         # Не журналируем тексты, ответ, URL агента и ключи.
         status = error.response.status_code if isinstance(error, httpx.HTTPStatusError) else None
         logger.warning("Ember unavailable: {}, status={}", type(error).__name__, status)
         raise HTTPException(503) from None
-    return {"cards": cards}

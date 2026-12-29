@@ -1,10 +1,11 @@
 import { format, parseISO } from 'date-fns';
 import { ru } from 'date-fns/locale';
-import { ChevronDown } from '../../components/ClayIcon';
+import { ChevronDown, ChevronRight } from '../../components/ClayIcon';
 import ClayText from '../../components/ClayText';
 import { useAppNav } from '../../navigation/appNav';
 import { WinterBrand } from '../winter/WinterDecor';
-import frog from '../../assets/pond/frog.webp';
+import fire from '../../assets/island/fire.webp';
+import dancingFire from '../../assets/island/fire-motion.webp';
 import './journal.css';
 
 export default function JournalHeader({ today, winter, onCalendar }) {
@@ -20,9 +21,12 @@ export default function JournalHeader({ today, winter, onCalendar }) {
         </button>
       </h1>
     </div>
-    <button type="button" className="journal-pond clay-raised-sm" onClick={() => openPath('pond')}>
-      <img src={frog} alt="" width="42" height="42" />
-      <span>Выговориться<small>Игра на пруду</small></span>
+    <button type="button" className="journal-island" onClick={() => openPath('island')}>
+      <picture>
+        <source media="(prefers-reduced-motion: reduce)" srcSet={fire} />
+        <img src={dancingFire} alt="" width="484" height="230" draggable="false" />
+      </picture>
+      <span>Выговориться <ChevronRight size={17} /></span>
     </button>
   </header>;
 }
