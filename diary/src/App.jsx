@@ -369,7 +369,8 @@ function Shell() {
             <div key={id} className="flex-1 flex-col" style={{ display: activeTab === id ? 'flex' : 'none' }}>
               <Suspense fallback={<ScreenState loading />}>
                 {id === 'diary' ? (
-                  <Screen guide={journey && guideTab === id ? guide : null} request={requestFor(id)} today={today} winter={winter} isMonthOpen={isMonthOpen} setIsMonthOpen={setIsMonthOpen}
+                  <Screen journeyActive={journey} guide={journey && guideTab === id ? guide : null}
+                    request={requestFor(id)} today={today} winter={winter} isMonthOpen={isMonthOpen} setIsMonthOpen={setIsMonthOpen}
                     active={activeTab === id} covered={!!(pathPage || billingPage || depth)} />
                 ) : <Screen request={requestFor(id)} active={activeTab === id}
                     guide={journey && id === 'tests' && guideTab === id ? guide : null} />}

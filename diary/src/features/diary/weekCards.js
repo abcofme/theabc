@@ -247,7 +247,7 @@ export function standObservation(deck) {
   const first = events[0];
   if (first) {
     const another = events.find(c => c.entryIds[0] !== first.entryIds[0]);
-    return another ? 'Вижу «' + first.title + '» и «' + another.title + '».' : 'Вижу в записи тему «' + first.title + '».';
+    return another ? 'Две темы — «' + first.title + '» и «' + another.title + '».' : 'Вижу в записи тему «' + first.title + '».';
   }
   return '';
 }

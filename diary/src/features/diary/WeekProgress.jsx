@@ -84,7 +84,7 @@ function DailyCards({ visible, week, today, onGo, onClose, initialCard, links, s
           <section>
             <p className="ui-secondary">{card.ai && (import.meta.env.BASE_URL === '/test/' && isGuest() ? 'Пример связи · ' : 'Предположение ИИ · ')}{(card.dates || [today]).map(formatDay).join(' · ')}</p>
             {!compact && mascot}
-            {praise ? <h3 className="stand-card-win"><img src={star} alt="" width="24" height="24" />{praise}</h3>
+            {praise ? <h3 className="stand-card-win">{stars ? <img src={star} alt="" width="24" height="24" /> : <Sparkles size={20} />}{praise}</h3>
               : card.id !== 'day' && <ClayText as="h3" text={card.title} />}
             <p className="ui-secondary">{card.context}</p>
             <CardSources card={card} week={week} />
@@ -156,7 +156,7 @@ export default function JournalDay({ active, covered, placeholder, diary, today,
 
   const { log, task, quest } = useJourney();
   const days = recentDays(log, today);
-  const steps = import.meta.env.BASE_URL === '/test/' ? standSteps(days)
+  const steps = stand ? standSteps(days)
     : days.filter(day => day.action && day.outcome).reverse();
   const data = { ...weekProgress(diary.entries, today), steps };
   const links = useEmberLinks(data.week, today);
@@ -164,13 +164,12 @@ export default function JournalDay({ active, covered, placeholder, diary, today,
   const hasStep = diary.pendingStep || currentTask;
   const close = () => setPage(null);
   const go = target => { close(); navigate(target); };
-  const playground = import.meta.env.BASE_URL === '/test/';
   const path = target => {
     close();
-    if (playground && target === 'steps' && currentTask?.entryId && quest?.entryId === currentTask.entryId) {
+    if (stand && target === 'steps' && currentTask?.entryId && quest?.entryId === currentTask.entryId) {
       return openPath('journey');
     }
-    openPath(playground ? target : { name: target, pending: !!diary.pendingStep });
+    openPath(stand ? target : { name: target, pending: !!diary.pendingStep });
   };
   const check = () => { close(); onCheck(); };
   const open = (name, options) => setPage(page?.from?.name === name ? page.from : { name, ...options, from: page });
@@ -200,7 +199,7 @@ export default function JournalDay({ active, covered, placeholder, diary, today,
         </div>
       </section>
       {children}
-      {playground && <JournalActions onPick={onPick} onPath={path} onEvening={onEvening} />}
+      {stand && <JournalActions onPick={onPick} onPath={path} onEvening={onEvening} />}
     </>}
     {!placeholder && screen && <Page key={screen.name} title={titles[screen.name]} onBack={back}>
       <div className="week-page">

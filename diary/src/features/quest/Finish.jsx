@@ -89,8 +89,8 @@ export function Finish({ run, next, today, restart, pause, onUpdate, active }) {
     refreshProfile();
   });
   const premium = <button className="q-tale" onClick={() => openBilling()}>
-    <img src={heart} alt="" /><span>{demo ? demo.title : 'Сравнить недели'}
-      <small>{demo ? 'Premium · макет' : 'Premium · 21 день в демо'}</small></span><ChevronRight /></button>;
+    <img src={heart} alt="" /><span>Сравнить недели
+      <small>{demo ? 'Premium · ' + demo.title + ' в демо' : 'Premium · 21 день в демо'}</small></span><ChevronRight /></button>;
   const status = <>
     {error && <button className="q-link" onClick={reload}>Загрузить отметки ещё раз</button>}
     {warning && <p role="alert" className="q-copy">{warning}</p>}

@@ -25,7 +25,7 @@ const DiaryGuide = import.meta.env.BASE_URL === '/test/' ? lazy(() => import('..
 const TestPicker = import.meta.env.BASE_URL === '/test/' ? lazyScreen(() => import('./TestPicker')) : null;
 
 // Дневник открывается на сегодняшнем дне: что произошло сегодня, ответ дневника и неделя вокруг.
-export default function DiaryTab({ active, covered, today, winter, isMonthOpen, setIsMonthOpen, request, guide }) {
+export default function DiaryTab({ active, covered, today, winter, isMonthOpen, setIsMonthOpen, request, guide, journeyActive }) {
   const { profile } = useProfile();
   const { navigate } = useAppNav();
   const [reloadTick, setReloadTick] = useState(0);
@@ -167,7 +167,7 @@ export default function DiaryTab({ active, covered, today, winter, isMonthOpen, 
 
         <div className="journal-body">
           <JournalDay active={active} covered={diaryCovered}
-            diary={diary} today={today} request={activeRequest} guided={!!guide} placeholder={placeholder} onEntry={showEntry}
+            diary={diary} today={today} request={activeRequest} guided={journeyActive} placeholder={placeholder} onEntry={showEntry}
             onEvening={guide?.run.stage === 'start' ? () => guide.next('thought', { concern:1 }) : undefined}
             onCheck={() => setPicking('step')} onPick={() => setPicking('tests')}>
             {composer}
