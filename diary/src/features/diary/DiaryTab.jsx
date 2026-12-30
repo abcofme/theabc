@@ -19,6 +19,7 @@ import ClayText from '../../components/ClayText';
 import { dayKey, analysisLock, newestEntryFirst } from './utils';
 import { lazyScreen } from '../../components/lazyScreen';
 import JournalHeader from './JournalHeader';
+import { ChatJournal } from './modes/ChatJournal';
 import JournalDay from './WeekProgress';
 import Page from '../../components/Page';
 import ReplyStep from './ReplyStep';
@@ -148,8 +149,15 @@ export default function DiaryTab({ active, covered, today, winter, isMonthOpen, 
     </Suspense>
   ) : <>
     {!showComposer && (
-      <button type="button" onClick={() => setIsComposerOpen(true)} className="ui-button ui-button--primary">
-        <Plus size={20} />{import.meta.env.BASE_URL === '/test/' ? ' Новая запись' : ' Новый диалог'}
+      import.meta.env.BASE_URL === '/test/' ? <>
+        <button type="button" onClick={() => setIsComposerOpen('chat')} className="ui-button ui-button--primary">
+          <MessageCircle size={20} /> Продолжить диалог
+        </button>
+        <button type="button" onClick={() => setIsComposerOpen('note')} className="ui-button ui-button--secondary">
+          <Plus size={20} /> Новая запись
+        </button>
+      </> : <button type="button" onClick={() => setIsComposerOpen(true)} className="ui-button ui-button--primary">
+        <Plus size={20} />{' Новый диалог'}
       </button>
     )}
     {showComposer && (
@@ -176,7 +184,7 @@ export default function DiaryTab({ active, covered, today, winter, isMonthOpen, 
     )}
   </>;
 
-  return (
+  const screen = (
     <>
       <div className="app-screen diary-today flex flex-col flex-1" data-journal style={winter && isMonthOpen ? { display: 'none' } : undefined}>
         <JournalHeader active={active && !diaryCovered} today={today} winter={winter} onCalendar={() => setIsMonthOpen(true)}
@@ -263,4 +271,9 @@ export default function DiaryTab({ active, covered, today, winter, isMonthOpen, 
       )}
     </>
   );
+  return ChatJournal ? <ChatJournal.Provider value={{
+    today, winter, daysWithEntries, onSelect: selectDay,
+    onCalendar: () => { setOpenDay(null); setIsMonthOpen(true); },
+    openMode: ['note', 'chat'].includes(isComposerOpen) ? isComposerOpen : null,
+  }}>{screen}</ChatJournal.Provider> : screen;
 }

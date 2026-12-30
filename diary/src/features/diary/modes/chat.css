@@ -1,6 +1,7 @@
 /* Системное окно изолирует чат от календаря и навигации под ним. */
 .diary-chat.app-overlay {
   position: fixed;
+  container: messenger / size;
   inset: 0 0 auto;
   width: 100%;
   height: 100dvh;
@@ -8,6 +9,7 @@
   max-height: none;
   margin: 0;
   border: 0;
+  outline: none;
   color: var(--ui-text);
   background: var(--color-rose-950);
   overflow: hidden;
@@ -17,18 +19,33 @@
 }
 [data-browser-chrome] .diary-chat.app-overlay { padding-top: var(--app-system-top); }
 .diary-chat::backdrop { background: var(--color-rose-950); }
+.chat-cover.diary-today[data-journal] {
+  width: calc(100% - 32px);
+  margin: clamp(10px, 1.8dvh, 18px) auto 0;
+  --journal-gap: 10px;
+}
+.chat-cover .journal-header { margin-bottom: 12px; }
+.chat-cover:has(.journal-host) + .chat-header picture { display: none; }
+@media (prefers-reduced-motion: no-preference) {
+  .chat-frame:has(.chat-typing) .chat-cover .journal-host {
+    content: url('../../../assets/intro/diary-thinking-motion.webp');
+  }
+}
+[data-winter="pine"] .chat-cover .journal-header .calendar-week { margin-bottom: 0; }
+.diary-chat button.chat-day { display: flex; padding-inline: 16px; }
+.chat-log .chat-bubble + .chat-day { margin-top: 15px; }
 .chat-frame {
   position: relative;
   height: 100%;
   max-width: 700px;
   margin-inline: auto;
   display: grid;
-  grid-template-rows: auto minmax(0, 1fr) auto;
+  grid-template-rows: auto auto minmax(0, 1fr) auto;
   grid-template-columns: minmax(0, 1fr);
 }
 .chat-paper { position: absolute; inset: 0; opacity: .067; pointer-events: none; }
 .chat-paper circle { fill: currentColor; }
-.diary-chat button {
+.diary-chat :where(button:not(.chat-cover *)) {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -40,15 +57,16 @@
   touch-action: manipulation;
   font-weight: 750;
 }
-.diary-chat button:not(.chat-dismiss):active:enabled { transform: scale(.95); }
-.diary-chat button:disabled { opacity: .58; }
-.diary-chat button:focus-visible { outline: 2px solid currentColor; outline-offset: -3px; }
+.diary-chat :where(button:not(.chat-cover *)):not(.chat-dismiss):active:enabled { transform: scale(.95); }
+.diary-chat :where(button:not(.chat-cover *)):disabled { opacity: .58; }
+.diary-chat :where(button:not(.chat-cover *)):focus-visible { outline: 2px solid currentColor; outline-offset: -3px; }
 .chat-header {
   display: flex;
   align-items: center;
   padding: 8px 4px;
   background: var(--chat-surface);
-  border-radius: 0 0 23px 23px;
+  margin: 0 11px;
+  border-radius: 23px;
   box-shadow: var(--chat-shadow);
   z-index: 1;
 }
@@ -188,7 +206,8 @@
 .chat-options {
   position: absolute;
   right: 10px;
-  top: 60px;
+  grid-row: 2 / -1;
+  top: 54px;
   z-index: 3;
   width: min(295px, 100% - 20px);
   max-height: calc(100% - 70px);
@@ -218,4 +237,48 @@
     0%, 60%, 100% { transform: none; opacity: .45; }
     30% { transform: translateY(-4px); opacity: 1; }
   }
+}
+
+/* С открытой клавиатурой оставляем обложку и неделю, уменьшая их высоту. */
+@container messenger (max-height: 660px) {
+  .chat-cover.diary-today[data-journal] { margin-top: 9px; }
+  .chat-cover .journal-header { margin-bottom: 8px; }
+  .chat-cover .journal-header .progress-header.diary-header { min-height: 94px; margin-bottom: 8px; }
+  .chat-cover .journal-header .journal-host { width: 76px; }
+  .chat-cover .diary-header .screen-title { font-size: 24px; }
+  .chat-cover .diary-header .winter-brand img { width: 22px; }
+  .chat-cover .diary-header .winter-date { min-height: 29px; font-size: 14px; }
+  .chat-cover .journal-header .calendar-week .calendar-day { min-height: 40px; }
+  [data-winter="pine"] .chat-cover .journal-header .calendar-week { height: 54px; }
+  .chat-header { padding: 2px 4px; }
+  .chat-header picture { width: 35px; }
+  .chat-name { font-size: 16px; }
+  .chat-starters { display: none; }
+}
+@container messenger (max-height: 500px) {
+  .chat-cover .journal-header .progress-header.diary-header {
+    min-height: 58px;
+    grid-template-columns: minmax(0, 68%) auto;
+    margin-bottom: 5px;
+  }
+  .chat-cover .journal-header .progress-header.diary-header::before { background-position: right 41%; }
+  .chat-cover .diary-header .winter-brand { display: none; }
+  .chat-cover .journal-header .journal-host { width: 48px; }
+  .chat-cover .diary-header .screen-title { font-size: 19px; }
+  .chat-cover .journal-header .diary-header .winter-date { min-height: 22px; margin-top: 0; font-size: 13px; }
+  .chat-cover .calendar-week { zoom: .78; }
+  .chat-log { padding-block: 6px; }
+  .chat-field textarea { max-height: 88px; }
+  .chat-footer { padding-block: 3px 7px; }
+}
+@container messenger (max-height: 340px) {
+  .chat-cover .journal-header { zoom: .75; }
+  .chat-header { zoom: .85; }
+  .chat-field textarea { max-height: 44px; }
+}
+
+@media (max-width: 350px) {
+  .chat-header { margin-inline: 5px; }
+  .chat-header picture { width: 30px; }
+  .chat-header .chat-review svg { display: none; }
 }

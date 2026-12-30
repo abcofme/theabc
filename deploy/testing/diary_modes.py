@@ -4,6 +4,7 @@ import json
 import re
 from datetime import date, timedelta
 from typing import Literal
+from uuid import UUID
 
 import httpx
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
@@ -16,11 +17,10 @@ from backend.api.security import require_same_origin, validate_twa_data
 from backend.database import async_session
 from backend.database.models import DiaryEntry
 from backend.ember import _contacts, _sensitive, materials, reserve
-from deploy.testing import guests
+from deploy.testing import chat_history, guests
 
 router = APIRouter()
 Mode = Literal["chat", "interview"]
-_busy: set[int] = set()
 
 
 class Turn(BaseModel):
@@ -38,6 +38,7 @@ class Conversation(BaseModel):
     draft: str = Field(default="", max_length=24000)
     question: str = Field(default="", max_length=600)
     remember: StrictBool = False
+    message_id: UUID | None = None
 
 
 _RULES = """Ты — Дневник из «Азбуки Я». Пиши по-русски, на ты, простыми словами без канцелярита.
@@ -133,16 +134,26 @@ async def generate(req: Conversation, data: dict):
 async def converse(req: Conversation, request: Request, response: Response, user: dict = Depends(validate_twa_data)):
     response.headers["Cache-Control"] = "private, no-store"
     uid = user["id"]
-    if uid in _busy:
+    if uid in chat_history.busy:
         raise HTTPException(409, "Дневник ещё отвечает на предыдущее сообщение.")
     if _sensitive.search(req.words):
         raise HTTPException(422, "Эту тему лучше обсудить с человеком, которому доверяешь. Можно сохранить запись без ИИ.")
     words = clean(req.words)
     if not words.replace("…", "").strip():
         raise HTTPException(422, "Напиши пару слов без ссылок и контактов.")
-    _busy.add(uid)
+    chat_history.busy.add(uid)
     try:
         await guests.limit(request, "diary-chat", 60, 300, 3600)
+        sent = chat_history.now_ms()
+        # Старые вкладки и интервью работают без записи реплик в историю.
+        persist = req.mode == "chat" and req.message_id is not None
+        if persist:
+            previous = await chat_history.previous(uid, req.message_id, req.words)
+            if previous:
+                # Ответ потерялся по пути в браузер. Не списываем второй запрос,
+                # восстанавливаем черновик из слов автора без хранения его копии.
+                draft = "\n\n".join(filter(None, (req.draft, req.words)))
+                return {"reply": previous["reply"], "turn": previous, "summary": draft}
         await reserve(uid, "diary-chat")
         data = {
             "words": words, "question": clean(req.question), "draft": clean(req.draft),
@@ -151,6 +162,10 @@ async def converse(req: Conversation, request: Request, response: Response, user
         }
         if req.remember:
             data["memory"] = await memory(uid, req.day)
-        return await generate(req, data)
+        result = await generate(req, data)
+        if persist:
+            turn = await chat_history.append(uid, req.message_id, req.words, result["reply"], sent)
+            return {**result, "turn": turn}
+        return result
     finally:
-        _busy.discard(uid)
+        chat_history.busy.discard(uid)

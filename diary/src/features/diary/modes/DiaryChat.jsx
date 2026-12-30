@@ -1,4 +1,4 @@
-import { Fragment, useLayoutEffect, useRef, useState } from 'react';
+import { Fragment, useContext, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { ArrowDown, ArrowLeft, ArrowUp, BookOpen, Check, Cloud, Ellipsis, Heart, Leaf, Mic, Moon,
   Pencil, RotateCw, Send, Sparkles, Sun, Trash2, X } from 'lucide-react';
@@ -6,11 +6,15 @@ import { useBackHandler } from '../../../navigation/backStack';
 import welcome from '../../../assets/intro/diary-welcome.webp';
 import waving from '../../../assets/intro/diary-welcome-motion.webp';
 import thinking from '../../../assets/intro/diary-thinking-motion.webp';
-import { restoreMessage, resume } from './conversation';
+import JournalHeader from '../JournalHeader';
+import { ChatJournal } from './ChatJournal';
+import useChatHistory from './useChatHistory';
+import { restoreMessage } from './conversation';
 import './chat.css';
 
 const clock = new Intl.DateTimeFormat('ru', { hour: '2-digit', minute: '2-digit' });
 const date = new Intl.DateTimeFormat('ru', { day: 'numeric', month: 'long' });
+const pastDate = new Intl.DateTimeFormat('ru', { day: 'numeric', month: 'long', year: 'numeric' });
 
 function Wallpaper() {
   return <svg className="chat-paper" aria-hidden="true" width="100%" height="100%">
@@ -34,10 +38,29 @@ function Bubble({ mine, at, children }) {
   </div>;
 }
 
-function Messages({ state, prompt, pending, day }) {
+function Cover({ close }) {
+  const journal = useContext(ChatJournal);
+  if (!journal) return null;
+  return <div className="diary-today chat-cover" data-journal>
+    <JournalHeader {...journal} onCalendar={() => { close(); journal.onCalendar(); }}
+      onSelect={key => { close(); journal.onSelect(key); }} />
+  </div>;
+}
+
+function Messages({ history, outgoing, prompt, pending, day }) {
   const box = useRef(null);
   const pinned = useRef(true);
-  const { turns, outgoing } = state;
+  const { turns, more, status, older, reload } = history;
+  const anchor = useRef(null);
+  const previous = () => {
+    const log = box.current;
+    anchor.current = log.scrollHeight - log.scrollTop;
+    older();
+  };
+  const stamp = time => {
+    const value = new Date(time || day + 'T12:00:00');
+    return (value.getFullYear() === new Date().getFullYear() ? date : pastDate).format(value);
+  };
   useLayoutEffect(() => {
     const log = box.current;
     const fit = () => { if (pinned.current) log.scrollTop = log.scrollHeight; };
@@ -49,8 +72,11 @@ function Messages({ state, prompt, pending, day }) {
   useLayoutEffect(() => {
     const log = box.current;
     // Отправка возвращает вниз. Входящий ответ не прерывает чтение старых реплик.
-    if (pending || pinned.current) log.scrollTop = log.scrollHeight;
-  }, [turns, pending]);
+    if (anchor.current !== null && status !== 'paging') {
+      log.scrollTop = log.scrollHeight - anchor.current;
+      anchor.current = null;
+    } else if (pending || pinned.current) log.scrollTop = log.scrollHeight;
+  }, [turns, pending, status]);
   const check = () => {
     const log = box.current;
     pinned.current = log.scrollHeight - log.clientHeight - log.scrollTop < 55;
@@ -58,9 +84,14 @@ function Messages({ state, prompt, pending, day }) {
   };
   return <div className="chat-stream">
     <div className="chat-log" ref={box} onScroll={check} role="log" aria-label="Разговор с дневником" tabIndex={0}>
-      <div className="chat-day">{date.format(new Date(day + 'T12:00:00'))}</div>
-      <Bubble>{prompt}</Bubble>
-      {turns.map(({ words, reply, sentAt, repliedAt }, index) => <Fragment key={index}>
+      {status === 'loading' ? <div className="chat-day" role="status">Загружаю переписку…</div>
+        : status === 'failed' ? <button className="chat-day" type="button" onClick={reload}>Загрузить историю ещё раз</button>
+          : more ? <button className="chat-day" type="button" disabled={status === 'paging'} onClick={previous}>
+            {status === 'paging' ? 'Загружаю…' : status === 'page-error' ? 'Повторить загрузку' : 'Показать ранние сообщения'}
+          </button> : !turns.length && <Bubble>{prompt}</Bubble>}
+      {turns.map(({ id, words, reply, sentAt, repliedAt }, index) => <Fragment key={id || 'draft-' + index}>
+        {(!index || stamp(sentAt || repliedAt) !== stamp(turns[index - 1].sentAt || turns[index - 1].repliedAt)) &&
+          <div className="chat-day">{stamp(sentAt || repliedAt)}</div>}
         <Bubble mine at={sentAt}>{words}</Bubble>
         <Bubble at={repliedAt}>{reply}</Bubble>
       </Fragment>)}
@@ -74,11 +105,12 @@ function Messages({ state, prompt, pending, day }) {
   </div>;
 }
 
-function ChatInput({ state, change, dictation, pending, submit, error, volatile }) {
+function ChatInput({ state, change, dictation, pending, submit, error, volatile, history }) {
   const field = useRef(null);
   const { supported, access, busy, seconds, meterRef, start, stop, cancel } = dictation;
-  const { words, outgoing, turns } = state;
-  const ready = !busy && !outgoing && words.trim().length > 0;
+  const { words, outgoing } = state;
+  const waiting = ['loading', 'failed'].includes(history.status);
+  const ready = !waiting && !busy && !outgoing && words.trim().length > 0;
   const update = value => change({ ...state, words: value });
   useLayoutEffect(() => {
     const input = field.current;
@@ -104,17 +136,17 @@ function ChatInput({ state, change, dictation, pending, submit, error, volatile 
   };
   return <footer className="chat-footer">
     {volatile && <small role="status">Черновик доступен до закрытия страницы.</small>}
-    {(error || dictation.error) && <div className="chat-error" role="alert">
-      {error || dictation.error}
+    {(error || dictation.error || (outgoing && !pending && !waiting)) && <div className="chat-error" role="alert">
+      {error || dictation.error || 'Отправка прервалась. Повтори сообщение или измени его.'}
       {outgoing && !pending && <div>
-        <button type="button" onClick={submit}><RotateCw size={16} />Повторить</button>
+        <button type="button" disabled={waiting} onClick={submit}><RotateCw size={16} />Повторить</button>
         <button type="button" onClick={() => {
           change(restoreMessage(state));
           field.current.focus();
         }}><Pencil size={16} />Изменить</button>
       </div>}
     </div>}
-    {!turns.length && !words && !outgoing && !busy && !error && <div className="chat-starters">
+    {!waiting && !history.turns.length && !words && !outgoing && !busy && !error && <div className="chat-starters">
       {['Просто выслушай', 'Нужен совет'].map(text => <button key={text} type="button"
         onClick={() => { update(text + '. '); field.current.focus(); }}>{text}</button>)}
     </div>}
@@ -139,31 +171,42 @@ function ChatInput({ state, change, dictation, pending, submit, error, volatile 
   </footer>;
 }
 
-function ChatMenu({ state, change, close, locked }) {
+function ChatMenu({ state, change, close, locked, history }) {
+  const [removing, setRemoving] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const remove = async () => {
+    setRemoving(true);
+    try {
+      await history.clear();
+      close();
+    } catch { setFailed(true); setRemoving(false); }
+  };
   const [confirm, setConfirm] = useState(false);
   return <>
     <button type="button" className="chat-dismiss" aria-label="Закрыть меню" onClick={close} />
     <div className="chat-options">
       {confirm ? <>
         <p>Удалить переписку и черновик? Сохранённые записи останутся.</p>
-        <button type="button" onClick={() => { change(resume('', '')); close(); }}>Удалить</button>
-        <button type="button" onClick={close}>Отмена</button>
+        {failed && <small role="alert">Не удалось очистить чат. Попробуй ещё раз.</small>}
+        <button type="button" disabled={removing} onClick={remove}>Удалить</button>
+        <button type="button" disabled={removing} onClick={close}>Отмена</button>
       </> : <>
         <label><input type="checkbox" className="ui-checkbox" checked={state.remember} disabled={locked}
           onChange={event => change({ ...state, remember: event.target.checked })} />
           Учесть записи за неделю и тесты</label>
-        <small>История чата доступна до сохранения записи или закрытия вкладки. Черновик останется на устройстве.</small>
-        {(state.turns.length > 0 || state.words || state.outgoing) && <button type="button" disabled={locked}
+        <small>Переписка хранится в твоём профиле. Можно вернуться к ней и после сохранения записи.</small>
+        {(history.turns.length > 0 || state.words || state.outgoing) && <button type="button" disabled={locked}
           onClick={() => setConfirm(true)}><Trash2 size={18} />Очистить чат</button>}
       </>}
     </div>
   </>;
 }
 
-export default function DiaryChat({ state, prompt, day, review, close, ...props }) {
+export default function DiaryChat({ state, prompt, day, review, close, owner, ...props }) {
   const modal = useRef(null);
   const [menu, setMenu] = useState(false);
   const { change, pending, dictation } = props;
+  const history = useChatHistory(owner, state, change, pending);
   const back = () => menu ? setMenu(false) : close();
   useBackHandler(true, back);
   useLayoutEffect(() => {
@@ -175,6 +218,7 @@ export default function DiaryChat({ state, prompt, day, review, close, ...props 
     };
     fit();
     dialog.showModal();
+    dialog.focus({ preventScroll: true });
     viewport?.addEventListener('resize', fit);
     viewport?.addEventListener('scroll', fit);
     window.addEventListener('resize', fit);
@@ -189,6 +233,7 @@ export default function DiaryChat({ state, prompt, day, review, close, ...props 
     onCancel={event => { event.preventDefault(); back(); }}>
     <Wallpaper />
     <div className="chat-frame">
+      <Cover close={close} />
       <header className="chat-header">
         <button type="button" aria-label="Назад в дневник" onClick={close}><ArrowLeft size={23} /></button>
         <picture>
@@ -205,9 +250,9 @@ export default function DiaryChat({ state, prompt, day, review, close, ...props 
           <Ellipsis />
         </button>
       </header>
-      <Messages state={state} day={day} pending={pending} prompt={prompt} />
-      <ChatInput state={state} {...props} />
-      {menu && <ChatMenu state={state} change={change} locked={!!state.outgoing || dictation.busy}
+      <Messages history={history} outgoing={state.outgoing} day={day} pending={pending} prompt={prompt} />
+      <ChatInput state={state} {...props} history={history} submit={() => props.submit(history.turns)} />
+      {menu && <ChatMenu history={history} state={state} change={change} locked={!!state.outgoing || dictation.busy}
         close={() => setMenu(false)} />}
     </div>
   </dialog>, document.body);

@@ -1,10 +1,11 @@
-import { useId, useLayoutEffect, useRef, useState } from 'react';
+import { useContext, useId, useLayoutEffect, useRef, useState } from 'react';
 import { BookOpen, MessageCircle, Send, Trash2 } from 'lucide-react';
 import { useBackDepth } from '../../../navigation/backStack';
 import { currentUser } from '../../../utils/platform';
 import { api } from '../../../utils/api';
 import { readJourney, setJourney } from '../../path/journey';
-import { readNote, writeNote } from '../../quest/route';
+import { ChatJournal } from './ChatJournal';
+import { readActive, storeActive } from './activeDraft';
 import { Question } from '../DialogTurns';
 import Pondering from '../Pondering';
 import DictationField from '../DictationField';
@@ -88,10 +89,12 @@ export default function PersonalEditor({ draftKey, focus, question, onSubmit, on
   const key = threadKey(owner, draftKey);
   const day = draftKey.split(':')[1];
   const depth = useBackDepth();
+  const journal = useContext(ChatJournal);
   const [mode, setMode] = useState(() => {
     if (plainDraft) return 'note';
     const params = new URLSearchParams(location.search);
     if (!pastDay && params.get('tab') === 'diary' && params.get('mode') === 'chat') return 'chat';
+    if (!pastDay && journal?.openMode && !focus && !question) return journal.openMode;
     return firstMode(readJourney().diaryMode);
   });
   const [chatOpen, setChatOpen] = useState(() => mode === 'chat' && !depth && !pastDay &&
@@ -104,7 +107,10 @@ export default function PersonalEditor({ draftKey, focus, question, onSubmit, on
     window.history.replaceState(window.history.state, '', url);
     setJourney({ diaryMode: 'chat', guideHidden: true });
   }, [chatOpen]);
-  const [state, setState] = useState(() => resume(readNote(key), readDraft(owner, draftKey, null, focus)));
+  const [state, setState] = useState(() => {
+    const active = readActive(key, readDraft(owner, draftKey, null, focus));
+    return mode !== 'chat' && active.outgoing ? restoreMessage(active) : active;
+  });
   const [preview, showPreview] = useState(false);
   const [busy, setBusy] = useState(null);
   const [error, setError] = useState('');
@@ -142,14 +148,13 @@ export default function PersonalEditor({ draftKey, focus, question, onSubmit, on
 
   const change = next => {
     setState(next);
-    const { turns, draft, remember } = next;
     const content = asEntry(next);
     const saved = saveDraft(owner, draftKey, content);
     if (next.outgoing && request.current) {
       request.current.pending = next;
       if (saved) request.current.before = content;
     }
-    const thread = writeNote(key, turns.length ? JSON.stringify({ turns, draft, remember }) : '');
+    const thread = storeActive(key, next);
     warn(!saved || !thread);
     if (!next.outgoing) setError('');
   };
@@ -167,14 +172,14 @@ export default function PersonalEditor({ draftKey, focus, question, onSubmit, on
     WebApp.HapticFeedback?.selectionChanged();
   };
 
-  const discard = () => WebApp.showConfirm('Убрать этот разговор и его черновик? Сохранённые записи останутся.', ok => {
+  const discard = () => WebApp.showConfirm('Удалить черновик? История чата и записи в дневнике останутся.', ok => {
     if (ok && !request.current) {
       change(resume('', ''));
       showPreview(false);
     }
   });
 
-  const submit = async () => {
+  const submit = async history => {
     const message = state.outgoing?.words || text;
     if (request.current || locked || !message.trim()) return;
     if (message.length > (writing ? 24000 : 6000)) {
@@ -193,7 +198,7 @@ export default function PersonalEditor({ draftKey, focus, question, onSubmit, on
         else if (supplied) options.dialogue_question = supplied;
         await onSubmit(text.trim(), options);
         if (readDraft(owner, draftKey, null, focus) === token.before) clearDraft(owner, draftKey);
-        writeNote(key, '');
+        storeActive(key, null);
         if (current()) {
           setState(resume('', ''));
           showPreview(false);
@@ -204,7 +209,7 @@ export default function PersonalEditor({ draftKey, focus, question, onSubmit, on
       }
       if (chat) change(beginMessage(state, Date.now()));
       const result = await api('/api/diary/conversation', {
-        method: 'POST', body: requestFor(token.pending, mode, day, supplied),
+        method: 'POST', body: requestFor(token.pending, mode, day, supplied, chat ? history : state.turns),
       });
       if (!current()) return;
       if (readDraft(owner, draftKey, null, focus) !== token.before) {
@@ -236,7 +241,7 @@ export default function PersonalEditor({ draftKey, focus, question, onSubmit, on
       <MessageCircle size={20} />{last || state.outgoing ? 'Продолжить диалог' : 'Открыть чат'}
     </button>
     {actions}
-    {chatOpen && <DiaryChat day={day} prompt={prompt} state={state} change={change}
+    {chatOpen && <DiaryChat day={day} prompt={prompt} state={state} change={change} owner={owner}
       dictation={dictation} pending={busy === 'reply'} error={error} volatile={volatile}
       submit={submit} review={() => showPreview(true)} close={() => {
         if (dictation.busy) dictation.cancel();
@@ -285,7 +290,7 @@ export default function PersonalEditor({ draftKey, focus, question, onSubmit, on
         onClick={() => review ? (preview ? showPreview(false) : choose(last.mode)) : showPreview(true)}>
         <BookOpen size={18} />{review ? 'К разговору' : 'Собрать запись'}
       </button>
-      <button type="button" className="ui-icon-button" disabled={locked} aria-label="Убрать разговор" onClick={discard}>
+      <button type="button" className="ui-icon-button" disabled={locked} aria-label="Удалить черновик" onClick={discard}>
         <Trash2 size={18} />
       </button>
     </div>}

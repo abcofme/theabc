@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { answered, asEntry, beginMessage, edit, firstMode, requestFor, restoreMessage, resume, threadKey } from '../src/features/diary/modes/conversation.js';
+import { answered, asEntry, beginMessage, edit, firstMode, requestFor, restoreMessage, resume, threadKey, timeline } from '../src/features/diary/modes/conversation.js';
 
 const day = '2026-12-30';
 const question = 'Что запомнилось?';
@@ -81,4 +81,31 @@ test('Повтор запроса не дублирует реплику. Пра
   assert.deepEqual(resume(JSON.stringify(chat), asEntry(typed)), restored);
   assert.equal(asEntry(restored), asEntry(typed));
   assert.deepEqual(restored.turns, chat.turns);
+});
+
+test('После сохранения чат видит старые сообщения, а текст новой записи начинается с нуля', () => {
+  const turn = { ...chat.turns[0], id: 21, repliedAt: 170, messageId: 'old' };
+  const draft = beginMessage(resume('', 'А завтра на каток'), 200, 'second');
+  const req = requestFor(draft, 'chat', '2026-12-31', '', timeline([turn], draft.turns));
+  assert.equal(req.history.length, 1);
+  assert.equal(req.history[0].words, turn.words);
+  assert.equal(req.draft, '');
+  assert.equal(req.message_id, 'second');
+  const stored = { id: 22, mode: 'chat', messageId: 'second', words: req.words, reply: 'Здорово!', repliedAt: 250 };
+  const next = answered(draft, 'chat', { turn: stored, summary: 'Завтра на каток.' });
+  assert.equal(asEntry(next), 'Завтра на каток.');
+  assert.deepEqual(next.turns, [stored]);
+  assert.deepEqual(timeline([turn, stored], next.turns), [turn, stored]);
+  assert.deepEqual(timeline([turn], next.turns), [turn, stored]);
+});
+
+test('Отправка, прерванная закрытием вкладки, сохраняет идентификатор и следующую реплику', () => {
+  for (const before of [chat, resume('', '')]) {
+    const pending = beginMessage(edit(before, 'Прогулка', false), 501, 'pending');
+    const typed = edit(pending, 'Следующая мысль', false);
+    const current = resume(JSON.stringify(typed), asEntry(typed));
+    assert.deepEqual(typed, current);
+    assert.deepEqual(requestFor(current, 'chat', day), requestFor(pending, 'chat', day));
+    assert.equal(requestFor(current, 'interview', day).message_id, undefined);
+  }
 });
