@@ -231,6 +231,7 @@ class AnalysisResultsTest(unittest.IsolatedAsyncioTestCase):
         system = client.post.call_args.kwargs["json"]["messages"][0]["content"]
         self.assertIn("КАРТОЧКИ РАЗБОРА", system)
         self.assertIn("до 180 знаков", system)
+        self.assertIn("Тест об интересах не измеряет способности", system)
         self.assertNotIn(diary.DIARY_ANALYSIS_MISSING_TESTS, system)
         self.assertEqual(result["explanation"], text)
         self.assertEqual(self.db.get(DiaryEntry, 1).portrait_match_explanation, text)
