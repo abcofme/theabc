@@ -457,32 +457,13 @@
 }
 [data-winter] :is(.bonus-section__emblem, .bonus-toast__icon) .clay-icon { display: none; }
 
-/* Профиль занимает левую половину общей шапки. */
-.profile-screen .winter-header {
-  display: flex;
-  flex-direction: column;
-  padding-right: calc(50% + 16px);
-  padding-bottom: 14px;
-  gap: 10px;
-}
-[data-winter] .profile-header__content {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
-  margin-block: auto;
-  gap: 10px;
-}
 [data-winter] .profile-header__balance {
-  grid-column: 1 / -1;
-  width: fit-content;
-  max-width: 100%;
   background: var(--day);
   color: var(--ink);
 }
 [data-winter] .profile-home { gap: 0; }
 [data-winter] .profile-menu .profile-tile__art { max-width: clamp(42px, 9.5cqb, 21cqi); }
 @container profile (max-height: 510px) {
-  .profile-screen .winter-header { padding-bottom: 10px; gap: 6px; }
-  [data-winter] .profile-header__content { row-gap: 6px; }
   [data-winter] .profile-header__content h2 { line-height: 1.25; }
   [data-winter] .profile-home .profile-menu .profile-tile { padding-block: 4px; }
 }

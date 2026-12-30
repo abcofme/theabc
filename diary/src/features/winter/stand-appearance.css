@@ -7,7 +7,7 @@
 :root[data-winter="rink"] :is(.bonus-section__emblem, .bonus-toast__icon),
 .theme-choice[data-design="rink"] img { filter: url(#rink-ice); }
 
-/* На маленьких экранах имя делит левую часть обложки с аватаром. */
+/* Компактная строка профиля на маленьких экранах. */
 @media (max-width: 374px) {
   [data-winter] .profile-header__content { column-gap: 6px; }
   [data-winter] .profile-header__avatar { width: 38px; }
