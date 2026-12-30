@@ -18,10 +18,10 @@ import { currentUser } from '../../utils/platform';
 
 const WebApp = window.Telegram.WebApp;
 const TestRunner = lazyScreen(() => import('./TestRunner'));
-const Quiz = import.meta.env.BASE_URL === '/test/' ? lazy(() => import('../quest/Quiz.jsx')) : null;
+const Quiz = lazy(() => import('../quest/Quiz.jsx'));
 
 export default function TestsTab({ request, active = true, guide }) {
-  const routeId = Quiz && guide?.run?.runId;
+  const routeId = guide?.run?.runId;
   const { profile, refreshProfile } = useProfile();
   const { winter } = useTheme();
   const ownerId = currentUser()?.id;

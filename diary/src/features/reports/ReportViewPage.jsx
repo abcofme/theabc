@@ -5,7 +5,7 @@ import ReportCover from './ReportCover';
 import ResultContent from '../../components/ResultContent';
 import { reportTypeOf, formatDay, periodLabel } from './reportTypes';
 
-const JourneyReportActions = import.meta.env.BASE_URL === '/test/' ? lazy(() => import('./JourneyReportActions')) : null;
+const JourneyReportActions = lazy(() => import('./JourneyReportActions'));
 
 // Чтение отчета: обложка вида, вопрос и период, текст; в конце — обновить или удалить
 export default function ReportViewPage({ report, onBack, onUpdate, onDelete }) {
@@ -18,7 +18,7 @@ export default function ReportViewPage({ report, onBack, onUpdate, onDelete }) {
           <p className="ui-secondary mt-2 px-1">Отчет от {formatDay(report.created_at)} · {periodLabel(report)}</p>
         </header>
         <ResultContent content={report.content} titles={[report.title, type?.shortTitle]} contents={false} variant="document" clayHeadings />
-        {JourneyReportActions && type?.id === 'values' && <Suspense fallback={null}>
+        {type?.id === 'values' && <Suspense fallback={null}>
           <JourneyReportActions id={report.id} close={onBack} />
         </Suspense>}
         <div className="flex flex-col gap-2 border-t border-[var(--ui-text)]/10 pt-6">

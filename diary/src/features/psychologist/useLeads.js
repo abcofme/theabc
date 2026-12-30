@@ -29,7 +29,7 @@ export function useLeads(owner) {
     const incoming = setInterval(refresh, 15000);
     // В соседнюю вкладку отправляется только сигнал, заявки она запрашивает сама.
     if (typeof BroadcastChannel === 'function') {
-      channel.current = new BroadcastChannel('azbuka-test:cabinet:' + owner);
+      channel.current = new BroadcastChannel('azbuka:cabinet:' + import.meta.env.BASE_URL + owner);
       channel.current.onmessage = refresh;
     }
     document.addEventListener('visibilitychange', refresh);

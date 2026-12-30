@@ -110,7 +110,7 @@ function NewReportForm({ type, onBack, onCreated, isGenerating, onGeneratingChan
       )}
       {count !== null && count > 0 && count < FEW_ENTRIES && <p className="ui-secondary flex gap-2"><AlertTriangle size={16} className="shrink-0 mt-0.5 text-orange-400" />Записей мало — отчет может получиться неточным.</p>}
       <button type="button" onClick={generate} disabled={!!incomplete || !!invalidRange || count === null || count === 0 || countError === countKey} className="ui-button ui-button--primary">
-        {canAfford ? import.meta.env.BASE_URL === '/test/' && !isPremium ? 'Сформировать отчёт · ' + formatLeaves(profile.prices.report) : 'Сформировать отчет' : bonusesOnly ? 'Посмотреть бонусы' : 'Пополнить баланс'}
+        {canAfford ? !isPremium ? 'Сформировать отчёт · ' + formatLeaves(profile.prices.report) : 'Сформировать отчет' : bonusesOnly ? 'Посмотреть бонусы' : 'Пополнить баланс'}
       </button>
       {!canAfford ? <p className="ui-secondary text-center">На отчет не хватает листиков. {bonusesOnly ? 'Их можно получить за тесты и бонусы.' : 'Пополни баланс или подключи Premium.'}</p>
         : !isPremium && <p className="ui-muted text-center">Оплачивается с баланса</p>}

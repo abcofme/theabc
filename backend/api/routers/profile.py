@@ -11,6 +11,7 @@ from backend.analysis_results import has_test_result
 from backend.diary_questions import diary_questions
 from backend.api.common import get_session, is_admin, run_in_background
 from backend.api.routers.ember import after_change
+from backend.api.routers.guide import test_wording
 from backend.api.security import validate_twa_data
 from backend.app_activity import record_app_opening
 from backend.billing import is_premium
@@ -18,7 +19,7 @@ from backend.dictation import trial_used as dictation_trial_used
 from backend.bonuses import award, bonus_list, mark_seen
 from backend.codex_access import codex_username
 from backend.database.models import (
-    User, Category, Progress, Result, PersonalityPortrait,
+    User, Category, ContentLog, Progress, Result, PersonalityPortrait,
     DiaryEntry, BehavioralReport, CompatibilityReport, Friendship, PartnerAccount, Payment,
 )
 from backend.diary_streak import diary_streaks
@@ -122,6 +123,34 @@ async def _greet_new_friends(user: User, inviter_id: int):
     await greet_new_friend(user, inviter_id)
 
 
+async def intro_status(session: AsyncSession, user_id: int) -> dict:
+    # Момент ответа остаётся в журнале после удаления записи. Уточнения и отказ от
+    # разбора туда не попадают. Для остальных действий учитываем текущее состояние.
+    first_answer = select(func.min(ContentLog.created_at)).where(
+        ContentLog.user_id == user_id, ContentLog.kind == "diary_answer",
+    ).scalar_subquery()
+    has_report = select(BehavioralReport.id).where(BehavioralReport.user_id == user_id).exists()
+    has_full_report = select(BehavioralReport.id).where(
+        BehavioralReport.user_id == user_id, BehavioralReport.title != "Мои ценности",
+    ).exists()
+    planned = DiaryEntry.journey["planned"].as_boolean().is_(True)
+    step = DiaryEntry.journey["step"].as_string().is_not(None)
+    outcome = DiaryEntry.journey["outcome"].as_string().is_not(None)
+    row = (await session.execute(
+        select(
+            first_answer.label("first_answer_at"),
+            (func.count() > 0).label("has_entry"),
+            (func.count().filter(step) > 0).label("has_step"),
+            (func.count().filter(outcome) > 0).label("has_outcome"),
+            has_report.label("has_report"),
+            has_full_report.label("has_full_report"),
+            (func.count().filter(step, ~outcome, (DiaryEntry.portrait_match_score >= 0) | planned) > 0).label("pending_step"),
+        ).select_from(DiaryEntry).where(DiaryEntry.user_id == user_id)
+    )).mappings().one()
+    first_at = row["first_answer_at"]
+    return {**row, "first_answer_at": first_at.isoformat() + "Z" if first_at else None}
+
+
 # Всё о пользователе для приложения: доступ, баланс и цены, тесты с прогрессом, портрет
 @router.get("/api/profile", dependencies=[Depends(after_change)])
 async def get_profile(
@@ -222,7 +251,7 @@ async def get_profile(
                 "id": t.id,
                 "name": t.name,
                 "passed": passed,
-                "result_text": user_results.get(t.id) if passed else None,
+                "result_text": test_wording(user_results.get(t.id)) if passed else None,
                 "diary_questions": diary_questions(t.id, matched_results.get(t.id)) if passed else [],
             })
         result_data.append(cat_data)
@@ -258,6 +287,7 @@ async def get_profile(
     is_partner = bool(partner_account and partner_account.enabled and not db_user.banned)
     return {
         "categories": result_data,
+        "intro": await intro_status(session, user_id),
         "total_tests": total_tests,
         "passed_tests": passed_tests,
         "portrait": portrait_data,

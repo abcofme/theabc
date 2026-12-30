@@ -16,7 +16,7 @@ import useRemoveFriend from './useRemoveFriend';
 import { formatLeaves } from '../../diary/utils';
 
 const GENDERS = ['Мужской', 'Женский'];
-const Conversation = import.meta.env.BASE_URL === '/test/' ? lazy(() => import('./Conversation')) : null;
+const Conversation = lazy(() => import('./Conversation'));
 
 function Choice({ options, value, onChange }) {
   return (
@@ -53,7 +53,7 @@ export default function FriendPage({ friend, myGender: knownMyGender, myPortrait
   const [myGender, setMyGender] = useState(knownMyGender || '');
   const [friendGender, setFriendGender] = useState(friend.gender || '');
   const [side, setSide] = useState(friend.report_side);
-  const me = Conversation && currentUser();
+  const me = currentUser();
 
   useEffect(() => {
     if (!hasReport) return;
@@ -92,7 +92,7 @@ export default function FriendPage({ friend, myGender: knownMyGender, myPortrait
   return (
     <Page title={name} onBack={onBack}>
       <div className="ui-stack">
-        {Conversation && mode !== 'generating' && mode !== 'loading' && <Suspense fallback={<Spinner />}>
+        {mode !== 'generating' && mode !== 'loading' && <Suspense fallback={<Spinner />}>
           <Conversation content={mode === 'view' ? content : null} onPlay={onPlay} />
         </Suspense>}
         {!canCompare && !hasReport ? (
@@ -100,10 +100,8 @@ export default function FriendPage({ friend, myGender: knownMyGender, myPortrait
             <div className="flex gap-3">
               <Lock size={18} className="shrink-0 mt-0.5 text-[var(--ui-secondary)]" />
               <p className="text-sm text-[var(--ui-secondary)] leading-relaxed">
-                {Conversation ? (myPortrait ? 'Осталось дождаться второго портрета.' :
-                  'Для полного отчёта нужны оба портрета. В карточки можно играть уже сейчас.') : myPortrait
-                  ? `Совместимость откроется, когда у ${name} появится портрет личности.`
-                  : 'Совместимость откроется, когда у вас обоих будет портрет личности.'}
+                {myPortrait ? 'Осталось дождаться второго портрета.' :
+                  'Для полного отчёта нужны оба портрета. В карточки можно играть уже сейчас.'}
               </p>
             </div>
             {!myPortrait && onPortrait && <button className="ui-button ui-button--primary mt-3" onClick={onPortrait}>Собрать мой портрет</button>}
@@ -122,7 +120,7 @@ export default function FriendPage({ friend, myGender: knownMyGender, myPortrait
               {sides(side, me?.first_name || (me?.username && '@' + me.username), name)
                 .map((label, index) => <p key={index} className="font-bold wrap-anywhere">{index ? '②' : '①'} {label}</p>)}
             </div>}
-            <ResultContent content={Conversation ? reportText(content) : content} contents={false} variant="document" clayHeadings />
+            <ResultContent content={reportText(content)} contents={false} variant="document" clayHeadings />
             {canCompare && (
               <button onClick={() => setMode('form')} className="ui-button ui-button--outline">
                 Пересчитать совместимость

@@ -86,7 +86,7 @@ def stroke(parent, points, depth, width, mat):
     curve.bevel_resolution = 4
     path = curve.splines.new('BEZIER')
     path.bezier_points.add(len(points)-1)
-    for p,(x,y) in zip(path.bezier_points, points):
+    for p,(x,y) in zip(path.bezier_points, points, strict=True):
         p.co = (x, y, 0)
         p.handle_left_type = p.handle_right_type = 'AUTO'
     obj = bpy.data.objects.new('Штрих', curve)
@@ -121,7 +121,7 @@ def ease(x):
 
 
 def pose(t, *keys):
-    for (a,start),(b,end) in zip(keys,keys[1:]):
+    for (a,start),(b,end) in zip(keys,keys[1:],strict=False):
         if t <= b:
             return start + (end-start)*ease((t-a)/(b-a))
     return keys[-1][1]

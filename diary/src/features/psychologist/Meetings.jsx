@@ -304,7 +304,7 @@ function ClientHelp({ choose }) {
         <div><h3>Встреча по ссылке</h3><p className="ui-secondary">Личный чат или бесплатная группа</p></div>
       </div>
       <label>Ссылка от ведущего<input className="ui-input mt-2" autoComplete="off" value={link} type="url" required
-        onChange={e => set(e.target.value)} placeholder="https://abcofme.ru/test/…" /></label>
+        onChange={e => set(e.target.value)} placeholder={location.origin + import.meta.env.BASE_URL + '…'} /></label>
       <Failure error={error} />
       <button className="ui-button ui-button--primary" type="submit" disabled={!link.trim()}>Посмотреть встречу</button>
     </form>

@@ -9,12 +9,11 @@ import { lazyScreen } from '../../../components/lazyScreen';
 import { friendName, compatStatus } from './friends';
 import { useAppNav, useErrorHandler } from '../../../navigation/appNav';
 import { api } from '../../../utils/api';
+import { invitationsPath } from './selection';
 import useRemoveFriend from './useRemoveFriend';
 
-const InviteModal = lazyScreen(() => import('./InviteModal'));
-const stand = import.meta.env.BASE_URL === '/test/';
-const Conversation = stand ? lazy(() => import('./Conversation')) : null;
-const SendInvite = stand ? lazyScreen(() => import('./PairInvite').then(m => ({ default: m.SendInvite }))) : null;
+const Conversation = lazy(() => import('./Conversation'));
+const SendInvite = lazyScreen(() => import('./PairInvite').then(m => ({ default: m.SendInvite })));
 
 const SectionLabel = ({ children }) => (
   <h3 className="ui-section-label"><ClayText text={children} /></h3>
@@ -58,7 +57,7 @@ export default function CompatibilitySection({ onChoose, onRefresh, onJoin, onPl
   const [isInviteOpen, setIsInviteOpen] = useState(false);
 
   const load = useCallback(
-    () => api(stand ? '/api/test-friends' : '/api/friends').then(value => { setData(value); setLoadError(false); }).catch(() => setLoadError(true)),
+    () => api(invitationsPath).then(value => { setData(value); setLoadError(false); }).catch(() => setLoadError(true)),
     [],
   );
 
@@ -109,7 +108,7 @@ export default function CompatibilitySection({ onChoose, onRefresh, onJoin, onPl
 
   return (
     <div className="flex flex-col gap-6">
-      {Conversation && <Suspense fallback={<Spinner />}><Conversation onPlay={onPlay}/></Suspense>}
+      <Suspense fallback={<Spinner />}><Conversation onPlay={onPlay}/></Suspense>
       {!hasContacts && introduction}
 
       {hasRequests && (
@@ -146,7 +145,7 @@ export default function CompatibilitySection({ onChoose, onRefresh, onJoin, onPl
         </div>
         {data.friends.length === 0 ? (
           <p className="text-sm text-[var(--ui-secondary)] text-center py-6 px-4 leading-relaxed clay-pressed bg-rose-900/40 rounded-3xl">
-            {stand ? 'После подтверждения друг появится здесь.' : 'Пока никого. Отправь другу личную ссылку — он появится здесь, как только ее откроет.'}
+            После подтверждения друг появится здесь.
           </p>
         ) : (
           <div className="clay-raised bg-rose-900 rounded-3xl divide-y divide-[var(--ui-text)]/10 overflow-hidden">
@@ -171,9 +170,7 @@ export default function CompatibilitySection({ onChoose, onRefresh, onJoin, onPl
         )}
         {portraitHint}
       </section>}
-      {isInviteOpen && (SendInvite
-        ? <SendInvite role="friend" onClose={closeInvite} onJoin={onJoin} />
-        : <InviteModal link={data.invite_link} onClose={closeInvite} />)}
+      {isInviteOpen && <SendInvite role="friend" onClose={closeInvite} onJoin={onJoin} />}
     </div>
   );
 }

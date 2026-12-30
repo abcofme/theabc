@@ -39,12 +39,12 @@ export function CardSources({ card, week }) {
       if (box.bottom > viewport.bottom) pane.scrollTop += Math.min(box.top - viewport.top, box.bottom - viewport.bottom);
     }
   }
-  return <details className="week-source" onToggle={import.meta.env.BASE_URL === '/test/' ? revealSource : undefined}>
+  return <details className="week-source" onToggle={revealSource}>
     <summary>{card.ai ? 'На чём основана связь' : card.entryIds.length > 1 ? 'Вспомнить обе записи' : 'Вспомнить запись'}</summary>
     {card.entryIds.map(id => {
       const e = week.find(entry => entry.id === id);
       if (!e) return null;
-      if (import.meta.env.BASE_URL === '/test/' && !card.ai) {
+      if (!card.ai) {
         const { text, attempts } = splitMemory(e.addition);
         const other = card.attempt ? attempts.slice(0, -1) : attempts;
         return <p key={id}>
@@ -87,7 +87,7 @@ export default function EmberLinks({ links, week, today, onGo, open }) {
       </picture>
       {card && <p className="ui-secondary">Предположение ИИ · {card.dates.map(formatDay).join(' · ')}</p>}
       <ClayText as="h3" text={card?.title ?? title} />
-      <p>{card?.context ?? (import.meta.env.BASE_URL === '/test/' && status === 'insufficient'
+      <p>{card?.context ?? (status === 'insufficient'
         ? 'Сначала получи ответ дневника. Я сравню запись с результатом теста или с другой разобранной записью за неделю.'
         : description)}</p>
       {card && <>
@@ -98,7 +98,7 @@ export default function EmberLinks({ links, week, today, onGo, open }) {
     {card && <button className="ui-button ui-button--primary" onClick={write}><PenLine size={17} /> Ответить в дневнике</button>}
     {cards.length > 1 && <button className="ui-button ui-button--secondary"
       onClick={() => setSelected(cards[(index + 1) % cards.length].id)}>Другая связь · {index + 1} из {cards.length}</button>}
-    {import.meta.env.BASE_URL === '/test/' && status === 'error' &&
+    {status === 'error' &&
       <button className="ui-button ui-button--primary" onClick={links.retry}>Повторить поиск</button>}
     {!card && status !== 'loading' && <button className="ui-button ui-button--secondary" onClick={() => open('cards')}>Открыть карту дня</button>}
     <p className="ui-secondary">Огонёк с помощью ИИ сравнивает результаты тестов и записи за 7 дней, на которые дневник уже ответил. Дополнительные листики за поиск связей не списываются.</p>

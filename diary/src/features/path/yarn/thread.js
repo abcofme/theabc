@@ -4,7 +4,7 @@ import { inspectMoment } from './questions.js';
 // нити между вопросами, пропущенная отдаёт его следующему ответу.
 const ends = { topic:.10, place:.19, event:.29, thought:.39, evidence:.47,
   feel:.56, sense:.62, then:.69, wish:.80, action:.9, now:1 };
-const palette = ['#ff777a','#50d3c7','#ffb651',import.meta.env?.BASE_URL === '/test/' ? '#ff8ba6' : '#b99bff','#8bd772','#7ab7ff'];
+const palette = ['#ff777a','#50d3c7','#ffb651','#ff8ba6','#8bd772','#7ab7ff'];
 
 export function threads(step) {
   const offset = Object.keys(ends).indexOf(step.id);

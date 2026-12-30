@@ -3,19 +3,19 @@ import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
 import winterStartup from './src/features/winter/startup.js'
 
-function testSite() {
+function diaryPages() {
   let enabled = false
   return {
-    name: 'test-site',
+    name: 'diary-pages',
     configResolved(config) {
       enabled = config.base === '/test/'
     },
     transformIndexHtml: {
       order: 'pre',
-      handler(html) {
-        if (!enabled) return html
-        return html.replace(/<link rel="manifest"[^>]+>/, '')
-          .replace('</head>', '<link rel="stylesheet" href="/src/features/winter/stand-appearance.css" /></head>')
+      handler(html, ctx) {
+        if (ctx.path !== '/index.html' && ctx.path !== '/') return html
+        if (enabled) html = html.replace(/<link rel="manifest"[^>]+>/, '')
+        return html.replace('</head>', '<link rel="stylesheet" href="/src/features/winter/stand-appearance.css" /></head>')
       },
     },
     // У стенда статическая раздача без SPA-fallback. Прямая ссылка должна
@@ -23,7 +23,6 @@ function testSite() {
     generateBundle: {
       order: 'post',
       handler(_, bundle) {
-        if (!enabled) return
         const html = bundle['index.html'].source
         this.emitFile({
           type: 'asset',
@@ -46,6 +45,6 @@ export default defineConfig({
     react(),
     tailwindcss(),
     winterStartup,
-    testSite(),
+    diaryPages(),
   ],
 })

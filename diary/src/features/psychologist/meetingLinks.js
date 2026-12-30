@@ -1,13 +1,15 @@
-export function supportLink(origin, token) {
-  const url = new URL('/test/?tab=profile&page=help', origin);
+const basePath = import.meta.env?.BASE_URL ?? '/';
+
+export function supportLink(origin, token, base = basePath) {
+  const url = new URL(base + '?tab=profile&page=help', origin);
   url.hash = new URLSearchParams({ help: token });
   return url.href;
 }
 
-export function inviteCode(input, origin) {
+export function inviteCode(input, origin, base = basePath) {
   try {
     const url = new URL(input);
-    if (url.origin !== origin || url.pathname !== '/test/') return null;
+    if (url.origin !== origin || url.pathname !== base) return null;
     const token = new URLSearchParams(url.hash.slice(1)).get('help');
     return token && /^[a-zA-Z0-9_-]{32}$/.test(token) ? token : null;
   } catch { return null; }

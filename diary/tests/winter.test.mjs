@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { runInNewContext } from 'node:vm';
 import { addDays, format } from 'date-fns';
 import { week, winterForDay } from '../src/features/winter/winter.js';
-import { appearanceKey, appearanceNames, previewWinter, readAppearance, saveAppearance } from '../src/features/winter/appearance.js';
+import { appearanceKey, appearanceKeyFor, appearanceNames, previewWinter, readAppearance, saveAppearance } from '../src/features/winter/appearance.js';
 import startup from '../src/features/winter/startup.js';
 
 test('Оформление действует с 14 декабря по 14 января включительно только в этом сезоне', () => {
@@ -64,7 +64,7 @@ test('Полигон хранит выбор отдельно и безопас�
 });
 
 test('Первая отрисовка совпадает с выбором в приложении, обычная сборка игнорирует выбор полигона', () => {
-  function beforeReact(base, choice) {
+  function beforeReact(base, choice, source = '/test/') {
     startup.configResolved({ base });
     const [{ children }] = startup.transformIndexHtml();
     const dataset = { theme: 'light' };
@@ -72,7 +72,7 @@ test('Первая отрисовка совпадает с выбором в п
       Date: class extends Date { constructor() { super(2026, 11, 31); } },
       document: { documentElement: { dataset }, querySelector: () => ({}) },
       getComputedStyle: () => ({ getPropertyValue: () => '#fff' }),
-      localStorage: { getItem: key => key === appearanceKey ? choice : null },
+      localStorage: { getItem: key => key === appearanceKeyFor(source) ? choice : null },
     });
     return dataset;
   }
@@ -80,5 +80,9 @@ test('Первая отрисовка совпадает с выбором в п
     const scene = previewWinter('2026-12-31', choice);
     assert.deepEqual(beforeReact('/test/', choice), scene ? { theme: scene.theme, winter: scene.id } : { theme: choice });
   }
+  assert.notEqual(appearanceKeyFor('/test/'), appearanceKeyFor('/'));
+  assert.equal(appearanceKey, appearanceKeyFor('/'));
+  assert.equal(beforeReact('/', 'post', '/').winter, 'post');
+  assert.equal(beforeReact('/test/', 'post', '/').winter, 'clock');
   assert.deepEqual(beforeReact('/', 'post'), { theme: 'dark', winter: 'clock' });
 });

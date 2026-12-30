@@ -3,7 +3,7 @@ function favoriteKey(owner, day) {
   if (!Number.isSafeInteger(owner) || !owner || typeof day !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(day)) return null;
   const date = new Date(day);
   if (!Number.isFinite(date.getTime()) || date.toISOString().slice(0, 10) !== day) return null;
-  return `azbuka-test:day-stars:v1:${owner}:${day}`;
+  return `${import.meta.env?.BASE_URL === '/test/' ? 'azbuka-test' : 'azbuka'}:day-stars:v1:${owner}:${day}`;
 }
 
 const isEntry = id => Number.isSafeInteger(id) && id > 0;

@@ -10,7 +10,7 @@ from fastapi.responses import JSONResponse
 from backend.api.common import run_in_background
 from backend.api.limits import RequestLimits
 from backend.api.routers import (
-    admin, auth, codex, diary, ember, friends, gifts, mailings, pair_cards, payments, portrait, profile, referral, reports,
+    admin, auth, cabinet, codex, diary, ember, friends, gifts, guide, invitations, mailings, pair_cards, payments, portrait, profile, referral, reports,
     tests, values,
 )
 from backend.performance import record_request
@@ -73,6 +73,6 @@ class TimingMiddleware:
 app.add_middleware(TimingMiddleware)
 
 for module in (auth, profile, diary, portrait, reports, tests, admin, codex, mailings, friends, payments, gifts, referral,
-               values, pair_cards, ember):
+               values, pair_cards, ember, guide, cabinet, invitations):
     dependencies = [Depends(ember.after_change)] if module in (tests, diary, values) else []
     app.include_router(module.router, dependencies=dependencies)

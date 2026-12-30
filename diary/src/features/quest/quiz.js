@@ -6,7 +6,7 @@ export function suggestedTopic(concern) {
   return [2, 2, 2, 0][concern];
 }
 
-const key = ownerId => 'azbuka-test:quest:quiz:v1:' + ownerId;
+const key = ownerId => (import.meta.env?.BASE_URL === '/test/' ? 'azbuka-test' : 'azbuka') + ':quest:quiz:v1:' + ownerId;
 
 // У каждого профиля один активный маршрут. В хранилище только номера вариантов,
 // без текста дневника, вопросов, результатов теста и ответов на сам тест.

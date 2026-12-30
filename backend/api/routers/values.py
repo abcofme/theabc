@@ -96,7 +96,75 @@ def key(text):
     return ' '.join(text.split()).casefold().replace('ё', 'е').strip(' .!')
 
 
+class Choice(BaseModel):
+    model_config = ConfigDict(extra='forbid')
+    id: int = Field(strict=True, gt=0)
+    version: str = Field(min_length=1, max_length=40)
+
+
+class Comparison(BaseModel):
+    model_config = ConfigDict(extra='forbid')
+    first: Choice
+    second: Choice
+
+
+class ValuesRequest(ReportGenerateRequest):
+    comparisons: list[Comparison] = Field(default_factory=list, max_length=8)
+
+
+def confirmed_pairs(rows, comparisons):
+    # Не принимаем текст от клиента и не подбираем ничего за пределами периода.
+    own = {row['id']: row for row in rows if key(row['value'])}
+    seen = set()
+    for pair in comparisons:
+        ids = frozenset([pair.first.id, pair.second.id])
+        if len(ids) != 2 or ids in seen:
+            raise HTTPException(422, 'Выбери две разные записи и не повторяй пары.')
+        seen.add(ids)
+        if any(ref.id not in own or own[ref.id]['version'] != ref.version for ref in (pair.first, pair.second)):
+            raise HTTPException(409, 'Записи изменились. Обнови список и выбери пару снова.')
+        yield sorted((own[i] for i in ids), key=lambda row: (row['date'], row['id']))
+
+
+def moment(row):
+    when = row['date'].strftime('%d.%m.%Y')
+    return f"**{when}** · «{plain(row['event'])}» — **{plain(row['value'])}**"
+
+
+def comparison_report(rows, comparisons=()):
+    marked = [row for row in rows if key(row['value'])]
+    pairs = list(confirmed_pairs(marked, comparisons))
+    if not marked:
+        raise HTTPException(400, 'Отметь хотя бы один приоритет у записи.')
+    counts = Counter(key(row['value']) for row in marked)
+    names = {key(row['value']): plain(row['value']) for row in marked}
+    if len(marked) == 1:
+        lead = f"В этот момент на первом месте «{plain(marked[0]['value'])}»."
+    elif max(counts.values()) == 1:
+        lead = 'В каждой записи пока свой ответ.'
+    else:
+        high = max(counts.values())
+        lead = 'Чаще всего в твоих ответах встречается ' + ', '.join(
+            f'«{names[value]}»' for value, n in counts.most_common(3) if n == high
+        ) + '.'
+    sections = ['## Что было важнее всего', lead,
+                '\n'.join(f'- «{names[v]}» — {n}' for v, n in counts.most_common())]
+    if pairs:
+        sections.append('## Похожие ситуации по твоему выбору')
+        for first, second in pairs:
+            changed = key(first['value']) != key(second['value'])
+            sections.append('**Разные приоритеты**' if changed else '**Приоритет совпал**')
+            sections.append(f'- {moment(first)}\n- {moment(second)}')
+            sections.append('Что повлияло на разницу в твоём выборе?' if changed
+                            else 'Что помогло сохранить тот же приоритет?')
+    else:
+        sections.extend(['## Что сравнить', 'Отметь два похожих момента в «Моих ценностях», чтобы сопоставить свой выбор.'])
+    sections.extend(['## Моменты из дневника', '\n'.join('- ' + moment(row) for row in marked)])
+    return '\n\n'.join(sections)
+
+
 def build_report(rows):
+    """Отчёт старых клиентов, которые ещё не передают поле comparisons."""
     by_topic = defaultdict(list)
     counts, names = Counter(), {}
     moments = []
@@ -138,14 +206,19 @@ def build_report(rows):
 
 
 @router.post('/api/values')
-async def generate(req: ReportGenerateRequest, user: dict = Depends(validate_twa_data),
+async def generate(req: ValuesRequest, user: dict = Depends(validate_twa_data),
                    db: AsyncSession = Depends(get_session)):
+    return await save_report(req, user, db, legacy='comparisons' not in req.model_fields_set)
+
+
+async def save_report(req, user, db, *, legacy=False):
     if req.report_type != 'values':
         raise HTTPException(400, 'Неизвестный тип отчёта.')
     start, end = _period_bounds(req.period, req.start_date, req.end_date, req.today)
     rows = await period_rows(db, user['id'], start, end)
+    content = build_report(rows) if legacy else comparison_report(rows, req.comparisons)
     report = BehavioralReport(user_id=user['id'], title='Мои ценности', period_start=start,
-                              period_end=end, content=build_report(rows))
+                              period_end=end, content=content)
     db.add(report)
     await db.commit()
     await db.refresh(report)

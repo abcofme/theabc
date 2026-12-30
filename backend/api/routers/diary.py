@@ -128,9 +128,7 @@ async def get_diary_overview(
 
     return {
         "entries": [_serialize_diary_entry(e) for e in entries],
-        **({"pending_step": await pending_step(
-            session, user_id, stand=settings.POSTGRES_DB == "theabc_preview" and user_data.get("auth_provider") == "browser",
-        )} if include_pending_step else {}),
+        **({"pending_step": await pending_step(session, user_id)} if include_pending_step else {}),
         **await diary_streaks(session, user_id, today_date, timezone),
     }
 
@@ -185,9 +183,8 @@ async def create_diary_entry(
 
     # Не тратим награду за эту запись на автоматический ответ, если до неё листиков не хватало.
     raw = data.get("focus")
-    stand = settings.POSTGRES_DB == "theabc_preview" and user_data.get("auth_provider") == "browser"
     run_id = None
-    if stand and data.get("guide_run") is not None:
+    if data.get("guide_run") is not None:
         try:
             run_id = str(UUID(str(data["guide_run"])))
         except ValueError:
@@ -201,8 +198,8 @@ async def create_diary_entry(
         if existing:
             return {"id": existing.id, "status": "success", "entry": _serialize_diary_entry(existing),
                     "analysis_started": existing.portrait_match_score is None and has_active_ai_job(user_id)}
-    if stand and isinstance(raw, dict) and "guide_key" in raw:
-        from deploy.testing.guide import checked_question
+    if isinstance(raw, dict) and "guide_key" in raw:
+        from backend.api.routers.guide import checked_question
         focus = await checked_question(session, user_id, raw)
     else:
         focus = await checked_focus(session, user_id, raw)
@@ -369,8 +366,9 @@ async def reflect_on_entry(
     entry = await _entry_for_addition(session, user_data["id"], entry_id)
     if has_active_ai_job(user_data["id"]):
         raise HTTPException(409, "Дождись завершения текущего разбора и сохрани отметки ещё раз.")
-    if (settings.POSTGRES_DB == "theabc_preview" and user_data.get("auth_provider") == "browser"
-            and data.action == "finish" and not (entry.journey or {}).get("attempted")):
+    # В старом клиенте шаг принимался и закрывался через /reflection без этапа попытки.
+    journey = entry.journey or {}
+    if data.action == "finish" and journey.get("planned") and not journey.get("attempted"):
         raise HTTPException(409, "Сначала отметь попытку.")
     apply_reflection(entry, data)
     await session.commit()
@@ -429,8 +427,7 @@ async def add_diary_addition(
         entry.portrait_match_explanation = None
         await session.commit()
 
-    save_only = (settings.POSTGRES_DB == "theabc_preview" and user_data.get("auth_provider") == "browser"
-                 and data.get("analyze") is False)
+    save_only = data.get("analyze") is False
     if save_only and has_active_ai_job(user_id):
         raise HTTPException(409, "Дождись ответа дневника и сохрани дополнение.")
     analysis_started = not save_only and await _start_reaction_analysis(
@@ -628,15 +625,12 @@ async def _run_reaction_analysis(
             DIARY_ANALYSIS_PROMPT,
             DIARY_ANALYSIS_OUTPUT_FORMAT,
             GENDER_NEUTRAL_RULE,
+            "Не приписывай окружающим чувства или мотивы по тесту. То, что записано как план, "
+            "может ещё не случиться. Время создания записи неизвестно. В «Зеркале» начни с наблюдения "
+            "о конкретных словах автора. Сохраняй время и степень уверенности автора. Если человек переживает, "
+            "что не успевает, не утверждай, что срок уже пропущен. Не проси оценивать состояние по шкале.",
             tests_context,
         ))
-        if settings.POSTGRES_DB == "theabc_preview":
-            system_prompt += (
-                "\nНе приписывай окружающим чувства или мотивы по тесту. То, что записано как план, "
-                "может ещё не случиться. Время создания записи неизвестно. В «Зеркале» начни с наблюдения "
-                "о конкретных словах автора. Сохраняй время и степень уверенности автора. Если человек переживает, "
-                "что не успевает, не утверждай, что срок уже пропущен. Не проси оценивать состояние по шкале."
-            )
         messages = [
             {"role": "system", "content": system_prompt},
             {"role": "user", "content": user_message},

@@ -5,12 +5,10 @@ import { readDraft, saveDraft, clearDraft } from './drafts';
 import { useProfile } from '../../context/profile';
 import { analysisLock, formatLeaves } from './utils';
 import DictationField from './DictationField';
-import { entryPlaceholder, readExampleIndex, rememberNextExample } from './entryExamples';
 import { appendDictated, useDictation } from './useDictation';
 import { currentUser } from '../../utils/platform';
 
 const WebApp = window.Telegram.WebApp;
-const stand = import.meta.env.BASE_URL === '/test/';
 const DialogEditor = lazy(() => import('./DialogEditor'));
 
 export default function EntryForm(props) {
@@ -25,9 +23,9 @@ export default function EntryForm(props) {
 // карточка, включая подсказки, цену и действия. История остаётся ниже.
 function fitJournal(journal, card, field, pane) {
   const available = pane.clientHeight - parseFloat(getComputedStyle(pane).paddingTop) - 12;
-  // В обычном дневнике полигона календарь и неделя всегда над формой.
+  // В обычном дневнике календарь и неделя всегда над формой.
   // При нехватке места прокручиваем страницу, сохраняя порядок блоков.
-  const regular = stand && !card.classList.contains('quest');
+  const regular = !card.classList.contains('quest');
   const sizes = regular ? ['full', 'snug', 'compact', 'short']
     : ['full', 'snug', 'compact', 'short', 'minimal', 'editor'];
   let room;
@@ -142,13 +140,12 @@ function EntryEditor({ initial, draftKey, question, focus, cardQuestion, rows = 
   const { profile, isPremium } = useProfile();
   // В знакомстве текст принадлежит маршруту. Обычный черновик этого дня
   // может существовать независимо, в том числе для того же вопроса теста.
-  const guide = stand && dialogue?.guide;
+  const guide = dialogue?.guide;
   const [draft, setText] = useState(() => guide ? '' : readDraft(owner, draftKey, initial, focus));
   const text = guide ? guide.note : draft;
-  const [exampleIndex] = useState(stand ? null : readExampleIndex);
   const title = focus?.question || initial?.journey?.question || initial?.journey?.dialogue || cardQuestion;
   const placeholder = title ? 'Добавь пару слов о ситуации и своей реакции.'
-    : question || (stand ? 'Что произошло и как тебе было?' : entryPlaceholder(exampleIndex));
+    : question || 'Что произошло и как тебе было?';
   const [draftSaved, setDraftSaved] = useState(false);
   const draftNotice = draftSaved && text ? 'Черновик сохранён на этом устройстве' : '';
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -161,11 +158,7 @@ function EntryEditor({ initial, draftKey, question, focus, cardQuestion, rows = 
   const guided = Boolean(guide);
 
   useEffect(() => {
-    if (!stand && !initial && !question && !dialogue) rememberNextExample(exampleIndex);
-  }, [initial, question, exampleIndex, dialogue]);
-
-  useEffect(() => {
-    if (stand && plainDraft) {
+    if (plainDraft) {
       // Текст присоединяется в конце. Прокручиваем только поле и не вызываем клавиатуру.
       const field = fieldRef.current;
       field.scrollTop = field.scrollHeight;

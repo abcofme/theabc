@@ -7,8 +7,8 @@ export const FEW_ENTRIES = 5;
 // Записи считаются новыми со следующего дня после отчета: день записи хранится без времени
 // created_at приходит с сервера в UTC без суффикса. Календарные
 // даты дневника уже локальные, их не переводим в другой часовой пояс.
-export function reportDate(iso, localize = import.meta.env?.BASE_URL === '/test/') {
-  if (!localize || typeof iso !== 'string' || iso.length <= 10) return iso;
+export function reportDate(iso) {
+  if (typeof iso !== 'string' || iso.length <= 10) return iso;
   const stamp = /(?:Z|[+-]\d\d:\d\d)$/i.test(iso) ? iso : iso + 'Z';
   return format(parseISO(stamp), 'yyyy-MM-dd');
 }

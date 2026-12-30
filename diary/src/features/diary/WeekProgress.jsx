@@ -1,27 +1,17 @@
-import { useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
-import { createPortal } from 'react-dom';
-import { ArrowLeft, ChevronRight, RefreshCw, PenLine, Sparkles, X } from '../../components/ClayIcon';
-import ClayText from '../../components/ClayText';
+import { useState } from 'react';
+import { ChevronRight, Sparkles } from '../../components/ClayIcon';
 import Page from '../../components/Page';
 import Modal from '../../components/Modal';
 import { useAppNav } from '../../navigation/appNav';
-import { useBackHandler } from '../../navigation/backStack';
-import { useProfile } from '../../context/profile';
-import DiaryMascot from '../profile/DiaryMascot';
-import { formatDay, REPORT_TYPES } from '../reports/reportTypes';
 import WeekDetails from './WeekDetails';
-import { WeekExamples } from './WeekReports';
-import EmberLinks, { CardSources } from './EmberLinks';
+import EmberLinks from './EmberLinks';
 import useEmberLinks from './useEmberLinks';
-import { currentUser } from '../../utils/platform';
-import { dayKey, plural } from './utils';
-import { dailyCardDue, markDailyCardShown } from './dailyCardVisit';
+import { plural } from './utils';
 import { weekProgress } from './reportWeek';
 import { standSteps } from './standAttempts';
 import useJourney from '../path/useJourney';
 import { morningReturn, recentDays } from '../path/observations';
 import { lazyScreen } from '../../components/lazyScreen';
-import { drawCard, weekCards } from './weekCards';
 import { CardIcon, Meter } from './WeekMeter';
 import star from '../../assets/ember/star.webp';
 import diarySmile from '../../assets/intro/diary-joy.webp';
@@ -31,82 +21,7 @@ import moon from '../../assets/intro/diary-night.webp';
 import book from '../../assets/tests/diary-answers.webp';
 import './week-progress.css';
 
-const stand = import.meta.env.BASE_URL === '/test/';
-const DayMap = stand ? lazyScreen(() => import('./DayMap')) : null;
-
-function listenVisibility(sync) {
-  document.addEventListener('visibilitychange', sync);
-  return () => document.removeEventListener('visibilitychange', sync);
-}
-const isVisible = () => !document.hidden;
-
-// В альбомной ориентации дневник занимает место значка в шапке, не сдвигая вопрос.
-const shortScreen = window.matchMedia('(max-height: 460px)');
-const readCompact = () => shortScreen.matches;
-function listenCompact(sync) {
-  shortScreen.addEventListener('change', sync);
-  return () => shortScreen.removeEventListener('change', sync);
-}
-
-function DailyCards({ visible, week, today, onGo, onClose, initialCard, links }) {
-  const { profile } = useProfile();
-  const compact = useSyncExternalStore(listenCompact, readCompact);
-  const owner = currentUser()?.id;
-  const dialog = useRef(null);
-  useBackHandler(true, onClose, { keepLayout: true });
-  useLayoutEffect(() => {
-    const node = dialog.current;
-    node.showModal();
-    node.querySelector('h2').focus({ preventScroll: true });
-    return () => node.close();
-  }, []);
-  useLayoutEffect(() => {
-    if (visible && dialog.current?.open) markDailyCardShown(owner, today);
-  }, [owner, today, visible]);
-  const deck = [...weekCards(week, profile, today), ...links.cards];
-  const [history, setHistory] = useState(() => initialCard ? [initialCard] : ['day']);
-  const card = deck.find(c => c.id === history.at(-1)) ?? deck[0];
-  const previous = history.length > 1 ? () => setHistory(history.slice(0, -1)) : null;
-  const answer = () => onGo({
-    tab:'diary', date:today, card:card.id, question:card.question, focus:card.focus, compose:true,
-  });
-  const mascot = <DiaryMascot key={card.id} initial={card.id === 'day' || card.attempt ? 'curious' : 'joy'} active={visible} />;
-  function draw() {
-    setHistory(drawCard(deck, history.length ? history : [card.id], card));
-    window.Telegram.WebApp.HapticFeedback?.selectionChanged();
-  }
-  return createPortal(
-    <dialog ref={dialog} className="day-dialog" aria-label="Карта дня"
-      onCancel={e => { e.preventDefault(); onClose(); }}
-      onClick={e => { if (e.target === e.currentTarget) onClose(); }}>
-      <div className="day-card">
-        <header>
-          {compact ? mascot : <CardIcon />}
-          <ClayText as="h2" tabIndex={-1} text="Карта дня" />
-          <button type="button" className="ui-icon-button" aria-label="Закрыть" onClick={onClose}><X size={20} /></button>
-        </header>
-        <div className="day-card-content" key={card.id} aria-live="polite">
-          <section>
-            <p className="ui-secondary">{card.ai && 'Предположение ИИ · '}{(card.dates || [today]).map(formatDay).join(' · ')}</p>
-            {!compact && mascot}
-            {card.id !== 'day' && <ClayText as="h3" text={card.title} />}
-            <p className="ui-secondary">{card.context}</p>
-            <CardSources card={card} week={week} />
-            <strong>{card.question}</strong>
-          </section>
-        </div>
-        <footer>
-          <button type="button" className="ui-button ui-button--primary" onClick={answer}><PenLine size={17} /> Ответить в дневнике</button>
-          <div className="day-card-browse">
-            {previous && <button type="button" aria-label="Предыдущая карта" className="ui-icon-button"
-              onClick={previous}><ArrowLeft size={18} /></button>}
-            <button type="button" className="ui-button ui-button--quiet" onClick={draw}><RefreshCw size={17} /> Другая карта</button>
-          </div>
-        </footer>
-      </div>
-    </dialog>, document.body,
-  );
-}
+const DayMap = lazyScreen(() => import('./DayMap'));
 
 function JournalActions({ onPick, onPath, onPause }) {
   const [more, setMore] = useState(false);
@@ -136,9 +51,9 @@ function JournalActions({ onPick, onPath, onPause }) {
   </>;
 }
 
-const titles = { week: 'Моя неделя', cards: stand ? 'Карта дня' : 'Карты дневника', links: 'Связи недели', ...(!stand && { sample: 'Примеры отчётов' }) };
+const titles = { week: 'Моя неделя', cards: 'Карта дня', links: 'Связи недели' };
 
-export default function JournalDay({ active, covered, placeholder, diary, today, onEntry, onCheck, onPick, request, children, guided, onPause }) {
+export default function JournalDay({ active, placeholder, diary, today, onEntry, onCheck, onPick, request, children, guided, onPause }) {
   const { navigate, openPath } = useAppNav();
   const [page, setPage] = useState(null);
   const [handled, setHandled] = useState(null);
@@ -148,26 +63,12 @@ export default function JournalDay({ active, covered, placeholder, diary, today,
     setPage({ name: request.weekPage, section: request.weekSection });
   }
   const { log, task, quest } = useJourney();
-  const morning = stand && morningReturn(log, today, task, diary.entries, new Date().getHours());
-  // Вкладка остаётся смонтированной. Смена даты во время записи сама по себе
-  // не должна прерывать диалог, проверяем карту только на входе и при возврате.
-  const visible = useSyncExternalStore(listenVisibility, isVisible);
-  const visiting = active && visible;
-  const [wasVisiting, setWasVisiting] = useState(false);
-  if (visiting !== wasVisiting) {
-    setWasVisiting(visiting);
-    const direct = morning || guided || openingWeek || request?.checkStep || request?.question || request?.focus || request?.freshDraft || (stand && request?.compose);
-    if (!stand && visiting && !covered && !page && !direct && dailyCardDue(currentUser()?.id, dayKey(new Date()))) {
-      setPage({ name: 'cards' });
-    }
-  }
-
+  const morning = morningReturn(log, today, task, diary.entries, new Date().getHours());
   const days = recentDays(log, today);
-  const steps = stand ? standSteps(days)
-    : days.filter(day => day.action && day.outcome).reverse();
+  const steps = standSteps(days);
   const data = { ...weekProgress(diary.entries, today), steps };
   const links = useEmberLinks(data.week, today);
-  const inDiary = stand && task?.entryId && (diary.pendingStep?.id === task.entryId
+  const inDiary = task?.entryId && (diary.pendingStep?.id === task.entryId
     || diary.entries.some(e => e.id === task.entryId && e.journey?.outcome));
   const currentTask = !inDiary && task && !task.outcome && days.some(d => d.day === task.day) ? task : null;
   const hasStep = diary.pendingStep || currentTask;
@@ -175,15 +76,14 @@ export default function JournalDay({ active, covered, placeholder, diary, today,
   const go = target => { close(); navigate(target); };
   const path = target => {
     close();
-    if (stand && target === 'steps' && currentTask?.entryId && quest?.entryId === currentTask.entryId) {
+    if (target === 'steps' && currentTask?.entryId && quest?.entryId === currentTask.entryId) {
       return openPath('journey');
     }
-    openPath(stand ? target : { name: target, pending: !!diary.pendingStep });
+    openPath(target);
   };
   const check = () => { close(); onCheck(); };
   const open = (name, options) => setPage(page?.from?.name === name ? page.from : { name, ...options, from: page });
-  const selectSection = section => setPage({ ...page, section, type: null });
-  const selectReport = type => setPage({ ...page, type });
+  const selectSection = section => setPage({ ...page, section });
   const back = () => setPage(page.from ?? null);
   const cardsOpen = page?.name === 'cards';
   const screen = cardsOpen ? page.from : page;
@@ -212,21 +112,18 @@ export default function JournalDay({ active, covered, placeholder, diary, today,
         <span><b>Как спалось?</b><small>{morning}</small></span><ChevronRight size={20} />
       </button>}
       {children}
-      {stand && <JournalActions onPick={onPick} onPath={path} onPause={onPause} />}
+      <JournalActions onPick={onPick} onPath={path} onPause={onPause} />
     </>}
     {!placeholder && screen && <Page key={screen.name} title={titles[screen.name]} onBack={back}>
       <div className="week-page">
         {screen.name === 'week' && <WeekDetails data={data} today={today} pending={diary.pendingStep} task={currentTask} log={log}
           section={screen.section} onSection={selectSection} open={open} onPath={path} onGo={go} onEntry={follow}
-          onCheck={check} type={screen.type} onSelect={selectReport} links={links} />}
+          onCheck={check} links={links} />}
         {screen.name === 'links' && <EmberLinks week={data.week} today={today} onGo={go} open={open} links={links} />}
-        {!stand && screen.name === 'sample' && <WeekExamples type={screen.type ?? REPORT_TYPES[0]} onSelect={selectReport} open={open} />}
       </div>
     </Page>}
-    {active && cardsOpen && (stand ? !placeholder && <DayMap key={today} day={today}
+    {active && cardsOpen && !placeholder && <DayMap key={today} day={today}
       entries={diary.entries} onClose={back} onEntry={follow}
-      onWrite={() => go({ tab:'diary', date:today, compose:true, freshDraft:true })} onPrompt={go} />
-      : <DailyCards visible={visible} week={data.week} today={today} onGo={go} onClose={back}
-        initialCard={page.cardId} links={links} />)}
+      onWrite={() => go({ tab:'diary', date:today, compose:true, freshDraft:true })} onPrompt={go} />}
   </>;
 }

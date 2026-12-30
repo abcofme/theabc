@@ -15,13 +15,12 @@ import FinishSeam from './FinishSeam';
 import { chapters, chapter, cordColors, puzzleSeed, seam } from './weave';
 import './yarn.css';
 import './knots.css';
+import './diary.css';
 import { diaryText } from './diaryText';
 import { OwnWords } from './YarnDiary';
 import GameDraft from '../GameDraft';
 
-const stand = import.meta.env.BASE_URL === '/test/';
-const StrandPlay=stand ? lazyScreen(()=>import('./StrandPlay')) : null;
-if (stand) import('./diary.css');
+const StrandPlay=lazyScreen(()=>import('./StrandPlay'));
 
 function Loop({ color }) {
   return <svg viewBox="0 0 34 24" className="yarn-loop" aria-hidden="true">
@@ -89,7 +88,7 @@ function MiniHeart({ path }) {
 function readAlbum(today) {
   const saved = readJourney().yarn;
   return heartsForDay(saved, today).map(path => {
-    const words = stand && saved.words?.[saved.hearts.indexOf(path)];
+    const words = saved.words?.[saved.hearts.indexOf(path)];
     return { path, words: {
       event: typeof words?.event === 'string' ? words.event : '',
       thought: typeof words?.thought === 'string' ? words.thought : '',
@@ -108,9 +107,8 @@ function Album({ hearts, remove, close, today, go }) {
       </button>;
     })}</div> : <>
       <MiniHeart path={hearts[detail].path} />
-      {stand ? <GameDraft today={today} go={go}
+      <GameDraft today={today} go={go}
         text={diaryText(inspectMoment(hearts[detail].path),hearts[detail].words.thought,hearts[detail].words.event)} />
-        : <MomentSummary className="yarn-recap" moment={inspectMoment(hearts[detail].path)} />}
       {confirm ? <div className="yarn-list">
         <p>Удалить это сердечко вместе с ответами?</p>
         <button type="button" className="ui-button ui-button--secondary" onClick={()=>{remove(detail);close();}}>Удалить</button>
@@ -141,9 +139,9 @@ export default function Yarn({ today, back, go, sourceNote }) {
   const moment=inspectMoment(route);
   const {step}=moment;
   const level=retry??chapter(step);
-  const threaded=!!(StrandPlay && step && !quick && retry===null);
+  const threaded=!!(step && !quick && retry===null);
   const playing=!quick && (retry!==null || (step && scores.length<=level));
-  const text=stand ? diaryText(moment,words.thought,words.event) : '';
+  const text=diaryText(moment,words.thought,words.event);
   const draft=text && <GameDraft today={today} go={go} text={text} sourceNote={sourceNote} />;
   const round=scores[retry];
   const result=round ?? scores[level];
@@ -188,7 +186,7 @@ export default function Yarn({ today, back, go, sourceNote }) {
   }
   function choose(id) {
     window.Telegram?.WebApp?.HapticFeedback?.selectionChanged();
-    if(stand && (step.id==='event' || step.id==='thought')) {
+    if(step.id==='event' || step.id==='thought') {
       if(id===(step.id==='event' ? 'other' : 'own')) {
         player.current?.set(rows);
         setPanel('words');
@@ -202,19 +200,17 @@ export default function Yarn({ today, back, go, sourceNote }) {
   function updateHearts(next) {
     const saved=setJourney({yarn:{
       day:today, hearts:next.map(h=>h.path),
-      ...(stand && { words:next.map(h=>h.words) }),
+      words:next.map(h=>h.words),
     }});
     setTemporary(!saved);
     setHearts(next);
   }
   function rewind(i) {
     const next=route.slice(0,i);
-    if(stand) {
-      // При правке текущей фразы оставляем её в поле. При смене контекста забываем.
-      const current=inspectMoment(next).step.id;
-      if(current==='topic' || current==='place') setWords({});
-      if(current==='event') setWords({event:words.event});
-    }
+    // При правке текущей фразы оставляем её в поле. При смене контекста забываем.
+    const current=inspectMoment(next).step.id;
+    if(current==='topic' || current==='place') setWords({});
+    if(current==='event') setWords({event:words.event});
     setRoute(next);
     stitch(0);
     setScores(scores.slice(0,chapter(inspectMoment(next).step)+1));
@@ -229,10 +225,10 @@ export default function Yarn({ today, back, go, sourceNote }) {
     newGame(run+1);
   }
 
-  const summary=stand ? {...moment,rows:moment.rows.map(row=>words[row.key] ? {...row,label:words[row.key]} : row)} : moment;
+  const summary={...moment,rows:moment.rows.map(row=>words[row.key] ? {...row,label:words[row.key]} : row)};
   const recap=<MomentSummary className="yarn-recap" moment={summary} edit={kept?null:rewind} />;
 
-  return <section className="yarn" data-diary={stand || undefined} data-strand={threaded || undefined}>
+  return <section className="yarn" data-diary data-strand={threaded || undefined}>
     {threaded ? <StrandPlay moment={moment} rows={rows} level={level} seed={seed} colors={colors}
       result={result} stars={total} onSolved={solved} choose={choose} paused={!!panel}>
       {!last && <button type="button" className="yarn-link" onClick={()=>setQuick(true)}>Сразу к вопросам <ChevronRight size={17}/></button>}
@@ -247,7 +243,7 @@ export default function Yarn({ today, back, go, sourceNote }) {
       </button>}
     </StrandPlay> : <>
     <header>
-      <h2><ClayText text={stand && (!last || !step) && !round ? 'Выговориться' : 'Клубок'} /></h2>
+      <h2><ClayText text={(!last || !step) && !round ? 'Выговориться' : 'Клубок'} /></h2>
       {!last && hearts.length>0 && <button type="button" className="yarn-pill" aria-label="Сердечки дня" onClick={()=>setPanel('album')}>
         <Heart size={16} fill="#fa8186" color="#fa8186"/>{hearts.length}
       </button>}
@@ -259,7 +255,7 @@ export default function Yarn({ today, back, go, sourceNote }) {
         <Undo2 size={17}/>{!text && 'Изменить ответ'}
       </button>}
     </header>
-    <div className="knot-journey" data-done={stand && !step && finished && !playing} data-compact={!!playing} data-final={!step && !playing}>
+    <div className="knot-journey" data-done={!step && finished && !playing} data-compact={!!playing} data-final={!step && !playing}>
       <div className="knot-title">
         <div>
           <strong>{quick ? (step ? chapters[level][0] : 'Черновик готов') :
@@ -270,7 +266,7 @@ export default function Yarn({ today, back, go, sourceNote }) {
           <i key={name} data-current={i===level} style={(scores[i] || (quick && threadByLevel[i])) ? {background:threadByLevel[i]??'#ffd36c'} : undefined}/>)}</div>
         {playing && <h3>{!level?'Распутай день':chapters[level][0]}</h3>}
       </div>
-      <div className="yarn-stage" data-hoop={stand && !step && !playing || undefined} ref={stage} role={step?'img':undefined} aria-label={step?'Сердечко вышито на '+percent+'%':undefined}>
+      <div className="yarn-stage" data-hoop={!step && !playing || undefined} ref={stage} role={step?'img':undefined} aria-label={step?'Сердечко вышито на '+percent+'%':undefined}>
         <canvas aria-hidden="true"/><canvas aria-hidden="true"/>
         {!step && !playing && !quick && <FinishSeam count={sewn} stitch={stitch}/>}
       </div>
@@ -288,18 +284,17 @@ export default function Yarn({ today, back, go, sourceNote }) {
         <h3>{step.question}</h3>
       </div>
       <ThreadChoices key={step.id} step={step} route={route} player={player} choose={choose} more={()=>setPanel('more')} />
-      {stand && !last && quick && <button type="button" className="yarn-link" onClick={()=>setQuick(false)}>К клубкам</button>}
-      {!last && <p className="yarn-hint">{stand ? 'Выбери ответ. После третьего вопроса можно открыть черновик.' :
-        'Выбери ответ. Его цвет вплетётся в сердечко и появится в следующем узле.'}</p>}
+      {!last && quick && <button type="button" className="yarn-link" onClick={()=>setQuick(false)}>К клубкам</button>}
+      {!last && <p className="yarn-hint">Выбери ответ. После третьего вопроса можно открыть черновик.</p>}
     </> : !finished ? <div className="knot-final">
       <h3>Закрепи золотую нить</h3>
       <p className="yarn-hint">Веди пальцем по огонькам вдоль сердца или нажимай на них по одному.</p>
       <strong role="status">Стежков {sewn} из {seam.length}</strong>
-      {stand && <button type="button" className="ui-button ui-button--primary" onClick={()=>stitch(seam.length)}>К черновику</button>}
+      <button type="button" className="ui-button ui-button--primary" onClick={()=>stitch(seam.length)}>К черновику</button>
     </div> : <>
-      {(!quick || kept) && <h3 role="status">{kept ? 'Сердечко сохранено' : stand ? 'Черновик готов' : 'Твоё сердечко готово!'}</h3>}
+      {(!quick || kept) && <h3 role="status">{kept ? 'Сердечко сохранено' : 'Черновик готов'}</h3>}
       {draft}
-      {stand && !kept && <details><summary>Изменить ответы</summary>{recap}</details>}
+      {!kept && <details><summary>Изменить ответы</summary>{recap}</details>}
       {!quick && <div className="knot-results">
         <p>Переиграй любой узел. Ответы останутся прежними.</p>
         <div>{scores.map(({stars,moves},i)=><button type="button" key={i} className="yarn-pill"
@@ -308,27 +303,26 @@ export default function Yarn({ today, back, go, sourceNote }) {
           <span>{[1,2,3].map(n=><Star key={n} size={11} fill={stars>=n?'#ffcd56':'none'} />)}</span>
         </button>)}</div>
       </div>}
-      {!stand && recap}
       {kept ? <>
         {temporary && <p className="yarn-hint">Браузер заблокировал сохранение. Сердечко доступно до перезагрузки.</p>}
-        <button type="button" className={stand ? 'ui-button ui-button--secondary' : 'ui-button ui-button--primary'} onClick={again}><Plus size={18}/>Ещё один момент</button>
+        <button type="button" className="ui-button ui-button--secondary" onClick={again}><Plus size={18}/>Ещё один момент</button>
         <button className="yarn-link" type="button" onClick={back}><Check size={18}/>Готово</button>
       </> : <>
-        <button type="button" className={stand ? 'ui-button ui-button--secondary' : 'ui-button ui-button--primary'}
+        <button type="button" className="ui-button ui-button--secondary"
           onClick={()=>{updateHearts([...hearts,{path:route,words}]);setKept(true);}}>
           <Heart size={19}/>Сохранить сердечко
         </button>
-        <p className="yarn-hint">{stand ? 'Сердечко с ответами останется в этом браузере до следующего дня.' : 'Ответы останутся в этом браузере до первого входа в «Клубок» в другой день.'}</p>
+        <p className="yarn-hint">Сердечко с ответами останется в этом браузере до следующего дня.</p>
         <button type="button" className="yarn-link" onClick={back}>Завершить без сохранения</button>
       </>}
     </>}
     </>}
-    {stand && panel==='words' && <OwnWords event={step.id==='event'} initial={words[step.id] || ''} close={close} accept={value=>{
+    {panel==='words' && <OwnWords event={step.id==='event'} initial={words[step.id] || ''} close={close} accept={value=>{
       setWords({...words,[step.id]:value});
       setRoute([...route,step.id==='event'?'other':'own']);
       close();
     }} />}
-    {stand && panel==='draft' && <Modal title="Черновик записи" onClose={close}>
+    {panel==='draft' && <Modal title="Черновик записи" onClose={close}>
       {draft}
       <button type="button" className="yarn-link" onClick={close}>{quick?'К вопросам':'Продолжить игру'}</button>
     </Modal>}

@@ -12,7 +12,6 @@ import diaryAnswers from '../../assets/tests/diary-answers.webp';
 import '../diary/journey.css';
 
 const sheets = import.meta.glob('../../assets/tests/diary-topics/*.webp', { eager: true, query: '?url', import: 'default' });
-const stand = import.meta.env.BASE_URL === '/test/';
 
 export function DiaryTopicArt({ testId }) {
   const { sheet, position } = diaryTopic(testId);
@@ -29,8 +28,8 @@ export function TestResult({ name, text, questions, testId, onClose, unlock }) {
   const result = <ResultContent content={text || 'Нет детального описания результата.'} titles={[name, 'Результат']}
     contents={false} variant="document" clayHeadings testResult />;
   const topics = questions?.length ? <Topics testId={testId} questions={questions} onClose={onClose} unlock={unlock}
-    afterResult={stand} /> : null;
-  return stand ? <>{result}{topics}</> : <>{topics}{result}</>;
+    afterResult /> : null;
+  return <>{result}{topics}</>;
 }
 
 export function TestPreview({ test, retake, guided = false, children }) {
@@ -57,7 +56,7 @@ function SavedResult({ testId }) {
 
 export default function DiaryTopicBanner(props) {
   return <>
-    {stand && <SavedResult key={props.testId} testId={props.testId} />}
+    <SavedResult key={props.testId} testId={props.testId} />
     <Topics {...props} />
   </>;
 }

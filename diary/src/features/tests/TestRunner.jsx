@@ -36,7 +36,7 @@ function storage(action) {
 // Прохождение теста отдельной страницей: старт, карточки-свайпы «да/нет», результат
 export default function TestRunner(props) {
   const { ownerId, test, resume = false, categoryName, categoryStyle, onClose } = props;
-  const onGuideResult = import.meta.env.BASE_URL === '/test/' ? props.onGuideResult : null;
+  const onGuideResult = props.onGuideResult;
   const quickStart = Boolean(onGuideResult);
   const { theme, winter } = useTheme();
   preload(symbolSprite(theme), { as: 'image' });
@@ -277,7 +277,7 @@ export default function TestRunner(props) {
                 <div className="mt-6 border-t border-[var(--ui-text)]/10 pt-6">
                   <p className="text-sm text-[var(--ui-secondary)] mt-2">Все тесты пройдены — можно сформировать портрет личности.</p>
                   <button onClick={makePortrait} disabled={isGeneratingPortrait} className="ui-button ui-button--primary mt-4">
-                    <Wand2 size={20} /> {isGeneratingPortrait ? 'Портрет формируется…' : 'Сформировать портрет' + (import.meta.env.BASE_URL === '/test/' && !isPremium ? ' · ' + formatLeaves(profile.prices.portrait) : '')}
+                    <Wand2 size={20} /> {isGeneratingPortrait ? 'Портрет формируется…' : 'Сформировать портрет' + (!isPremium ? ' · ' + formatLeaves(profile.prices.portrait) : '')}
                   </button>
                 </div>
               ) : null}

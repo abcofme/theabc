@@ -7,10 +7,10 @@ import { api } from '../../../utils/api';
 import { deckFor, depths } from './conversationDeck';
 import { friendName } from './friends';
 import { comparison, priorities } from './talkHelpers';
-import { roles } from './selection';
+import { invitationsPath, roles } from './selection';
 import './conversation.css';
 
-const path = person => '/api/test-friends/talks/' + person.friendship_id;
+const path = person => invitationsPath + '/talks/' + person.friendship_id;
 const submit = (person, { topic, depth }, action, fields) =>
   api(path(person), { method: 'POST', body: { topic, depth, action, ...fields } });
 

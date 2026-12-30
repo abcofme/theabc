@@ -6,12 +6,12 @@ import ClayText from '../../components/ClayText';
 import { useProfile } from '../../context/profile';
 import { formatDay } from '../reports/reportTypes';
 import { EmberButton } from './EmberLinks';
-import { CardIcon, Meter } from './WeekMeter';
+import { Meter } from './WeekMeter';
 import useWeekGoal from './useWeekGoal';
 import { WeekReports } from './WeekReports';
 import { entriesLabel, groupWeekDays, starsLabel } from './reportWeek';
 import { standAttempts } from './standAttempts';
-import { goalPreview, situationLabel, standDeck, standFirst, standLevels, standObservation, standPriority, weekCards, weekPrompt } from './weekCards';
+import { goalPreview, situationLabel, standDeck, standFirst, standLevels, standObservation, standPriority } from './weekCards';
 import dayIcon from '../../assets/reports/memory-calendar.webp';
 import star from '../../assets/ember/star.webp';
 import diaryFace from '../../assets/intro/diary-curious.webp';
@@ -20,7 +20,6 @@ import ember from '../../assets/ember/still.webp';
 import emberJoy from '../../assets/ember/joy.webp';
 
 const sections = [['overview', 'Обзор'], ['steps', 'Шаги'], ['reports', 'Отчёты']];
-const stand = import.meta.env.BASE_URL === '/test/';
 
 function WeekEvents({ week, today, onGo, onEntry }) {
   const write = () => onGo({ tab: 'diary', date: today, compose: true });
@@ -52,50 +51,7 @@ function WeekEvents({ week, today, onGo, onEntry }) {
   </section>;
 }
 
-function WeekPrompt({ week, today, open, onGo }) {
-  const { profile } = useProfile();
-  const card = weekPrompt(weekCards(week, profile, today));
-  const pair = card.id.startsWith('pair-') || card.id === 'energy';
-  const write = () => onGo({
-    tab: 'diary', date: today, compose: true, card: card.id, question: card.question, focus: card.focus,
-  });
-  return <button className="week-prompt" type="button"
-    onClick={pair ? () => open('cards', { cardId: card.id }) : write}>
-    <img alt="" src={pair ? diarySmile : diaryFace} width="70" height="80" />
-    <span>
-      <small>{pair ? card.dates.map(formatDay).join(' · ') : card.id === 'day' ? 'Вопрос дня' : card.title}</small>
-      <b>{pair ? card.context : card.question}</b>
-      <span className="week-next">{pair ? 'Сравнить записи' : 'Ответить в дневнике'} <ChevronRight size={14} /></span>
-    </span>
-  </button>;
-}
-
-function WeekOverview({ week, today, links, open, hasStep, onStep, onGo, onEntry }) {
-  const hasLink = links.cards.length > 0;
-  return <>
-    <section className="ui-card week-highlight">
-      {hasLink ? <EmberButton links={links} open={open} />
-        : <WeekPrompt week={week} today={today} open={open} onGo={onGo} />}
-      <div className="week-footer">
-        <button type="button" aria-haspopup="dialog" onClick={() => open('cards')}>
-          <CardIcon />Карта дня
-        </button>
-        <button type="button" onClick={onStep}>
-          <img src={star} width="21" height="21" alt="" />{hasStep ? 'Как прошёл шаг?' : 'Маленький шаг'}
-        </button>
-      </div>
-    </section>
-    {!hasLink && <EmberButton links={links} open={open} />}
-    {week.length ? <WeekEvents week={week} today={today} onGo={onGo} onEntry={onEntry} />
-      : <section className="ui-card week-empty">
-        <ClayText as="h3" text="С чего начать?" />
-        <p>Запиши один момент дня. Здесь появятся события за последние семь дней, а Огонёк поищет связи между ними.</p>
-        <button type="button" className="ui-button ui-button--secondary" onClick={() => open('sample')}>Посмотреть неделю Ани</button>
-      </section>}
-  </>;
-}
-
-function StandOverview({ week, today, links, open, onGo, onEntry, onStep, onPath, pending, task, attempts, log, suggestion }) {
+function WeekOverview({ week, today, links, open, onGo, onEntry, onStep, onPath, pending, task, attempts, log, suggestion }) {
   const { profile } = useProfile();
   const { type, goal, isPremium } = useWeekGoal(week);
   const done = standLevels(profile, week, log, isPremium);
@@ -167,16 +123,16 @@ function WeekSteps({ outcomes, steps, count, today, pending, task, onCheck, onEn
       <button type="button" className="ui-button ui-button--primary" onClick={onCheck}>Как прошло задание?</button>
     </section>}
     <section className="ui-card week-actions">
-      {stand && !pending && !task && suggestion && <button type="button" className="ui-row" onClick={() => onEntry(suggestion)}>
+      {!pending && !task && suggestion && <button type="button" className="ui-row" onClick={() => onEntry(suggestion)}>
         <img src={ember} alt="" width="42" height="42" />
         <span><b>Что попробовать</b><small>{suggestion.suggestion.step}</small></span><ChevronRight size={16} />
       </button>}
-      {(!stand || !pending || task) && <button type="button" className="ui-row" onClick={() => onPath('steps')}>
+      {(!pending || task) && <button type="button" className="ui-row" onClick={() => onPath('steps')}>
         <img src={star} alt="" width="34" height="34" />
-        <span><b>{stand && task ? 'Как прошёл шаг?' : 'Маленький шаг'}</b><small>{task?.action || 'Выбрать, что попробовать сегодня'}</small></span>
+        <span><b>{task ? 'Как прошёл шаг?' : 'Маленький шаг'}</b><small>{task?.action || 'Выбрать, что попробовать сегодня'}</small></span>
         <ChevronRight size={16} />
       </button>}
-      {stand && canClarify && <button type="button" className="ui-row" onClick={() => onGo({
+      {canClarify && <button type="button" className="ui-row" onClick={() => onGo({
         tab: 'reports', section: 'reports', type: 'values', period: 'week',
       })}>
         <img src={diarySmile} alt="" width="34" height="40" />
@@ -192,11 +148,11 @@ function WeekSteps({ outcomes, steps, count, today, pending, task, onCheck, onEn
       <ClayText as="h3" text={count ? starsLabel(count) + ' за неделю' : 'Первая звезда'} />
       <p className="ui-secondary">Отметь, как прошёл шаг. Звезда за попытку появится при любом результате.</p>
       {outcomes.map(entry => <button type="button" key={entry.id} className="ui-row" onClick={() => onEntry(entry)}>
-        <span><small>{formatDay(entry.journey.finished_on || entry.journey.attempted_on || entry.date)} · {stand ? 'Открыть запись' : 'Из дневника'}</small>
+        <span><small>{formatDay(entry.journey.finished_on || entry.journey.attempted_on || entry.date)} · Открыть запись</small>
           <b>{entry.journey.step}</b><span className="week-result"><img src={star} width="20" height="20" alt="" />{entry.journey.outcome}</span>
         </span><ChevronRight size={16} />
       </button>)}
-      {steps.map((row, i) => stand && row.entryId ? (
+      {steps.map((row, i) => row.entryId ? (
         <button key={'entry-' + row.entryId} type="button" className="ui-row" disabled={!row.entry}
           onClick={() => onEntry(row.entry)}>
           <span><small>{formatDay(row.day)} · {row.entry ? 'Открыть запись' : 'Записи нет на этой неделе'}</small>
@@ -204,26 +160,24 @@ function WeekSteps({ outcomes, steps, count, today, pending, task, onCheck, onEn
           </span>{row.entry && <ChevronRight size={16} />}
         </button>
       ) : <button key={row.day + '-' + i} type="button" className="ui-row" onClick={() => onGo({
-        tab: 'diary', date: today, compose: true, card: 'habit-' + row.day + (stand ? '-' + i : ''),
+        tab: 'diary', date: today, compose: true, card: 'habit-' + row.day + '-' + i,
         question: 'Твой шаг «' + row.action + '». ' + row.outcome + '. Что произошло?',
       })}>
         <span><small>{formatDay(row.day)} · Добавить в дневник</small>
           <b>{row.action}</b><span className="week-result"><img src={star} width="20" height="20" alt="" />{row.outcome}</span>
         </span><ChevronRight size={16} />
       </button>)}
-      {stand ? steps.some(row => !row.entryId) && <p className="ui-muted">Шаги с пометкой «Добавить в дневник» пока только на устройстве.</p>
-        : steps.length > 0 && <p className="ui-muted">Маленькие шаги хранятся на устройстве. Чтобы учесть их в отчёте, добавь их в дневник.</p>}
+      {steps.some(row => !row.entryId) && <p className="ui-muted">Шаги с пометкой «Добавить в дневник» пока только на устройстве.</p>}
     </section>
   </>;
 }
 
 export default function WeekDetails({ data, today, links, pending, task, section = 'overview', onSection,
-  open, onPath, onEntry, onCheck, onGo, type, onSelect, log }) {
+  open, onPath, onEntry, onCheck, onGo, log }) {
   const header = useRef(null);
-  const { rows, count: attempts } = stand ? standAttempts(data)
-    : { rows: data.steps, count: data.outcomes.length + data.steps.length };
+  const { rows, count: attempts } = standAttempts(data);
   const hasStep = Boolean(pending || task);
-  const suggestion = stand && data.week.find(e => e.suggestion?.step && e.version && e.portrait_match_score >= 0
+  const suggestion = data.week.find(e => e.suggestion?.step && e.version && e.portrait_match_score >= 0
     && Number.isFinite(e.portrait_match_score) && !e.journey?.step);
   function select(key) {
     header.current.scrollIntoView({ block: 'nearest' });
@@ -231,25 +185,23 @@ export default function WeekDetails({ data, today, links, pending, task, section
   }
   return <>
     <div className="week-panel clay-raised-sm" ref={header}><Meter data={data} today={today}
-      onGo={onGo} onReports={section === 'reports' ? null : stand ? () => select('reports') : () => onGo({ tab: 'reports', section: 'reports' })} /></div>
+      onGo={onGo} onReports={section === 'reports' ? null : () => select('reports')} /></div>
     <div className="ui-segmented week-sections" role="group" aria-label="Раздел недели">
       {sections.map(([key, title]) => <button type="button" key={key} aria-pressed={section === key}
         onClick={() => select(key)}>
         {title}
         {key === 'steps' && hasStep && <span className="week-notice" role="img" aria-label="Есть задание" />}
-        {key === 'steps' && (stand || !hasStep) && attempts > 0 && <span className="week-earned" role="img" aria-label={starsLabel(attempts)}>
+        {key === 'steps' && attempts > 0 && <span className="week-earned" role="img" aria-label={starsLabel(attempts)}>
           <img alt="" src={star} width="17" height="17" />{attempts}
         </span>}
       </button>)}
     </div>
-    {section === 'overview' && (stand ? <StandOverview week={data.week} today={today} links={links} open={open}
+    {section === 'overview' && <WeekOverview week={data.week} today={today} links={links} open={open}
       onStep={pending ? onCheck : () => onPath('steps')} onGo={onGo} onEntry={onEntry} onPath={onPath}
-      pending={pending} task={task} attempts={attempts} suggestion={suggestion} log={log} />
-      : <WeekOverview week={data.week} today={today} links={links} open={open}
-        hasStep={hasStep} onStep={pending ? onCheck : () => onPath('steps')} onGo={onGo} onEntry={onEntry} />)}
+      pending={pending} task={task} attempts={attempts} suggestion={suggestion} log={log} />}
     {section === 'steps' && <WeekSteps outcomes={data.outcomes} steps={rows} count={attempts} today={today} pending={pending} task={task}
       onCheck={onCheck} onEntry={onEntry} onPath={onPath} onGo={onGo} suggestion={suggestion}
-      canClarify={stand && data.week.some(e => !e.journey?.priority?.value && (e.portrait_match_score ?? 0) >= 0)} />}
-    {section === 'reports' && <WeekReports type={type} onSelect={onSelect} data={data} today={today} onGo={onGo} open={open} />}
+      canClarify={data.week.some(e => !e.journey?.priority?.value && (e.portrait_match_score ?? 0) >= 0)} />}
+    {section === 'reports' && <WeekReports data={data} today={today} onGo={onGo} />}
   </>;
 }

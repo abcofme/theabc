@@ -1,7 +1,8 @@
 import { week, winterForDay } from './winter.js';
 
 // Общий домен с основной Азбукой. Выбор на полигоне хранится отдельно.
-export const appearanceKey = 'azbuka-test:appearance:v1';
+export const appearanceKeyFor = base => base === '/test/' ? 'azbuka-test:appearance:v1' : 'azbuka:appearance:v1';
+export const appearanceKey = appearanceKeyFor(import.meta.env?.BASE_URL);
 export const appearanceNames = {
   auto: 'По календарю',
   light: 'Светлая', dark: 'Тёмная',

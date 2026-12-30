@@ -80,10 +80,10 @@ export function Reflection({ entry, diary, onNavigate, onFinished, newest }) {
         {!saved.outcome && <p className="ui-secondary">{saved.check}</p>}
       </div>
       {saved.outcome ? <p role="status">После шага — {saved.outcome.toLowerCase()}.</p>
-        : import.meta.env.BASE_URL === '/test/' && !saved.attempted
+        : !saved.attempted
         ? <button type="button" className="ui-button ui-button--primary" disabled={busy}
           onClick={() => save('attempt')}>Отметить попытку</button>
-        : checking || (import.meta.env.BASE_URL === '/test/' && saved.attempted) ? <>
+        : checking || (saved.attempted) ? <>
         <ClayText text="Как тебе после этого?" />
         {outcomes.map(outcome => <button key={outcome} type="button" className="ui-button ui-button--secondary"
           disabled={busy} onClick={() => save('finish', outcome)}>{outcome}</button>)}

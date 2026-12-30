@@ -8,7 +8,7 @@ import EntryForm from './EntryForm';
 import { lazyScreen } from '../../components/lazyScreen';
 import dayIcon from '../../assets/reports/memory-calendar.webp';
 
-const DayMap = import.meta.env.BASE_URL === '/test/' ? lazyScreen(() => import('./DayMap')) : null;
+const DayMap = lazyScreen(() => import('./DayMap'));
 
 // Прошлый день: его записи и возможность дописать то, что не успел
 export default function DaySheet({ day, entries, diary, addEntry, lock, onNavigate, onClose, linkedEntryId }) {
@@ -34,8 +34,8 @@ export default function DaySheet({ day, entries, diary, addEntry, lock, onNaviga
 
   return (
     <Page title={format(date, 'd MMMM yyyy, EEEEEE', { locale: ru })} onBack={onClose}>
-      {DayMap && <button type="button" aria-haspopup="dialog" className="ui-button ui-button--secondary mb-3"
-        onClick={() => showMap(true)}><img alt="" src={dayIcon} width="31" height="31" />Карта дня</button>}
+      <button type="button" aria-haspopup="dialog" className="ui-button ui-button--secondary mb-3"
+        onClick={() => showMap(true)}><img alt="" src={dayIcon} width="31" height="31" />Карта дня</button>
       <div className="mb-4" ref={editor}>
         {entries.length === 0 || composing ? <div className="ui-card dialog-box">
           <EntryForm pastDay draftKey={`new:${day}`} onSubmit={add} onCancel={entries.length > 0 ? () => setComposing(false) : undefined} />
@@ -51,7 +51,7 @@ export default function DaySheet({ day, entries, diary, addEntry, lock, onNaviga
         </section>
       )}
 
-      {DayMap && mapOpen && <DayMap day={day} entries={entries} onClose={() => showMap(false)}
+      {mapOpen && <DayMap day={day} entries={entries} onClose={() => showMap(false)}
         onEntry={follow} onWrite={() => follow(null)} />}
     </Page>
   );

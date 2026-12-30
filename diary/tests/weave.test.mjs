@@ -5,8 +5,8 @@ import { pattern } from '../src/features/path/yarn/thread.js';
 import { award, chapter, chapters, cordColors, puzzleSeed, seam, stitchesTo } from '../src/features/path/yarn/weave.js';
 
 const stories = [
-  ['chat', 'pair', 'silent', '0', 'guess', 'mixed', 'tension', '4', 'clear', '1', '0'],
-  ['task', 'work', 'done', '0', 'proud', 'unknown', 'pride', '1'],
+  ['chat', 'pair', 'silent', '0', 'guess', 'mixed', 'tension', 'clear', '1'],
+  ['task', 'work', 'done', '0', 'proud', 'pride', '1'],
   ['other', 'day', 'other', 'none', 'mixed', 'unknown', 'unknown', 'pause'],
 ];
 
@@ -14,7 +14,11 @@ test('Длинная и короткие ветки разбора открыв�
   assert.equal(chapters.length, 6);
   for (const [index, story] of stories.entries()) {
     const sequence = story.map((_, i) => chapter(inspectMoment(story.slice(0, i)).step));
-    assert.deepEqual(sequence, index === 0 ? [0, 1, 1, 2, 2, 3, 3, 3, 4, 5, 5] : [0, 1, 1, 2, 3, 3, 4, 5]);
+    assert.deepEqual(sequence, [
+      [0, 1, 1, 2, 2, 3, 3, 4, 5],
+      [0, 1, 1, 2, 3, 4, 5],
+      [0, 1, 1, 2, 3, 3, 4, 5],
+    ][index]);
     assert.equal(chapter(inspectMoment(story).step), 6);
   }
 });

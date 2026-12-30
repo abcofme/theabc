@@ -393,7 +393,7 @@ input[type='date']::-webkit-calendar-picker-indicator { background: url('./asset
 .admin-route > code { overflow-wrap: anywhere; color: var(--ui-text); font-size: 13px; line-height: 18px; }
 
 @media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; scroll-behavior: auto !important; }
+  *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0s !important; scroll-behavior: auto !important; }
   .generation-progress__track > span { animation: none !important; width: 50%; transform: none; }
 }
 .calendar-day.is-selected { background: var(--ui-text); color: var(--color-rose-950); }

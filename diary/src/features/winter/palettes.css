@@ -62,20 +62,19 @@
   --scene: url('../../assets/winter/rink.webp');
   --profile-art: url('../../assets/winter/profile/rink.webp');
   --sticker: right center / 300% 100% url('../../assets/winter/stickers.webp');
-  --winter-top: #e1cafa;
-  --ink: #322c5c;
-  /* Фиалка и слива */
-  --letter-filter: saturate(1.62) hue-rotate(288deg) brightness(.94);
-  --letter-accent: saturate(1.29) hue-rotate(342deg) brightness(1.02);
+  --winter-top: #95e9f1;
+  --ink: #103f51;
+  --paper: #d7f4f4;
+  --accent: #c33725;
+  --button-edge: #005064;
+  --rim: #f7ffff;
+  --edge: #7ab9c5;
+  --shadow: #08495438;
+  --winter-nav: #f4ffff;
+  --nav-active: #b7e8ee;
+  --letter-filter: saturate(1.05) hue-rotate(198deg) brightness(1.08);
+  --letter-accent: saturate(1.5) hue-rotate(19deg) brightness(.98);
   --letter-inverse: var(--ivory-base) saturate(.07) hue-rotate(233deg) brightness(1.63);
-  --accent: #de4651;
-  --paper: #e9e9ff;
-  --button-edge: #432988;
-  --rim: #fff;
-  --edge: #ada9de;
-  --shadow: #38336e2e;
-  --winter-nav: #faf9ff;
-  --nav-active: #e0dafa;
   --radius: 22px;
 }
 

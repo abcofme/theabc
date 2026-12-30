@@ -5,7 +5,7 @@ import { api } from '../../utils/api';
 // занят, используем проверенный набор соответствующей шкалы теста.
 export default function useQuestions(id, questions, concern = null, hint = 0) {
   const [answer, setAnswer] = useState(null);
-  const enabled = import.meta.env.BASE_URL === '/test/' && !!id && !!questions?.length;
+  const enabled = !!id && !!questions?.length;
   useEffect(() => {
     if (!enabled) return;
     let live = true;

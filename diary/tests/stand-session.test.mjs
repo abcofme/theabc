@@ -47,3 +47,11 @@ test('Одновременный запуск стенда в двух вкла�
     ['/api/auth/guest', 'POST'], ['/api/auth/guest', 'POST'],
   ]);
 });
+
+test('Обычный запуск в Telegram открывает дневник, адресные переходы бота сохраняются', () => {
+  const hash = '#tgWebAppData=example&tgWebAppVersion=8.0';
+  assert.equal(startsJourney('', hash), true);
+  assert.equal(startsJourney('?tab=tests', hash), false);
+  assert.equal(startsJourney('', hash, 'billing'), false);
+  assert.equal(startsJourney('', '', 'gift_example'), false);
+});

@@ -1,13 +1,15 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { inviteUrl, choiceFor, pairedPerson } from '../src/features/reports/compat/selection.js';
+import { invitationsPath, inviteUrl, choiceFor, pairedPerson } from '../src/features/reports/compat/selection.js';
 
 import { cardDecks } from '../src/features/reports/compat/cardDecks.js';
 import { deckPath, decksFor, startIndex, tally } from '../src/features/reports/compat/cardProgress.js';
 
-test('Приглашение ведёт в отчёты полигона, код ссылки не передаётся серверу при загрузке страницы', () => {
+test('Приглашение ведёт в отчёты своей сборки, код ссылки не передаётся серверу при загрузке страницы', () => {
   const url = new URL(inviteUrl('https://abcofme.ru', 'demo_token'));
-  assert.equal(url.pathname, '/test/');
+  assert.equal(invitationsPath, '/api/invitations');
+  assert.equal(url.pathname, '/');
+  assert.equal(new URL(inviteUrl('https://abcofme.ru', 'demo_token', '/test/')).pathname, '/test/');
   assert.equal(url.search, '?tab=reports');
   assert.equal(url.hash, '#invite=demo_token');
 });

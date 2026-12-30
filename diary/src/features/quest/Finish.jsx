@@ -89,7 +89,7 @@ export function Finish({ run, next, today, restart, pause, diary, entry, active 
       return;
     }
     if (pair) return navigate({ tab:'reports', section:'reports', type:'values', period:'week' });
-    const report = await api('/api/values', { method: 'POST', body: { report_type: 'values', period: 'week', today } });
+    const report = await api('/api/values', { method: 'POST', body: { report_type: 'values', period: 'week', today, comparisons: [] } });
     next(run.stage, { reportId: report.id });
     display(report);
     refreshProfile();

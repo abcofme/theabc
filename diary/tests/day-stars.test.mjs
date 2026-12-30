@@ -4,7 +4,7 @@ import { readFavorite, saveFavorite } from '../src/features/diary/dayStars.js';
 
 const guest = -8895000000000000;
 const day = '2026-12-30';
-const key = `azbuka-test:day-stars:v1:${guest}:${day}`;
+const key = `azbuka:day-stars:v1:${guest}:${day}`;
 const storage = new Map();
 globalThis.localStorage = {
   getItem: key => storage.get(key) ?? null,
@@ -12,6 +12,15 @@ globalThis.localStorage = {
   removeItem: key => storage.delete(key),
 };
 test.beforeEach(() => storage.clear());
+
+test('отметки полигона не попадают в основной дневник', () => {
+  const other = key.replace('azbuka:', 'azbuka-test:');
+  storage.set(other, JSON.stringify({ favorite: 5 }));
+  assert.equal(readFavorite(guest, day, [5, 12]), null);
+  assert.ok(saveFavorite(guest, day, 12));
+  assert.equal(JSON.parse(storage.get(other)).favorite, 5);
+  assert.equal(readFavorite(guest, day, [5, 12]), 12);
+});
 
 test('для дня можно выбрать, заменить и снять главный момент', () => {
   assert.equal(readFavorite(guest, day, [5, 12]), null);

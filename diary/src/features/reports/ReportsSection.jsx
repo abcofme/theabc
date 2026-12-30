@@ -53,7 +53,7 @@ export default function ReportsSection({ request, active, onBack, children }) {
   };
 
   // Отчёт из «Моего пути» может быть новее уже загруженной истории.
-  const incoming = import.meta.env.BASE_URL === '/test/' && request?.journeyReport?.id === pendingReportId
+  const incoming = request?.journeyReport?.id === pendingReportId
     ? request.journeyReport : null;
   // Если во время загрузки уже ушли в другой раздел, не открываем и не отмечаем отчёт прочитанным.
   if (pendingReportId && (!active || reports || (incoming && loadError))) {

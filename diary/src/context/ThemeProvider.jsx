@@ -2,7 +2,6 @@ import { useCallback, useLayoutEffect, useMemo, useState } from 'react';
 import { ThemeContext } from './theme';
 import { readTheme, saveTheme, syncTelegramTheme } from '../utils/theme';
 import useLocalDay from '../features/diary/useLocalDay';
-import { winterForDay } from '../features/winter/winter';
 import { previewWinter, readAppearance, saveAppearance } from '../features/winter/appearance';
 import RinkTint from '../features/winter/RinkTint';
 import standardLogo from '../assets/logo.webp';
@@ -11,13 +10,13 @@ import winterLogo from '../assets/winter/logo.webp';
 const stand = import.meta.env.BASE_URL === '/test/';
 
 export default function ThemeProvider({ children }) {
-  const [appearance, setAppearance] = useState(() => stand ? readAppearance() : 'auto');
+  const [appearance, setAppearance] = useState(readAppearance);
   const [baseTheme, setBaseTheme] = useState(() => {
     try { return readTheme(window.localStorage); }
     catch { return 'light'; }
   });
   const today = useLocalDay();
-  const winter = useMemo(() => stand ? previewWinter(today, appearance) : winterForDay(today), [today, appearance]);
+  const winter = useMemo(() => previewWinter(today, appearance), [today, appearance]);
   const preference = appearance === 'light' || appearance === 'dark' ? appearance : baseTheme;
   const theme = winter?.theme ?? preference;
 
@@ -41,13 +40,12 @@ export default function ThemeProvider({ children }) {
   }, [theme, winter]);
 
   const chooseAppearance = useCallback(choice => {
-    if (!stand) return;
+    if (!stand && (choice === 'dark' || choice === 'light')) setBaseTheme(choice);
     saveAppearance(choice);
     setAppearance(choice);
   }, []);
   const toggleTheme = useCallback(() => {
-    if (stand) chooseAppearance(preference === 'dark' ? 'light' : 'dark');
-    else setBaseTheme(current => current === 'dark' ? 'light' : 'dark');
+    chooseAppearance(preference === 'dark' ? 'light' : 'dark');
   }, [chooseAppearance, preference]);
   const value = useMemo(() => ({
     theme, preference, toggleTheme, appearance, chooseAppearance, today, winter, logo: winter ? winterLogo : standardLogo,
@@ -55,7 +53,7 @@ export default function ThemeProvider({ children }) {
   const icon = winter ? 'winter' : 'favicon';
   return (
     <ThemeContext.Provider value={value}>
-      {stand && <RinkTint />}
+      <RinkTint />
       <link rel="icon" type="image/png" sizes="32x32" href={`${import.meta.env.BASE_URL}icons/${icon}-32.png`} />
       <link rel="icon" type="image/png" sizes="48x48" href={`${import.meta.env.BASE_URL}icons/${icon}-48.png`} />
       {children}

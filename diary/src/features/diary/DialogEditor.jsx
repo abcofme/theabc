@@ -57,7 +57,7 @@ function GuidedDialog({ Editor, guide, ...props }) {
 }
 
 export default function DialogEditor(props) {
-  if (import.meta.env.BASE_URL === '/test/' && props.guide) {
+  if (props.guide) {
     const { run } = props.guide;
     if (run.stage === 'thought' || (run.stage === 'record' && !run.entryId)) {
       return <GuidedDialog key={run.runId + ':' + run.stage + ':' + run.concern} {...props} />;

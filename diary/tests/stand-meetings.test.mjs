@@ -7,6 +7,13 @@ import { readStandLink } from '../src/navigation/routes.js';
 const origin = 'https://test.local';
 const token = 'aBC_-928'.repeat(4);
 const link = supportLink(origin, token);
+const testLink = supportLink(origin, token, '/test/');
+test('Ссылки на встречи из двух сборок не пересекаются', () => {
+  assert.equal(new URL(link).pathname, '/');
+  assert.equal(inviteCode(testLink, origin), null);
+  assert.equal(inviteCode(link, origin, '/test/'), null);
+  assert.equal(inviteCode(testLink, origin, '/test/'), token);
+});
 
 test('Ссылка открывает клиентский раздел без знакомства. Приглашение отсутствует в запросе страницы', () => {
   const { search, hash } = new URL(link);
@@ -17,8 +24,8 @@ test('Ссылка открывает клиентский раздел без �
   assert.equal(inviteCode(link, origin), token);
 });
 
-test('Клиент отклоняет ссылки с чужого сайта, основной сборки или с недействительным кодом', () => {
-  for (const bad of [link + '0', link.slice(0, -1), link.replace('/test/', '/'), link.replace('#', '&'),
+test('Клиент отклоняет ссылки с чужого сайта, полигона или с недействительным кодом', () => {
+  for (const bad of [link + '0', link.slice(0, -1), testLink, link.replace('#', '&'),
     link.replace(origin, origin + '.another.test'), 'test']) {
     assert.equal(inviteCode(bad, origin), null);
   }

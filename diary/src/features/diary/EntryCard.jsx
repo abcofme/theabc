@@ -1,17 +1,16 @@
 import { useProfile } from '../../context/profile';
 import { formatLeaves } from './utils';
 import ClayText from '../../components/ClayText';
-import { lazy, Suspense, useState, useEffect, useLayoutEffect, useRef, useId } from 'react';
+import { lazy, Suspense, useState, useRef } from 'react';
 import { Trash2, Activity, PenLine, Leaf, Plus } from '../../components/ClayIcon';
 import EntryGame from './EntryGame';
 import { readTextDraft, saveTextDraft } from './drafts';
-import DictationField from './DictationField';
 import { appendDictated, useDictation } from './useDictation';
 import ResultContent from '../../components/ResultContent';
 import { currentUser } from '../../utils/platform';
 
 const WebApp = window.Telegram.WebApp;
-const AdditionPage = import.meta.env.BASE_URL === '/test/' ? lazy(() => import('./AdditionPage')) : null;
+const AdditionPage = lazy(() => import('./AdditionPage'));
 const SavedTurn = lazy(() => import('./DialogTurns').then(m => ({ default: m.SavedTurn })));
 
 const Label = ({ children }) => (
@@ -36,30 +35,13 @@ function AdditionForm({ entry, canAnswer, onSubmit, onClose, cost }) {
   const [text, setText] = useState(() => readTextDraft(owner, draftKey));
   const [saved, setSaved] = useState(true);
   const [sending, setSending] = useState(null);
-  const isSubmitting = sending !== null;
   const submitting = useRef(false);
   const fieldRef = useRef(null);
-  const fieldId = useId();
   const changeText = value => { setText(value); setSaved(saveTextDraft(owner, draftKey, value)); };
   const dictation = useDictation(dictated => {
     changeText(appendDictated(text, dictated));
     requestAnimationFrame(() => { if (fieldRef.current) fieldRef.current.scrollTop = fieldRef.current.scrollHeight; });
   });
-
-  useLayoutEffect(() => {
-    if (AdditionPage) return;
-    const field = fieldRef.current;
-    if (!field) return;
-    field.style.height = 'auto';
-    field.style.height = `${Math.min(Math.max(field.scrollHeight, 120), 320)}px`;
-  }, [text]);
-
-  useEffect(() => {
-    if (AdditionPage) return;
-    const field = fieldRef.current;
-    field?.focus();
-    field?.setSelectionRange(field.value.length, field.value.length);
-  }, []);
 
   const submit = async analyze => {
     if (submitting.current || dictation.busy || !text.trim()) return;
@@ -70,7 +52,7 @@ function AdditionForm({ entry, canAnswer, onSubmit, onClose, cost }) {
       saveTextDraft(owner, draftKey, '');
       WebApp.HapticFeedback?.notificationOccurred('success');
       onClose();
-      if (AdditionPage && !analyze) requestAnimationFrame(() => {
+      if (!analyze) requestAnimationFrame(() => {
         document.querySelector(`#diary-entry-${entryId} .diary-addition`)?.scrollIntoView({ block: 'end' });
       });
     } catch (err) {
@@ -80,43 +62,17 @@ function AdditionForm({ entry, canAnswer, onSubmit, onClose, cost }) {
     }
   };
 
-  if (AdditionPage) return <Suspense fallback={<p role="status">Открываю запись…</p>}>
+  return <Suspense fallback={<p role="status">Открываю запись…</p>}>
     <AdditionPage entry={entry} canAnswer={canAnswer} cost={cost} dictation={dictation}
       text={text} saved={saved} changeText={changeText} fieldRef={fieldRef}
       sending={sending} submit={submit} onClose={onClose} />
   </Suspense>;
-
-  return (
-    <div className="mt-5 flex flex-col gap-3">
-      <label htmlFor={fieldId} className="text-lg leading-6 font-semibold"><ClayText text="Что хочешь добавить?" /></label>
-      <DictationField dictation={dictation} disabled={isSubmitting}>
-        <textarea
-          id={fieldId}
-          ref={fieldRef}
-          rows={4}
-          value={text}
-          disabled={isSubmitting}
-          readOnly={dictation.busy}
-          onChange={(e) => changeText(e.target.value)}
-          placeholder="Что было дальше, какие ещё появились чувства и мысли…"
-          className="ui-input resize-none"
-        />
-      </DictationField>
-      {canAnswer && <p className="ui-muted">Дневник перечитает запись вместе с дополнением и ответит заново{cost}</p>}
-      <div className="flex gap-3">
-        <button type="button" onClick={onClose} disabled={isSubmitting} className="ui-button ui-button--outline w-auto!">Позже</button>
-        <button type="button" onClick={() => submit(canAnswer)} disabled={!text.trim() || isSubmitting || dictation.busy} className="ui-button ui-button--primary flex-1">
-          {isSubmitting ? 'Сохраняю…' : canAnswer ? 'Отправить дневнику' : 'Сохранить'}
-        </button>
-      </div>
-    </div>
-  );
 }
 
 // analysis: pending | done | ask | idle | locked (см. analysisState)
 export default function EntryCard({ entry, analysis, onDelete, onRetry, onEdit, onAddition, diary }) {
   const { profile, isPremium } = useProfile();
-  const cost = import.meta.env.BASE_URL === '/test/' && !isPremium ? ' · ' + formatLeaves(profile.prices.diary_answer) : '';
+  const cost = !isPremium ? ' · ' + formatLeaves(profile.prices.diary_answer) : '';
   const [adding, setAdding] = useState(false);
   const dialogue = !entry.reaction && (entry.journey?.question || entry.journey?.dialogue);
   // В «ask» запись переписывают целиком через «Дописать», пока идёт разбор — ждём его
@@ -162,7 +118,7 @@ export default function EntryCard({ entry, analysis, onDelete, onRetry, onEdit, 
       </div>}
       </>}
       {entry.addition && (
-        <div className={AdditionPage ? 'mt-4 diary-addition' : 'mt-4'}>
+        <div className="mt-4 diary-addition">
           <Label>Дополнение</Label>
           <ResultContent content={entry.addition} contents={false} compact variant="entry" />
         </div>

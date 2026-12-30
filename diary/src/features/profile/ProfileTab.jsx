@@ -25,11 +25,10 @@ import './profile-header.css';
 const WebApp = window.Telegram.WebApp;
 const ReferralPage = lazyScreen(() => import('../referrals/ReferralCabinet'));
 const AdminPanel = lazyScreen(() => import('../admin/AdminPanel'));
-const Meetings = import.meta.env.BASE_URL === '/test/' ? lazyScreen(() => import('../psychologist/Meetings')) : null;
+const Meetings = lazyScreen(() => import('../psychologist/Meetings'));
 const OfferPage = import.meta.env.BASE_URL === '/test/' ? null : lazyScreen(() => import('../legal/OfferPage'));
 const PortraitPage = lazyScreen(() => import('./PortraitPage'));
-const ProfileHome = import.meta.env.BASE_URL === '/test/' ? lazyScreen(() => import('./IntroHome'))
-  : lazyScreen(() => import('./ProfileHome'));
+const ProfileHome = lazyScreen(() => import('./IntroHome'));
 // Тот же дневник в браузере: адрес сайта, с которого открыт мини-апп
 const SITE_URL = isTestSite ? window.location.origin + '/test/' : window.location.origin;
 const SITE_HOST = window.location.host;
@@ -117,7 +116,7 @@ function DisplayName({ user }) {
 }
 
 function SettingsSection({ onOpen }) {
-  const { preference, toggleTheme, appearance, winter } = useTheme();
+  const { appearance } = useTheme();
   const { profile, isPremium, refreshProfile } = useProfile();
   const { openBilling, openThemes } = useAppNav();
   const handleError = useErrorHandler();
@@ -126,10 +125,9 @@ function SettingsSection({ onOpen }) {
   const tgUser = currentUser() || { first_name: 'Пользователь', username: '' };
   const lightThemeBonus = profile.bonuses?.find(b => b.kind === 'light_theme' && !b.done);
 
-  const themeHint = [
-    winter && 'Выбранная тема вернётся 15 января',
-    lightThemeBonus && `За первое включение · +${formatLeaves(lightThemeBonus.amount)}`,
-  ].filter(Boolean).join('. ');
+  const themeHint = lightThemeBonus && !isTestSite
+    ? appearanceNames[appearance] + ' · за светлую тему +' + formatLeaves(lightThemeBonus.amount)
+    : appearanceNames[appearance];
 
   const toggleReminders = async () => {
     if (reminderRequest.current) return;
@@ -164,11 +162,7 @@ function SettingsSection({ onOpen }) {
           hint={isPremium ? 'Premium активен' : 'Баланс расходуется по мере использования'}
           onClick={openBilling}
         />
-        {import.meta.env.BASE_URL === '/test/' ? (
-          <MenuRow icon={Leaf} label="Оформление" hint={appearanceNames[appearance]} onClick={openThemes} />
-        ) : <MenuRow icon={Leaf} label="Светлая тема" hint={themeHint}>
-          <Switch checked={preference === 'light'} label="Светлая тема" onClick={toggleTheme} />
-        </MenuRow>}
+        <MenuRow icon={Leaf} label="Оформление" hint={themeHint} onClick={openThemes} />
         {!isTestSite && tgUser.auth_provider !== 'password' && <MenuRow icon={Bell} label="Напоминания о дневнике" hint="Вечером, если за день не было записей">
           <Switch checked={!!profile?.diary_reminders} label="Напоминания о дневнике" onClick={toggleReminders} disabled={!profile || isSavingReminder} />
         </MenuRow>}
@@ -248,15 +242,15 @@ export default function ProfileTab({ request, active }) {
         art="gift" onClick={() => openBilling('gifts')} />}
       <ProfileTile title="Бонусы" caption={bonusStatus}
         art="bonuses" onClick={() => openPage('bonuses')} />
-      {Meetings && <ProfileTile title="Психолог и группы" caption="Запись, чаты и помощь"
-        art="friends" onClick={() => openPage('help')} />}
+      <ProfileTile title="Психолог и группы" caption="Запись, чаты и помощь"
+        art="friends" onClick={() => openPage('help')} />
       <ProfileTile title="Настройки" caption={isTestSite ? 'Имя, баланс и оформление' : 'Подписка и тема оформления'}
         art="settings" onClick={() => setRoute({ section: 'settings' })} />
     </div>
   );
   return (
     <div className="app-screen profile-screen ui-stack" lang="ru">
-      <div className="profile-home" inert={!!section || !!Meetings && page === 'help' || page === 'bonuses' || page === 'portrait'}>
+      <div className="profile-home" inert={!!section || page === 'help' || page === 'bonuses' || page === 'portrait'}>
         <ProfileHome active={active} resetId={route?.showIntro ? route.id : null} ProfileHeader={ProfileHeader} menu={menu}
           onSettings={() => setRoute({ section: 'settings' })} />
       </div>
@@ -271,7 +265,7 @@ export default function ProfileTab({ request, active }) {
         </Page>
       )}
       {page === 'portrait' && <PortraitPage onBack={closePage} />}
-      {Meetings && page === 'help' && <Meetings key={route.id ?? 'profile'} onBack={closePage} />}
+      {page === 'help' && <Meetings key={route.id ?? 'profile'} onBack={closePage} />}
       {OfferPage && page === 'offer' && <OfferPage onBack={closePage} />}
       {page === 'contacts' && <Page title="Контакты и реквизиты" onBack={closePage}><div className="ui-card"><ContactInformation /></div></Page>}
       {page === 'install' && !isTestSite && <InstallPage onBack={closePage} />}

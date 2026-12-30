@@ -4,7 +4,7 @@ from datetime import date
 from fastapi import HTTPException
 from pydantic import ValidationError
 
-from deploy.testing.values import Comparison, ValuesRequest, build_report
+from backend.api.routers.values import Comparison, ValuesRequest, comparison_report as build_report
 
 
 class StandValuesTests(unittest.TestCase):

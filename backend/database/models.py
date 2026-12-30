@@ -1,10 +1,10 @@
 from datetime import datetime, date
 from secrets import token_urlsafe
 from typing import List, Optional
-from uuid import UUID
+from uuid import UUID, uuid4
 
 from sqlalchemy import (
-    String, BigInteger, DateTime, func, Date, JSON, Column, SmallInteger, Table,
+    String, BigInteger, DateTime, func, Date, JSON, Column, SmallInteger, Table, Uuid,
     Boolean, Text, ForeignKey, Integer, UniqueConstraint, Float, CheckConstraint, Index,
 )
 from sqlalchemy.dialects.postgresql import ARRAY, JSONB
@@ -378,6 +378,75 @@ def pair_card_tables(schema, prefix=""):
 
 
 card_pairs, pair_cards = pair_card_tables(Base.metadata)
+
+
+def cabinet_tables(schema):
+    """На стенде записи уже существуют и хранятся в отдельной базе."""
+    leads = Table(
+        "cabinet_leads", schema,
+        Column("id", Uuid, primary_key=True, default=uuid4),
+        Column("owner_id", BigInteger, ForeignKey(User.id, ondelete="CASCADE"), index=True, nullable=False),
+        Column("created_at", DateTime(timezone=True), server_default=func.now(), nullable=False),
+        Column("revision", Integer, default=1, nullable=False),
+        Column("name", String(80), nullable=False),
+        Column("topic", String(160), nullable=False),
+        Column("stage", String(16), nullable=False),
+        Column("date", String(16), nullable=False),
+        Column("todo", String(160), nullable=False),
+        Column("note", String(280), nullable=False),
+    )
+
+    meetings = Table(
+        "cabinet_meetings", schema,
+        Column("id", Uuid, primary_key=True, default=uuid4),
+        Column("owner", BigInteger, ForeignKey(User.id, ondelete="CASCADE"), index=True, nullable=False),
+        Column("token", String(32), unique=True),  # Отзывается после первой личной заявки или закрытия набора.
+        Column("kind", String(8), nullable=False),
+        Column("host", String(48), nullable=False),
+        Column("title", String(80), nullable=False),
+        Column("date", String(16), nullable=False),
+        Column("sequence", Integer, default=0, nullable=False),
+    )
+
+    participants = Table(
+        "cabinet_participants", schema,
+        Column("id", Uuid, primary_key=True, default=uuid4),
+        Column("meeting", Uuid, ForeignKey(meetings.c.id, ondelete="CASCADE"), nullable=False),
+        Column("account", BigInteger, ForeignKey(User.id, ondelete="CASCADE"), index=True, nullable=False),
+        Column("lead", Uuid, ForeignKey(leads.c.id, ondelete="CASCADE"), unique=True, nullable=False),
+        Column("alias", String(48), nullable=False),
+        Column("stage", String(12), nullable=False),
+        Column("since", Integer, nullable=True),
+        UniqueConstraint("meeting", "account"),
+    )
+
+    messages = Table(
+        "cabinet_messages", schema,
+        Column("meeting", Uuid, ForeignKey(meetings.c.id, ondelete="CASCADE"), primary_key=True),
+        Column("sequence", Integer, primary_key=True),
+        # Только владелец может писать от имени ведущего (sender IS NULL).
+        Column("sender", Uuid, ForeignKey(participants.c.id, ondelete="CASCADE"), nullable=True),
+        Column("body", String(1200), nullable=False),
+        Column("sent_at", DateTime(timezone=True), server_default=func.now(), nullable=False),
+    )
+    return leads, meetings, participants, messages
+
+
+def talk_table(schema, name="pair_talks"):
+    return Table(
+        name, schema,
+        Column("friendship_id", BigInteger, ForeignKey(Friendship.id, ondelete="CASCADE"), primary_key=True),
+        Column("topic", String(16), primary_key=True),
+        Column("depth", SmallInteger, primary_key=True),
+        Column("asked_by", BigInteger, nullable=False),
+        Column("state", String(12), nullable=False),
+        Column("first", String(1000)), Column("second", String(1000)),
+        Column("first_focus", String(12)), Column("second_focus", String(12)),
+    )
+
+
+cabinet_leads, cabinet_meetings, cabinet_participants, cabinet_messages = cabinet_tables(Base.metadata)
+pair_talks = talk_table(Base.metadata)
 
 
 class CompatibilityReport(BaseModel):

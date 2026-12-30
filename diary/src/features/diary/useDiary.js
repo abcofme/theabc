@@ -109,7 +109,7 @@ export default function useDiary(today) {
 
   const addEntry = useCallback(async (date, text, options, mode) => {
     let res;
-    if (import.meta.env.BASE_URL === '/test/' && mode?.guided) {
+    if (mode?.guided) {
       const body = recordBody({ today: date, runId:mode.runId, note: text, focus: options?.focus, analyze: options?.analyze, question: options?.dialogue_question });
       let started = false;
       const entry = await saveRecord(api, body, () => { started = true; });
@@ -126,7 +126,7 @@ export default function useDiary(today) {
 
   const reflect = useCallback(async (entry, values) => {
     try {
-      const step = import.meta.env.BASE_URL === '/test/' && ['plan','take','attempt','finish','defer'].includes(values.action);
+      const step = ['plan','take','attempt','finish','defer'].includes(values.action);
       const saved = await api(step ? '/api/guide/step/' + entry.id : `/api/diary/${entry.id}/reflection`, {
         method: 'POST', body: { ...values, version: entry.version, ...(step && { day:today }) },
       });
@@ -150,7 +150,7 @@ export default function useDiary(today) {
 
   // Дополнение не меняет запись: дописывается к ней, и дневник отвечает заново, если может
   const addAddition = useCallback(async (entry, text, analyze = true) => {
-    const body = import.meta.env.BASE_URL === '/test/' ? { text, analyze } : { text };
+    const body = { text, analyze };
     const res = await api(`/api/diary/${entry.id}/addition`, { method: 'POST', body });
     upsert([res.entry ?? (res.analysis_started
       ? { ...entry, addition: res.addition, portrait_match_score: null, portrait_match_explanation: null }
@@ -161,7 +161,7 @@ export default function useDiary(today) {
 
   const deleteEntry = useCallback(async (id, day) => {
     await api(`/api/diary/${id}`, { method: 'DELETE' });
-    if (import.meta.env.BASE_URL === '/test/') syncStep(owner, state => withoutEntry(state, id));
+    syncStep(owner, state => withoutEntry(state, id));
     updatedDays.current.set(day, ++revision.current);
     setEntriesById(prev => withoutKey(prev, id));
     window.dispatchEvent(new Event('diary:changed'));

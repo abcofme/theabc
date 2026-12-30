@@ -13,7 +13,7 @@ import DepthMotion from './components/DepthMotion';
 import { useProfile } from './context/profile';
 import { useTheme } from './context/theme';
 import LoginScreen from './features/auth/LoginScreen';
-import useStandGuide from './features/quest/useStandGuide';
+import useGuide from './features/quest/useStandGuide';
 import { readJourney, setJourney } from './features/path/journey';
 import { openStand, startsJourney } from './features/auth/standSession';
 import InstallOffer from './features/install/InstallOffer';
@@ -22,7 +22,7 @@ import { markInstallOffered, shouldOfferInstall } from './features/install/offer
 import { overviewPath } from './features/diary/useDiary';
 import { dayKey } from './features/diary/utils';
 import { api, prefetch } from './utils/api';
-import { clearLegacySession, clearSession, getSession, isMobile, isStandalone, isTelegram, isTestSite, legacySessionToken, onSessionChange, onSessionChangeInAnotherTab, saveSession } from './utils/platform';
+import { clearLegacySession, clearSession, currentUser, getSession, isMobile, isStandalone, isTelegram, isTestSite, legacySessionToken, onSessionChange, onSessionChangeInAnotherTab, saveSession } from './utils/platform';
 import diaryIcon from './assets/navigation/diary-clay.webp';
 import testsIcon from './assets/navigation/tests-clay.webp';
 import profileIcon from './assets/navigation/profile-clay.webp';
@@ -30,18 +30,15 @@ import reportsIcon from './assets/navigation/reports-clay.webp';
 import './components/clay-navigation.css';
 
 const WebApp = window.Telegram.WebApp;
-const AppearancePicker = import.meta.env.BASE_URL === '/test/'
-  ? lazyScreen(() => import('./features/winter/AppearancePicker')) : null;
-const Psychologist = import.meta.env.BASE_URL === '/test/' &&
-  ['/test/psychologist/', '/test/psychologist/index.html'].includes(location.pathname)
+const AppearancePicker = lazyScreen(() => import('./features/winter/AppearancePicker'));
+const Psychologist = location.pathname === import.meta.env.BASE_URL + 'psychologist/' ||
+  location.pathname === import.meta.env.BASE_URL + 'psychologist/index.html'
   ? lazyScreen(() => import('./features/psychologist/StandCrm.jsx')) : null;
 const BillingPage = import.meta.env.BASE_URL === '/test/'
   ? lazyScreen(() => import('./features/billing/BalancePage'))
   : lazyScreen(() => import('./features/billing/BillingPage'));
-const PathSheet = import.meta.env.BASE_URL === '/test/' ? lazyScreen(() => import('./features/path/PathSheet'))
-  : lazyScreen(() => import('./features/path/JournalPath'));
+const PathSheet = lazyScreen(() => import('./features/path/PathSheet'));
 const ReceiveGift = import.meta.env.BASE_URL === '/test/' ? null : lazyScreen(() => import('./features/billing/ReceiveGift'));
-const useGuide = import.meta.env.BASE_URL === '/test/' ? useStandGuide : () => null;
 const loadDiary = () => import('./features/diary/DiaryTab');
 const loadProfile = () => import('./features/profile/ProfileTab');
 const loadReports = () => import('./features/reports/ReportsTab');
@@ -87,9 +84,9 @@ export default function App() {
   }
 
   if (Psychologist) return (
-    <BackStackProvider key={browserAuth.session.user.id}>
+    <BackStackProvider key={currentUser()?.id}>
       <TelegramChrome />
-      <Psychologist owner={browserAuth.session.user.id} />
+      <Psychologist owner={currentUser()?.id} />
     </BackStackProvider>
   );
 
@@ -276,21 +273,21 @@ function Shell() {
   const { profile, profileError, refreshProfile } = useProfile();
   const { preference, today, winter } = useTheme();
   const [isMonthOpen, setIsMonthOpen] = useState(false);
-  const [startInDiary] = useState(() => isTestSite && startsJourney(location.search, location.hash));
+  const [startInDiary] = useState(() => startsJourney(location.search, location.hash, WebApp.initDataUnsafe?.start_param));
   const [journey, showJourney] = useState(() => startInDiary &&
     (!readJourney().guideHidden || new URLSearchParams(location.search).get('demo') === 'journey'));
   const [request, setRequest] = useState(() => startInDiary
     ? { tab:journey && readJourney().quest?.stage === 'quiz' ? 'tests' : 'diary', id:0, guided:journey, date:today, freshDraft:true }
     : isTestSite ? readStandLink(window.location.search)
-    : readDeepLink(window.location.search, WebApp.initDataUnsafe?.start_param));
+    : readDeepLink(window.location.search, WebApp.initDataUnsafe?.start_param,
+      ['night', 'yarn'].includes(pathFromLink(location.search)) ? 'diary' : 'tests'));
   const [activeTab, setActiveTab] = useState(request.tab);
   // Вкладка загружается при открытии и остаётся смонтированной, чтобы сохранить её состояние.
   const [mountedTabs, setMountedTabs] = useState(() => [request.tab]);
   const [billingPage, setBillingPage] = useState((isTestSite ? ['billing'] : ['billing', 'gifts', 'gift']).includes(request.page) ? request.page : null);
-  const [pathPage, setPathPage] = useState(() => isTestSite && !request.page && !journey ? pathFromLink(location.search) : null);
-  const [choosingTheme, showThemes] = useState(() => isTestSite && new URLSearchParams(location.search).get('themes') === '1');
+  const [pathPage, setPathPage] = useState(() => !request.page && !journey ? pathFromLink(location.search) : null);
+  const [choosingTheme, showThemes] = useState(() => new URLSearchParams(location.search).get('themes') === '1');
   useLayoutEffect(() => {
-    if (!isTestSite) return;
     const url = new URL(location.href);
     // Снимаем разовые параметры до того, как игра добавит свои экраны в историю.
     url.searchParams.delete('themes');
@@ -298,9 +295,10 @@ function Shell() {
     if (['yarn', 'night', 'journey'].includes(url.searchParams.get('demo'))) url.searchParams.delete('demo');
     if (url.href !== location.href) window.history.replaceState(window.history.state, '', url);
   }, []);
-  // Пришли по ссылке на установку из Telegram — страница установки и так откроется, окно не нужно
-  const [isInstallOfferOpen, setIsInstallOfferOpen] = useState(() => !isTestSite && shouldOfferInstall() && request.page !== 'install');
-  useEffect(() => { if (!isTestSite && shouldOfferInstall()) markInstallOffered(); }, []);
+  // Не перекрываем знакомство, игру и переход по прямой ссылке предложением установки.
+  const [isInstallOfferOpen, setIsInstallOfferOpen] = useState(() =>
+    !isTestSite && startInDiary && !journey && !choosingTheme && shouldOfferInstall());
+  useEffect(() => { if (isInstallOfferOpen) markInstallOffered(); }, [isInstallOfferOpen]);
   const depth = useBackDepth();
   const isKeyboardOpen = useKeyboardOpen();
   // В праздники календарь остаётся частью вкладки дневника, со своим шагом «Назад».
@@ -359,11 +357,11 @@ function Shell() {
   }, [activeTab, winterMonth]);
 
   const navigate = useCallback((destination) => {
-    if (isTestSite && !destination.guided && destination.tab === 'diary' &&
+    if (!destination.guided && destination.tab === 'diary' &&
         (destination.focus || destination.question || destination.compose || destination.freshDraft)) showJourney(false);
     const target = tabTarget(destination);
     if (target.section || target.showIntro || target.guided || target.journeyReport) scrollTops.current[target.tab] = 0;
-    selectTab(target.tab, isTestSite && opensDayDraft(target));
+    selectTab(target.tab, opensDayDraft(target));
     setRequest(previous => ({
       ...target,
       returnTo: target.page && target.tab !== activeTab ? activeTab : null,
@@ -371,7 +369,6 @@ function Shell() {
     }));
   }, [selectTab, activeTab]);
   useEffect(() => {
-    if (!isTestSite) return;
     // Повторная вставка ссылки в открытой вкладке меняет только фрагмент.
     // Браузер в таком случае не запускает обычную загрузку приложения.
     const openInvitation = () => {
@@ -386,7 +383,7 @@ function Shell() {
   const guide = useGuide(today, navigate, journey, showJourney);
   const guideTab = guide?.run.stage === 'quiz' ? 'tests' : 'diary';
   const openPath = useCallback(name => {
-    if (isTestSite && name === 'journey') {
+    if (name === 'journey') {
       setPathPage(null);
       setJourney({ guideHidden:false });
       showJourney(true);
@@ -402,7 +399,7 @@ function Shell() {
     <AppNavContext.Provider value={nav}>
       <TelegramChrome hideBrand={!!winter && !hasOverlay} />
       <div className="app-shell flex flex-col h-full font-sans bg-rose-950 relative">
-        {pathPage && profile && <PathSheet key={pathPage} initial={pathPage} sourceNote={isTestSite && journey ? guide?.note : undefined} close={() => openPath(null)} />}
+        {pathPage && profile && <PathSheet key={pathPage} initial={pathPage} sourceNote={journey ? guide?.note : undefined} close={() => openPath(null)} />}
         <main ref={mainRef} data-tab={activeTab} className={`app-main ${isNavHidden ? '' : 'app-main--with-nav'}`}>
           {!profile ? <ScreenState loading={!profileError} error={!!profileError} title={profileError ? 'Не удалось загрузить приложение' : 'Загружаем твои данные…'} onRetry={profileError ? refreshProfile : undefined} /> : <>
           {TABS.filter(tab => mountedTabs.includes(tab.id)).map(({ id, Screen }) => (
@@ -449,7 +446,7 @@ function Shell() {
           : <BillingPage gifts={billingPage !== 'billing'} onBack={() => setBillingPage(null)} />)}
         {isInstallOfferOpen && profile && !billingPage && <InstallOffer onClose={() => setIsInstallOfferOpen(false)} />}
         <BonusToast />
-        {AppearancePicker && choosingTheme && <AppearancePicker close={() => showThemes(false)} />}
+        {choosingTheme && <AppearancePicker close={() => showThemes(false)} />}
       </div>
     </AppNavContext.Provider>
   );

@@ -196,6 +196,7 @@ class AnalysisResultsTest(unittest.IsolatedAsyncioTestCase):
         award.assert_awaited_once_with(1, "diary_answer", session=self.session)
         system_message, user_message = client.post.call_args.kwargs["json"]["messages"]
         self.assertTrue(system_message["content"].startswith(diary.DIARY_ANALYSIS_PROMPT + "\n\n"))
+        self.assertIn("Не проси оценивать состояние по шкале.", system_message["content"])
         self.assertIn(diary.DIARY_ANALYSIS_MISSING_TESTS, system_message["content"])
         self.assertTrue(system_message["content"].endswith(
             "ТЕСТЫ БЕЗ РЕЗУЛЬТАТА (укажи в «Зеркале» 1 из них)\n"

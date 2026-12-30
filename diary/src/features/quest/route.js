@@ -14,7 +14,7 @@ export function resumeRun(run) {
 }
 
 export function noteKey(owner, runId) {
-  return 'azbuka-test:thought:' + owner + ':' + runId;
+  return (import.meta.env?.BASE_URL === '/test/' ? 'azbuka-test' : 'azbuka') + ':thought:' + owner + ':' + runId;
 }
 
 export function readNote(key) {

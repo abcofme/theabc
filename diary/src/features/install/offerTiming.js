@@ -2,7 +2,7 @@ import { isMobile, isStandalone, isTelegram } from '../../utils/platform';
 
 const OFFERED_KEY = 'azbuka-install-offered';
 
-// Первый вход с телефона в браузере: сразу предлагаем установить приложение. Один раз, дальше — пункт в профиле
+// Один раз при обычном входе в дневник с телефона. Установка всегда доступна в профиле.
 export function shouldOfferInstall() {
   if (isTelegram || isStandalone || !isMobile) return false;
   try { return !localStorage.getItem(OFFERED_KEY); } catch { return false; }

@@ -7,7 +7,8 @@ from fastapi import FastAPI
 from sqlalchemy import create_engine
 from sqlalchemy.orm import Session
 
-from deploy.testing import cabinet, consultations
+from backend.api.routers import consultations
+from deploy.testing import cabinet
 
 
 class LocalSession:
@@ -31,10 +32,10 @@ class Consultations(unittest.IsolatedAsyncioTestCase):
         self.addCleanup(self.db.dispose)
         with self.db.begin() as conn:
             conn.exec_driver_sql("PRAGMA foreign_keys=ON")
-            conn.exec_driver_sql("CREATE TABLE users (id INTEGER PRIMARY KEY)")
-            conn.exec_driver_sql("INSERT INTO users VALUES (1), (2), (3), (4)")
+            conn.exec_driver_sql("CREATE TABLE users (id INTEGER PRIMARY KEY, banned BOOLEAN DEFAULT 0)")
+            conn.exec_driver_sql("INSERT INTO users (id) VALUES (1), (2), (3), (4)")
             cabinet.schema.create_all(conn)
-        self.enterContext(patch.object(consultations.guests, 'limit'))
+        self.enterContext(patch.object(consultations, 'limit'))
         app = FastAPI()
         app.include_router(cabinet.router)
         self.uid = 1

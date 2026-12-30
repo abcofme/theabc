@@ -12,9 +12,18 @@ test('Превью отчета — первый абзац без заголо�
 });
 
 test('Новые записи считаются со следующего дня после отчета', () => {
-  assert.equal(newEntriesStart('2026-10-22T09:00:00'), '2026-10-23');
-  assert.equal(newEntriesStart('2026-10-31T23:59:00'), '2026-11-01');
-  assert.equal(newEntriesStart('2026-12-31'), '2027-01-01');
+  const previous = process.env.TZ;
+  try {
+    process.env.TZ = 'UTC';
+    assert.equal(newEntriesStart('2026-10-22T09:00:00'), '2026-10-23');
+    assert.equal(newEntriesStart('2026-10-31T23:59:00'), '2026-11-01');
+    assert.equal(newEntriesStart('2026-12-31'), '2027-01-01');
+    process.env.TZ = 'Europe/Moscow';
+    assert.equal(newEntriesStart('2026-10-31T23:59:00'), '2026-11-02');
+  } finally {
+    if (previous == null) delete process.env.TZ;
+    else process.env.TZ = previous;
+  }
 });
 
 test('Шкала полноты отчета растет с числом записей', () => {
@@ -38,15 +47,15 @@ test('У всех личных отчётов общий порог: по одн
   assert.equal(reportLock(withCategories(temperament, career, empty)), null);
 });
 
-test('на полигоне время отчёта переводится из UTC, границы периода остаются календарными', async () => {
+test('Время отчёта переводится из UTC, границы периода остаются календарными', async () => {
   const { reportDate } = await import('../src/features/reports/reportHelpers.js');
   const previous = process.env.TZ;
   try {
     process.env.TZ = 'Europe/Moscow';
-    assert.equal(reportDate('2026-12-29T21:03:00.527832', true), '2026-12-30');
-    assert.equal(reportDate('2026-12-29T21:03:00Z', true), '2026-12-30');
-    assert.equal(reportDate('2026-12-29T21:03:00+03:00', true), '2026-12-29');
-    assert.equal(reportDate('2026-12-29', true), '2026-12-29');
+    assert.equal(reportDate('2026-12-29T21:03:00.527832'), '2026-12-30');
+    assert.equal(reportDate('2026-12-29T21:03:00Z'), '2026-12-30');
+    assert.equal(reportDate('2026-12-29T21:03:00+03:00'), '2026-12-29');
+    assert.equal(reportDate('2026-12-29'), '2026-12-29');
   } finally {
     if (previous == null) delete process.env.TZ;
     else process.env.TZ = previous;

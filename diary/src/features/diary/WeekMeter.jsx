@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Check, ChevronRight } from '../../components/ClayIcon';
+import { ChevronRight } from '../../components/ClayIcon';
 import ClayText from '../../components/ClayText';
 import { GoalHint } from './WeekGoal';
 import useWeekGoal from './useWeekGoal';
@@ -16,8 +16,7 @@ import dayIcon from '../../assets/reports/memory-calendar.webp';
 import values from '../../assets/reports/my-values.webp';
 import reports from '../../assets/bonuses/report_repeating_events.webp';
 
-const stand = import.meta.env.BASE_URL === '/test/';
-if (stand) import('./stand-week.css');
+import './stand-week.css';
 
 function Flame({ empty, celebrate }) {
   const [happy, setHappy] = useState(celebrate);
@@ -69,12 +68,9 @@ function WeekTotals({ count, stars, detail }) {
 }
 
 export function Meter({ data, today, onGo, onReports }) {
-  const { week, outcomes, remaining, steps } = data;
+  const { week, remaining, steps } = data;
   const count = week.length;
-  const stars = stand ? standAttempts(data).count : outcomes.length;
-  const hint = !remaining ? `${entriesLabel(count)} · цель достигнута`
-    : today ? `Цель — ${entriesLabel(FEW_ENTRIES)} за 7 дней`
-      : count ? `Ещё ${entriesLabel(remaining)} до цели` : 'Добавь первую запись';
+  const stars = standAttempts(data).count;
   return <span className="week-meter">
     <Flame key={count + '-' + stars} empty={!count} celebrate={steps.length > 0 || stars > 0 || (!!today && count > 0)} />
     <span className="week-meter__body">
@@ -82,28 +78,16 @@ export function Meter({ data, today, onGo, onReports }) {
         <ClayText text={today ? weekRange(data.start, today) : 'Моя неделя'} />
         {!today && <ChevronRight size={17} />}
       </span>
-      {stand ? <WeekTotals count={count} stars={stars} detail={!!today} /> : <span className="week-meter__line">
-        <span className="week-track" role="progressbar" aria-label="Записи за последние семь дней"
-          aria-valuemax={FEW_ENTRIES} aria-valuenow={Math.min(count, FEW_ENTRIES)}
-          aria-valuetext={`${entriesLabel(count)}, цель — ${FEW_ENTRIES}`}>
-          {Array.from({ length: FEW_ENTRIES }, (_, i) =>
-            <span className="clay-pressed" key={i}>
-              {i < count && <i />}
-              {i < stars && <img src={star} alt="" />}
-            </span>)}
-        </span>
-        <b>{remaining ? `${count} / ${FEW_ENTRIES}` : <Check size={18} />}</b>
-      </span>}
-      {stand ? <span className="week-meter__hint stand-week-hint">
+      <WeekTotals count={count} stars={stars} detail={!!today} />
+      <span className="week-meter__hint stand-week-hint">
         {today ? <span>{remaining ? 'Ещё ' + entriesLabel(remaining) + ' для сравнения' : entriesLabel(count) + ' для сравнения'}</span>
           : <GoalHint week={week} />}
-      </span> : <span className="week-meter__hint">{hint}</span>}
+      </span>
     </span>
-    {stand && today && onReports && <StandReports week={week} today={today} onGo={onGo} onReports={onReports} />}
+    {today && onReports && <StandReports week={week} today={today} onGo={onGo} onReports={onReports} />}
   </span>;
 }
 
 export function CardIcon() {
-  if (stand) return <img src={dayIcon} alt="" width="30" height="30" draggable="false" />;
-  return <span className="day-card-icon" aria-hidden="true"><img src={star} alt="" /></span>;
+  return <img src={dayIcon} alt="" width="30" height="30" draggable="false" />;
 }

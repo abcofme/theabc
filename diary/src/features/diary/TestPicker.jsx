@@ -14,7 +14,7 @@ import { Reflection } from './Reflection';
 import { matchTests, subjects, themes, totalQuestions } from './picker';
 import { illustrations } from './topicArt';
 
-const ReplyStep = import.meta.env.BASE_URL === '/test/' ? lazy(() => import('./ReplyStep')) : null;
+const ReplyStep = lazy(() => import('./ReplyStep'));
 
 export default function TestPicker({ diary, onClose, onBack = onClose, initialTopic = null, checkFirst = true }) {
   const { profile } = useProfile();
@@ -38,7 +38,7 @@ export default function TestPicker({ diary, onClose, onBack = onClose, initialTo
   const matchedId = choosing ? null : best?.id;
   const goal = history.at(-1)?.question.options[history.at(-1)?.index]?.label;
   useEffect(() => {
-    if (import.meta.env.BASE_URL !== '/test/' || !matchedId || !theme) return;
+    if (!matchedId || !theme) return;
     let live = true;
     import('../path/journey').then(({ rememberMatch }) => {
       if (live) rememberMatch(theme.name, matchedId, goal || subjects[matchedId][1]);
@@ -74,7 +74,7 @@ export default function TestPicker({ diary, onClose, onBack = onClose, initialTo
   };
 
   const title = showQuestions ? subjects[best.id][0] : theme?.name ?? 'О чём думаешь?';
-  if (ReplyStep && pending) return <Page title="Моё задание" onBack={onClose}>
+  if (pending) return <Page title="Моё задание" onBack={onClose}>
     <div className="journey-picker">
       <Suspense fallback={<p role="status">Открываю задание…</p>}>
         <ReplyStep key={pending.id} entry={pending} diary={diary} showStep onFinished={onClose} />

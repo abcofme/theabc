@@ -14,9 +14,8 @@ import { deckPath, decksFor, startIndex, tally } from './cardProgress';
 import './cards.css';
 
 const covers=import.meta.glob('../../../assets/pairs/*.webp',{eager:true,query:'?url',import:'default'});
-const stand = import.meta.env.BASE_URL === '/test/';
-const cover=id=>covers['../../../assets/pairs/'+(stand && id==='trust'?'friendship':id)+'.webp'];
-const tones={memories:'peach',dreams:stand?'sky':'lilac',everyday:'mint',friendship:'honey',adventures:'sky',care:'pink',future:'mint',trust:stand?'honey':'lilac'};
+const cover=id=>covers['../../../assets/pairs/'+(id==='trust'?'friendship':id)+'.webp'];
+const tones={memories:'peach',dreams:'sky',everyday:'mint',friendship:'honey',adventures:'sky',care:'pink',future:'mint',trust:'honey'};
 
 // Ignore old reads, including a poll that started before the participant sent an answer.
 function useCards(path,onChange,interval) {
@@ -145,7 +144,7 @@ function AnswerPage({person,role,deck,onChange,close}) {
           <div className="duo-status"><b><Check size={18}/> Оба ответа открыты</b></div>
           <div><small>Ты</small><p>{response.mine}</p></div>
           <div><small>{name}</small><p>{response.other}</p></div>
-          {stand && <div><small>Ваши ответы</small><p>{comparison(response)}</p></div>}
+          <div><small>Ваши ответы</small><p>{comparison(response)}</p></div>
         </section> : <>
           {response.waiting && <div className="duo-peer"><b>{name} · ответ уже есть</b><Locked waiting/></div>}
           {response.mine ? <div className="duo-peer" role="status">

@@ -3,21 +3,21 @@ import { Copy, Send } from '../../../components/ClayIcon';
 import Modal from '../../../components/Modal';
 
 const WebApp = window.Telegram.WebApp;
-const stand = import.meta.env.BASE_URL === '/test/';
+const nativeShare = !WebApp.initData && Boolean(navigator.share);
 
 const INVITE_TEXT = 'Давай узнаем нашу совместимость в «Азбуке Я»';
 
-// Личная ссылка: друг открывает её — и вы сразу появляетесь друг у друга в друзьях
+// Приглашение требует подтверждения второго участника.
 export default function InviteModal({ link, onClose, title, description, caption, shareText }) {
   const share = async () => {
-    if (stand) {
+    if (nativeShare) {
       try { await navigator.share({ text: shareText || INVITE_TEXT, url: link }); }
       catch (error) {
         if (error.name !== 'AbortError') WebApp.showAlert('Не удалось поделиться. Скопируй ссылку.');
       }
       return;
     }
-    const url = `https://t.me/share/url?url=${encodeURIComponent(link)}&text=${encodeURIComponent(INVITE_TEXT)}`;
+    const url = `https://t.me/share/url?url=${encodeURIComponent(link)}&text=${encodeURIComponent(shareText || INVITE_TEXT)}`;
     WebApp.openTelegramLink(url);
   };
 
@@ -36,10 +36,10 @@ export default function InviteModal({ link, onClose, title, description, caption
       onClose={onClose}
       footer={
         <>
-          {(!stand || navigator.share) && <button onClick={share} className="ui-button ui-button--primary">
-            <Send size={18} /> {stand ? 'Поделиться ссылкой' : 'Отправить в Telegram'}
+          {(WebApp.initData || navigator.share) && <button onClick={share} className="ui-button ui-button--primary">
+            <Send size={18} /> {nativeShare ? 'Поделиться ссылкой' : 'Отправить в Telegram'}
           </button>}
-          <button onClick={copy} className={stand && !navigator.share ? 'ui-button ui-button--primary' : 'ui-button ui-button--outline'}>
+          <button onClick={copy} className={!WebApp.initData && !navigator.share ? 'ui-button ui-button--primary' : 'ui-button ui-button--outline'}>
             <Copy size={18} /> Скопировать ссылку
           </button>
         </>

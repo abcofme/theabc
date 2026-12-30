@@ -3,7 +3,6 @@ import { api } from '../../utils/api';
 import heart from '../../assets/reports/my-values.webp';
 import './values.css';
 
-const stand = import.meta.env.BASE_URL === '/test/';
 const options = ['Близость', 'Свобода', 'Поддержка', 'Спокойствие', 'Развитие'];
 
 export function PriorityEditor({ row, onSaved, inline, onBusy, disabled }) {
@@ -51,7 +50,7 @@ export function PriorityEditor({ row, onSaved, inline, onBusy, disabled }) {
         <input value={topic} onChange={e => setTopic(e.target.value)} maxLength={45}
           className="ui-input mt-1" placeholder="Например, просьба коллеги" disabled={saving || disabled} />
       </label>
-      <span className="ui-muted">{stand ? 'Похожие ситуации ты выберешь при создании отчёта.' : 'Сравню записи с одинаковым названием ситуации.'}</span>
+      <span className="ui-muted">Похожие ситуации ты выберешь при создании отчёта.</span>
       {error && <span role="alert">{error}</span>}
       <button className="ui-button ui-button--primary" disabled={saving || disabled || !value.trim()}
         onClick={() => save(false)}>{saving ? 'Сохраняю…' : 'Сохранить приоритет'}</button>

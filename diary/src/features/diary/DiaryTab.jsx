@@ -25,8 +25,8 @@ import ReplyStep from './ReplyStep';
 import './diary-today.css';
 import './journey.css';
 
-const DiaryGuide = import.meta.env.BASE_URL === '/test/' ? lazy(() => import('../quest/Quest')) : null;
-const TestPicker = import.meta.env.BASE_URL === '/test/' ? lazyScreen(() => import('./TestPicker')) : null;
+const DiaryGuide = lazy(() => import('../quest/Quest'));
+const TestPicker = lazyScreen(() => import('./TestPicker'));
 
 // Дневник открывается на сегодняшнем дне: что произошло сегодня, ответ дневника и неделя вокруг.
 export default function DiaryTab({ active, covered, today, winter, isMonthOpen, setIsMonthOpen, request, guide, journeyActive }) {
@@ -47,7 +47,7 @@ export default function DiaryTab({ active, covered, today, winter, isMonthOpen, 
   const focus = activeRequest?.focus;
   const question = focus?.question || activeRequest?.question;
   const card = activeRequest?.card;
-  const plainDraft = import.meta.env.BASE_URL === '/test/' && opensDayDraft(activeRequest);
+  const plainDraft = opensDayDraft(activeRequest);
   const draftKey = card && !focus ? `card:${today}:${card}` : entryDraftKey(today, focus);
   const [savedEntryId, setSavedEntryId] = useState(null);
 
@@ -122,7 +122,7 @@ export default function DiaryTab({ active, covered, today, winter, isMonthOpen, 
 
   const addEntry = async (date, text, options, key = entryDraftKey(date)) => {
     const owner = currentUser()?.id;
-    const night = import.meta.env.BASE_URL === '/test/' && nightForEntry(owner, date, key, text);
+    const night = nightForEntry(owner, date, key, text);
     const id = await diary.addEntry(date, text, options);
     if (night && id && owner === currentUser()?.id) recordDay(date, { ...night, nightEntryId:id });
     return id;
@@ -142,7 +142,7 @@ export default function DiaryTab({ active, covered, today, winter, isMonthOpen, 
 
   const visibleEntries = guide?.run.stage === 'answer'
     ? todayEntries.filter(row => row.id !== guide.run.entryId) : todayEntries;
-  const composer = guide && DiaryGuide ? (
+  const composer = guide ? (
     <Suspense fallback={<ScreenState loading />}>
       <DiaryGuide guide={guide} active={active} covered={diaryCovered} today={today} diary={diary} />
     </Suspense>
@@ -235,7 +235,7 @@ export default function DiaryTab({ active, covered, today, winter, isMonthOpen, 
           <button type="button" className="ui-button ui-button--quiet" onClick={closeTask}>В дневник</button>
         </div>
       </Page>}
-      {TestPicker && picking === 'tests' && <TestPicker diary={diary} checkFirst={false} onClose={closeTask} />}
+      {picking === 'tests' && <TestPicker diary={diary} checkFirst={false} onClose={closeTask} />}
       {isMonthOpen && (
         <MonthSheet
           winter={winter}

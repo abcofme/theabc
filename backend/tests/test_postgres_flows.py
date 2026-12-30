@@ -240,6 +240,45 @@ class PostgresFlows(unittest.IsolatedAsyncioTestCase):
         async with self.sessions() as db:
             self.assertEqual(await db.scalar(select(func.count(DiaryEntry.id))), 2)
 
+    async def test_guided_diary_retry_and_personal_step_without_analysis(self):
+        from backend.api.routers import guide
+
+        self.app.include_router(guide.router)
+        payload = {"date": "2026-12-01", "text": "Первая прогулка.", "analyze": False,
+                   "guide_run": str(uuid4()), "dialogue_question": "Что сегодня запомнилось?"}
+        with patch.object(diary, "_start_reaction_analysis") as ai:
+            creates = await asyncio.gather(*(self.client.post("/api/diary", json=payload) for _ in range(2)))
+            entry, duplicate = [r.json()["entry"] for r in creates]
+            self.assertEqual(entry["id"], duplicate["id"])
+            addition = await self.client.post(f"/api/diary/{entry['id']}/addition",
+                                              json={"text": "За городом.", "analyze": False})
+            self.assertFalse(addition.json()["analysis_started"])
+            ai.assert_not_awaited()
+
+        url = f"/api/guide/step/{entry['id']}"
+        plan = {"action": "plan", "step": "Выйти на прогулку.", "version": addition.json()["entry"]["version"]}
+        self.user_id = 2
+        self.assertEqual((await self.client.post(url, json=plan)).status_code, 404)
+        self.assertFalse((await self.client.get("/api/profile")).json()["intro"]["has_entry"])
+        self.user_id = 1
+        planned = (await self.client.post(url, json=plan)).json()
+        intro = (await self.client.get("/api/profile")).json()["intro"]
+        self.assertTrue(intro["has_entry"] and intro["has_step"] and intro["pending_step"])
+        self.assertFalse(intro["has_outcome"])
+        finish = {"action": "finish", "outcome": "Хочу повторить", "version": planned["version"]}
+        self.assertEqual((await self.client.post(url, json=finish)).status_code, 409)
+        attempt = await self.client.post(url, json={"action": "attempt", "version": planned["version"]})
+        overview = await self.client.get("/api/diary/overview?today=2026-12-20&include_pending_step=true")
+        self.assertTrue(overview.json()["pending_step"]["journey"]["attempted"])
+        self.assertEqual((await self.client.post(url, json=finish)).status_code, 409)
+        finish["version"] = attempt.json()["version"]
+        self.assertEqual((await self.client.post(url, json=finish)).status_code, 200)
+        intro = (await self.client.get("/api/profile")).json()["intro"]
+        self.assertTrue(intro["has_outcome"])
+        self.assertFalse(intro["pending_step"])
+        async with self.sessions() as db:
+            self.assertEqual(await db.scalar(select(func.count(DiaryEntry.id))), 1)
+
     async def test_diary_test_focus_and_step_survive_the_week_without_extra_entries_or_debits(self):
         async with self.sessions.begin() as db:
             db.add(Category(id=1, name="Привычки", price=0, description=""))

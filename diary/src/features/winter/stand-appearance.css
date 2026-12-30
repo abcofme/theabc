@@ -1,19 +1,5 @@
-/* Этот файл подключается в HTML только для /test/, до первого кадра. */
+/* Общий стиль дневника и игр подключается до первого кадра. */
 /* У ледяной дорожки своя мятно-голубая палитра и тот же пингвин на коньках. */
-:root[data-winter="rink"] {
-  --winter-top: #95e9f1;
-  --ink: #103f51;
-  --paper: #d7f4f4;
-  --accent: #c33725;
-  --button-edge: #005064;
-  --rim: #f7ffff;
-  --edge: #7ab9c5;
-  --shadow: #08495438;
-  --winter-nav: #f4ffff;
-  --nav-active: #b7e8ee;
-  --letter-filter: saturate(1.05) hue-rotate(198deg) brightness(1.08);
-  --letter-accent: saturate(1.5) hue-rotate(19deg) brightness(.98);
-}
 :root[data-winter="rink"] .calendar-week { background: var(--winter-nav); box-shadow: var(--clay-raised-sm); }
 :root[data-winter="rink"] .winter-header::before,
 :root[data-winter="rink"] .progress-header.diary-header::before,

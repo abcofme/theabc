@@ -6,8 +6,6 @@ import star from '../../assets/ember/star.webp';
 import { nextActions } from './standAttempts';
 import './reply-step.css';
 
-const outcomes = ['Стало легче', 'Без перемен', 'Стало труднее'];
-
 function Ember({ happy }) {
   return <picture className="reply-ember" aria-hidden="true">
     <source media="(prefers-reduced-motion: reduce)" srcSet={still} />
@@ -28,7 +26,6 @@ function StepLink({ saved, onOpen }) {
 // После принятия он возвращает шаг в journey вместо suggestion.
 export default function ReplyStep({ entry, diary, onOpen, showStep, onFinished }) {
   const saved = entry.journey ?? {};
-  const stand = import.meta.env.BASE_URL === '/test/';
   const task = saved.step ? saved : entry.suggestion;
   const panel = useRef(null);
   const saving = useRef(false);
@@ -67,17 +64,17 @@ export default function ReplyStep({ entry, diary, onOpen, showStep, onFinished }
         <b>{title} {saved.outcome && <img className="reply-star" src={star} alt="Звезда за попытку" />}</b>
         {saved.outcome ? <>«{saved.outcome}». Звезда за попытку твоя! Добавлю это наблюдение в отчёт за этот период.</>
           : saved.step ? 'Попробуй в жизни и отметь результат. Звезда твоя при любом ответе.'
-            : stand ? 'Попробуй этот шаг, чтобы получить звезду.' : 'Попробуй и расскажи, как прошло. За это на шкале недели загорится звезда.'}
+            : 'Попробуй этот шаг, чтобы получить звезду.'}
       </div>
     </div>
     {showStep && <div className="reply-step__text">{task.step}</div>}
     {!saved.outcome && (saved.step ? <>
-      {stand && !saved.attempted ?
+      {!saved.attempted ?
         <button type="button" className="ui-button ui-button--primary" disabled={busy}
           onClick={() => save('attempt')}>Отметить попытку</button>
-        : <><div className="reply-step__check">{stand ? 'Что дальше?' : task.check || 'Как тебе после шага?'}</div>
-      <div role="group" aria-label={stand ? 'Что дальше?' : 'Как стало после шага?'} className="reply-step__outcomes">
-        {(stand ? nextActions : outcomes).map(outcome => <button key={outcome} type="button" className="ui-button ui-button--secondary"
+        : <><div className="reply-step__check">Что дальше?</div>
+      <div role="group" aria-label="Что дальше?" className="reply-step__outcomes">
+        {nextActions.map(outcome => <button key={outcome} type="button" className="ui-button ui-button--secondary"
           disabled={busy} onClick={() => save('finish', outcome)}>{outcome}</button>)}
       </div></>}
       <button type="button" className="ui-button ui-button--quiet" disabled={busy}

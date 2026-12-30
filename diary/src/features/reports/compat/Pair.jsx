@@ -10,9 +10,8 @@ import { useProfile } from '../../../context/profile';
 import { api } from '../../../utils/api';
 import { currentUser } from '../../../utils/platform';
 import DiaryMascot from '../../profile/DiaryMascot';
-import preview from '../../../assets/pairs/memories.webp';
 import book from '../../../assets/intro/diary-welcome.webp';
-import { choiceFor, pairedPerson, roles } from './selection';
+import { invitationsPath, choiceFor, pairedPerson, roles } from './selection';
 import { friendName } from './friends';
 import PairCards from './PairCards';
 import { HeartHandshake, UsersRound, Layers, ArrowRight } from 'lucide-react';
@@ -20,14 +19,12 @@ import './pair.css';
 
 const FriendPage = lazyScreen(() => import('./FriendPage'));
 const Friends = lazyScreen(() => import('./CompatibilitySection'));
-const stand = import.meta.env.BASE_URL === '/test/';
-const InviteModal = lazyScreen(() => import('./InviteModal'));
-const SendInvite = stand ? lazyScreen(() => import('./PairInvite').then(m => ({ default: m.SendInvite }))) : null;
-const ReceiveInvite = stand ? lazyScreen(() => import('./PairInvite').then(m => ({ default: m.ReceiveInvite }))) : null;
-const Conversation = stand ? lazy(() => import('./Conversation')) : null;
-const Inbox = stand ? lazy(() => import('./SharedTalk').then(m => ({ default: m.Inbox }))) : null;
-const Offer = stand ? lazyScreen(() => import('./SharedTalk').then(m => ({ default: m.Offer }))) : null;
-const SharedTalk = stand ? lazyScreen(() => import('./SharedTalk')) : null;
+const SendInvite = lazyScreen(() => import('./PairInvite').then(m => ({ default: m.SendInvite })));
+const ReceiveInvite = lazyScreen(() => import('./PairInvite').then(m => ({ default: m.ReceiveInvite })));
+const Conversation = lazy(() => import('./Conversation'));
+const Inbox = lazy(() => import('./SharedTalk').then(m => ({ default: m.Inbox })));
+const Offer = lazyScreen(() => import('./SharedTalk').then(m => ({ default: m.Offer })));
+const SharedTalk = lazyScreen(() => import('./SharedTalk'));
 
 function Face({ person, name = friendName(person) }) {
   const src = person.photo_url && `/api/avatar/${person.id}`;
@@ -84,7 +81,7 @@ export default function Pair({ active, selected, select, onPortrait, request, ha
   const lock=useRef(false);
   const close=()=>{ if(!lock.current) {show(null);notify('');plan({});} };
   const load=useCallback(async()=>{
-    const job=Promise.all([api(stand ? '/api/test-friends' : '/api/friends'),api('/api/pair-cards')]);
+    const job=Promise.all([api(invitationsPath),api('/api/pair-cards')]);
     current.current=job;
     try {
       const [people,{pairs}]=await job;
@@ -108,7 +105,6 @@ export default function Pair({ active, selected, select, onPortrait, request, ha
     }
   },[load,select]);
   useEffect(()=>{
-    if (!stand) return;
     function checkInvite() {
       const code=new URLSearchParams(location.hash.slice(1)).get('invite');
       if(!code) return;
@@ -124,7 +120,7 @@ export default function Pair({ active, selected, select, onPortrait, request, ha
     const refresh=()=>{ if(!document.hidden && !lock.current && !current.current) load(); };
     const first=setTimeout(refresh,0);
     // У открытой темы свой быстрый опрос. Весь список нужен реже и при возврате из Telegram.
-    const timer=setInterval(refresh,stand ? 15000 : 30000);
+    const timer=setInterval(refresh,15000);
     document.addEventListener('visibilitychange',refresh);
     window.addEventListener('focus',refresh);
     return ()=>{
@@ -235,7 +231,7 @@ export default function Pair({ active, selected, select, onPortrait, request, ha
       <Person key={partner?.id||'empty'} person={partner} animate={active && !depth} onClick={()=>show('role')}/>
     </div>
     {failed && <button className="ui-button ui-button--secondary" type="button" onClick={load}>Обновить список друзей</button>}
-    {stand && friends.some(f=>f.talks?.length) && <Suspense fallback={null}>
+    {friends.some(f=>f.talks?.length) && <Suspense fallback={null}>
       <Inbox friends={friends} partner={partner} onOpen={open}/>
     </Suspense>}
     {incoming.map(f=><button key={f.id} type="button" className="pair-call" onClick={()=>pick(f,f.role)}>
@@ -250,20 +246,16 @@ export default function Pair({ active, selected, select, onPortrait, request, ha
       </div>
       <p className="pair-hook">{role==='friend'?'На чём держится ваша дружба и чем вы дополняете друг друга?':'В чём вы понимаете друг друга без слов, а где по-разному проявляете любовь?'}</p>
       <button type="button" className="ui-button ui-button--primary pair-action" onClick={action}>Узнать совместимость</button>
-      {stand && <Suspense fallback={null}><Conversation onPlay={card=>offer(card,partner)}/></Suspense>}
+      <Suspense fallback={null}><Conversation onPlay={card=>offer(card,partner)}/></Suspense>
       {active && <PairCards key={partner.id+'-'+partner.friendship_id+'-'+role} person={partner} role={role} onChange={load}/>}
     </>:<>
       <p className="pair-hook">{partner?'Кто этот человек для тебя?':'С кем хочешь узнать совместимость?'}</p>
       <RoleChoices choose={format=>chooseRole(format,partner)}/>
-      {stand ? <Suspense fallback={null}><Conversation onPlay={card=>offer(card,partner)}/></Suspense> :
-      <button className="pair-preview" type="button" onClick={action}>
-        <span className="pair-preview-art"><img alt="" src={preview}/></span>
-        <span><b>Карточки для двоих</b><small>20 вопросов в каждой теме. Ответы открываются, когда ответили оба.</small></span><ChevronRight size={18}/>
-      </button>}
+      <Suspense fallback={null}><Conversation onPlay={card=>offer(card,partner)}/></Suspense>
     </>}
-    {stand && dialog==='offer' && <Offer card={choice.card} person={choice.person} friends={friends}
+    {dialog==='offer' && <Offer card={choice.card} person={choice.person} friends={friends}
       onInvite={invite} onJoin={join} onClose={close}/>}
-    {stand && dialog==='talk' && <SharedTalk person={choice.person} card={choice.card}
+    {dialog==='talk' && <SharedTalk person={choice.person} card={choice.card}
       onClose={()=>{close();load();}}/>}
     {dialog==='role' && <Modal title={choice.person?friendName(choice.person):'Кого выберем?'} onClose={close}>
       <div className="pair-setup">
@@ -283,10 +275,9 @@ export default function Pair({ active, selected, select, onPortrait, request, ha
         </button>)}
         {!data && <p role="status">{failed ? 'Не удалось загрузить друзей.' : 'Загружаю список друзей…'}</p>}
         {failed && <button className="ui-button ui-button--secondary" type="button" onClick={load}>Обновить список друзей</button>}
-        {data && !friends.length && <p>{stand ? 'Пригласи человека по личной ссылке. Когда он примет приглашение, вы сможете отвечать на карточки вдвоём.' :
-          'Пригласи человека по личной ссылке в Telegram. Когда он появится в списке, выбери его здесь.'}</p>}
+        {data && !friends.length && <p>Пригласи человека по личной ссылке. Когда он примет приглашение, вы сможете отвечать на карточки вдвоём.</p>}
         {friends.length>0 && <small>Выбранный формат будет общим для вас двоих.</small>}
-        <button className="ui-button ui-button--primary" disabled={busy || (!stand && !data?.invite_link)} type="button" onClick={()=>invite(choice.format)}>
+        <button className="ui-button ui-button--primary" disabled={busy} type="button" onClick={()=>invite(choice.format)}>
           <UserPlus size={19}/>Пригласить по ссылке
         </button>
         {partner && <button type="button" className="ui-button ui-button--quiet" onClick={()=>pick(null)}>Убрать выбор</button>}
@@ -302,15 +293,11 @@ export default function Pair({ active, selected, select, onPortrait, request, ha
         <button type="button" className="ui-button ui-button--quiet" onClick={close}>Отмена</button>
       </div>
     </Modal>}
-    {dialog==='invite' && (stand
-      ? <SendInvite role={choice.format} card={choice.card} onClose={close} onJoin={join}/>
-      : <InviteModal link={data.invite_link} title={choice.format==='partner'?'Пригласить партнёра':'Пригласить друга'}
-        description="Отправь личную ссылку. Когда вы появитесь друг у друга в друзьях, выбери человека в списке. Карточки доступны сразу, а для совместимости нужны оба портрета личности."
-        onClose={()=>{show('choose');load();}}/>)}
+    {dialog==='invite' && <SendInvite role={choice.format} card={choice.card} onClose={close} onJoin={join}/>}
     {dialog==='friends' && <Page title="Друзья" onBack={()=>{close();load();}}>
       <Friends onChoose={fromList} onRefresh={load} onJoin={join} onPlay={offer}/>
     </Page>}
-    {stand && token && <ReceiveInvite key={token} token={token} onClose={()=>setToken(null)} onJoin={join} />}
+    {token && <ReceiveInvite key={token} token={token} onClose={()=>setToken(null)} onJoin={join} />}
     {dialog==='report' && partner && role &&
       <FriendPage key={partner.id+'-'+role} friend={partner} relation={role} myGender={data.my_gender}
         onPlay={card=>offer(card,partner)}

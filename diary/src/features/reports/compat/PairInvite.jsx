@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import Modal from '../../../components/Modal';
 import Spinner from '../../../components/Spinner';
 import { api } from '../../../utils/api';
-import { inviteUrl, roles } from './selection';
+import { invitationsPath, inviteUrl, roles } from './selection';
 import InviteModal from './InviteModal';
 import { deckFor, depths } from './conversationDeck';
 
@@ -13,7 +13,7 @@ export function SendInvite({ role, card, onClose, onJoin }) {
   const request = useRef(null);
   useEffect(() => {
     let active = true;
-    request.current ??= api('/api/test-friends/invite', { method: 'POST',body:{role,card} });
+    request.current ??= api(invitationsPath + '/invite', { method: 'POST',body:{role,card} });
     request.current.then(({ token }) => {
       if (active) setCode(token);
     }).catch(() => { if (active) setFailed(true); });
@@ -26,7 +26,7 @@ export function SendInvite({ role, card, onClose, onJoin }) {
     async function check() {
       if(document.hidden)return;
       try {
-        const {id}=await api('/api/test-friends/status',{method:'POST',body:{token:code}});
+        const {id}=await api(invitationsPath + '/status',{method:'POST',body:{token:code}});
         if(active && id) onJoin(id,card);
       } catch { /* Повторим при следующей проверке. */ }
     }
@@ -47,7 +47,7 @@ export function SendInvite({ role, card, onClose, onJoin }) {
 
 async function resolve(token, accept) {
   if (!/^[\w-]{32}$/.test(token)) throw new Error('В ссылке не хватает кода. Попроси новое приглашение.');
-  return api('/api/test-friends/resolve', { method: 'POST', body: { token, accept } });
+  return api(invitationsPath + '/resolve', { method: 'POST', body: { token, accept } });
 }
 
 export function ReceiveInvite({ token, onClose, onJoin }) {

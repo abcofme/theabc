@@ -6,7 +6,8 @@ from unittest.mock import AsyncMock, MagicMock, patch
 import httpx
 from fastapi import FastAPI
 
-from deploy.testing import invitations
+from backend.api.routers import invitations
+from deploy.testing import invitations as stand
 
 
 class StandInvitations(unittest.IsolatedAsyncioTestCase):
@@ -21,7 +22,7 @@ class StandInvitations(unittest.IsolatedAsyncioTestCase):
         self.db.scalars.return_value.all.return_value = [-12, -11]
         self.db.flush = AsyncMock(side_effect=lambda: setattr(self.db.add.call_args.args[0], "id", 72))
         self.award = self.enterContext(patch.object(invitations, "award"))
-        self.initial_role = self.enterContext(patch.object(invitations, "initial_role", wraps=invitations.initial_role))
+        self.initial_role = self.enterContext(patch.object(stand, "initial_role", wraps=stand.initial_role))
         self.store = {}
 
         async def save(key, value, ex):
@@ -34,9 +35,9 @@ class StandInvitations(unittest.IsolatedAsyncioTestCase):
         cache.getdel.side_effect = lambda key: self.store.pop(key, None)
         self.enterContext(patch.object(invitations, "async_redis", cache))
         app = FastAPI()
-        app.include_router(invitations.invitation_router())
+        app.include_router(stand.invitation_router())
         self.auth = {"auth_provider": "browser"}
-        self.enterContext(patch.object(invitations.guests, "limit"))
+        self.enterContext(patch.object(invitations, "limit"))
         app.dependency_overrides[invitations.validate_twa_data] = lambda: {"id": self.user_id, **self.auth}
         app.dependency_overrides[invitations.get_session] = lambda: self.db
         self.api = await self.enterAsyncContext(httpx.AsyncClient(
@@ -110,10 +111,10 @@ class StandInvitations(unittest.IsolatedAsyncioTestCase):
     async def test_incoming_request_can_be_accepted_but_not_ones_own_request(self):
         pending = SimpleNamespace(id=82, status="pending", friend_id=-11)
         self.db.scalar.return_value = pending
-        self.assertEqual(await invitations.connect(self.db, -11, -12, "friend"), "pending")
+        self.assertEqual(await invitations.connect(self.db, -11, -12, "friend", set_role=self.initial_role), "pending")
         self.initial_role.assert_not_awaited()
         self.db.scalar.side_effect = [pending, None]
-        self.assertEqual(await invitations.connect(self.db, -12, -11, "friend"), "accepted")
+        self.assertEqual(await invitations.connect(self.db, -12, -11, "friend", set_role=self.initial_role), "accepted")
         self.initial_role.assert_awaited_once_with(self.db, 82, "friend")
         self.db.commit.assert_awaited_once()
         self.award.assert_awaited_once_with(-12, "friend_invited")
@@ -133,7 +134,7 @@ class StandInvitations(unittest.IsolatedAsyncioTestCase):
 
     async def test_existing_pair_not_duplicated(self):
         self.db.scalar.side_effect = [SimpleNamespace(status="accepted", id=17), "partner"]
-        self.assertEqual(await invitations.connect(self.db, -11, -12, "friend"), "accepted")
+        self.assertEqual(await invitations.connect(self.db, -11, -12, "friend", set_role=self.initial_role), "accepted")
         self.initial_role.assert_awaited_once_with(self.db, 17, "friend")
         self.db.execute.assert_not_awaited()
         self.db.add.assert_not_called()
@@ -163,7 +164,7 @@ class StandInvitations(unittest.IsolatedAsyncioTestCase):
         preview = await self.api.post("resolve", json=link)
         self.assertEqual(preview.json()["card"], card)
         self.db.add.assert_not_called()
-        with patch.object(invitations.talks, "offer") as offer:
+        with patch.object(stand.talks, "offer") as offer:
             accepted = await self.api.post("resolve", json={**link, "accept": True})
             self.assertEqual(accepted.json(), {"id": -11, "status": "accepted", "card": card})
             offer.assert_awaited_once_with(self.db, 72, -11, invitations.talks.Card(**card))

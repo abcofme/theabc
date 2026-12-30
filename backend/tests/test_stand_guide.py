@@ -6,7 +6,7 @@ from unittest.mock import AsyncMock, patch
 
 from fastapi import HTTPException
 
-from deploy.testing import guide
+from backend.api.routers import guide
 
 
 class StepTests(unittest.TestCase):
@@ -66,6 +66,42 @@ class StepTests(unittest.TestCase):
 
 
 class QuestionsTests(unittest.IsolatedAsyncioTestCase):
+    async def test_stand_only_uses_its_own_limiter_and_ai(self):
+        from deploy.testing import guide as preview
+
+        data = guide.Interest(test_id=3, topic=0)
+        result = SimpleNamespace(test_id=3, progress_id=47, text="Мой результат", name="Уверенность")
+        rows = [f"Что для меня важно в случае {index}?" for index in range(4)]
+        reply = {"choices": [{"message": {"content": json.dumps(rows)}}]}
+        with (
+            patch.object(guide, "latest", AsyncMock(return_value=result)),
+            patch.object(guide.async_redis, "get", AsyncMock(return_value=None)),
+            patch.object(guide.async_redis, "set", AsyncMock(return_value=True)),
+            patch.object(guide, "_request", AsyncMock()) as production,
+            patch.object(preview.guests, "limit", AsyncMock()) as limiter,
+            patch.object(preview, "_request", AsyncMock(return_value=reply)) as request,
+        ):
+            answer = await preview.questions(data, None, {"id": -5}, None)
+            self.assertEqual(answer["questions"], rows)
+            limiter.assert_awaited_once_with(None, "guide", 20, 90, 60)
+            request.assert_awaited_once()
+            self.assertEqual(request.await_args.args[1], "v1/chat/completions")
+            production.assert_not_awaited()
+
+    async def test_questions_only_forward_to_configured_secure_agent(self):
+        payload = {"messages": [{"role": "user", "content": "Мой результат"}]}
+        with patch.object(guide.httpx, "AsyncClient") as client:
+            with patch.object(guide, "ai_endpoint", return_value=("http://test-ember/v1/chat/completions", "token")):
+                with self.assertRaises(HTTPException):
+                    await guide._request(payload)
+                client.assert_not_called()
+            url = "https://agent.example.org/v1/chat/completions"
+            post = client.return_value.__aenter__.return_value.post
+            post.return_value = SimpleNamespace(raise_for_status=lambda: None, json=lambda: {"choices": []})
+            with patch.object(guide, "ai_endpoint", return_value=(url, "token")):
+                await guide._request(payload)
+            post.assert_awaited_once_with(url, json=payload, headers={"Authorization": "Bearer token"})
+
     def test_questions_avoid_scales_but_allow_concrete_time_and_actions(self):
         rows = ["Что я могу сделать за 5 минут?", "Кому я могу написать сегодня?",
                 "Когда мне удалось ответить иначе?", "Какой маленький шаг сделает разговор легче?"]
@@ -102,7 +138,7 @@ class QuestionsTests(unittest.IsolatedAsyncioTestCase):
             with self.subTest(old=old):
                 cached = old
                 with patch.object(guide, "latest", AsyncMock(return_value=result)), \
-                        patch.object(guide.guests, "limit", AsyncMock()), \
+                        patch.object(guide, "reserve", AsyncMock()), \
                         patch.object(guide.async_redis, "get", AsyncMock(side_effect=load)), \
                         patch.object(guide.async_redis, "set", AsyncMock(side_effect=store)), \
                         patch.object(guide, "bank_questions", AsyncMock(return_value=bank)), \
@@ -111,10 +147,10 @@ class QuestionsTests(unittest.IsolatedAsyncioTestCase):
                     with self.assertRaises(HTTPException) as error:
                         await guide.checked_question(None, 5, focus)
                     self.assertEqual(error.exception.status_code, 409)
-                    answer = await guide.questions(data, None, {"id": 5}, None)
+                    answer = await guide.questions(data, {"id": 5}, None)
                     self.assertEqual(answer["questions"], [*guide.contextual(data, []), *bank[:3]])
                     self.assertEqual(json.loads(cached), answer["questions"])
-                    self.assertEqual(await guide.questions(data, None, {"id": 5}, None), answer)
+                    self.assertEqual(await guide.questions(data, {"id": 5}, None), answer)
                     request.assert_awaited_once()
 
     async def test_saved_question_is_bound_to_owner_and_latest_progress(self):
@@ -148,17 +184,17 @@ class QuestionsTests(unittest.IsolatedAsyncioTestCase):
             return True
 
         with patch.object(guide, "latest", AsyncMock(return_value=result)), \
-                patch.object(guide.guests, "limit", AsyncMock()), \
+                patch.object(guide, "reserve", AsyncMock()), \
                 patch.object(guide.async_redis, "get", AsyncMock(side_effect=cache.get)), \
                 patch.object(guide.async_redis, "set", AsyncMock(side_effect=store)), \
                 patch.object(guide, "_request", AsyncMock(side_effect=TimeoutError)) as request:
-            answer = await guide.questions(data, None, {"id": 5}, session)
+            answer = await guide.questions(data, {"id": 5}, session)
             rows = answer["questions"]
             self.assertIn("переписке", rows[0])
             self.assertIn("трудно уснуть", rows[0])
             self.assertEqual(rows[1:], guide.diary_questions(3, match)[:3])
             self.assertEqual(guide.parse_questions(json.dumps(rows)), rows)
-            self.assertEqual(await guide.questions(data, None, {"id": 5}, session), answer)
+            self.assertEqual(await guide.questions(data, {"id": 5}, session), answer)
             self.assertEqual(request.await_count, 1)
             for question in rows:
                 focus = dict(test_id=3, guide_key=answer["guide_key"], question=question)

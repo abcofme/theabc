@@ -73,8 +73,8 @@ def apply_reflection(entry: DiaryEntry, data: Reflection) -> None:
                 raise HTTPException(400, "Выбери, что изменилось после шага.")
             journey["outcome"] = data.outcome
         else:
-            journey.pop("step")
-            journey.pop("check", None)
+            for key in ("step", "check", "planned", "attempted", "attempted_on", "concern"):
+                journey.pop(key, None)
     else:
         if journey.get("step"):
             raise HTTPException(409, "Для этой записи уже выбран шаг.")
@@ -103,12 +103,10 @@ def report_notes(journey: dict | None) -> str:
     return "".join(f"\n{label}: {value}" for label, value in fields if value)
 
 
-async def pending_step(session, user_id: int, *, stand=False) -> dict | None:
+async def pending_step(session, user_id: int) -> dict | None:
     """Напоминаем о последнем открытом шаге, даже если его запись старше недели."""
     journey = DiaryEntry.journey
-    eligible = DiaryEntry.portrait_match_score >= 0
-    if stand:
-        eligible = eligible | journey["planned"].as_boolean().is_(True)
+    eligible = (DiaryEntry.portrait_match_score >= 0) | journey["planned"].as_boolean().is_(True)
     pending = (await session.execute(
         select(DiaryEntry.id, DiaryEntry.date, DiaryEntry.updated_at, journey)
         .where(
@@ -123,6 +121,6 @@ async def pending_step(session, user_id: int, *, stand=False) -> dict | None:
         "id": pending.id, "date": pending.date.isoformat(), "version": pending.updated_at.isoformat(),
         "journey": {
             "step": pending.journey["step"], "check": pending.journey["check"],
-            **({k: pending.journey[k] for k in ("attempted", "attempted_on", "concern") if k in pending.journey} if stand else {}),
+            **{k: pending.journey[k] for k in ("attempted", "attempted_on", "concern") if k in pending.journey},
         },
     }

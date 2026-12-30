@@ -1,5 +1,7 @@
-export function inviteUrl(origin, token) {
-  const url = new URL('/test/?tab=reports', origin);
+export const invitationsPath = import.meta.env?.BASE_URL === '/test/' ? '/api/test-friends' : '/api/invitations';
+
+export function inviteUrl(origin, token, base = import.meta.env?.BASE_URL ?? '/') {
+  const url = new URL(base + '?tab=reports', origin);
   url.hash = new URLSearchParams({ invite: token });
   return url.href;
 }
