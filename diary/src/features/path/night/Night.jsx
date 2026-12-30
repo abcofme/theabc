@@ -1,11 +1,13 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { ArrowRight, BookHeart, ChevronRight, Moon, NotebookPen, RotateCcw, Sun, Undo2 } from 'lucide-react';
+import { ArrowLeftRight, ArrowRight, BookHeart, ChevronRight, Moon, NotebookPen, RotateCcw, Sun, Undo2 } from 'lucide-react';
 import Modal from '../../../components/Modal';
 import { useBackHandler } from '../../../navigation/backStack';
 import DictationField from '../../diary/DictationField';
 import { appendDictated, useDictation } from '../../diary/useDictation';
 import GameDraft from '../GameDraft';
 import { COLS, makeTiles, collect, hint } from './tiles';
+import { newBoard } from './blocks';
+import BlockPlay from './BlockPlay';
 import { nightStory, promptFor, selectAnswer } from './story';
 import { markNightDraft } from './link';
 import work from '../../../assets/intro/topic-work.webp';
@@ -133,6 +135,8 @@ function Puzzle({ tiles, setTiles, goal, onFinish, onProgress, highlight, focusH
 
 export default function Night({ today, open, go, back, sourceNote }) {
   const [answers,write]=useState([]);
+  const [blocks,chooseBlocks]=useState(true);
+  const [board,setBoard]=useState(newBoard);
   const [tiles,setTiles]=useState(makeTiles);
   const [total,score]=useState(0);
   const [focus,focusHint]=useState(false);
@@ -156,7 +160,7 @@ export default function Night({ today, open, go, back, sourceNote }) {
 
   useLayoutEffect(()=>{
     root.current?.closest('.overflow-y-auto')?.scrollTo(0,0);
-  },[scene,index]);
+  },[scene,index,blocks]);
   const recap=()=>{
     revise(null);
     repeat(false);
@@ -189,8 +193,9 @@ export default function Night({ today, open, go, back, sourceNote }) {
   const draft=<GameDraft today={today} go={go} text={text} sourceNote={sourceNote}
     link={owner=>markNightDraft(owner,today,text,action)} question="Что хочется оставить в дневнике перед сном?" />;
 
-  return <section className="bedtime" ref={root} data-play={playing}>
-    <div className="sleep-stage">
+  return <section className="bedtime" ref={root} data-play={playing} data-blocks={playing && blocks}>
+    {playing && blocks ? <BlockPlay board={board} setBoard={setBoard} progress={answers.length/3}
+      onFinish={finish} free={playAgain}/> : <div className="sleep-stage">
       <header className="sleep-title">
         <h2>Перед сном</h2>
         <div className="sleep-lights" role="img" aria-label={'Ответов в черновике '+answers.length+' из 3'}>
@@ -202,9 +207,9 @@ export default function Night({ today, open, go, back, sourceNote }) {
       <NightSky tiles={tiles} playing={playing} progress={Math.min(1,(answers.length+(playing ? 1-goal/target : 0))/3)} highlight={highlight}/>
       {playing && <Puzzle tiles={tiles} setTiles={setTiles} goal={goal} onFinish={finish}
         focusHint={focusHint} highlight={highlight} onProgress={count=>score(n=>n+count)}/>}
-    </div>
+    </div>}
     {playing && <div className="sleep-path">
-      {!answers.length && <p>Из твоих ответов соберу запись в дневник.</p>}
+      {!answers.length && <p>{blocks ? 'Линия откроет вопрос для дневника' : 'Из твоих ответов соберу запись в дневник.'}</p>}
       <div>
         {playAgain ? <button type="button" className="sleep-gold" onClick={recap}>К черновику</button> : <>
           <button type="button" className="sleep-shortcut" onClick={()=>{hurry(true);show('ask');}}>
@@ -213,6 +218,9 @@ export default function Night({ today, open, go, back, sourceNote }) {
             : <button type="button" onClick={()=>open('morning')}><Sun size={18}/>Как спалось?</button>}
         </>}
       </div>
+      {!playAgain && <button type="button" className="night-variant" onClick={()=>chooseBlocks(!blocks)}>
+        <ArrowLeftRight size={17}/>{blocks ? 'Играть в «Пары»' : 'Играть в «Блоки»'}
+      </button>}
     </div>}
     {scene==='ask' && <div key={index} className="sleep-choice">
       <h3>{question.title}</h3>
