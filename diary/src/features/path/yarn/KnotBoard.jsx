@@ -27,8 +27,8 @@ function Hint({from,to}) {
   </svg>;
 }
 
-export default function KnotBoard({level, seed, colors, replay, onSolved}) {
-  const [history,save]=useState(()=>[makeKnot(level,seed)]);
+export default function KnotBoard({level, seed, colors, replay, onSolved, threaded, result, children}) {
+  const [history,save]=useState(()=>[result?.knot ?? makeKnot(level,seed)]);
   const [selected,select]=useState(-1);
   const [drag,setDrag]=useState(null);
   const [showHint,suggest]=useState(false);
@@ -36,22 +36,29 @@ export default function KnotBoard({level, seed, colors, replay, onSolved}) {
   const grip=useRef(null);
   const root=useRef(null);
   const view=useRef(null);
-  const knot=history.at(-1), moves=history.length-1;
+  const knot=history.at(-1), moves=result?.moves ?? history.length-1;
   const {slots,ends,fixed}=knot;
   const open=slots.map((_,i)=>i).filter(i=>!ends.includes(i) && !fixed.includes(i));
   const count=crossings(knot).length;
   const solved=count===0;
   const initial=history[0];
-  const goal=useMemo(()=>solution(initial).length,[initial]);
+  // При правке ответа возвращаем распутанную нить вместе с её цветом.
+  const strand=threaded && solved ? result?.strand ?? ends.findIndex((p,i)=>p!==history.at(-2)?.ends[i]) : undefined;
+  const goal=useMemo(()=>result?.goal ?? solution(initial).length,[initial,result]);
   const stars=award(moves+(solved?0:1),goal);
   const hint=showHint ? solution(knot)[0] : null;
   const win=useRef(onSolved);
   useLayoutEffect(()=>{win.current=onSolved;},[onSolved]);
   useEffect(()=>{
-    if(!solved)return;
-    const timer=setTimeout(()=>win.current({stars,moves,goal}),950);
+    if(!solved || result)return;
+    const score={stars,moves,goal};
+    if(threaded) {
+      win.current({...score,knot,strand});
+      return;
+    }
+    const timer=setTimeout(()=>win.current(score),950);
     return ()=>clearTimeout(timer);
-  },[solved,stars,moves,goal]);
+  },[solved,stars,moves,goal,result,threaded,knot,strand]);
 
   useLayoutEffect(()=>{
     const engine=createView(root.current);
@@ -61,8 +68,8 @@ export default function KnotBoard({level, seed, colors, replay, onSolved}) {
   useLayoutEffect(()=>{
     view.current.render({slots,fixed:fixed.map(i=>slots[i]),colors,
       tips:ends.map((end,i)=>drag?.thread===i?drag.point:slots[end]),
-      lift:drag?.thread??selected,hover:drag?.hover??-1,solved});
-  },[slots,fixed,ends,colors,selected,drag,solved]);
+      lift:drag?.thread??selected,hover:drag?.hover??-1,solved,strand});
+  },[slots,fixed,ends,colors,selected,drag,solved,strand]);
 
   function clear() {
     grip.current=null;
@@ -126,20 +133,21 @@ export default function KnotBoard({level, seed, colors, replay, onSolved}) {
     buzz();
   }
   const active=drag?.thread??selected;
-  const tangled=moves>0 && count>=crossings(history[moves-1]).length;
+  const tangled=!solved && moves>0 && count>=crossings(history[moves-1]).length;
   const cue=tangled?'Иногда нужно пересечь нити, чтобы освободить нужное кольцо.':replay?'Распутай нити за '+goal+' '+turn(goal)+'. Лучший результат сохранится.':cues[level];
   const help=notice || (hint?'Перемести клубочек по стрелке.':
-    active!==-1?'Выбери пустое кольцо для этой нити.':cue);
+    active!==-1?'Выбери пустое кольцо для этой нити.':
+    threaded ? 'Перетяни клубочек в кольцо, чтобы нити не пересекались' : cue);
 
   return <div className="knot-game">
-    <div className="knot-stats" aria-live="polite">
+    {!threaded && <div className="knot-stats" aria-live="polite">
       <span><X size={16}/>Пересечений <b>{count}</b></span>
       <span>Ходов <b>{moves}</b></span>
       <span className="knot-goal" aria-label={'Три звезды за '+goal+' '+turn(goal)}>
         {[1,2,3].map(n=><Star key={n} size={15} fill={stars>=n?'#ffcd56':'none'} />)}
         <b>{goal} {turn(goal)}</b>
       </span>
-    </div>
+    </div>}
     <div ref={root} className="knot-board" role="group" aria-label="Распутай нити" data-solved={solved}>
       <canvas aria-hidden="true"/><canvas aria-hidden="true"/>
       <svg viewBox="0 0 360 276" className="knot-sky" aria-hidden="true">
@@ -147,7 +155,7 @@ export default function KnotBoard({level, seed, colors, replay, onSolved}) {
           <path key={x} transform={'translate('+x+' '+y+') scale('+r+')'} d="M0 -1Q.1 -.13 .85 0Q.1 .13 0 1Q-.1 .13 -.85 0Q-.1 -.13 0 -1" />)}
       </svg>
       {hint && !drag && <Hint from={slots[ends[hint.thread]]} to={slots[hint.slot]}/>}
-      {fixed.map(slot=><span key={slot} className="knot-anchor" aria-hidden="true" style={position(slots[slot])}
+      {!(threaded && solved) && <>{fixed.map(slot=><span key={slot} className="knot-anchor" aria-hidden="true" style={position(slots[slot])}
         onPointerDown={()=>tell('Пуговицы пришиты. Двигай клубочки на другом конце нити.')}/>)}
       {ends.map((slot,i)=><button type="button" className="knot-ball" key={i} style={position(slots[slot])}
         aria-label={'Клубочек '+(i+1)} aria-pressed={active===i} disabled={solved}
@@ -159,16 +167,20 @@ export default function KnotBoard({level, seed, colors, replay, onSolved}) {
         data-hint={!drag && hint?.slot===slot} data-active={active!==-1} aria-label={'Свободное кольцо '+(slot+1)}
         style={position(slots[slot])} disabled={solved}
         onClick={()=>selected<0 ? tell('Сначала выбери клубочек, затем нажми на кольцо.') : place(selected,slot)}/>)}
-      {solved && <div className="knot-win" role="status">
+      </>}
+      {solved && threaded && children}
+      {solved && !threaded && <div className="knot-win" role="status">
         <div>{Array.from({length:stars},(_,i)=><Star key={i} fill="#ffca42" stroke="#fff1ae" size={35}/>)}</div>
         Узел распутан!
       </div>}
     </div>
+    {!(threaded && solved) && <>
     <p className="yarn-hint" role="status">{solved?(replay?'Узел пройден!':'Теперь выбери свой ответ.'):help}</p>
     <div className="knot-tools">
       <button type="button" className="yarn-option" disabled={!moves || solved} onClick={()=>{clear();save(history.slice(0,-1));}}><Undo2/>Отменить</button>
       <button type="button" className="yarn-option" disabled={!moves || solved} onClick={()=>{clear();save([initial]);}}><RotateCcw/>Заново</button>
       <button type="button" className="yarn-option" aria-pressed={showHint} disabled={solved} onClick={()=>{clear();suggest(!showHint);}}><Lightbulb/>Подсказка</button>
     </div>
+    </>}
   </div>;
 }

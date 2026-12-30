@@ -135,38 +135,40 @@ export function makeKnotScene(canvas) {
     }
     scene.add(rope);
     anchor.rotation.z=index*.9+.35;
-    anchorShadow.scale.set(12.1,12.1,1);
     const elements=[anchor,tip,anchorShadow,tipShadow,threadShadow,rope];
 
-    return (start,end,color,lifted,solved)=>{
-      for(const element of elements) element.visible=!!start;
-      if(!start) return;
+    return (start,end,color,lifted,solved,scale,front)=>{
+      for(const element of elements) element.visible=!!start && scale>0;
+      if(!start || !scale) return;
       const dx=end.x-start.x, dy=start.y-end.y, length=Math.hypot(dx,dy);
       const angle=Math.atan2(dy,dx);
-      const z=lifted ? 80 : 8+index*12;
+      const z=front ? 164 : lifted ? 80 : 8+index*12;
       wool.color.set(color).multiplyScalar(1.16);
       cord.color.copy(wool.color);
       clay.color.set(color).multiplyScalar(1.1);
       rope.position.set(start.x,height-start.y,z);
       rope.rotation.z=angle;
+      rope.scale.set(1,scale,scale);
       tube.setDrawRange(0,Math.round(length/step)*sides*6);
       threadShadow.position.set(start.x+dx/2+1,height-start.y+dy/2-3,z-6);
       threadShadow.rotation.z=angle;
-      threadShadow.scale.set(length,12.3,1);
+      threadShadow.scale.set(length,12.3*scale,1);
 
-      anchor.position.set(start.x,height-start.y,94);
-      anchorShadow.position.set(start.x+1,height-start.y-2,90);
-      tip.position.set(end.x,height-end.y,lifted ? 180 : 130);
-      tip.rotation.z=index*.97+(lifted ? .25 : 0);
-      tip.scale.setScalar(lifted ? 1.1 : 1);
-      tipShadow.position.set(end.x+2,height-end.y-(lifted ? 9 : 4),lifted ? 155 : 105);
-      tipShadow.scale.setScalar(lifted ? 23 : 21.8);
+      anchor.position.set(start.x,height-start.y,front ? 180 : 94);
+      anchor.scale.setScalar(scale);
+      anchorShadow.position.set(start.x+scale,height-start.y-2*scale,anchor.position.z-4);
+      anchorShadow.scale.setScalar(12.1*scale);
+      tip.position.set(end.x,height-end.y,front ? 210 : lifted ? 180 : 130);
+      tip.rotation.z=index*.97+(lifted ? .25 : 0)-(end.roll || 0);
+      tip.scale.setScalar((lifted ? 1.1 : 1)*scale);
+      tipShadow.position.set(end.x+2*scale,height-end.y-(lifted ? 9 : 4)*scale,tip.position.z-25);
+      tipShadow.scale.setScalar((lifted ? 23 : 21.8)*scale);
       wool.emissive.copy(wool.color).multiplyScalar(lifted ? .18 : solved ? .08 : 0);
     };
   }
 
   const slots3d=[], pairs=[];
-  function draw({slots,fixed,tips,colors,lift=-1,hover=-1,solved=false}) {
+  function draw({slots,fixed,tips,colors,lift=-1,hover=-1,solved=false,strand,scale=1}) {
     while(slots3d.length<slots.length) slots3d.push(add(socket,hole));
     while(pairs.length<fixed.length) pairs.push(newPair(pairs.length));
     slots3d.forEach((mesh,i)=>{
@@ -175,10 +177,11 @@ export function makeKnotScene(canvas) {
       mesh.visible=!!p && !fixed.some(occupies) && !tips.some((q,j)=>j!==lift && occupies(q));
       if(!mesh.visible) return;
       mesh.position.set(p.x,height-p.y,-3);
-      mesh.scale.setScalar(i===hover ? 1.34 : 1);
+      mesh.scale.setScalar((i===hover ? 1.34 : 1)*scale);
       mesh.material=i===hover ? highlight : hole;
     });
-    pairs.forEach((update,i)=>update(fixed[i],tips[i],colors[i],i===lift,solved));
+    pairs.forEach((update,i)=>update(fixed[i],tips[i],colors[i],i===lift,solved,
+      i===strand ? 1 : scale, i===strand && scale<1));
     renderer.render(scene,camera);
   }
 

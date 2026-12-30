@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { NotebookPen, Check, ChevronRight, Heart, Plus, Star, Trash2, Undo2 } from 'lucide-react';
 import ClayText from '../../../components/ClayText';
+import { lazyScreen } from '../../../components/lazyScreen';
 import Modal from '../../../components/Modal';
 import { useBackHandler } from '../../../navigation/backStack';
 import { readJourney, setJourney } from '../journey';
@@ -19,6 +20,7 @@ import { OwnWords } from './YarnDiary';
 import GameDraft from '../GameDraft';
 
 const stand = import.meta.env.BASE_URL === '/test/';
+const StrandPlay=stand ? lazyScreen(()=>import('./StrandPlay')) : null;
 if (stand) import('./diary.css');
 
 function Loop({ color }) {
@@ -139,12 +141,14 @@ export default function Yarn({ today, back, go, sourceNote }) {
   const moment=inspectMoment(route);
   const {step}=moment;
   const level=retry??chapter(step);
+  const threaded=!!(StrandPlay && step && !quick && retry===null);
   const playing=!quick && (retry!==null || (step && scores.length<=level));
   const text=stand ? diaryText(moment,words.thought,words.event) : '';
   const draft=text && <GameDraft today={today} go={go} text={text} sourceNote={sourceNote} />;
   const round=scores[retry];
-  const colors=useMemo(()=>round?.colors??cordColors(rows),[round,rows]);
-  const seed=round?.seed??puzzleSeed(run,route);
+  const result=round ?? scores[level];
+  const colors=useMemo(()=>result?.colors??cordColors(rows),[result,rows]);
+  const seed=result?.seed??puzzleSeed(run,route);
   const threadByLevel=[];
   moment.rows.forEach(({key},i)=>{threadByLevel[chapter({id:key})]=rows[i].color;});
   const total=scores.reduce((n,score)=>n+score.stars,0);
@@ -160,17 +164,18 @@ export default function Yarn({ today, back, go, sourceNote }) {
     if(saved && saved.day!==today) setJourney({yarn:null});
   },[today]);
   useLayoutEffect(()=>{
+    if(threaded)return;
     const engine=makePlayer(stage.current);
     player.current=engine;
     return ()=>{engine.dispose();player.current=null;};
-  },[]);
+  },[threaded]);
   useLayoutEffect(()=>{
-    player.current.set(rows);
-  },[rows]);
+    player.current?.set(rows);
+  },[rows,threaded]);
   useLayoutEffect(()=>{
-    stage.current.closest('.overflow-y-auto')?.scrollTo(0,0);
-  },[rows,kept,playing,finished]);
-  useLayoutEffect(()=>{player.current.pause(!!panel);},[panel]);
+    stage.current?.closest('.overflow-y-auto')?.scrollTo(0,0);
+  },[rows,kept,playing,finished,threaded]);
+  useLayoutEffect(()=>{player.current?.pause(!!panel);},[panel,threaded]);
 
   function solved(score) {
     if(!round) setScores([...scores,{...score,seed,colors}]);
@@ -185,7 +190,7 @@ export default function Yarn({ today, back, go, sourceNote }) {
     window.Telegram?.WebApp?.HapticFeedback?.selectionChanged();
     if(stand && (step.id==='event' || step.id==='thought')) {
       if(id===(step.id==='event' ? 'other' : 'own')) {
-        player.current.set(rows);
+        player.current?.set(rows);
         setPanel('words');
         return;
       }
@@ -227,24 +232,33 @@ export default function Yarn({ today, back, go, sourceNote }) {
   const summary=stand ? {...moment,rows:moment.rows.map(row=>words[row.key] ? {...row,label:words[row.key]} : row)} : moment;
   const recap=<MomentSummary className="yarn-recap" moment={summary} edit={kept?null:rewind} />;
 
-  return <section className="yarn" data-diary={stand || undefined}>
+  return <section className="yarn" data-diary={stand || undefined} data-strand={threaded || undefined}>
+    {threaded ? <StrandPlay moment={moment} rows={rows} level={level} seed={seed} colors={colors}
+      result={result} stars={total} onSolved={solved} choose={choose} paused={!!panel}>
+      {!last && <button type="button" className="yarn-link" onClick={()=>setQuick(true)}>Сразу к вопросам <ChevronRight size={17}/></button>}
+      {!last && hearts.length>0 && <button type="button" className="yarn-pill" aria-label="Сердечки дня" onClick={()=>setPanel('album')}>
+        <Heart size={16} fill="#fa8186" color="#fa8186"/>{hearts.length}
+      </button>}
+      {text && <button type="button" className="yarn-pill" data-preview onClick={()=>setPanel('draft')}>
+        <NotebookPen size={17}/>Черновик
+      </button>}
+      {last && <button type="button" className="yarn-pill" aria-label="Изменить ответ" onClick={()=>rewind(-1)}>
+        <Undo2 size={17}/>Изменить ответ
+      </button>}
+    </StrandPlay> : <>
     <header>
-      <h2><ClayText text={stand && !last ? 'Выговориться' : 'Клубок'} /></h2>
+      <h2><ClayText text={stand && (!last || !step) && !round ? 'Выговориться' : 'Клубок'} /></h2>
       {!last && hearts.length>0 && <button type="button" className="yarn-pill" aria-label="Сердечки дня" onClick={()=>setPanel('album')}>
         <Heart size={16} fill="#fa8186" color="#fa8186"/>{hearts.length}
       </button>}
       {round && <button type="button" className="yarn-pill" onClick={()=>replay(null)}>К итогам</button>}
-      {text && (step || !finished) && !round && <button type="button" className="yarn-pill" data-preview onClick={()=>setPanel('draft')}>
+      {text && step && !round && <button type="button" className="yarn-pill" data-preview onClick={()=>setPanel('draft')}>
         <NotebookPen size={17}/>Черновик
       </button>}
       {!round && last && !kept && <button type="button" className="yarn-pill" aria-label="Изменить ответ" onClick={()=>rewind(-1)}>
         <Undo2 size={17}/>{!text && 'Изменить ответ'}
       </button>}
     </header>
-    {stand && !last && playing && <div className="yarn-start">
-      Из твоих ответов соберу черновик для дневника.
-      <button type="button" className="yarn-link" onClick={()=>setQuick(true)}>Сразу к вопросам <ChevronRight size={17}/></button>
-    </div>}
     <div className="knot-journey" data-done={stand && !step && finished && !playing} data-compact={!!playing} data-final={!step && !playing}>
       <div className="knot-title">
         <div>
@@ -274,12 +288,14 @@ export default function Yarn({ today, back, go, sourceNote }) {
         <h3>{step.question}</h3>
       </div>
       <ThreadChoices key={step.id} step={step} route={route} player={player} choose={choose} more={()=>setPanel('more')} />
+      {stand && !last && quick && <button type="button" className="yarn-link" onClick={()=>setQuick(false)}>К клубкам</button>}
       {!last && <p className="yarn-hint">{stand ? 'Выбери ответ. После третьего вопроса можно открыть черновик.' :
         'Выбери ответ. Его цвет вплетётся в сердечко и появится в следующем узле.'}</p>}
     </> : !finished ? <div className="knot-final">
       <h3>Закрепи золотую нить</h3>
       <p className="yarn-hint">Веди пальцем по огонькам вдоль сердца или нажимай на них по одному.</p>
       <strong role="status">Стежков {sewn} из {seam.length}</strong>
+      {stand && <button type="button" className="ui-button ui-button--primary" onClick={()=>stitch(seam.length)}>К черновику</button>}
     </div> : <>
       {(!quick || kept) && <h3 role="status">{kept ? 'Сердечко сохранено' : stand ? 'Черновик готов' : 'Твоё сердечко готово!'}</h3>}
       {draft}
@@ -305,6 +321,7 @@ export default function Yarn({ today, back, go, sourceNote }) {
         <p className="yarn-hint">{stand ? 'Сердечко с ответами останется в этом браузере до следующего дня.' : 'Ответы останутся в этом браузере до первого входа в «Клубок» в другой день.'}</p>
         <button type="button" className="yarn-link" onClick={back}>Завершить без сохранения</button>
       </>}
+    </>}
     </>}
     {stand && panel==='words' && <OwnWords event={step.id==='event'} initial={words[step.id] || ''} close={close} accept={value=>{
       setWords({...words,[step.id]:value});

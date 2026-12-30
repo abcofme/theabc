@@ -1,0 +1,187 @@
+.app-overlay:has(.yarn[data-strand]) > .overflow-y-auto {
+  background:#0b4447;
+  color:#fff9de;
+  overscroll-behavior:contain;
+}
+.app-overlay:has(.yarn[data-strand]) > .overflow-y-auto > div {padding:8px 13px 20px;}
+.yarn[data-strand] {
+  width:min(100%,max(300px,calc((100dvh - var(--app-top-inset, 56px) - 240px)*.87)),468px);
+  gap:clamp(10px,2.1dvh,21px);
+  padding-top:clamp(0px,5dvh - 34px,14px);
+}
+.strand-status,.strand-status > span,.strand-links,.strand-pages,.strand-pages button {
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  gap:8px;
+}
+.strand-status {gap:3.3cqi;color:#ffefcf;font-size:clamp(14px,4.35cqi,18px);font-weight:780;}
+.strand-status > span {color:#ffdc76;gap:4px;}
+.strand-status > span svg {stroke:#e99a3f;}
+.strand-status .knot-progress {display:flex;flex:1;gap:1.55cqi;}
+.strand-status .knot-progress i {background:#247273;box-shadow:inset 0 2px 3px #042c3588,0 1px 0 #83d8c258;}
+.strand-status .knot-progress i[data-current=true] {outline:1.5px solid #ffdc76;}
+.strand-head {display:grid;grid-template-columns:23fr 54fr 20fr;align-items:center;gap:2.4cqi;}
+.strand-guide {display:block;width:100%;aspect-ratio:1;}
+.yarn[data-strand] .strand-head h2 {
+  position:relative;
+  display:grid;
+  place-items:center;
+  text-align:center;
+  text-wrap:balance;
+  padding:1.8cqi 1.6cqi;
+  margin:0;
+  min-height:17cqi;
+  font-size:clamp(13px,4.65cqi,21px);
+  line-height:1.14;
+  font-weight:820;
+  letter-spacing:-.016em;
+  color:#613315;
+  background:#ffedc1;
+  box-shadow:inset 0 3px 4px #fffbee,inset 0 -3px 4px #ecab592e,0 1cqi 0 #c98953,0 1.6cqi 1.3cqi #0616267a;
+  border-radius:5cqi 5cqi 5cqi 2.4cqi;
+  text-shadow:0 1px 0 #fffef4;
+}
+.strand-head h2::before {
+  content:"";
+  position:absolute;
+  width:3.3cqi;
+  aspect-ratio:1;
+  border-radius:.8cqi;
+  background:inherit;
+  left:-1.35cqi;
+  top:55%;
+  rotate:45deg;
+}
+:root .yarn[data-strand] .yarn-stage {
+  width:100%;
+  aspect-ratio:1;
+  border-radius:50%;
+  overflow:hidden;
+  background:transparent;
+  box-shadow:none;
+}
+.strand-head .yarn-stage::before {display:none;}
+/* До завершения вышивки пяльцы находятся справа от клубка в общей сцене. */
+.strand-head .yarn-stage canvas {left:-84.892%;width:180.576%;max-width:none;}
+:root .yarn[data-strand] .knot-board {
+  background:#10343f;
+  box-shadow:0 0 0 .85cqi #1c6b6d,0 0 0 1.52cqi #59c3af,0 0 0 1.86cqi #a5e8ce,
+    0 1.2cqi 0 1.85cqi #258779,0 2cqi 0 1.85cqi #052b30,0 3.6cqi 3.5cqi #03272b;
+}
+.yarn[data-strand] .knot-board::before {border-color:#8fe5d474;inset:1.65cqi;}
+.yarn[data-strand] .knot-game {margin:1cqi 1.3cqi 0;gap:clamp(11px,3.8cqi,20px);}
+.yarn[data-strand] .knot-game .yarn-hint {
+  padding-top:3.2cqi;
+  color:#fff5da;
+  font-size:clamp(15px,4.7cqi,20px);
+  line-height:1.23;
+  font-weight:700;
+  text-wrap:balance;
+}
+.yarn[data-strand] .knot-tools .yarn-option:not(:last-child),.strand-links .yarn-pill {
+  background:#adf2de;
+  color:#104543;
+  box-shadow:inset 0 3px 4px #ffffffe8,0 4px #429b8e;
+}
+.yarn[data-strand] .knot-tools .yarn-option:disabled {background:#286667;color:#caede6;box-shadow:0 3px #083839;opacity:.85;}
+.strand-links {margin-top:2cqi;gap:3cqi;}
+.strand-links .yarn-link {color:#b4efe5;font-size:clamp(14px,4.2cqi,18px);margin:0;}
+.strand-links .yarn-pill {padding:6px 3cqi;}
+.yarn[data-strand] .strand-links .yarn-pill[data-preview] {background:#ffdc77;color:#552d11;box-shadow:inset 0 3px 3px #ffffe3b8,0 4px #ce8533;}
+.strand-picks {position:absolute;inset:0;outline:none;}
+.strand-earned {
+  position:absolute;
+  top:6%;
+  width:100%;
+  display:grid;
+  justify-items:center;
+  gap:.5cqi;
+  color:#fff3d4;
+  font-weight:790;
+  font-size:clamp(15px,4.9cqi,21px);
+}
+.strand-earned > div {display:flex;gap:1.4cqi;color:#ffda80;filter:drop-shadow(0 2px #a46c27);}
+.strand-earned svg {width:6cqi;height:6cqi;}
+.strand-earned svg:nth-child(2) {translate:0 -.8cqi;scale:1.17;}
+.strand-options {
+  position:absolute;
+  left:9%;
+  width:81%;
+  top:42.029%;
+  display:grid;
+  grid-template-columns:repeat(3,minmax(0,1fr));
+  justify-items:center;
+}
+.strand-options[data-count="2"] {grid-template-columns:repeat(2,minmax(0,1fr));}
+.strand-picks .strand-option {
+  position:relative;
+  display:flex;
+  gap:2.4cqi;
+  flex-direction:column;
+  align-items:center;
+  justify-content:start;
+  width:100%;
+  min-width:0;
+  padding:0;
+  margin-top:-8.5cqi;
+  color:#fff9ec;
+  line-height:1.08;
+  font-size:clamp(12px,4cqi,18px);
+  font-weight:760;
+  text-align:center;
+  text-wrap:balance;
+  letter-spacing:-.02em;
+  user-select:none;
+  -webkit-tap-highlight-color:transparent;
+  touch-action:manipulation;
+}
+.strand-option b {font-weight:inherit;width:106%;font-size:clamp(11px,3.83cqi,17px);letter-spacing:-.03em;overflow-wrap:anywhere;}
+.strand-options[data-count="2"] b {width:102%;}
+@container (max-width:325px) {
+  .strand-options .strand-option {gap:2cqi;}
+  .strand-picks .strand-pages {bottom:4.3%;}
+}
+.strand-option > span {
+  position:relative;
+  width:17cqi;
+  height:17cqi;
+  display:grid;
+  place-items:center;
+  border-radius:50%;
+  background:var(--bead);
+  box-shadow:inset 0 1cqi 1cqi -.3cqi #ffffffce,inset 0 -1cqi 1.1cqi -.2cqi #6b210a2e,
+    0 1.13cqi 0 var(--rim),0 1.65cqi 0 #071e2a,0 2cqi 2.4cqi #031c29c9;
+}
+.strand-option > span::before {content:"";position:absolute;inset:1cqi;border-radius:50%;border:1.4px dashed #61390f4d;}
+.strand-option:first-child {--bead:#ffda72;--rim:#d88b32;}
+.strand-option:nth-child(2) {--bead:#93e5ff;--rim:#3598bf;}
+.strand-option:nth-child(3) {--bead:#9aefce;--rim:#2fab93;}
+.strand-option img {width:12.4cqi;height:12.4cqi;object-fit:contain;filter:drop-shadow(0 .55cqi .5cqi #622c1a47);}
+.strand-option:active > span {scale:.92;}
+.strand-pages {position:absolute;bottom:5%;width:100%;gap:2cqi;}
+.strand-pages button {
+  min-height:44px;
+  min-width:44px;
+  color:#0d4645;
+  background:#abefda;
+  border-radius:16px;
+  box-shadow:inset 0 3px 4px #ffffffe8,0 4px #429b8e;
+  padding-inline:3cqi;
+  font-size:clamp(14px,4.25cqi,19px);
+  font-weight:750;
+}
+.strand-pages button:first-child {padding-inline:0;}
+.strand-pages button:active {translate:0 2px;}
+@media (prefers-reduced-motion:no-preference) {
+  .strand-picks {--wait:0s;}
+  .strand-picks[data-fresh=true] {--wait:.73s;}
+  .strand-option {animation:strand-pop .3s cubic-bezier(.15,1.3,.44,1) calc(var(--wait) + .064s * var(--n)) both;}
+  .strand-pages {animation:strand-pop .28s ease-out var(--wait) both;}
+  .strand-earned {animation:strand-pop .32s ease-out both;}
+  @keyframes strand-pop {
+    from {opacity:0;scale:.52;pointer-events:none;}
+    98% {pointer-events:none;}
+    to {opacity:1;scale:1;}
+  }
+}
