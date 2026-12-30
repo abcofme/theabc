@@ -8,6 +8,7 @@ import { readJourney, setJourney } from '../journey';
 import { inspectMoment, stages } from './questions';
 import { heartsForDay, pattern, threads } from './thread';
 import { makePlayer } from './player';
+import { holdVerticalSwipes } from './telegramSwipes';
 import MomentSummary from '../MomentSummary';
 import { stitches } from './stitches';
 import KnotBoard from './KnotBoard';
@@ -157,6 +158,7 @@ export default function Yarn({ today, back, go, sourceNote }) {
   const leave=()=>setPanel('leave');
   useBackHandler(!!round || ((scores.length>0 || (quick && !!last)) && !kept),round?()=>replay(null):leave);
 
+  useLayoutEffect(()=>holdVerticalSwipes(window.Telegram?.WebApp),[]);
   useEffect(()=>{
     const saved=readJourney().yarn;
     if(saved && saved.day!==today) setJourney({yarn:null});
