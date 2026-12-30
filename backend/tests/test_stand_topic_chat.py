@@ -121,6 +121,16 @@ class TopicChatTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn("Только что пройден тест 5", system["content"])
         self.assertEqual(json.loads(message["content"])["memory"]["tests"], [found])
 
+    async def test_stress_alone_never_routes_to_mood_swings(self):
+        self.reply.return_value = '{"reply":"Непросто, когда столько дел сразу.","offer":14}'
+        data = {**self.data, "hint_test_id": 5, "words": "Из-за стресса откладываю дела.",
+                "history": [{"words": "На работе завал", "reply": "Как ты?"}], "allow_offer": True}
+        result = await self.client.post(self.path, json=data)
+        self.assertNotIn("test", result.json())
+        self.memory.return_value = {"entries": [], "tests": []}
+        result = await self.client.post(self.path, json={**data, "words": "Подбери тест на стресс"})
+        self.assertEqual(result.json()["test"], {"id": 5, "kind": "offer"})
+
     async def test_main_endpoint_never_selects_tests(self):
         self.reply.return_value = '{"reply":"Я рядом.","source":5,"offer":6}'
         path = self.path.removesuffix("/topic")
