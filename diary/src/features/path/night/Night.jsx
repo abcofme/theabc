@@ -174,7 +174,7 @@ export default function Night({ today, open, go, back, sourceNote }) {
     else show('ask');
   }
   const draft=<GameDraft today={today} go={go} text={text} sourceNote={sourceNote}
-    link={owner=>markNightDraft(owner,today,text,action)} question="Что хочется оставить в дневнике перед сном?" />;
+    link={owner=>markNightDraft(owner,today,text,action)} />;
 
   const path=<div className="sleep-path">
       {!answers.length && !blocks && <p>Из твоих ответов соберу запись в дневник.</p>}

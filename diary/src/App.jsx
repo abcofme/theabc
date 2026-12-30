@@ -5,7 +5,7 @@ import ProfileProvider from './context/ProfileProvider';
 import BackStackProvider from './navigation/BackStackProvider';
 import { useBackDepth } from './navigation/backStack';
 import { AppNavContext } from './navigation/appNav';
-import { readDeepLink, readStandLink, tabTarget } from './navigation/routes';
+import { opensDayDraft, readDeepLink, readStandLink, tabTarget } from './navigation/routes';
 import ScreenState from './components/ScreenState';
 import { lazyScreen } from './components/lazyScreen';
 import TelegramChrome from './components/TelegramChrome';
@@ -340,11 +340,12 @@ function Shell() {
   const mainRef = useRef(null);
   const scrollTops = useRef({});
 
-  const selectTab = useCallback((tab) => {
+  const selectTab = useCallback((tab, reset = false) => {
     setIsMonthOpen(false);
     const main = mainRef.current;
+    if (reset) scrollTops.current[tab] = 0;
     if (tab === activeTab) {
-      main?.scrollTo({ top: 0, behavior: 'smooth' });
+      main?.scrollTo({ top: 0, behavior: reset ? 'instant' : 'smooth' });
       return;
     }
     if (main) scrollTops.current[activeTab] = isMonthOpen ? 0 : main.scrollTop;
@@ -362,7 +363,7 @@ function Shell() {
         (destination.focus || destination.question || destination.compose || destination.freshDraft)) showJourney(false);
     const target = tabTarget(destination);
     if (target.section || target.showIntro || target.guided || target.journeyReport) scrollTops.current[target.tab] = 0;
-    selectTab(target.tab);
+    selectTab(target.tab, isTestSite && opensDayDraft(target));
     setRequest(previous => ({
       ...target,
       returnTo: target.page && target.tab !== activeTab ? activeTab : null,

@@ -7,7 +7,7 @@ import { transferToDiary } from './yarn/transfer';
 
 import './game-draft.css';
 
-export default function GameDraft({ today, go, text, sourceNote = '', link, question }) {
+export default function GameDraft({ today, go, text, sourceNote = '', link }) {
   const [include, setInclude] = useState(false);
   const [error, setError] = useState('');
   const [unlinked, markUnlinked] = useState(false);
@@ -15,7 +15,7 @@ export default function GameDraft({ today, go, text, sourceNote = '', link, ques
   const hasDraft = !!readDraft(owner, entryDraftKey(today)).trim();
   function edit() {
     setJourney({ guideHidden:true });
-    go({ tab:'diary', date:today, compose:true, freshDraft:true, question });
+    go({ tab:'diary', date:today, compose:true, freshDraft:true });
   }
   function open() {
     markUnlinked(false);

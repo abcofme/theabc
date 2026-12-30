@@ -25,15 +25,28 @@ export default function EntryForm(props) {
 // карточка, включая подсказки, цену и действия. История остаётся ниже.
 function fitJournal(journal, card, field, pane) {
   const available = pane.clientHeight - parseFloat(getComputedStyle(pane).paddingTop) - 12;
+  // В обычном дневнике полигона календарь и неделя всегда над формой.
+  // При нехватке места прокручиваем страницу, сохраняя порядок блоков.
+  const regular = stand && !card.classList.contains('quest');
+  const sizes = regular ? ['full', 'snug', 'compact', 'short']
+    : ['full', 'snug', 'compact', 'short', 'minimal', 'editor'];
   let room;
-  for (const size of ['full', 'snug', 'compact', 'short', 'minimal', 'editor']) {
+  for (const size of sizes) {
     if (journal.dataset.fit !== size) journal.dataset.fit = size;
     const used = card.getBoundingClientRect().bottom - journal.getBoundingClientRect().top;
     room = Math.floor(available - used + field.getBoundingClientRect().height);
-    // Сохраняем неделю на экране, если в поле остаётся место для двух строк.
-    if (room >= (size === 'short' ? 48 : 56)) break;
+    if (room >= (regular ? 116 : size === 'short' ? 48 : 56)) break;
   }
-  return Math.min(360, Math.max(48, room));
+  // Длинная запись может занять место подсказки под кнопками.
+  // Сохранение остаётся на экране, пояснение доступно при прокрутке.
+  if (regular && room < 116) {
+    const save = card.querySelector('.dialog-editor .ui-button--primary');
+    if (save) {
+      const afterSave = card.getBoundingClientRect().bottom - save.getBoundingClientRect().bottom;
+      room = Math.min(170, room + Math.max(0, afterSave - 8));
+    }
+  }
+  return Math.min(360, Math.max(regular ? 96 : 48, room));
 }
 
 function useDialogViewport(isDialog, formRef, fieldRef) {
@@ -122,7 +135,7 @@ function useDialogViewport(isDialog, formRef, fieldRef) {
 }
 
 function EntryEditor({ initial, draftKey, question, focus, cardQuestion, rows = 6, quick = false,
-  dialogue, journal,
+  dialogue, journal, plainDraft,
   askBeforeAnalysis = false, scrollRequestId,
   submitLabel = 'Спросить у дневника', onSubmit, onCancel, onOtherQuestion }) {
   const owner = currentUser()?.id || 'current';
@@ -152,11 +165,17 @@ function EntryEditor({ initial, draftKey, question, focus, cardQuestion, rows = 
   }, [initial, question, exampleIndex, dialogue]);
 
   useEffect(() => {
+    if (stand && plainDraft) {
+      // Текст присоединяется в конце. Прокручиваем только поле и не вызываем клавиатуру.
+      const field = fieldRef.current;
+      field.scrollTop = field.scrollHeight;
+      return;
+    }
     if (!question && !compose && !scrollDialog) return;
     // После закрытия теста вернётся нижнее меню. Показываем форму вместе с ценой и кнопкой.
     const frame = requestAnimationFrame(() => formRef.current?.scrollIntoView({ block: !guided && (focus || compose || scrollDialog) ? 'center' : 'nearest' }));
     return () => cancelAnimationFrame(frame);
-  }, [question, focus, compose, scrollRequestId, scrollDialog, guided]);
+  }, [question, focus, compose, scrollRequestId, scrollDialog, guided, plainDraft]);
 
   const change = value => {
     if (guide) return guide.onNote(value);

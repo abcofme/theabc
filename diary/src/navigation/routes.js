@@ -36,6 +36,13 @@ export function tabTarget(target) {
   return section === 'reports' ? { ...target, tab: 'reports' } : target;
 }
 
+// Для переноса текста достаточно открыть сегодняшнюю запись заново.
+// Отдельные вопросы тестов, карты и знакомства управляют своей прокруткой.
+export function opensDayDraft(target) {
+  return target?.tab === 'diary' && !!target.compose && !!target.freshDraft &&
+    !target.guided && !target.focus && !target.card && !target.question;
+}
+
 export function readStandLink(search) {
   const params = new URLSearchParams(search);
   const game = params.get('activity') ?? params.get('demo');

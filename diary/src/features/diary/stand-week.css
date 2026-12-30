@@ -184,3 +184,38 @@
 @container (width < 321px) {
   .journal-actions.journal-games button {flex-direction:column;}
 }
+
+/* Компактная версия той же страницы. Оставляем четыре строки записи,
+   не переставляя календарь и не уменьшая кнопки сохранения и диктовки. */
+.diary-today[data-fit="short"]:has(.dialog-box:not(.quest)) {
+  .dialog-editor .dialog-question {
+    grid-template-columns:clamp(64px,11dvh,84px) minmax(0,1fr);
+  }
+  .dialog-editor .dialog-mascot {margin-block:-3px;}
+  .dialog-editor .entry-input textarea.ui-input {
+    padding-block:5px;
+    min-height:min(96px,var(--writing-height,96px));
+  }
+  .journal-body > .week-panel .week-footer .week-card-button {padding-inline:6px;gap:4px;}
+  .journal-body > .week-panel .week-footer .week-card-button img {width:26px;height:auto;}
+}
+[data-winter] .diary-today[data-fit="short"]:has(.dialog-box:not(.quest)) .diary-header {
+  min-height:clamp(105px,min(40cqi,17.5dvh),154px);
+}
+[data-winter="rink"] .diary-today[data-fit="short"]:has(.dialog-box:not(.quest)) .diary-header::before {
+  background-position:right 52%;
+}
+@media (max-height:600px) {
+  .diary-today[data-fit="short"]:has(.dialog-box:not(.quest)) .dialog-editor .entry-input textarea.ui-input {
+    min-height:min(89px,var(--writing-height,89px));
+    padding-block:3px;
+  }
+  .diary-today[data-fit="short"]:has(.dialog-box:not(.quest)) .dialog-editor .dialog-bubble {
+    font-size:14px;
+    padding-inline:8px;
+  }
+  .diary-today[data-fit="short"]:has(.dialog-box:not(.quest)) .week-summary .week-meter {
+    padding-right:4px;
+    grid-template-columns:34px minmax(0,1fr);
+  }
+}

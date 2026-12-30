@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { profileSection, readDeepLink, readStandLink, tabTarget } from '../src/navigation/routes.js';
+import { opensDayDraft, profileSection, readDeepLink, readStandLink, tabTarget } from '../src/navigation/routes.js';
 
 test('Отдельная вкладка отчётов доступна в обеих сборках, прежние ссылки и период сохраняются', () => {
   for (const search of ['?tab=reports', '?tab=reports&section=compatibility', '?tab=profile&section=reports',
@@ -99,4 +99,14 @@ test('Ссылки на настройки не теряют вложенную 
   const link = readDeepLink('?tab=profile&page=admin&section=monitoring');
   assert.equal(profileSection(link), 'settings');
   assert.equal(link.section, 'monitoring');
+});
+
+test('Текст игры открывается в обычном дневнике, а вопросы тестов, карт и знакомства сохраняют свой сценарий', () => {
+  const request = { tab:'diary', date:'2026-12-30', compose:true, freshDraft:true };
+  assert.equal(opensDayDraft(tabTarget(request)), true);
+  assert.equal(opensDayDraft(null), false);
+  for (const patch of [{tab:'tests'}, {compose:false}, {freshDraft:false}, {question:'Что запомнилось?'},
+    {focus:{test_id:2}}, {card:'day'}, {guided:true}]) {
+    assert.equal(opensDayDraft({...request, ...patch}), false);
+  }
 });

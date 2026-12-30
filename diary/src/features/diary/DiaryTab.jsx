@@ -4,6 +4,7 @@ import { ru } from 'date-fns/locale';
 import { Plus, MessageCircle, ChevronRight } from '../../components/ClayIcon';
 import { useProfile } from '../../context/profile';
 import { useAppNav } from '../../navigation/appNav';
+import { opensDayDraft } from '../../navigation/routes';
 import useDiary from './useDiary';
 import EntryList, { AnalysisHint } from './EntryList';
 import EntryForm from './EntryForm';
@@ -46,6 +47,7 @@ export default function DiaryTab({ active, covered, today, winter, isMonthOpen, 
   const focus = activeRequest?.focus;
   const question = focus?.question || activeRequest?.question;
   const card = activeRequest?.card;
+  const plainDraft = import.meta.env.BASE_URL === '/test/' && opensDayDraft(activeRequest);
   const draftKey = card && !focus ? `card:${today}:${card}` : entryDraftKey(today, focus);
   const [savedEntryId, setSavedEntryId] = useState(null);
 
@@ -157,6 +159,7 @@ export default function DiaryTab({ active, covered, today, winter, isMonthOpen, 
           key={focus || card || activeRequest?.freshDraft ? request.id : today}
           cardQuestion={card ? question : undefined}
           askBeforeAnalysis
+          plainDraft={plainDraft}
           scrollRequestId={compose ? request.id : undefined}
           scrollToDialog={isComposerOpen === true}
           quick={!!focus || (!question && !todayEntries.length)}
