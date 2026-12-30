@@ -5,7 +5,7 @@ import Page from '../../components/Page';
 import { api } from '../../utils/api';
 import { currentUser } from '../../utils/platform';
 import { daysLabel } from '../diary/utils';
-import { certificateDesigns, certificateFor } from '../billing/certificateDesigns';
+import { certificateDesigns, certificateFor, copyGiftLink } from '../billing/certificateDesigns';
 import { CertificateStyles } from '../billing/GiftCertificate';
 import TelegramCertificate from '../billing/TelegramCertificate';
 import { telegramPhoto } from '../billing/telegramPhoto';
@@ -70,7 +70,7 @@ function GiftPage({ initial, close }) {
   }
 
   async function copy() {
-    try { await navigator.clipboard.writeText(gift.link); setCopied(true); }
+    try { await copyGiftLink(gift.link); setCopied(true); }
     catch { setManualCopy(true); }
   }
 

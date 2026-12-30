@@ -60,3 +60,20 @@ export function certificateShare(file, days, link) {
   // Один текст вместе с файлом — отдельное поле url некоторые приложения отбрасывают.
   return { files: [file], text: `🎁 Тебе в подарок Premium на ${daysLabel(days)} в «Азбуке Я»!\n\nОткрой ссылку и нажми «Принять подарок».\n${link}` };
 }
+
+// При вставке с форматированием виден текст ссылки. Для обычного текста оставляем тот же адрес, что в QR.
+export async function copyGiftLink(link) {
+  if (navigator.clipboard?.write && window.ClipboardItem) {
+    const anchor = document.createElement('a');
+    anchor.href = link;
+    anchor.textContent = '🎁 Открыть подарок в «Азбуке Я»';
+    try {
+      await navigator.clipboard.write([new ClipboardItem({
+        'text/html': new Blob([anchor.outerHTML], { type: 'text/html' }),
+        'text/plain': new Blob([link], { type: 'text/plain' }),
+      })]);
+      return;
+    } catch { /* Некоторые WebView разрешают только обычный текст. */ }
+  }
+  await navigator.clipboard.writeText(link);
+}

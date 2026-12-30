@@ -23,7 +23,7 @@ export default function TelegramCertificate({ giftId, image, disabled, admin = f
   const send = async () => {
     if (busy || disabled) return;
     if (copyReady) {
-      WebApp.openTelegramLink(image.link.split('?')[0]);
+      WebApp.openTelegramLink(prepared.current.bot_link ?? image.link.split('?')[0]);
       return;
     }
     setBusy(true);

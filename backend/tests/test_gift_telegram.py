@@ -60,8 +60,12 @@ class TelegramGiftTests(unittest.IsolatedAsyncioTestCase):
         copy = self.copy.await_args.kwargs
         self.assertEqual(copy["chat_id"], self.owner)
         self.assertIn("90 дней", copy["caption"])
-        self.assertIn(history["link"], copy["caption"])
-        self.assertEqual(copy["reply_markup"].inline_keyboard[0][0].url, history["link"])
+        link = copy["reply_markup"].inline_keyboard[0][0].url
+        self.assertEqual(link, (await self.client.get(history["link"])).headers["location"])
+        self.assertTrue(link.startswith("https://t.me/example?start=gift_"))
+        self.assertEqual(copy["parse_mode"], "HTML")
+        self.assertIn(f'<a href="{link}">Открыть подарок</a>', copy["caption"])
+        self.assertNotIn(self.gift.code, copy["caption"])
         args = self.prepare.await_args.kwargs
         self.assertEqual(args["user_id"], self.owner)
         self.assertTrue(args["allow_user_chats"])
@@ -90,10 +94,10 @@ class TelegramGiftTests(unittest.IsolatedAsyncioTestCase):
         self.copy.assert_not_awaited()
 
     async def test_copy_can_be_forwarded_when_picker_is_unavailable(self):
-        self.assertEqual((await self.send(prepare=False)).json(), {"prepared_id": None})
+        self.assertEqual((await self.send(prepare=False)).json(), {"prepared_id": None, "bot_link": "https://t.me/example"})
         self.prepare.assert_not_awaited()
         self.prepare.side_effect = TimeoutError()
-        self.assertEqual((await self.send()).json(), {"prepared_id": None})
+        self.assertEqual((await self.send()).json(), {"prepared_id": None, "bot_link": "https://t.me/example"})
         self.assertEqual(self.copy.await_count, 2)
 
     async def test_invalid_images_rate_limit_and_bot_access(self):

@@ -26,7 +26,7 @@ from backend import billing, bonuses
 from backend.api.routers import admin, admin_gifts, diary, gifts, payments, profile, referral, reports, tests
 from backend.database.base import Base
 from backend.database.models import (
-    Answer, Bonus, Category, DiaryEntry, PartnerAccount, PartnerEarning, PartnerWithdrawal, Payment, PremiumGift,
+    AdminGift, Answer, Bonus, Category, DiaryEntry, PartnerAccount, PartnerEarning, PartnerWithdrawal, Payment, PremiumGift,
     Progress, ProgressLog, Question, ReferralAttribution, Result, Test, TokenMovement, TrackingLink, User,
 )
 from backend.database.patterns.dao import DataAccessObject
@@ -898,7 +898,7 @@ class PostgresFlows(unittest.IsolatedAsyncioTestCase):
             self.user_id = 2
             await self.client.get("/api/profile")
             self.app.dependency_overrides.pop(payments.validate_twa_data)
-            headers = self.gift_headers(2, item["link"].split("?startapp=")[1])
+            headers = self.gift_headers(2, self.gift_payload(item["link"]))
             self.assertEqual((await self.client.post("/api/gifts/claim", headers=headers)).status_code, 200)
             async with self.sessions() as db:
                 buyer, recipient = await db.get(User, 1), await db.get(User, 2)
@@ -1193,7 +1193,7 @@ class PostgresFlows(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(len(items), 1)
         self.assertEqual(items[0]["days"], 90)
         self.assertEqual(items[0]["created_at"], "2026-12-28T12:35:00Z")
-        self.assertRegex(items[0]["link"], r"\?startapp=gift_[A-Za-z0-9_-]{32}$")
+        self.assertRegex(items[0]["link"], r"^https://example\.org/gift/[A-Z2-7]{5}(-[A-Z2-7]{5}){3}$")
         self.user_id = 2
         self.assertEqual((await self.client.get("/api/gifts")).json()["gifts"], [])
         async with self.sessions() as db:
@@ -1204,6 +1204,10 @@ class PostgresFlows(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(buyer.autorenew_consent_payment_id, 42)
 
     @staticmethod
+    def gift_payload(link):
+        return "gift_" + link.rsplit("/", 1)[1]
+
+    @staticmethod
     def gift_headers(user_id, payload):
         data = {"auth_date": str(int(time.time())), "start_param": payload,
                 "user": json.dumps({"id": user_id, "first_name": "Test"})}
@@ -1211,6 +1215,110 @@ class PostgresFlows(unittest.IsolatedAsyncioTestCase):
         message = "\n".join(f"{k}={v}" for k, v in sorted(data.items()))
         data["hash"] = hmac.digest(key, message.encode(), "sha256").hex()
         return {"Authorization": "Bearer " + urlencode(data)}
+
+    async def gift_event(self, user_id, **message):
+        from aiogram.utils.i18n import I18n
+        from backend.telegram.bot import bot, dp
+        from paths import LOCALES
+
+        sender = {"id": user_id, "first_name": "Саша", "is_bot": False}
+        chat = {"type": "private", "id": user_id}
+        msg = {"message_id": 1, "date": 1797500000, "from": sender, "chat": chat}
+        if "data" in message:
+            event = {"callback_query": {"id": "click", "from": sender, "chat_instance": "chat",
+                                        "message": msg, **message}}
+        else:
+            event = {"message": msg | message}
+        update = Update.model_validate({"update_id": 1, **event}, context={"bot": bot})
+        with I18n(path=LOCALES).context(), patch.object(bot, "session", new_callable=AsyncMock) as telegram:
+            import_module("backend.telegram.handlers")
+            async with self.sessions() as db:
+                data = {"dao": DataAccessObject(db), "bot": bot, "state": AsyncMock(),
+                        "event_from_user": update.event.from_user, "event_chat": update.event.message.chat
+                        if update.callback_query else update.message.chat}
+
+                async def dispatch(event, data):
+                    await dp.observers[event.event_type].trigger(event.event, **data)
+
+                await UserMiddleware()(dispatch, update, data)
+        return telegram.await_args.args[1]
+
+    async def test_admin_gift_bot_start_and_forwarded_certificate_share_one_claim(self):
+        async with self.sessions.begin() as db:
+            (await db.get(User, 1)).admin = True
+            db.add(User(id=3))
+        req = {"grant_id": str(uuid4()), "style": "moon", "days": 360,
+               "recipient": {"username_or_id": "2", "expected_id": "2"}}
+        link = (await self.client.post("/api/admin/gifts", json=req)).json()["link"]
+        payload = self.gift_payload(link)
+        self.assertNotIn("admin", link)
+        for method in ("HEAD", "GET"):
+            redirect = await self.client.request(method, link)
+            self.assertEqual(redirect.status_code, 302)
+            self.assertEqual(redirect.headers["location"], settings.BOT_LINK.rstrip("/") + "?start=" + payload)
+            self.assertIn("no-store", redirect.headers["cache-control"])
+        self.assertEqual((await self.client.get("/gift/invalid")).status_code, 404)
+        async with self.sessions() as db:
+            legacy = "gift_admin_" + await db.scalar(select(AdminGift.code))
+        old = settings.BOT_LINK.rstrip("/") + "?startapp=" + legacy
+        other = await self.gift_event(3, text=old)
+        self.assertIn("другому получателю", other.text)
+        self.assertIsNone(other.reply_markup)
+        opened = await self.gift_event(2, text="/start " + payload)
+        self.assertIn("360 дней", opened.text)
+        button = opened.reply_markup.inline_keyboard[0][0]
+        self.assertEqual(button.text, "Принять подарок")
+        self.assertLessEqual(len(button.callback_data.encode()), 64)
+        forwarded = await self.gift_event(2, caption="Тебе подарок!\n" + old)
+        self.assertEqual(forwarded.reply_markup.inline_keyboard[0][0].text, button.text)
+        rich = await self.gift_event(2, caption="Открыть подарок", caption_entities=[
+            {"type": "text_link", "url": redirect.headers["location"], "offset": 0, "length": 15}])
+        self.assertEqual(rich.reply_markup, opened.reply_markup)
+        async with self.sessions() as db:
+            self.assertIsNone((await db.get(User, 2)).premium_until)
+        self.assertIn("другому получателю", (await self.gift_event(3, data=button.callback_data)).text)
+        with patch.object(settings, "INTRO_FREE_ACCESS", True):
+            for _ in range(2):
+                result = await self.gift_event(2, data=button.callback_data)
+                self.assertIn("Подарок принят", result.text)
+                self.assertEqual(result.reply_markup.inline_keyboard[0][0].web_app.url, settings.telegram_web_app_url)
+        self.app.dependency_overrides.pop(payments.validate_twa_data)
+        retry = await self.client.post("/api/gifts/claim", headers=self.gift_headers(2, legacy))
+        self.assertEqual(retry.json(), {"days": 360, "claimed": True})
+        async with self.sessions() as db:
+            recipient = await db.get(User, 2)
+            self.assertEqual(recipient.premium_until, recipient.free_access_until + timedelta(days=360))
+            self.assertIsNone((await db.get(User, 3)).premium_until)
+
+    async def test_paid_gift_bot_accepts_pasted_legacy_link_and_blocks_sender(self):
+        async with self.sessions.begin() as db:
+            order = Payment(user_id=1, success=True, is_premium_gift=True, premium_period_days=90)
+            db.add(order)
+            await db.flush()
+            db.add(PremiumGift(payment_id=order.id))
+        link = (await self.client.get("/api/gifts")).json()["gifts"][0]["link"]
+        self.assertIn("твой подарок", (await self.gift_event(1, text=link)).text)
+        async with self.sessions() as db:
+            code = await db.scalar(select(PremiumGift.code))
+        old = settings.BOT_LINK.rstrip("/") + "?startapp=gift_" + code
+        preview = await self.gift_event(2, text=old)
+        action = preview.reply_markup.inline_keyboard[0][0].callback_data
+        self.assertIn("90 дней", (await self.gift_event(2, data=action)).text)
+        self.assertIn("уже", (await self.gift_event(2, text=link)).text)
+        self.assertIsNone((await self.client.get("/api/gifts")).json()["gifts"][0]["link"])
+
+    async def test_ambiguous_gift_numbers_cannot_claim_either_gift(self):
+        async with self.sessions.begin() as db:
+            for suffix in ("a", "b"):
+                order = Payment(user_id=1, success=True, is_premium_gift=True, premium_period_days=30)
+                db.add(order)
+                await db.flush()
+                db.add(PremiumGift(payment_id=order.id, code="_-" * 8 + suffix * 16))
+        first, second = (await self.client.get("/api/gifts")).json()["gifts"]
+        self.assertEqual(first["link"], second["link"])
+        response = await self.gift_event(2, text=first["link"])
+        self.assertIn("недействительна", response.text)
+        self.assertIsNone(response.reply_markup)
 
     async def test_admin_gifts_are_private_free_and_idempotent(self):
         path = "/api/admin/gifts"
@@ -1240,7 +1348,7 @@ class PostgresFlows(unittest.IsolatedAsyncioTestCase):
         url = f"{path}/{gift['id']}/telegram"
         self.assertEqual((await self.client.post(url)).status_code, 404)
         self.app.dependency_overrides.pop(payments.validate_twa_data)
-        payload = gift["link"].split("?startapp=")[1]
+        payload = self.gift_payload(gift["link"])
         claim = "/api/gifts/claim"
         self.assertEqual((await self.client.post(claim, headers=self.gift_headers(1, payload))).status_code, 409)
         replies = await asyncio.gather(*(self.client.post(claim, headers=self.gift_headers(i, payload)) for i in (3, 4)))
@@ -1288,13 +1396,14 @@ class PostgresFlows(unittest.IsolatedAsyncioTestCase):
             prepare.assert_not_awaited()
             sent = photo.await_args.kwargs
             self.assertEqual(sent["chat_id"], 2)
-            self.assertIn(gift["link"], sent["caption"])
-            self.assertEqual(sent["reply_markup"].inline_keyboard[0][0].url, gift["link"])
+            button_link = sent["reply_markup"].inline_keyboard[0][0].url
+            self.assertIn(f'<a href="{button_link}">Открыть подарок</a>', sent["caption"])
+            self.assertEqual(button_link, (await self.client.get(gift["link"])).headers["location"])
             self.assertIn("360 дней", sent["caption"])
         async with self.sessions() as db:
             self.assertEqual((await db.get(User, 2)).premium_until, until)
         self.app.dependency_overrides.pop(payments.validate_twa_data)
-        payload = gift["link"].split("?startapp=")[1]
+        payload = self.gift_payload(gift["link"])
         wrong = self.gift_headers(3, payload)
         self.assertEqual((await self.client.get("/api/gifts/preview", headers=wrong)).status_code, 403)
         self.assertEqual((await self.client.post("/api/gifts/claim", headers=wrong)).status_code, 403)
@@ -1314,7 +1423,7 @@ class PostgresFlows(unittest.IsolatedAsyncioTestCase):
                          settings.BOT_LINK.rstrip("/") + "?startapp=gifts")
         self.check.return_value = yoo.PaymentInfo("succeeded", Decimal(299), "RUB", None, None)
         await self.client.get("/api/subscription/status/order")
-        payload = (await self.client.get("/api/gifts")).json()["gifts"][0]["link"].split("?startapp=")[1]
+        payload = self.gift_payload((await self.client.get("/api/gifts")).json()["gifts"][0]["link"])
         self.app.dependency_overrides.pop(payments.validate_twa_data)
         sender = self.gift_headers(1, payload)
         claim = "/api/gifts/claim"
@@ -1356,7 +1465,7 @@ class PostgresFlows(unittest.IsolatedAsyncioTestCase):
                 db.add(PremiumGift(payment_id=payment.id))
         items = (await self.client.get("/api/gifts")).json()["gifts"]
         self.app.dependency_overrides.pop(payments.validate_twa_data)
-        headers = [self.gift_headers(2, g["link"].split("?startapp=")[1]) for g in items]
+        headers = [self.gift_headers(2, self.gift_payload(g["link"])) for g in items]
         responses = await asyncio.gather(*(self.client.post("/api/gifts/claim", headers=h) for h in headers * 2))
         self.assertTrue(all(r.status_code == 200 for r in responses))
         async with self.sessions() as db:

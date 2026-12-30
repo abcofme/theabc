@@ -3,6 +3,7 @@ import { Copy, Send } from '../../components/ClayIcon';
 import ClayText from '../../components/ClayText';
 import { api } from '../../utils/api';
 import { daysLabel } from '../diary/utils';
+import { copyGiftLink } from './certificateDesigns';
 import GiftCertificate from './GiftCertificate';
 
 const WebApp = window.Telegram.WebApp;
@@ -17,7 +18,7 @@ function Gift({ gift }) {
   };
   const copy = async () => {
     try {
-      await navigator.clipboard.writeText(gift.link);
+      await copyGiftLink(gift.link);
       WebApp.showAlert('Ссылка скопирована');
     } catch { setManualCopy(true); }
   };

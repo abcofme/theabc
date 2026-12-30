@@ -1,35 +1,31 @@
-import re
 from datetime import datetime
+from html import escape
 from uuid import uuid4
 
 from aiogram.exceptions import TelegramAPIError, TelegramForbiddenError
 from aiogram.types import BufferedInputFile, InlineKeyboardButton, InlineKeyboardMarkup, InlineQueryResultCachedPhoto
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
+from fastapi.responses import RedirectResponse
 from redis.exceptions import RedisError
-from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from backend.api.common import get_session
 from backend.api.security import validate_twa_data
-from backend.billing import add_premium_days
-from backend.database.models import AdminGift, Payment, PremiumGift, User
+from backend.database.models import Payment, PremiumGift
+from backend.premium_gifts import gift_link, paid_gifts, received_gift, redeem_gift, telegram_gift_link
 from backend.redis_db import async_redis
 from settings import settings
 
 router = APIRouter()
 PAGE_SIZE = 10
 
-# Покупатель и срок всегда берутся из оплаченного заказа.
-paid_gifts = (
-    select(PremiumGift, Payment.user_id, Payment.premium_period_days)
-    .join(Payment, Payment.id == PremiumGift.payment_id)
-    .where(Payment.success.is_(True), Payment.is_premium_gift.is_(True))
-)
 
-
-def gift_link(gift: PremiumGift | AdminGift) -> str:
-    prefix = "gift_admin_" if isinstance(gift, AdminGift) else "gift_"
-    return f"{settings.BOT_LINK.rstrip('/')}?startapp={prefix}{gift.code}"
+@router.api_route("/gift/{serial}", methods=["GET", "HEAD"], include_in_schema=False)
+async def open_certificate(serial: str):
+    # Запрос превью мессенджером не обращается к подарку и ничего не активирует.
+    return RedirectResponse(telegram_gift_link(serial), status_code=302, headers={
+        "Cache-Control": "private, no-store", "Referrer-Policy": "no-referrer", "X-Robots-Tag": "noindex, nofollow",
+    })
 
 
 @router.get("/api/gifts")
@@ -97,15 +93,19 @@ async def send_certificate(request: Request, owner: int, days: int, link: str, *
     if not reserved:
         raise HTTPException(429, "Подожди несколько секунд перед повторной отправкой.")
 
-    caption = (f"🎁 Тебе в подарок Premium на {days} дней в «Азбуке Я»!\n\n"
-               f"Открой ссылку и нажми «Принять подарок».\n{link}")
-    keyboard = InlineKeyboardMarkup(inline_keyboard=[[InlineKeyboardButton(text="Открыть подарок", url=link)]])
+    # В Telegram открываем бота напрямую. В подписи остаётся кликабельный текст,
+    # в том числе при пересылке фото без клавиатуры.
+    url = telegram_gift_link(link.rsplit("/", 1)[1])
+    caption = (f"🎁 <b>Тебе в подарок Premium на {days} дней в «Азбуке Я»!</b>\n\n"
+               'В чате с ботом нажми «Старт», если потребуется, а затем «Принять подарок».\n\n'
+               f'<a href="{escape(url)}">Открыть подарок</a>')
+    keyboard = InlineKeyboardMarkup(inline_keyboard=[[InlineKeyboardButton(text="Открыть подарок", url=url)]])
     # Адресный подарок отправляем только получателю. Для пересылки нужна копия у отправителя.
     direct = recipient_id is not None
     try:
         copy = await bot.send_photo(
             chat_id=recipient_id if direct else owner, photo=BufferedInputFile(photo, filename="certificate.jpg"),
-            caption=caption, parse_mode=None, reply_markup=keyboard, disable_notification=not direct,
+            caption=caption, parse_mode="HTML", reply_markup=keyboard, disable_notification=not direct,
             request_timeout=20,
         )
     except TelegramForbiddenError:
@@ -124,41 +124,14 @@ async def send_certificate(request: Request, owner: int, days: int, link: str, *
                 allow_channel_chats=False, request_timeout=10,
                 result=InlineQueryResultCachedPhoto(
                     id=uuid4().hex, photo_file_id=copy.photo[-1].file_id, caption=caption,
-                    parse_mode=None, reply_markup=keyboard,
+                    parse_mode="HTML", reply_markup=keyboard,
                 ),
             )
             expiry = message.expiration_date
             return {"prepared_id": message.id, "expires": int(expiry.timestamp()) if isinstance(expiry, datetime) else expiry}
         except (TelegramAPIError, TimeoutError):
             pass  # Копия со ссылкой уже есть в чате покупателя.
-    return {"prepared_id": None}
-
-
-async def received_gift(session: AsyncSession, user_data: dict, *, lock: bool = False):
-    # Код приходит в подписанном Telegram start_param. Не помещаем его в URL запросов к API.
-    match = re.fullmatch(r"gift_(admin_)?([A-Za-z0-9_-]{32})", user_data.get("start_param", ""))
-    if not match:
-        raise HTTPException(404, "Открой ссылку на подарок в Telegram.")
-    if match[1]:
-        model = AdminGift
-        query = select(AdminGift, AdminGift.sender_id, AdminGift.days).where(
-            AdminGift.code == match[2])
-    else:
-        model = PremiumGift
-        query = paid_gifts.where(PremiumGift.code == match[2])
-    if lock:
-        query = query.with_for_update(of=model)
-    row = (await session.execute(query)).one_or_none()
-    if not row:
-        raise HTTPException(404, "Ссылка на подарок недействительна.")
-    gift, sender_id, days = row
-    if isinstance(gift, AdminGift) and gift.recipient_id is not None and gift.recipient_id != user_data["id"]:
-        raise HTTPException(403, "Этот подарок предназначен другому получателю.")
-    if gift.claimed_by is not None and gift.claimed_by != user_data["id"]:
-        raise HTTPException(409, "Этот подарок уже получил другой человек.")
-    if sender_id == user_data["id"]:
-        raise HTTPException(409, "Это твой подарок. Отправь ссылку другому человеку.")
-    return gift, days
+    return {"prepared_id": None, "bot_link": settings.BOT_LINK.rstrip("/")}
 
 
 @router.get("/api/gifts/preview")
@@ -166,7 +139,7 @@ async def preview_gift(
     user_data: dict = Depends(validate_twa_data),
     session: AsyncSession = Depends(get_session),
 ):
-    gift, days = await received_gift(session, user_data)
+    gift, days = await received_gift(session, user_data["id"], user_data.get("start_param", ""))
     return {"days": days, "claimed": gift.claimed_by is not None}
 
 
@@ -175,14 +148,6 @@ async def claim_gift(
     user_data: dict = Depends(validate_twa_data),
     session: AsyncSession = Depends(get_session),
 ):
-    # Блокируем и подарок (два получателя), и профиль (два подарка или одновременная оплата).
-    gift, days = await received_gift(session, user_data, lock=True)
-    user = await session.get(User, user_data["id"], with_for_update={"key_share": True}, populate_existing=True)
-    if not user or user.banned:
-        raise HTTPException(403, "Этот аккаунт недоступен.")
-    if gift.claimed_by is None:
-        gift.claimed_by = user.id
-        gift.claimed_at = datetime.utcnow()
-        add_premium_days(user, days, gift.claimed_at)
-        await session.commit()
+    days = await redeem_gift(session, user_data["id"], user_data.get("start_param", ""))
+    await session.commit()
     return {"days": days, "claimed": True}

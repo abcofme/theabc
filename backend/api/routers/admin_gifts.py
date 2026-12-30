@@ -10,9 +10,10 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from backend.api.common import get_session, require_admin
 from backend.api.routers.admin import AccessTarget, resolve_target
-from backend.api.routers.gifts import PAGE_SIZE, gift_link, send_certificate
+from backend.api.routers.gifts import PAGE_SIZE, send_certificate
 from backend.api.security import validate_twa_data
 from backend.database.models import AdminGift, User
+from backend.premium_gifts import gift_link
 from backend.pricing import PREMIUM_GIFT_PRICES
 
 router = APIRouter(prefix="/api/admin/gifts")
