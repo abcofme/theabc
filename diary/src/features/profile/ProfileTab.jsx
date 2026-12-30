@@ -1,5 +1,6 @@
 import ClayText from '../../components/ClayText';
-import { useRef, useState } from 'react';
+import { Fragment, useRef, useState } from 'react';
+import { WinterHeader } from '../winter/WinterDecor';
 import { appearanceNames } from '../winter/appearance';
 import { User, Sparkles, BalanceLeaf, Bell, FileText, Shield, ChevronRight, Users, Leaf, Download, ArrowRight, MessageCircle } from '../../components/ClayIcon';
 import Avatar from '../../components/Avatar';
@@ -78,38 +79,41 @@ function MenuRow({ icon: Icon, label, hint, onClick, children }) {
 }
 
 function ProfileHeader({ children }) {
+  const { logo, winter } = useTheme();
   const { profile, isPremium } = useProfile();
   const { openBilling } = useAppNav();
   const user = currentUser() || { first_name: 'Пользователь' };
   const balance = formatLeaves(profile.balance);
 
-  const hasPhoto = user.avatar_kind !== 'logo' && user.photo_url && !!user.id;
+  const Header = winter ? WinterHeader : Fragment;
 
   return (
-    <header className="profile-header">
-      <h1 className="sr-only">Я</h1>
-      {children}
-      <div className="profile-header__content ui-card">
-        {hasPhoto && <Avatar
-          src={`/api/avatar/${user.id}`}
-          className="profile-header__avatar rounded-full object-cover shadow-lg"
-          fallback={
-            <div className="profile-header__avatar ui-avatar rounded-full flex items-center justify-center font-bold text-2xl shadow-inner" aria-hidden="true">
-              {user.first_name?.[0] || <User size={28} />}
-            </div>
-          }
-        />}
-        <div className="flex-1 min-w-0">
-          <h2 className="text-lg font-bold text-[var(--ui-text)] truncate">{user.first_name || 'Профиль'}</h2>
-          {user.username && <p className="text-sm text-[var(--ui-secondary)] truncate">@{user.username}</p>}
-          {isPremium && <span className="profile-header__premium inline-flex items-center gap-1 rounded-lg px-1.5 text-xs font-bold"><Sparkles size={12} /> {profile.access_level === 'Premium' ? 'Premium' : 'Бесплатно'}</span>}
+    <div className={winter ? 'profile-header' : 'ui-card profile-header'}>
+      <Header>
+        <h1 className="sr-only">Я</h1>
+        <div className="profile-header__content">
+          <Avatar
+            src={user.avatar_kind === 'logo' ? logo : user.photo_url && user.id ? `/api/avatar/${user.id}` : null}
+            className={`profile-header__avatar rounded-full object-cover shadow-lg${user.avatar_kind === 'logo' ? ' profile-header__avatar--logo' : ''}`}
+            fallback={
+              <div className="profile-header__avatar ui-avatar rounded-full flex items-center justify-center font-bold text-2xl shadow-inner" aria-hidden="true">
+                {user.first_name?.[0] || <User size={28} />}
+              </div>
+            }
+          />
+          <div className="flex-1 min-w-0">
+            <h2 className="text-lg font-bold text-[var(--ui-text)] truncate">{user.first_name || 'Профиль'}</h2>
+            {user.username && <p className="text-sm text-[var(--ui-secondary)] truncate">@{user.username}</p>}
+            {isPremium && <span className="profile-header__premium inline-flex items-center gap-1 rounded-lg px-1.5 text-xs font-bold"><Sparkles size={12} /> {profile.access_level === 'Premium' ? 'Premium' : 'Бесплатно'}</span>}
+          </div>
+          <button type="button" onClick={openBilling} className="profile-header__balance clay-raised-sm bg-rose-900 active:scale-95"
+            aria-label={accessLabel(isPremium)} aria-description={balance}>
+            <BalanceLeaf size={16} /> {balance}
+          </button>
         </div>
-        <button type="button" onClick={openBilling} className="profile-header__balance clay-raised-sm bg-rose-900 active:scale-95"
-          aria-label={accessLabel(isPremium)} aria-description={balance}>
-          <BalanceLeaf size={16} /> {balance}
-        </button>
-      </div>
-    </header>
+        {children}
+      </Header>
+    </div>
   );
 }
 

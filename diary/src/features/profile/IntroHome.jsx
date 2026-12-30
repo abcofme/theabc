@@ -31,16 +31,14 @@ export default function IntroHome({ ProfileHeader, giftBanner, menu, active }) {
 
   return <div className="ui-stack">
     <ProfileHeader>
-      <button className={winter ? 'diary-banner winter-header' : 'diary-banner'} type="button"
+      <button className="diary-banner" type="button"
         onClick={pending ? () => navigate({tab:'diary', date:today, checkStep:true}) : resume}>
+        <ClayText className="diary-banner__title" text="Мой дневник" inverse={!winter && theme === 'light'} />
         <span className="diary-banner__art">
           <DiaryMascot initial="joy" active={active} decorative lively />
         </span>
-        <span className="diary-banner__copy">
-          {!winter && <ClayText className="diary-banner__title" text="Мой дневник" inverse={theme === 'light'} />}
-          <span className="diary-banner__action">{label} <ArrowRight size={17} /></span>
-        </span>
-        {hint && <span className="diary-banner__hint">{hint}</span>}
+        <span className="diary-banner__action">{label} <ArrowRight size={16} /></span>
+        {hint && <span className="sr-only">{hint}</span>}
       </button>
     </ProfileHeader>
     {giftBanner}
