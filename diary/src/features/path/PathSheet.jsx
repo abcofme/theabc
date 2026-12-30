@@ -13,6 +13,7 @@ import './PauseHistory.css';
 
 const Pond = lazyScreen(() => import('./pond/Pond'));
 const Yarn = lazyScreen(() => import('./yarn/Yarn'));
+const Night = import.meta.env.BASE_URL === '/test/' ? lazyScreen(() => import('./night/Night')) : null;
 
 const titles = {
   levels: 'Глубина знакомства', yarn: 'Выговориться', pond: 'Пруд с лягушонком',
@@ -65,7 +66,8 @@ export default function PathSheet({ initial, close, sourceNote }) {
     <div className="path-screen">
       {page === 'pond' && <Pond today={today} go={go} back={back} />}
       {page === 'yarn' && <Yarn key={today} today={today} back={back} go={go} sourceNote={sourceNote} />}
-      {['pause','night'].includes(page) && <Pause night={page === 'night'} {...props} />}
+      {page === 'night' && Night ? <Night today={today} go={go} open={open} back={back} sourceNote={sourceNote} />
+        : ['pause','night'].includes(page) && <Pause night={page === 'night'} {...props} />}
       {page === 'track' && <Tracker {...props} />}
       {page === 'morning' && <Morning key={today} {...props} />}
       {page === 'levels' && <Levels {...props} />}

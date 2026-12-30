@@ -6,6 +6,7 @@ import ClayText from '../../components/ClayText';
 import ProgressBanner from '../../components/ProgressBanner';
 import { useAppNav } from '../../navigation/appNav';
 import { WinterBrand } from '../winter/WinterDecor';
+import journal from '../../assets/intro/diary-welcome.webp';
 import cover from '../../assets/yarn/play.webp';
 import coverMotion from '../../assets/yarn/play-motion.webp';
 import WeekStrip from './WeekStrip';
@@ -35,9 +36,11 @@ export default function JournalHeader({ today, winter, onCalendar, daysWithEntri
           <CalendarDays size={20} />{date}<ChevronRight size={14} />
         </button>
       </div>
-      <ProgressBanner title="Выговориться" onClick={() => openPath('yarn')}>
-        {(import.meta.env.BASE_URL !== '/test/' || !winter) && <YarnCover active={active} />}
-      </ProgressBanner>
+      {import.meta.env.BASE_URL === '/test/' ? (!winter &&
+        <img src={journal} className="journal-host" alt="" width="104" height="119" draggable="false" />)
+        : <ProgressBanner title="Выговориться" onClick={() => openPath('yarn')}>
+        <YarnCover active={active} />
+      </ProgressBanner>}
     </div>
     <WeekStrip today={today} daysWithEntries={daysWithEntries} onSelect={onSelect} />
   </header>;

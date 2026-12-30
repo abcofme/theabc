@@ -294,8 +294,8 @@ function Shell() {
     const url = new URL(location.href);
     // Снимаем разовые параметры до того, как игра добавит свои экраны в историю.
     url.searchParams.delete('themes');
-    if (url.searchParams.get('activity') === 'yarn') url.searchParams.delete('activity');
-    if (['yarn', 'journey'].includes(url.searchParams.get('demo'))) url.searchParams.delete('demo');
+    if (['yarn', 'night'].includes(url.searchParams.get('activity'))) url.searchParams.delete('activity');
+    if (['yarn', 'night', 'journey'].includes(url.searchParams.get('demo'))) url.searchParams.delete('demo');
     if (url.href !== location.href) window.history.replaceState(window.history.state, '', url);
   }, []);
   // Пришли по ссылке на установку из Telegram — страница установки и так откроется, окно не нужно

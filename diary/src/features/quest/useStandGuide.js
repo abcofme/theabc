@@ -80,7 +80,8 @@ export default function useStandGuide(today, navigate, visible, setVisible) {
     if (!current()) return;
     const row = readJourney().log?.[run.day];
     if (row?.pauseAction === run.action && !row.pauseEntryId) {
-      recordDay(run.day, { pauseEntryId:entryId, ...(run.concern === 1 && { nightEntryId:entryId }) });
+      const sameNight = run.concern === 1 && !row.nightEntryId && row.nightAction === run.action;
+      recordDay(run.day, { pauseEntryId:entryId, ...(sameNight && { nightEntryId:entryId }) });
     }
     onNote('', false);
     allow(false);

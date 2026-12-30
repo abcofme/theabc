@@ -1,3 +1,5 @@
+import { reviseNight } from '../path/night/fragment.js';
+
 const keyFor = (owner, key) => `diary_draft_${owner}_${key}`;
 
 export function entryDraftKey(day, focus) {
@@ -38,6 +40,10 @@ export function saveDraft(owner, key, text) {
   if (!key) return false;
   const focused = key.startsWith('focus:');
   const draft = focused ? { answer: text } : { text };
+  if ((import.meta.env?.BASE_URL ?? '/test/') === '/test/' && text && key.startsWith('new:')) {
+    const night = reviseNight(readTextDraft(owner, key), text);
+    if (night) draft.night = night;
+  }
   const saved = saveTextDraft(owner, key, text ? JSON.stringify(draft) : '');
   if (saved && focused) saveTextDraft(owner, key + ':reaction', '');
   return saved;

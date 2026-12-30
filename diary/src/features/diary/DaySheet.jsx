@@ -11,7 +11,7 @@ import dayIcon from '../../assets/reports/memory-calendar.webp';
 const DayMap = import.meta.env.BASE_URL === '/test/' ? lazyScreen(() => import('./DayMap')) : null;
 
 // Прошлый день: его записи и возможность дописать то, что не успел
-export default function DaySheet({ day, entries, diary, lock, onNavigate, onClose, linkedEntryId }) {
+export default function DaySheet({ day, entries, diary, addEntry, lock, onNavigate, onClose, linkedEntryId }) {
   const date = parseISO(day);
   const [mapOpen, showMap] = useState(false);
   const editor = useRef(null);
@@ -27,7 +27,7 @@ export default function DaySheet({ day, entries, diary, lock, onNavigate, onClos
   const [savedEntryId, setSavedEntryId] = useState(linkedEntryId);
 
   const add = async (text, options) => {
-    const id = await diary.addEntry(day, text, options);
+    const id = await addEntry(day, text, options);
     setSavedEntryId(id);
     setComposing(false);
   };

@@ -1,0 +1,241 @@
+.app-overlay:has(.bedtime) > .page-header {display:none;}
+.app-overlay:has(.bedtime) > .overflow-y-auto {
+  background:#0e3452 url(../../../assets/night/skyline.webp) center bottom / max(100%,480px) min(15dvh,165px) no-repeat;
+  background-attachment:local;
+  color:#fff9de;
+  overscroll-behavior:contain;
+}
+.app-overlay:has(.bedtime) > .overflow-y-auto > div {padding:0 10px min(13dvh,136px);}
+.bedtime {
+  --night-gold:#ffda69;
+  --night-pale:#d6f6f7;
+  --night-ink:#0c4057;
+  position:relative;
+  isolation:isolate;
+  width:min(100%,max(305px,54dvh),460px);
+  margin:auto;
+  padding-top:clamp(0px,12dvh - 82px,26px);
+  color:#fff9e6;
+  container-type:inline-size;
+  -webkit-tap-highlight-color:transparent;
+}
+.bedtime::before,.bedtime::after {
+  content:"";
+  position:absolute;
+  pointer-events:none;
+  z-index:-1;
+  width:4px;
+  height:4px;
+  left:0;
+  top:4cqi;
+  border-radius:50%;
+  color:#fff5be;
+  background:currentColor;
+  box-shadow:39cqi 3cqi 0 1px,46cqi 19cqi 0 -1px,97cqi 21cqi 0 0,10cqi 27cqi 0 0,34cqi 31cqi 0 0,
+    97cqi 3cqi 0 0,53cqi 0 0 -1px,85cqi 17cqi 0 1px,40cqi 22cqi 0 -1px,5cqi 2cqi 0 -1px,
+    58cqi 33cqi 0 -1px,12cqi 10cqi 0 1px,2cqi 15cqi 0 -1px,93cqi 36cqi 0 -1px;
+}
+.bedtime::after {left:4cqi;top:2cqi;color:#8cdcea;transform:scale(.97);}
+.bedtime button,.sleep-option,.sleep-gold {
+  touch-action:manipulation;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  gap:6px;
+  font-weight:710;
+  line-height:1.16;
+  min-height:44px;
+}
+.bedtime button:focus-visible {outline:3px solid #fff9b8;outline-offset:3px;}
+.bedtime button:not(.sleep-grid button):active {translate:0 2px;}
+.sleep-stage {
+  position:relative;
+  width:100%;
+  padding-top:39.08228%;
+  isolation:isolate;
+  overflow:hidden;
+}
+.sleep-title {
+  position:absolute;
+  z-index:4;
+  top:0;
+  right:0;
+  width:60%;
+  height:38cqi;
+  display:grid;
+  align-content:center;
+  justify-items:center;
+  gap:2.1cqi;
+  pointer-events:none;
+}
+.sleep-title h2 {
+  font-size:clamp(24px,8cqi,36px);
+  font-weight:890;
+  letter-spacing:-.03em;
+  line-height:1.05;
+  color:#fff3ce;
+  text-shadow:0 2px #c08545,0 4px #062338,0 6px 6px #092639;
+}
+.sleep-title strong {font-size:clamp(16px,5cqi,23px);font-weight:680;min-height:1.5em;color:#e4fdff;}
+.sleep-title strong b {color:var(--night-gold);font-size:1.1em;font-weight:840;}
+.sleep-lights {display:flex;align-items:center;justify-content:center;gap:3.1cqi;}
+.sleep-lights i {
+  display:block;
+  width:4.7cqi;
+  aspect-ratio:1;
+  border-radius:50%;
+  background:#1b5874;
+  border:2px solid #5691a5;
+  box-shadow:inset 0 2px 3px #0623388c,0 1px #98e2f640;
+}
+.sleep-lights i[data-current=true] {border-color:#ffdc80;background:#8b672b;}
+.sleep-lights i[data-filled=true] {
+  border-color:#ffe78d;
+  background:#ffc139;
+  box-shadow:inset 2px 2px 4px #fffce7,0 0 12px #ffc437a1;
+}
+.night-sky {
+  position:absolute;
+  top:0;
+  left:0;
+  pointer-events:none;
+  width:100%;
+  aspect-ratio:632/763;
+  filter:drop-shadow(0 3px 2px #001c348c);
+  height:auto;
+  z-index:3;
+}
+.night-sky[data-live=false] {visibility:hidden;}
+.sleep-stage:has(.night-sky[data-live=false])::before {
+  content:"";
+  position:absolute;
+  left:1%;
+  top:1cqi;
+  width:37%;
+  height:36cqi;
+  background:url(../../../assets/night/moon.webp) center / contain no-repeat;
+}
+.sleep-grid {
+  display:grid;
+  grid-template-columns:repeat(6,1fr);
+  width:94.93671%;
+  aspect-ratio:6/5;
+  position:relative;
+  margin:0 auto 4cqi;
+  background:#195578;
+  border-radius:5cqi;
+  box-shadow:0 0 0 1.1cqi #2d7ea1,0 0 0 1.56cqi #64abc1,0 .9cqi 0 1.6cqi #09233b,0 2cqi 3cqi #001f36aa;
+}
+.sleep-grid::before {
+  content:"";
+  position:absolute;
+  inset:-1cqi;
+  border:1px dashed #7ccbe288;
+  border-radius:6cqi;
+  pointer-events:none;
+}
+.bedtime .sleep-grid button {
+  min-height:0;
+  min-width:0;
+  display:grid;
+  place-items:stretch;
+  margin:2%;
+  border-radius:31%;
+  position:relative;
+  background:#113d60;
+  box-shadow:inset 0 3px 4px #06263b91,0 1px 1px #489bbd;
+}
+.bedtime .sleep-grid button:active {background:#54809c;}
+.bedtime .sleep-grid button:focus-visible {outline-offset:-1px;}
+.bedtime .sleep-grid [data-hint=true] {
+  background:#376c79;
+  box-shadow:inset 0 0 0 2px #ffea94,0 0 7px #ffe68980;
+}
+.sleep-toy {
+  position:absolute;
+  inset:0;
+  background:url(../../../assets/night/toys.webp) 0 center / 400% auto no-repeat;
+  filter:drop-shadow(0 3px 1px #041e3888);
+}
+.night-sky[data-live=true] ~ .sleep-grid .sleep-toy {visibility:hidden;}
+[data-kind="1"] .sleep-toy {background-position:33.333% center;}
+[data-kind="2"] .sleep-toy {background-position:66.667% center;}
+[data-kind="3"] .sleep-toy {background-position:100% center;}
+.sleep-plus {
+  position:absolute;
+  translate:-50% -50%;
+  color:#fff7c0;
+  text-shadow:0 2px 1px #822e13,1px 1px 6px #a84612;
+  font-size:7.6cqi;
+  font-weight:900;
+  pointer-events:none;
+  z-index:5;
+  opacity:0;
+}
+.sleep-tip {padding:1cqi .5cqi .5cqi;font-size:clamp(15px,4.7cqi,20px);font-weight:750;text-align:center;text-wrap:balance;}
+.sleep-path p {font-size:clamp(14px,4.1cqi,17px);color:#bae2eb;text-align:center;text-wrap:balance;}
+.sleep-path > div,.sleep-links {display:flex;align-items:center;justify-content:space-between;gap:8px;margin:12px 0;}
+.sleep-path > div button,.sleep-links button {
+  color:var(--night-pale);
+  font-size:clamp(13px,4.05cqi,18px);
+  padding:7px;
+  flex:1;
+  gap:4px;
+}
+.sleep-path > div .sleep-shortcut {
+  color:var(--night-ink);
+  background:#bdeff7;
+  box-shadow:inset 0 3px 4px #ffffffe8,0 4px #518ba6;
+  border-radius:17px;
+}
+.sleep-choice,.sleep-story {display:grid;grid-template-columns:minmax(0,1fr);gap:13px;}
+.bedtime .sleep-choice h3 {
+  font-size:clamp(21px,6.6cqi,28px);
+  font-weight:810;
+  text-align:center;
+  margin:0 2% 5px;
+  text-wrap:balance;
+}
+.sleep-choice .sleep-option,.sleep-story .sleep-option {
+  width:100%;
+  min-height:55px;
+  padding:9px 16px;
+  justify-content:space-between;
+  text-align:left;
+  color:#0a4154;
+  font-size:clamp(17px,5vw,21px);
+  border-radius:19px;
+  background:#c9f0ed;
+  box-shadow:inset 0 3px 4px white,inset 0 -6px 8px #267a8a26,0 4px #5399a9,0 7px 8px #06182655;
+  overflow-wrap:anywhere;
+}
+.sleep-option svg {flex:none;}
+.sleep-option img {width:clamp(34px,10cqi,48px);height:auto;max-height:47px;object-fit:contain;filter:drop-shadow(0 2px 2px #0e345237);}
+.sleep-choice .sleep-option span {flex:auto;margin-left:6px;}
+.sleep-choice .sleep-option[aria-pressed=true] {background:#ffeeb7;box-shadow:0 4px #de9d43;}
+.bedtime .sleep-gold,.bedtime .game-draft .ui-button--primary {
+  background:#ffda68;
+  color:#623100;
+  min-height:56px;
+  font-size:clamp(17px,5.25cqi,22px);
+  font-weight:790;
+  border-radius:19px;
+  box-shadow:inset 0 3px 4px #fff5b4,inset 0 -6px 9px #f49e1a47,0 4px #d9862d,0 8px 8px #001c355c;
+}
+.sleep-story .game-draft {color:#daf6ff;}
+.sleep-story .game-draft p {background:#fff3d4;color:#52331b;max-height:37dvh;font-size:clamp(18px,5cqi,22px);}
+.sleep-story .game-draft small {text-wrap:balance;}
+.sleep-link {color:#ffe49a;font-size:clamp(15px,4cqi,19px);}
+.sleep-links {margin:0;}
+@media (prefers-reduced-motion:no-preference) {
+  .sleep-grid [data-hint=true] {animation:sleep-beacon 1.08s ease-in-out infinite alternate;}
+  .sleep-plus {animation:sleep-gather .62s ease-out both;}
+  .sleep-choice,.sleep-story {animation:sleep-arrive .25s ease-out;}
+  .sleep-toy {animation:sleep-fall .25s ease-out;}
+  .bedtime::after {animation:sleep-sky 2s infinite alternate;}
+  @keyframes sleep-beacon {0%{box-shadow:inset 0 0 0 2px #ffedac77;}100%{box-shadow:inset 0 0 0 2px #ffeb82,0 0 8px #ffdb82;}}
+  @keyframes sleep-arrive {from{opacity:.5;translate:0 8px;}}
+  @keyframes sleep-gather {0%{opacity:0;}25%{opacity:1;}100%{opacity:0;translate:-50% -150%;}}
+  @keyframes sleep-fall {from{transform:translateY(-35%) scale(.6);}}
+  @keyframes sleep-sky {from{opacity:.3;}to{opacity:1;}}
+}

@@ -25,6 +25,8 @@ import { drawCard, weekCards } from './weekCards';
 import { CardIcon, Meter } from './WeekMeter';
 import star from '../../assets/ember/star.webp';
 import diarySmile from '../../assets/intro/diary-joy.webp';
+import yarnArt from '../../assets/yarn/play.webp';
+import nightArt from '../../assets/night/moon.webp';
 import moon from '../../assets/intro/diary-night.webp';
 import book from '../../assets/tests/diary-answers.webp';
 import './week-progress.css';
@@ -106,7 +108,7 @@ function DailyCards({ visible, week, today, onGo, onClose, initialCard, links })
   );
 }
 
-function JournalActions({ onPick, onPath, onEvening, onPause }) {
+function JournalActions({ onPick, onPath, onPause }) {
   const [more, setMore] = useState(false);
   const items = [
     [book, 'Подобрать тест', 'О чём думаешь?', onPick],
@@ -115,9 +117,12 @@ function JournalActions({ onPick, onPath, onEvening, onPause }) {
       : [star, 'Мой путь', 'Вернуться к подсказкам', () => onPath('journey')],
   ];
   return <>
-    <div className="journal-actions" role="group" aria-label="Действия дневника">
-      <button type="button" onClick={onEvening ?? (() => onPath('night'))}><img src={moon} alt="" width="30" height="30" />Перед сном</button>
-      <button type="button" aria-haspopup="dialog" aria-expanded={more} onClick={() => setMore(true)}>Ещё</button>
+    <div className="journal-actions journal-games" role="group" aria-label="Игры для записи в дневник">
+      <button type="button" onClick={()=>onPath('yarn')} aria-haspopup="dialog">
+        <img src={yarnArt} alt="" width="44" height="44"/>Выговориться</button>
+      <button type="button" onClick={()=>onPath('night')} aria-haspopup="dialog">
+        <img src={nightArt} alt="" width="42" height="42"/>Перед сном</button>
+      <button type="button" aria-label="Ещё" aria-haspopup="dialog" aria-expanded={more} onClick={() => setMore(true)}>•••</button>
     </div>
     {more && <Modal title="Ещё в дневнике" onClose={() => setMore(false)}>
       <div className="journal-more">
@@ -133,7 +138,7 @@ function JournalActions({ onPick, onPath, onEvening, onPause }) {
 
 const titles = { week: 'Моя неделя', cards: stand ? 'Карта дня' : 'Карты дневника', links: 'Связи недели', ...(!stand && { sample: 'Примеры отчётов' }) };
 
-export default function JournalDay({ active, covered, placeholder, diary, today, onEntry, onCheck, onPick, request, children, guided, onEvening, onPause }) {
+export default function JournalDay({ active, covered, placeholder, diary, today, onEntry, onCheck, onPick, request, children, guided, onPause }) {
   const { navigate, openPath } = useAppNav();
   const [page, setPage] = useState(null);
   const [handled, setHandled] = useState(null);
@@ -207,7 +212,7 @@ export default function JournalDay({ active, covered, placeholder, diary, today,
         <span><b>Как спалось?</b><small>{morning}</small></span><ChevronRight size={20} />
       </button>}
       {children}
-      {stand && <JournalActions onPick={onPick} onPath={path} onEvening={onEvening} onPause={onPause} />}
+      {stand && <JournalActions onPick={onPick} onPath={path} onPause={onPause} />}
     </>}
     {!placeholder && screen && <Page key={screen.name} title={titles[screen.name]} onBack={back}>
       <div className="week-page">

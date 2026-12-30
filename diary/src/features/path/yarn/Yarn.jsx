@@ -15,7 +15,8 @@ import { chapters, chapter, cordColors, puzzleSeed, seam } from './weave';
 import './yarn.css';
 import './knots.css';
 import { diaryText } from './diaryText';
-import { OwnWords, YarnDraft } from './YarnDiary';
+import { OwnWords } from './YarnDiary';
+import GameDraft from '../GameDraft';
 
 const stand = import.meta.env.BASE_URL === '/test/';
 if (stand) import('./diary.css');
@@ -105,7 +106,7 @@ function Album({ hearts, remove, close, today, go }) {
       </button>;
     })}</div> : <>
       <MiniHeart path={hearts[detail].path} />
-      {stand ? <YarnDraft today={today} go={go}
+      {stand ? <GameDraft today={today} go={go}
         text={diaryText(inspectMoment(hearts[detail].path),hearts[detail].words.thought,hearts[detail].words.event)} />
         : <MomentSummary className="yarn-recap" moment={inspectMoment(hearts[detail].path)} />}
       {confirm ? <div className="yarn-list">
@@ -140,7 +141,7 @@ export default function Yarn({ today, back, go, sourceNote }) {
   const level=retry??chapter(step);
   const playing=!quick && (retry!==null || (step && scores.length<=level));
   const text=stand ? diaryText(moment,words.thought,words.event) : '';
-  const draft=text && <YarnDraft today={today} go={go} text={text} sourceNote={sourceNote} />;
+  const draft=text && <GameDraft today={today} go={go} text={text} sourceNote={sourceNote} />;
   const round=scores[retry];
   const colors=useMemo(()=>round?.colors??cordColors(rows),[round,rows]);
   const seed=round?.seed??puzzleSeed(run,route);

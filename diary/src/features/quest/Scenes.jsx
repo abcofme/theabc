@@ -54,7 +54,9 @@ export function Pause({ run, next, back }) {
         onClick={() => next({ action })}>{action}<ChevronRight size={20} /></button>)}
     <div className="q-buttons">
       <button className="q-link" onClick={back}>Назад</button>
-      <button className="q-link" onClick={() => openPath('yarn')}>Распутать клубок</button>
+      {run.concern === 1
+        ? <button className="q-link" onClick={() => openPath('night')}>Игра «Перед сном»</button>
+        : <button className="q-link" onClick={() => openPath('yarn')}>Распутать клубок</button>}
     </div>
   </div>;
 }

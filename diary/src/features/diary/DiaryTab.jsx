@@ -8,6 +8,9 @@ import useDiary from './useDiary';
 import EntryList, { AnalysisHint } from './EntryList';
 import EntryForm from './EntryForm';
 import { entryDraftKey } from './drafts';
+import { currentUser } from '../../utils/platform';
+import { recordDay } from '../path/journey';
+import { nightForEntry } from '../path/night/link';
 import MonthSheet from './MonthSheet';
 import DaySheet from './DaySheet';
 import ScreenState from '../../components/ScreenState';
@@ -115,8 +118,16 @@ export default function DiaryTab({ active, covered, today, winter, isMonthOpen, 
     if (saved || !focus) setIsComposerOpen(false);
   };
 
+  const addEntry = async (date, text, options, key = entryDraftKey(date)) => {
+    const owner = currentUser()?.id;
+    const night = import.meta.env.BASE_URL === '/test/' && nightForEntry(owner, date, key, text);
+    const id = await diary.addEntry(date, text, options);
+    if (night && id && owner === currentUser()?.id) recordDay(date, { ...night, nightEntryId:id });
+    return id;
+  };
+
   const addToday = async (text, options) => {
-    const id = await diary.addEntry(today, text, options);
+    const id = await addEntry(today, text, options, draftKey);
     setSavedEntryId(id);
     closeComposer(true);
   };
@@ -172,7 +183,6 @@ export default function DiaryTab({ active, covered, today, winter, isMonthOpen, 
           <JournalDay active={active} covered={diaryCovered}
             diary={diary} today={today} request={activeRequest} guided={journeyActive} placeholder={placeholder} onEntry={showEntry}
             onPause={guide?.pause}
-            onEvening={guide?.run.stage === 'start' ? () => guide.next('thought', { concern:1 }) : undefined}
             onCheck={() => setPicking('step')} onPick={() => setPicking('tests')}>
             {composer}
           </JournalDay>
@@ -242,6 +252,7 @@ export default function DiaryTab({ active, covered, today, winter, isMonthOpen, 
           day={openDay}
           entries={entriesByDay.get(openDay) || []}
           diary={diary}
+          addEntry={addEntry}
           lock={lock}
           onNavigate={closeSheets}
           onClose={() => setOpenDay(null)}

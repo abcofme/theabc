@@ -37,5 +37,7 @@ export function tabTarget(target) {
 }
 
 export function readStandLink(search) {
-  return readDeepLink(search, undefined, 'profile');
+  const params = new URLSearchParams(search);
+  const game = params.get('activity') ?? params.get('demo');
+  return readDeepLink(search, undefined, ['yarn', 'night'].includes(game) ? 'diary' : 'profile');
 }
