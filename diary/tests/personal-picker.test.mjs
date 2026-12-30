@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { subjects, themes } from '../src/features/diary/picker.js';
 import { clarify, fitRequest, recentSignals, signals } from '../src/features/diary/testFit.js';
-import { askResult, discussionDraft, dismissTest, discussTest, testContext } from '../src/features/diary/modes/chatTests.js';
+import { askResult, discussionDraft, dismissTest, discussTest, profileQuestion, testContext } from '../src/features/diary/modes/chatTests.js';
 import { answered, asEntry, beginMessage, edit, requestFor, resume, storySource } from '../src/features/diary/modes/conversation.js';
 
 const catalog = Object.keys(subjects).map(Number).map(id => ({ id, passed: id === 5 || id === 19 }));
@@ -106,6 +106,37 @@ test('Свой вопрос отправляется только вручную
   const own = beginMessage(edit(blank, 'Почему я устаю?', false), 23);
   assert.deepEqual(testContext(own, discussion).discussion, { test_id: 6, progress_id: 11, opening: true, suggested: false });
   const initial = answered(discussTest(blank, 6, 11), 'chat', { reply: 'Вот результат' });
+  assert.equal(discussionDraft(initial), 'Хочу разобраться, что для меня значит результат теста «Запас сил».');
   const followup = beginMessage(edit(initial, 'А что делать?', false), 24);
   assert.deepEqual(testContext(followup).discussion, { test_id: 6, progress_id: 11, opening: false, suggested: false });
+});
+
+test('Выбор начала переживает закрытие чата, после ответа остаётся только режим слушания', () => {
+  for (const style of ['situation', 'self', 'tests', 'listen']) {
+    const original = { ...resume('', 'Хочу понять себя'), style };
+    const restored = resume(JSON.stringify(original), asEntry(original));
+    assert.deepEqual(restored, original);
+    const message = beginMessage(restored, 20);
+    assert.equal(requestFor(message, '2026-12-30', null, { id: 'diary' }).style, style);
+    const next = answered(message, 'chat', { reply: 'Я рядом' });
+    assert.equal(next.style, style === 'listen' ? 'listen' : undefined);
+  }
+});
+
+test('Вопрос о нескольких результатах сохраняет несказанные слова и не выдаёт совет за событие', () => {
+  const draft = 'Я пока думаю';
+  const blank = { ...resume('', draft), style: 'tests' };
+  const sent = profileQuestion(blank, 'Какая работа мне подходит по моим тестам?');
+  assert.equal(asEntry(sent), draft);
+  assert.deepEqual(testContext(sent), { allow_offer: false });
+  assert.equal(profileQuestion(sent, 'Ещё?'), sent);
+  const test = { kind: 'source', id: 4, results: [{ id: 4, progress_id: 21 }, { id: 17, progress_id: 22 }] };
+  const next = answered(sent, 'chat', {
+    turn: { id: 6, words: sent.outgoing.words, mode: 'chat', reply: 'Попробуй наставничество' }, test,
+  });
+  const restored = resume(JSON.stringify(next), asEntry(next));
+  assert.deepEqual(restored.turns[0].test, test);
+  assert.equal(restored.words, draft);
+  assert.equal(storySource(restored), null);
+  assert.equal(discussionDraft(restored), 'Хочу понять, какая работа мне подходит по моим тестам.');
 });

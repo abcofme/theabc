@@ -10,21 +10,22 @@ import { subjects } from '../picker';
 import { DiscussionButtons } from '../../tests/ResultDiscussion';
 import { askResult, discussTest, dismissTest } from './chatTests';
 import DiaryChat from './DiaryChat';
+import ChatWelcome from './ChatWelcome';
 import './chat-tests.css';
 import './topic-chat.css';
 
 const TestRunner = lazy(() => import('../../tests/TestRunner'));
 
-function Source({ test }) {
+function Source({ tests }) {
   return <details className="chat-source" onToggle={event => {
     if (event.currentTarget.open) event.currentTarget.scrollIntoView({ block: 'start' });
   }}>
     <summary><BookOpen size={16} />На чём основан вывод?<ChevronDown size={16} /></summary>
-    <div>
-      <strong>{test.name}</strong>
+    {tests.map(test => <div key={test.id}>
+      <strong>{subjects[test.id]?.[0] || test.name}</strong>
       <ResultContent content={test.result_text} titles={[test.name, 'Результат', 'Твой результат']}
         testResult contents={false} />
-    </div>
+    </div>)}
   </details>;
 }
 
@@ -59,8 +60,21 @@ export default function ChatWithTests({ sendResult, ...props }) {
     </Suspense>;
   }
 
+  const catalog = profile.categories.flatMap(c => c.tests).filter(t => subjects[t.id]);
+  const welcomePanel = !props.topic && !props.discussion && !props.supplied && (history =>
+    <ChatWelcome state={state} history={history} change={change} catalog={catalog} send={sendResult}
+      disabled={dictation.busy || pending} run={test => {
+        const category = profile.categories.find(c => c.tests.includes(test));
+        run({ test, category: category.name.trim() });
+      }} />);
+
   function card(link, latest) {
     if (link.dismissed || !subjects[link.id]) return null;
+    if (link.kind === 'source' && link.results?.length) {
+      const current = link.results.map(r => catalog.find(t => t.id === r.id && t.passed && t.result_text &&
+        t.discussion?.progress_id === r.progress_id)).filter(Boolean);
+      return current.length ? <Source tests={current} /> : null;
+    }
     const category = profile.categories.find(c => c.tests.some(t => t.id === link.id));
     const test = completed?.id === link.id ? completed : category?.tests.find(t => t.id === link.id);
     if (!test) return null;
@@ -70,7 +84,7 @@ export default function ChatWithTests({ sendResult, ...props }) {
       if (!test.passed || !test.result_text || (result?.testId === test.id &&
           result.progressId !== test.discussion?.progress_id)) return null;
       return <>
-        <Source test={test} />
+        <Source tests={[test]} />
         {latest && turn?.discussId === test.id && test.discussion && !pending && !state.outgoing &&
           <details className="chat-source" onToggle={event => {
             if (event.currentTarget.open) event.currentTarget.scrollIntoView({ block: 'nearest' });
@@ -105,5 +119,5 @@ export default function ChatWithTests({ sendResult, ...props }) {
       }}>Продолжить разговор</button>
     </section>;
   }
-  return <DiaryChat {...props} testCard={card} />;
+  return <DiaryChat {...props} testCard={card} welcomePanel={welcomePanel} />;
 }

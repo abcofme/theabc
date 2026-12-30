@@ -10,10 +10,21 @@ export function askResult(state, { testId, progressId, question }) {
   } };
 }
 
+export function profileQuestion(state, question) {
+  if (!question || state.outgoing) return state;
+  const next = beginMessage({ ...state, words: question }, Date.now());
+  return { ...next, words: state.words, outgoing: { ...next.outgoing, choice: true, profileQuestion: true } };
+}
+
 export function discussionDraft(state, discussion) {
-  if (!discussion?.question || state.prepared || state.draft || !state.turns.length ||
-      state.turns.some(t => !t.choice) || state.outgoing) return null;
-  const q = discussion.question;
+  const first = state.turns[0];
+  if (!first || state.prepared || state.draft || state.turns.some(t => !t.choice) || state.outgoing) return null;
+  const question = state.turns.find(t => t.profileQuestion || (t.resultQuestion && !t.discussId));
+  const q = discussion?.question || question?.words;
+  if (!q && first.discussId && subjects[first.discussId]) {
+    return 'Хочу разобраться, что для меня значит результат теста «' + subjects[first.discussId][0] + '».';
+  }
+  if (!q) return null;
   return 'Хочу понять, ' + q[0].toLowerCase() + q.slice(1).replace(/\?$/, '.');
 }
 
@@ -27,6 +38,7 @@ export function testContext(state, discussion) {
       opening: !!outgoing.resultQuestion || turns.length === 0, suggested: !!outgoing.resultQuestion,
     },
   };
+  if (outgoing.profileQuestion) return { allow_offer: false };
   const previous = turns.filter(t => !t.choice).at(-1)?.words;
   const ids = signals(outgoing.choice ? previous : outgoing.words);
   const offered = turns.some(t => t.test?.kind === 'offer' || t.discussId);

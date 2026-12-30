@@ -161,6 +161,59 @@ class TopicChatTests(unittest.IsolatedAsyncioTestCase):
         self.reply.assert_not_awaited()
         self.append.assert_not_awaited()
 
+    async def test_new_question_uses_multiple_results_and_only_related_entries(self):
+        career = {"id": 4, "name": "Профессии", "text": "Кратко", "reading": "Интерес к людям и творчеству",
+                  "progress_id": 41}
+        motivation = {"id": 18, "name": "Мотивация", "text": "Увлекает сам процесс", "progress_id": 61}
+        note = {"text": "Мне интересно думать о работе с людьми."}
+        self.memory.return_value = {"entries": [{"text": "Сроки сжимаются, я в стрессе."}, note], "tests": [
+            {"id": 5, "name": "Стресс", "text": "Берёшь паузу"}, motivation, career,
+        ]}
+        self.reply.return_value = json.dumps({
+            "reply": "Можно попробовать себя в наставничестве.", "source": [4, 18, 83, 4, "5", {}], "offer": 6,
+        })
+        result = await self.client.post(self.path, json={
+            **self.data, "history": [{"words": "Не успеваю к сроку", "reply": "Что случилось?"}],
+            "words": "Судя по моим тестам, какая работа мне подходит больше всего?", "allow_offer": True,
+        })
+        self.assertEqual(result.status_code, 200)
+        system, *_, last = self.reply.await_args.args[0]
+        self.assertNotIn(topic_chat.OPENINGS["stress"], system["content"])
+        self.assertIn(topic_chat.PROFILE, system["content"])
+        self.assertNotIn(topic_chat.TESTS, system["content"])
+        memory = json.loads(last["content"])["memory"]
+        self.assertEqual(memory["related"], [note])
+        self.assertEqual(memory["tests"][0]["text"], "Интерес к людям и творчеству")
+        self.assertNotIn("progress_id", last["content"])
+        self.assertEqual(result.json()["test"], {"kind": "source", "id": 4, "results": [
+            {"id": 4, "progress_id": 41}, {"id": 18, "progress_id": 61},
+        ]})
+
+    async def test_chat_starters_do_not_require_tests_or_invent_sources(self):
+        for style in ("tests", "self", "situation", "listen"):
+            self.memory.return_value = {"entries": [], "tests": []}
+            self.reply.return_value = '{"reply":"Я рядом.","source":[4,18],"offer":5}'
+            result = await self.client.post(self.path, json={**self.data, "topic": "diary", "style": style})
+            self.assertEqual(result.status_code, 200)
+            self.assertNotIn("test", result.json())
+            self.assertIn(topic_chat.STYLES[style], self.reply.await_args.args[0][0]["content"])
+
+    async def test_career_discussion_and_picker_are_different_requests(self):
+        req = topic_chat.TopicMessage(**self.data)
+        for text in ("Какая работа мне подойдёт исходя из тестов?", "Кем мне работать?",
+                     "Что общего в моих результатах?", "Сравни мои тесты по общению"):
+            self.assertTrue(topic_chat.profile_request(req, text), text)
+        for text in ("Какой тест пройти для выбора работы?", "Подбери тест по профориентации",
+                     "Хочу выговориться без тестов", "На работе опять переносят сроки"):
+            self.assertFalse(topic_chat.profile_request(req, text), text)
+
+    async def test_first_test_from_welcome_has_no_assumed_prior_story(self):
+        self.memory.return_value = {"tests": [{"id": 4, "text": "Интерес к людям"}], "entries": []}
+        result = await self.client.post(self.path, json={**self.data, "topic": "diary", "style": "tests",
+                                                         "discuss_test_id": 4, "words": "Тест пройден"})
+        self.assertEqual(result.json()["test"], {"kind": "source", "id": 4})
+        self.assertNotIn("Вернись к ситуации", self.reply.await_args.args[0][0]["content"])
+
     async def test_main_endpoint_never_selects_tests(self):
         self.reply.return_value = '{"reply":"Я рядом.","source":5,"offer":6}'
         path = self.path.removesuffix("/topic")

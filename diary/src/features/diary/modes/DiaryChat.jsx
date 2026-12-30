@@ -47,7 +47,7 @@ function Cover({ close }) {
   </div>;
 }
 
-function Messages({ history, turns, outgoing, prompt, pending, day, topic, testCard }) {
+function Messages({ history, turns, outgoing, prompt, pending, day, topic, testCard, welcomePanel }) {
   const box = useRef(null);
   const pinned = useRef(true);
   const { archive, more, status, older, reload } = history;
@@ -66,7 +66,9 @@ function Messages({ history, turns, outgoing, prompt, pending, day, topic, testC
   };
   useLayoutEffect(() => {
     const log = box.current;
-    const fit = () => { if (pinned.current) log.scrollTop = log.scrollHeight; };
+    const fit = () => {
+      if (pinned.current) log.scrollTop = log.querySelector('.chat-welcome') ? 0 : log.scrollHeight;
+    };
     const observer = new ResizeObserver(fit);
     observer.observe(log);
     fit();
@@ -78,7 +80,7 @@ function Messages({ history, turns, outgoing, prompt, pending, day, topic, testC
     if (anchor.current !== null && status !== 'paging') {
       log.scrollTop = log.scrollHeight - anchor.current;
       anchor.current = null;
-    } else if (pending || pinned.current) log.scrollTop = log.scrollHeight;
+    } else if (pending || pinned.current) log.scrollTop = log.querySelector('.chat-welcome') ? 0 : log.scrollHeight;
   }, [turns, pending, status]);
   useLayoutEffect(() => {
     if (expanded) divider.current?.scrollIntoView({ block: 'end' });
@@ -109,7 +111,7 @@ function Messages({ history, turns, outgoing, prompt, pending, day, topic, testC
         <History size={17} />{expanded ? 'Скрыть прошлые сообщения' : 'Прошлые сообщения'}
       </button>}
       {expanded && <div className="chat-day">Новая запись</div>}
-      {!turns.length && prompt && <Bubble>{prompt}</Bubble>}
+      {!turns.length && (welcomePanel ? !outgoing && welcomePanel(history) : prompt && <Bubble>{prompt}</Bubble>)}
       {renderTurns(turns, topic && prompt)}
       {outgoing && (outgoing.discussId ? <div className="chat-day">{outgoing.words}</div>
         : <Bubble mine at={outgoing.sentAt}>{outgoing.words}</Bubble>)}
@@ -122,7 +124,7 @@ function Messages({ history, turns, outgoing, prompt, pending, day, topic, testC
   </div>;
 }
 
-function ChatInput({ state, change, dictation, pending, submit, error, volatile, history, topic, discussion, chooseStyle }) {
+function ChatInput({ state, change, dictation, pending, submit, error, volatile, history, topic, discussion, chooseStyle, welcomePanel }) {
   const field = useRef(null);
   const { supported, access, busy, seconds, meterRef, start, stop, cancel } = dictation;
   const { words, outgoing } = state;
@@ -178,7 +180,10 @@ function ChatInput({ state, change, dictation, pending, submit, error, volatile,
         </button>
       </div>
     </>}
-    {!topic && !discussion && !waiting && !state.turns.length && !words && !outgoing && !busy && !error && <div className="chat-starters">
+    {welcomePanel && !!state.turns.length && state.style === 'listen' && !outgoing && !busy &&
+      <button type="button" className="chat-listening" aria-label="Завершить режим «Просто выговориться»"
+        onClick={() => chooseStyle('listen')}>Просто слушаю <X size={16} /></button>}
+    {!welcomePanel && !topic && !discussion && !waiting && !state.turns.length && !words && !outgoing && !busy && !error && <div className="chat-starters">
       {['Просто выслушай', 'Нужен совет'].map(text => <button key={text} type="button"
         onClick={() => { update(text + '. '); field.current.focus(); }}>{text}</button>)}
     </div>}
@@ -236,7 +241,7 @@ export default function DiaryChat({ state, prompt, day, review, close, owner, to
   const modal = useRef(null);
   const [menu, setMenu] = useState(false);
   const { change, pending, dictation, discussion } = props;
-  const guidedChat = topic || discussion;
+  const guidedChat = topic || discussion || props.welcomePanel;
   const history = useChatHistory(owner, state, change, pending);
   const back = () => menu ? setMenu(false) : close();
   useBackHandler(true, back);
@@ -284,7 +289,7 @@ export default function DiaryChat({ state, prompt, day, review, close, owner, to
           <Ellipsis />
         </button>
       </header>
-      <Messages history={history} turns={state.turns} outgoing={state.outgoing} day={day} pending={pending} prompt={prompt} topic={topic} testCard={testCard} />
+      <Messages history={history} turns={state.turns} outgoing={state.outgoing} day={day} pending={pending} prompt={prompt} topic={topic} testCard={testCard} welcomePanel={props.welcomePanel} />
       <ChatInput state={state} {...props} history={history} topic={topic} />
       {menu && <ChatMenu history={history} state={state} locked={!!state.outgoing || dictation.busy}
         close={() => setMenu(false)} />}

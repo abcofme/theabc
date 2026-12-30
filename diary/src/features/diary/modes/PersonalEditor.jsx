@@ -276,7 +276,7 @@ export default function PersonalEditor({ draftKey, focus, question, onSubmit, on
     </button>
     {actions}
     {chatOpen && <Suspense fallback={<p role="status">Открываю чат…</p>}>
-      <Chat day={day} prompt={prompt} state={state} change={change} owner={owner} topic={topic} discussion={discussion}
+      <Chat supplied={!!supplied} day={day} prompt={prompt} state={state} change={change} owner={owner} topic={topic} discussion={discussion}
       chooseStyle={style => {
         const next = selectStyle(state, style);
         if (next.outgoing) submit(next);

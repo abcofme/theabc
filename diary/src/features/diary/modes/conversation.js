@@ -48,7 +48,7 @@ export function resume(raw, text) {
     if (draft && text !== draft && !text.startsWith(draft + '\n\n')) return empty;
     const words = draft ? text.slice(draft.length + 2) : text;
     const state = { turns, draft, words };
-    if (['listen', 'solve'].includes(saved.style)) state.style = saved.style;
+    if (['listen', 'solve', 'situation', 'self', 'tests'].includes(saved.style)) state.style = saved.style;
     if (Number.isInteger(saved.prepared) && saved.prepared > 0 && saved.prepared <= turns.length) {
       state.prepared = saved.prepared;
     }
@@ -101,7 +101,10 @@ export function answered({ outgoing, ...state }, mode, { reply, summary, turn: s
   const turn = stored || { words: state.words.trim(), ...outgoing, reply, mode, repliedAt };
   const item = outgoing?.choice ? { ...turn, choice: true } : turn;
   if (outgoing?.discussId) item.discussId = outgoing.discussId;
+  if (outgoing?.profileQuestion) item.profileQuestion = true;
   if (outgoing?.resultQuestion) item.resultQuestion = outgoing.resultQuestion;
+  // Стартовый выбор задаёт первую реплику. Дальше человек свободно меняет тему.
+  if (['situation', 'self', 'tests'].includes(state.style)) delete state.style;
   const link = test || (item.discussId && { kind: 'source', id: item.discussId });
   return { ...state, turns: [...state.turns, link ? { ...item, test: link } : item], draft: state.prepared ? state.draft : summary ?? state.draft,
     words: outgoing ? state.words : '' };
