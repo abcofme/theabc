@@ -1,8 +1,8 @@
 import { BUSINESS } from './business';
 
-export function DeliveryInformation({ premiumOnly, paymentsEnabled }) {
+export function DeliveryInformation({ premiumOnly, freeAccess, paymentsEnabled }) {
   return <div className="ui-secondary space-y-3">
-    <p>{premiumOnly ? 'Premium уже активен. Запускай нужную функцию в браузере или Telegram.' : 'Услуги предоставляются онлайн в приложении «Азбука Я» в браузере и Telegram.'}</p>
+    <p>{freeAccess ? 'Все функции уже доступны бесплатно. После оплаты срок Premium обновится автоматически.' : premiumOnly ? 'Premium уже активен. Запускай нужную функцию в браузере или Telegram.' : 'Услуги предоставляются онлайн в приложении «Азбука Я» в браузере и Telegram.'}</p>
     {!premiumOnly && paymentsEnabled && <>
       <p>Для оплаты открой раздел «Подписка и баланс», выбери Premium или количество листиков и ознакомься с офертой. Форма оплаты откроется в браузере.</p>
       <p>После подтверждения оплаты вернись в приложение. Premium активируется или листики зачисляются на баланс автоматически. Затем запусти нужную функцию.</p>

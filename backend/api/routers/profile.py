@@ -291,7 +291,18 @@ async def get_profile(
     is_partner = bool(partner_account and partner_account.enabled and not db_user.banned)
     now = datetime.utcnow()
     free = has_free_access(db_user, now)
-    payments_enabled = settings.yookassa_configured and not free
+    payments_enabled = settings.yookassa_configured
+    prices = {
+        "premium": PREMIUM_PRICE,
+        "premium_gifts": [{"days": days, "amount": amount} for days, amount in PREMIUM_GIFT_PRICES.items()],
+    }
+    if not free:
+        prices.update(
+            min_topup_leaves=MIN_TOPUP_LEAVES,
+            max_topup_leaves=MAX_TOPUP_LEAVES,
+            rubles_per_leaf=RUBLES_PER_LEAF,
+            **AI_PRICES,
+        )
     return {
         "categories": result_data,
         "intro": await intro_status(session, user_id),
@@ -308,19 +319,12 @@ async def get_profile(
         "premium_autorenew": payments_enabled and settings.YOOKASSA_AUTORENEW and user_id > 0,
         "premium_autorenew_terms_version": AUTORENEW_TERMS_VERSION,
         "premium_period_days": PREMIUM_PERIOD_DAYS,
-        "autorenew_amount": renewal_consent.amount if renewal_consent and not free else None,
+        "autorenew_amount": renewal_consent.amount if renewal_consent else None,
         "autorenew_method_label": renewal_method_label,
         "autorenew_not_before": renewal_not_before.isoformat() + "Z" if renewal_not_before else None,
         "balance": (db_user.balance or 0) if db_user else 0,
         "balance_before_exchange": db_user.balance_before_exchange if db_user else None,
-        "prices": {} if free else {
-            "premium": PREMIUM_PRICE,
-            "premium_gifts": [{"days": days, "amount": amount} for days, amount in PREMIUM_GIFT_PRICES.items()],
-            "min_topup_leaves": MIN_TOPUP_LEAVES,
-            "max_topup_leaves": MAX_TOPUP_LEAVES,
-            "rubles_per_leaf": RUBLES_PER_LEAF,
-            **AI_PRICES,
-        },
+        "prices": prices,
         "diary_reminders": db_user.diary_reminders if db_user else True,
         "is_admin": is_admin(db_user),
         "codex_enabled": bool(codex_username(db_user)),

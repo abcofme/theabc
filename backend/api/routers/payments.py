@@ -30,11 +30,11 @@ def require_checkout():
         raise HTTPException(status_code=503, detail="Приём платежей сейчас недоступен.")
 
 
-async def require_purchase(
+async def require_topup(
     user_data: dict = Depends(validate_twa_data), session: AsyncSession = Depends(get_session),
 ):
-    # Проверка статуса, вебхуки, получение подарков и отмена автопродления
-    # остаются доступны. Новую ссылку на оплату в бесплатный период не создаём.
+    # В бесплатный период листики не расходуются. Premium и подарки
+    # покупаются отдельно, их срок учитывает add_premium_days.
     if settings.INTRO_FREE_ACCESS:
         user = await session.get(User, user_data["id"])
         if not user or not user.free_access_until or has_free_access(user):
@@ -98,7 +98,7 @@ class SubscriptionPurchase(BaseModel):
     autorenew: AutoRenewConsent | None = None
 
 
-@router.post("/api/subscription/buy", dependencies=[Depends(require_purchase)])
+@router.post("/api/subscription/buy", dependencies=[Depends(require_checkout)])
 async def buy_subscription(
     request: Request,
     req: SubscriptionPurchase | None = None,
@@ -156,7 +156,7 @@ class GiftPurchase(BaseModel, extra="forbid"):
     amount: StrictInt
 
 
-@router.post("/api/gifts/buy", dependencies=[Depends(require_purchase)])
+@router.post("/api/gifts/buy", dependencies=[Depends(require_checkout)])
 async def buy_gift(
     request: Request,
     req: GiftPurchase,
@@ -185,7 +185,7 @@ class TopUpRequest(BaseModel):
     leaves: StrictInt | None = None
 
 
-@router.post("/api/balance/topup", dependencies=[Depends(require_purchase)])
+@router.post("/api/balance/topup", dependencies=[Depends(require_topup)])
 async def buy_balance_topup(
     request: Request,
     req: TopUpRequest,

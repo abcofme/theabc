@@ -830,8 +830,12 @@ class PostgresFlows(unittest.IsolatedAsyncioTestCase):
             results = await asyncio.gather(self.client.get("/api/profile"), self.client.get("/api/profile"))
             first, second = [response.json() for response in results]
             self.assertTrue(first["free_access"] and first["dictation_unlimited"])
-            self.assertFalse(first["dictation_trial"] or first["payments_enabled"] or first["premium_autorenew"])
-            self.assertEqual(first["prices"], {})
+            self.assertFalse(first["dictation_trial"] or first["has_active_subscription"])
+            self.assertTrue(first["payments_enabled"])
+            self.assertEqual(first["prices"], {
+                "premium": PREMIUM_PRICE,
+                "premium_gifts": [{"days": days, "amount": amount} for days, amount in PREMIUM_GIFT_PRICES.items()],
+            })
             self.assertEqual(first["free_access_until"], second["free_access_until"])
             async with self.sessions.begin() as db:
                 user = await db.get(User, 1)
@@ -844,11 +848,8 @@ class PostgresFlows(unittest.IsolatedAsyncioTestCase):
                     self.assertIsNone(await billing.charge(db, 1, feature))
                 self.assertEqual(user.balance, 0)
                 self.assertIsNone(await db.scalar(select(TokenMovement)))
-            for path, data in (
-                ("/api/balance/topup", {"amount": 300, "leaves": 100}),
-                ("/api/subscription/buy", {}), ("/api/gifts/buy", {"days": 30, "amount": 299}),
-            ):
-                self.assertEqual((await self.client.post(path, json=data)).status_code, 409)
+            topup = await self.client.post("/api/balance/topup", json={"amount": 300, "leaves": 100})
+            self.assertEqual(topup.status_code, 409)
             self.create.assert_not_awaited()
             async with self.sessions.begin() as db:
                 user = await db.get(User, 1)
@@ -868,6 +869,42 @@ class PostgresFlows(unittest.IsolatedAsyncioTestCase):
                 self.assertIsNotNone(await billing.charge(db, 1, "diary_answer"))
                 self.assertEqual((await db.get(User, 1)).balance, 84)
             self.assertEqual((await self.client.post("/api/subscription/buy", json={})).status_code, 200)
+
+    async def test_free_access_allows_premium_and_gifts_without_losing_free_days(self):
+        with patch.multiple(settings, INTRO_FREE_ACCESS=True, YOOKASSA_AUTORENEW=True):
+            first = (await self.client.get("/api/profile")).json()
+            self.assertTrue(first["free_access"] and first["premium_autorenew"])
+            self.assertEqual(first["access_level"], "Free")
+            consent = {"terms_version": first["premium_autorenew_terms_version"],
+                       "period_days": first["premium_period_days"], "amount": first["prices"]["premium"]}
+            order = await self.client.post("/api/subscription/buy", json={"autorenew": consent})
+            self.assertEqual(order.status_code, 200)
+            self.check.return_value = yoo.PaymentInfo("succeeded", Decimal(PREMIUM_PRICE), "RUB", "saved", None)
+            for _ in range(2):
+                self.assertEqual((await self.client.get("/api/subscription/status/order")).json(), {"status": "success"})
+            paid = (await self.client.get("/api/profile")).json()
+            self.assertEqual(paid["free_access_until"], first["free_access_until"])
+            self.assertTrue(paid["has_active_subscription"] and paid["dictation_unlimited"])
+            self.assertEqual(paid["autorenew_amount"], PREMIUM_PRICE)
+            self.assertEqual(paid["autorenew_not_before"], paid["access_expires_at"])
+            self.assertEqual((await self.client.post("/api/subscription/buy", json={})).status_code, 409)
+            self.create.return_value.id = "gift-order"
+            gift = await self.client.post("/api/gifts/buy?method=sbp", json={"days": 90, "amount": 600})
+            self.assertEqual(gift.status_code, 200)
+            self.assertFalse(self.create.await_args.args[0]["save_payment_method"])
+            self.check.return_value = yoo.PaymentInfo("succeeded", Decimal(600), "RUB", None, None)
+            self.assertEqual((await self.client.get("/api/subscription/status/gift-order")).json(), {"status": "success"})
+            item, = (await self.client.get("/api/gifts")).json()["gifts"]
+            self.user_id = 2
+            await self.client.get("/api/profile")
+            self.app.dependency_overrides.pop(payments.validate_twa_data)
+            headers = self.gift_headers(2, item["link"].split("?startapp=")[1])
+            self.assertEqual((await self.client.post("/api/gifts/claim", headers=headers)).status_code, 200)
+            async with self.sessions() as db:
+                buyer, recipient = await db.get(User, 1), await db.get(User, 2)
+                self.assertEqual(buyer.premium_until, buyer.free_access_until + timedelta(days=PREMIUM_PERIOD_DAYS))
+                self.assertEqual(recipient.premium_until, recipient.free_access_until + timedelta(days=90))
+                self.assertIsNone(recipient.yookassa_payment_method_id)
 
     async def test_free_access_dictation_ignores_used_trial_and_restores_it_after_expiry(self):
         from backend import dictation

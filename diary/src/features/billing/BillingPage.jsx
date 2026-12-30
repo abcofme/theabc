@@ -35,22 +35,27 @@ function readPending(key) {
 }
 
 export default function BillingPage({ onBack, gifts = false }) {
-  const { profile, isPremium, refreshProfile } = useProfile();
+  // Бесплатные функции скрывают оплату листиками, но не покупку Premium.
+  const { profile, isPremium: premiumOnly, refreshProfile } = useProfile();
+  const paidPremium = profile?.access_level === 'Premium';
   const storageKey = `azbuka-payment:${currentUser()?.id}`;
-  const [pending, setPending] = useState(() => readPending(storageKey));
+  const [pending, setPending] = useState(() => {
+    const saved = readPending(storageKey);
+    return profile?.free_access && saved?.kind === 'topup' ? null : saved;
+  });
   const activePayment = useRef(pending);
   const restoredPayment = useRef(pending);
-  const [showGifts, setShowGifts] = useState(gifts || pending?.kind === 'gift');
+  const [showGifts, setShowGifts] = useState(gifts);
   const [giftDays, setGiftDays] = useState(pending?.days);
   const [paidGift, setPaidGift] = useState(null);
   const [selectedMode, setMode] = useState(() => {
     if (pending) return pending.kind === 'premium' ? 'premium' : 'balance';
     const requested = new URLSearchParams(window.location.search).get('billing');
     if (requested === 'balance' || requested === 'premium') return requested;
-    return isPremium ? 'premium' : 'balance';
+    return premiumOnly ? 'premium' : 'balance';
   });
-  const mode = isPremium ? 'premium' : selectedMode;
-  const title = isPremium ? 'Подписка' : 'Подписка и баланс';
+  const mode = premiumOnly ? 'premium' : selectedMode;
+  const title = premiumOnly ? 'Подписка' : 'Подписка и баланс';
   // В старой сохранённой форме amount означал рубли. Не подставляем их как листики.
   const [quantity, setQuantity] = useState(() => pending?.leaves?.toString() ?? '100');
   const [offerAccepted, setOfferAccepted] = useState(false);
@@ -149,31 +154,12 @@ export default function BillingPage({ onBack, gifts = false }) {
   const renewalControls = profile.has_active_subscription && <section className="ui-card">
     <h3 className="font-semibold"><ClayText text="Автопродление Premium" /></h3>
     <Row label="Способ оплаты" value={paymentMethod} />
-    {!profile.free_access && profile.autorenew_amount != null && <Row label="Сумма списания" value={`${profile.autorenew_amount} ₽`} />}
+    {profile.autorenew_amount != null && <Row label="Сумма списания" value={`${profile.autorenew_amount} ₽`} />}
     {profile.autorenew_not_before && <Row label="Списание не раньше" value={formatDate(profile.autorenew_not_before)} />}
     <button type="button" onClick={cancelSubscription} disabled={!!busy} className="ui-button ui-button--outline mt-4">
       {busy === 'cancel' ? 'Отмена…' : 'Отменить подписку'}
     </button>
   </section>;
-
-  // Старые ссылки на покупку ведут к текущему доступу. Уже оплаченные
-  // подарки и отмена автопродления остаются доступны без оформления заказа.
-  if (profile.free_access) {
-    return <Page title="Доступ и подарки" onBack={onBack}>
-      <div className="ui-stack">
-        <section className="ui-card">
-          <h3 className="text-lg font-semibold flex items-center gap-2">
-            <Sparkles size={20} /><ClayText text="Бесплатный доступ" />
-          </h3>
-          {profile.free_access_until && <Row label="Действует до" value={new Date(profile.free_access_until).toLocaleString('ru-RU', { dateStyle: 'medium', timeStyle: 'short' })} />}
-          <p className="ui-secondary">За ответы дневника, отчёты, портрет и совместимость листики не списываются.</p>
-          {profile.access_expires_at && <Row label="Premium до" value={formatDate(profile.access_expires_at)} />}
-        </section>
-        {renewalControls}
-        <GiftHistory key={paidGift} paidGift={paidGift} />
-      </div>
-    </Page>;
-  }
 
   const { prices, balance, payments_enabled: paymentsEnabled } = profile;
   const premiumDays = profile.premium_period_days ?? 30;
@@ -185,8 +171,8 @@ export default function BillingPage({ onBack, gifts = false }) {
     },
   } : undefined;
   const leaves = Number(quantity);
-  const isAmountValid = /^\d+$/.test(quantity) && leaves >= prices.min_topup_leaves && leaves <= prices.max_topup_leaves;
-  const amount = leaves * prices.rubles_per_leaf;
+  const isAmountValid = mode === 'balance' && /^\d+$/.test(quantity) && leaves >= prices.min_topup_leaves && leaves <= prices.max_topup_leaves;
+  const amount = isAmountValid ? leaves * prices.rubles_per_leaf : 0;
   const pay = async (kind, path, body, method) => {
     if (!paymentsEnabled || activePayment.current || !offerAccepted || requestLock.current) return;
     requestLock.current = true;
@@ -221,9 +207,10 @@ export default function BillingPage({ onBack, gifts = false }) {
     <span>Принимаю условия <button type="button" onClick={event => { event.preventDefault(); setIsOfferOpen(true); }} className="underline underline-offset-4 text-[var(--ui-text)]">публичной оферты</button> и правил предоставления услуг</span>
   </label>;
   const pendingNote = paymentsEnabled && pending && <PendingNote
+    kind={pending.kind}
     url={pending.url}
     onClose={closeCheckout}
-    canChangeAmount={!isPremium && pending.kind === 'topup'}
+    canChangeAmount={!premiumOnly && pending.kind === 'topup'}
   />;
   if (showGifts) {
     const offers = giftOffers(profile);
@@ -267,7 +254,7 @@ export default function BillingPage({ onBack, gifts = false }) {
             {daysLabel(selected.days)} за {rubles(selected.amount)}
             {selected.saved > 0 && <p className="text-sm">Экономия {rubles(selected.saved)}</p>}
           </div>
-          <p className="ui-secondary mt-1">Разовая оплата без автопродления. Срок начнётся при получении подарка или добавится к действующему Premium.</p>
+          <p className="ui-secondary mt-1">Без автопродления. Если у получателя есть бесплатный доступ или Premium, подарок продлит его. Иначе срок начнётся при получении.</p>
           {consent}
           <CheckoutActions
             onPay={method => pay('gift', '/api/gifts/buy', { days: selected.days, amount: selected.amount }, method)}
@@ -276,16 +263,17 @@ export default function BillingPage({ onBack, gifts = false }) {
           />
         </section> : <p className="ui-card ui-secondary" role="status">Покупка подарков сейчас недоступна.</p>}
       </div>
-      {isOfferOpen && <OfferPage onBack={() => setIsOfferOpen(false)} />}
+      {isOfferOpen && <OfferPage checkout onBack={() => setIsOfferOpen(false)} />}
     </Page>;
   }
   return (
     <Page title={title} onBack={onBack}>
       <div className="ui-stack">
-        <section className={`ui-card ${isPremium ? 'billing-premium' : ''}`}>
-          {isPremium ? <>
-            <h3 className="text-lg font-semibold flex items-center gap-2 mb-3"><Sparkles size={20} className="text-[var(--ui-gold)]" /><ClayText text="Premium активен" /></h3>
-            <Row label="Действует до" value={formatDate(profile.access_expires_at)} />
+        <section className={`ui-card ${premiumOnly ? 'billing-premium' : ''}`}>
+          {premiumOnly ? <>
+            <h3 className="text-lg font-semibold flex items-center gap-2 mb-3"><Sparkles size={20} className="text-[var(--ui-gold)]" /><ClayText text={paidPremium ? 'Premium активен' : 'Бесплатный доступ'} /></h3>
+            {profile.free_access_until && <Row label="Бесплатно до" value={new Date(profile.free_access_until).toLocaleString('ru-RU', { dateStyle: 'medium', timeStyle: 'short' })} />}
+            {paidPremium && <Row label="Premium до" value={formatDate(profile.access_expires_at)} />}
             {!profile.has_active_subscription && <Row label="Автопродление" value="выключено" />}
           </> : <>
             <h3 className="text-lg font-semibold flex items-center gap-2 mb-2"><BalanceLeaf size={20} /><ClayText text={`Баланс: ${formatLeaves(balance)}`} /></h3>
@@ -305,11 +293,11 @@ export default function BillingPage({ onBack, gifts = false }) {
           <span className="flex-1 font-semibold"><ClayText text="Подарить Premium" /></span>
           <ChevronRight size={18} />
         </button>
-        {!paymentsEnabled && !isPremium && <p className="ui-card ui-secondary" role="status">Пополнение баланса и покупка Premium сейчас недоступны.</p>}
-        {!isPremium && <div className="ui-segmented" role="tablist" aria-label="Способ оплаты">
+        {!paymentsEnabled && !paidPremium && <p className="ui-card ui-secondary" role="status">{profile.free_access ? 'Покупка Premium сейчас недоступна.' : 'Пополнение баланса и покупка Premium сейчас недоступны.'}</p>}
+        {!premiumOnly && <div className="ui-segmented" role="tablist" aria-label="Способ оплаты">
           {['balance', 'premium'].map(value => <button key={value} id={`${id}-${value}`} type="button" role="tab" aria-controls={`${id}-panel-${value}`} aria-selected={mode === value} onClick={() => setMode(value)} disabled={!!busy}>{value === 'balance' ? <><BalanceLeaf size={16} aria-hidden="true" /> С баланса</> : <><Sparkles size={16} aria-hidden="true" /> Premium</>}</button>)}
         </div>}
-        <section id={`${id}-panel-${mode}`} role={isPremium ? undefined : 'tabpanel'} aria-labelledby={isPremium ? undefined : `${id}-${mode}`} className={`ui-card ${mode === 'premium' ? 'billing-premium' : ''}`}>
+        <section id={`${id}-panel-${mode}`} role={premiumOnly ? undefined : 'tabpanel'} aria-labelledby={premiumOnly ? undefined : `${id}-${mode}`} className={`ui-card ${mode === 'premium' ? 'billing-premium' : ''}`}>
           {mode === 'balance' ? <>
             <h3 className="text-lg font-semibold mb-3"><ClayText text="Оплата с баланса" /></h3>
             <div className="mb-6">{FEATURE_PRICES.map(([key, label]) => <div key={key} className="mb-3"><Row label={label} value={formatLeaves(prices[key])} /><p className="ui-secondary text-sm">{SERVICE_DESCRIPTIONS[key]}</p></div>)}</div>
@@ -351,10 +339,11 @@ export default function BillingPage({ onBack, gifts = false }) {
                 <p className="text-[var(--ui-gold)] font-semibold">{prices.premium} ₽ за {premiumDays} дней</p>
               </div>
             </div>
+            {profile.free_access && !paidPremium && <p className="mb-4">При покупке сейчас {premiumDays} дней Premium добавятся после бесплатного периода.</p>}
             <p className="ui-secondary mb-4">Все функции с ИИ без ограничений:</p>
             <ul className="flex flex-col gap-3">{PREMIUM_BENEFITS.map(item => <li key={item} className="flex gap-3 text-base leading-6"><Check size={20} className="text-[var(--ui-gold)] shrink-0 mt-0.5" /><span>{item}</span></li>)}</ul>
-            {isPremium && <p className="ui-secondary mt-5">Все возможности Premium уже доступны.</p>}
-            {!isPremium && paymentsEnabled && (profile.premium_autorenew && profile.autorenew_amount != null ? (
+            {paidPremium && <p className="ui-secondary mt-5">Все возможности Premium уже доступны.</p>}
+            {!paidPremium && paymentsEnabled && (profile.premium_autorenew && profile.autorenew_amount != null ? (
               <p className="ui-secondary mt-5">Чтобы оплатить новый период вручную, сначала отключи текущее автопродление.</p>
             ) : <>
               <p className="ui-secondary text-sm mt-4">
@@ -376,11 +365,11 @@ export default function BillingPage({ onBack, gifts = false }) {
         </section>
         <section className="ui-card">
           <h3 className="text-lg font-semibold mb-3"><ClayText text="Как получить услугу" /></h3>
-          <DeliveryInformation premiumOnly={isPremium} paymentsEnabled={paymentsEnabled} />
+          <DeliveryInformation premiumOnly={premiumOnly} freeAccess={profile.free_access} paymentsEnabled={paymentsEnabled} />
           <details className="mt-5"><summary className="font-semibold py-2">Контакты и реквизиты</summary><div className="mt-3"><ContactInformation /></div></details>
         </section>
       </div>
-      {isOfferOpen && <OfferPage onBack={() => setIsOfferOpen(false)} />}
+      {isOfferOpen && <OfferPage checkout onBack={() => setIsOfferOpen(false)} />}
     </Page>
   );
 }
@@ -399,14 +388,14 @@ function CheckoutActions({ onPay, disabled, creating, cardOnly = false }) {
   );
 }
 
-function PendingNote({ url, onClose, canChangeAmount }) {
+function PendingNote({ kind, url, onClose, canChangeAmount }) {
   const reopen = event => {
     if (!isTelegram) return;
     event.preventDefault();
     WebApp.openLink(url);
   };
   return <section className="ui-card">
-    <p role="status" className="font-semibold">Ждём подтверждения оплаты</p>
+    <p role="status" className="font-semibold">Ждём подтверждения оплаты {kind === 'gift' ? 'подарка' : kind === 'premium' ? 'подписки' : 'пополнения'}</p>
     <p className="ui-secondary mt-2">Чтобы создать новый платёж, закрой прежнюю форму в браузере без оплаты.</p>
     <div className="flex flex-col gap-2 mt-4">
       {url && <a href={url} onClick={reopen} className="ui-button ui-button--primary">Вернуться к оплате</a>}

@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { analysisLock, dictationAccess } from '../src/features/diary/utils.js';
 import { reportGoal } from '../src/features/diary/standGoal.js';
 import { standLevels } from '../src/features/diary/weekCards.js';
+import { OFFER_WITHOUT_PRICES, PREMIUM_OFFER_TEXT, PUBLIC_OFFER_TEXT } from '../src/features/legal/offer.js';
 
 const profile = {
   access_level: 'Free', balance: 0, prices: { diary_answer: 16, report: 61 },
@@ -11,7 +12,7 @@ const profile = {
 const week = Array.from({ length: 5 }, (_, id) => ({ id, journey: { step: 'Отдохнуть', outcome: 'Стало легче' } }));
 
 test('Бесплатный период открывает ответы и отчёты при нулевом балансе независимо от наличия цен', () => {
-  for (const prices of [profile.prices, {}]) {
+  for (const prices of [profile.prices, {}, { premium: 299, premium_gifts: [{ days: 30, amount: 299 }] }]) {
     const active = { ...profile, prices, free_access: true };
     assert.equal(analysisLock(active), null);
     assert.equal(reportGoal(active, week).available, true);
@@ -21,6 +22,17 @@ test('Бесплатный период открывает ответы и от�
     assert.equal(analysisLock(withoutTests).action, 'tests');
     assert.ok(reportGoal(withoutTests, week).lock);
   }
+});
+
+test('В бесплатный период перед оплатой видны тарифы Premium и подарков без цен за листики', () => {
+  assert.doesNotMatch(OFFER_WITHOUT_PRICES, /₽|299|рубл/);
+  for (const text of [PREMIUM_OFFER_TEXT, PUBLIC_OFFER_TEXT]) {
+    assert.match(text, /299 ₽/);
+    assert.match(text, /90 дней — 600 ₽/);
+    assert.match(text, /оплаченные дни добавляются после окончания/);
+  }
+  assert.doesNotMatch(PREMIUM_OFFER_TEXT, /16 листиков|3 \(три\) рубля|48 ₽/);
+  assert.match(PUBLIC_OFFER_TEXT, /16 листиков \(48 ₽\)/);
 });
 
 test('После бесплатного периода снова учитываются баланс и подписка', () => {
