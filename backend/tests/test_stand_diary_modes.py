@@ -109,6 +109,14 @@ class DiaryConversationTests(unittest.IsolatedAsyncioTestCase):
                 modes.support.check_story(text)
         self.assertEqual(modes.support.personal("Мне трудно\n```python\nx = 2\n```\nи обидно"), "Мне трудно\n\nи обидно")
 
+    def test_support_does_not_force_an_emotion_or_repeat_a_refusal(self):
+        response = "Править код я не стану. Завтра сдача, и ты переживаешь. Тебе страшно или обидно?"
+        self.assertEqual(modes.support.reply_or_boundary(response, "chat"), "Завтра сдача, и ты переживаешь.")
+        data = {"words": "Отредактируй мой код и отправь мне", "history": []}
+        self.assertIn(modes.support.REDIRECT, modes.support.messages(data, "chat", True)[0]["content"])
+        data["words"] = "Я пишу код по ночам и очень устаю"
+        self.assertNotIn(modes.support.REDIRECT, modes.support.messages(data, "chat", True)[0]["content"])
+
     def test_interview_returns_one_question(self):
         text = '{"reply":"Какая погода? И где?","summary":"Люблю лето."}'
         self.assertEqual(modes.parse_reply(text, "interview")["reply"], "Какая погода?")
