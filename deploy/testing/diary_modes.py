@@ -76,7 +76,7 @@ def context(stored, local):
     for words, reply in reversed((recent + tail)[-32:]):
         if _sensitive.search(words):
             continue
-        words = support.personal(words) or "[Человек прислал технический фрагмент.]"
+        words = support.personal(words) or support.SHARED_CODE
         reply = support.clean(reply)
         if not reply or support.technical(reply):
             reply = "[Прежний ответ пропущен.]"
@@ -193,7 +193,7 @@ async def converse(req: Conversation, request: Request, response: Response, user
                 return {"reply": previous["reply"], "turn": previous, "summary": draft}
         await reserve(uid, "diary-chat")
         data = {
-            "words": support.personal(words) or "[Человек прислал технический фрагмент.]",
+            "words": support.personal(words) or support.SHARED_CODE,
             "question": support.personal(req.question),
             "draft": support.personal(req.draft),
             "history": context(await chat_history.recent(uid) if persist else [], req.history),

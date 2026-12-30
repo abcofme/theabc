@@ -112,6 +112,8 @@ class DiaryConversationTests(unittest.IsolatedAsyncioTestCase):
     def test_support_does_not_force_an_emotion_or_repeat_a_refusal(self):
         response = "Править код я не стану. Завтра сдача, и ты переживаешь. Тебе страшно или обидно?"
         self.assertEqual(modes.support.reply_or_boundary(response, "chat"), "Завтра сдача, и ты переживаешь.")
+        recap = "Завтра сдача. Самого кода в истории нет, там только отметка о фрагменте."
+        self.assertEqual(modes.support.reply_or_boundary(recap, "chat"), "Завтра сдача.")
         data = {"words": "Отредактируй мой код и отправь мне", "history": []}
         self.assertIn(modes.support.REDIRECT, modes.support.messages(data, "chat", True)[0]["content"])
         data["words"] = "Я пишу код по ночам и очень устаю"
