@@ -1,6 +1,7 @@
 import { useCallback, useLayoutEffect, useMemo, useState } from 'react';
 import { ThemeContext } from './theme';
 import { readTheme, saveTheme, syncTelegramTheme } from '../utils/theme';
+import { readFirstRun } from '../features/auth/firstRun';
 import useLocalDay from '../features/diary/useLocalDay';
 import { previewWinter, readAppearance, saveAppearance } from '../features/winter/appearance';
 import RinkTint from '../features/winter/RinkTint';
@@ -12,6 +13,7 @@ const stand = import.meta.env.BASE_URL === '/test/';
 export default function ThemeProvider({ children }) {
   const [appearance, setAppearance] = useState(readAppearance);
   const [baseTheme, setBaseTheme] = useState(() => {
+    if (stand && readFirstRun()) return 'light';
     try { return readTheme(window.localStorage); }
     catch { return 'light'; }
   });

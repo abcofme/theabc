@@ -29,6 +29,7 @@ const Meetings = lazyScreen(() => import('../psychologist/Meetings'));
 const OfferPage = import.meta.env.BASE_URL === '/test/' ? null : lazyScreen(() => import('../legal/OfferPage'));
 const PortraitPage = lazyScreen(() => import('./PortraitPage'));
 const ProfileHome = lazyScreen(() => import('./IntroHome'));
+const FirstRun = import.meta.env.BASE_URL === '/test/' ? lazyScreen(() => import('./FirstRun')) : null;
 // Тот же дневник в браузере: адрес сайта, с которого открыт мини-апп
 const SITE_URL = isTestSite ? window.location.origin + '/test/' : window.location.origin;
 const SITE_HOST = window.location.host;
@@ -238,7 +239,7 @@ export default function ProfileTab({ request, active }) {
 
   const menu = (
     <div className="profile-menu" role="group" aria-label="Разделы вкладки «Я»">
-      {!isTestSite && <ProfileTile title="Подарить Premium" caption={giftHint}
+      {import.meta.env.BASE_URL === '/test/' ? <FirstRun /> : <ProfileTile title="Подарить Premium" caption={giftHint}
         art="gift" onClick={() => openBilling('gifts')} />}
       <ProfileTile title="Бонусы" caption={bonusStatus}
         art="bonuses" onClick={() => openPage('bonuses')} />

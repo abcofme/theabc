@@ -1,4 +1,5 @@
 import { week, winterForDay } from './winter.js';
+import { readFirstRun } from '../auth/firstRun.js';
 
 // Общий домен с основной Азбукой. Выбор на полигоне хранится отдельно.
 export const appearanceKeyFor = base => base === '/test/' ? 'azbuka-test:appearance:v1' : 'azbuka:appearance:v1';
@@ -12,7 +13,7 @@ export const appearanceNames = {
 
 export function readAppearance() {
   try {
-    const saved = localStorage.getItem(appearanceKey);
+    const saved = (import.meta.env?.BASE_URL === '/test/' && readFirstRun() ? sessionStorage : localStorage).getItem(appearanceKey);
     if (Object.hasOwn(appearanceNames, saved)) return saved;
   } catch { /* Без хранилища можно менять тему в открытой вкладке. */ }
   return 'auto';
@@ -21,7 +22,7 @@ export function readAppearance() {
 export function saveAppearance(choice) {
   if (!Object.hasOwn(appearanceNames, choice)) return false;
   try {
-    localStorage.setItem(appearanceKey, choice);
+    (import.meta.env?.BASE_URL === '/test/' && readFirstRun() ? sessionStorage : localStorage).setItem(appearanceKey, choice);
     return true;
   } catch { return false; }
 }

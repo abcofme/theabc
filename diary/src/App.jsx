@@ -16,13 +16,14 @@ import LoginScreen from './features/auth/LoginScreen';
 import useGuide from './features/quest/useStandGuide';
 import { readJourney, setJourney } from './features/path/journey';
 import { openStand, startsJourney } from './features/auth/standSession';
+import { exitFirstRun } from './features/auth/firstRun';
 import InstallOffer from './features/install/InstallOffer';
 import BonusToast from './features/bonuses/BonusToast';
 import { markInstallOffered, shouldOfferInstall } from './features/install/offerTiming';
 import { overviewPath } from './features/diary/useDiary';
 import { dayKey } from './features/diary/utils';
 import { api, prefetch } from './utils/api';
-import { clearLegacySession, clearSession, currentUser, getSession, isMobile, isStandalone, isTelegram, isTestSite, legacySessionToken, onSessionChange, onSessionChangeInAnotherTab, saveSession } from './utils/platform';
+import { clearLegacySession, clearSession, currentUser, firstRunId, getSession, isMobile, isStandalone, isTelegram, isTestSite, legacySessionToken, onSessionChange, onSessionChangeInAnotherTab, saveSession } from './utils/platform';
 import diaryIcon from './assets/navigation/diary-clay.webp';
 import testsIcon from './assets/navigation/tests-clay.webp';
 import profileIcon from './assets/navigation/profile-clay.webp';
@@ -49,7 +50,7 @@ const TABS = [
   { id: 'tests', label: 'Тесты', icon: testsIcon, Screen: TestsTab },
   { id: 'diary', label: 'Дневник', icon: diaryIcon, Screen: lazy(loadDiary), load: loadDiary },
   { id: 'reports', label: 'Отчёты', icon: reportsIcon, Screen: lazy(loadReports), load: loadReports },
-  { id: 'profile', label: 'Я', icon: profileIcon, Screen: lazy(loadProfile), load: loadProfile },
+  { id: 'profile', label: firstRunId ? 'Новичок' : 'Я', icon: profileIcon, Screen: lazy(loadProfile), load: loadProfile },
 ];
 
 // Панели мобильного браузера тоже меняют видимую высоту, но обычно меньше клавиатуры.
@@ -78,6 +79,11 @@ export default function App() {
   if (browserAuth.handoff) return <HandoffScreen {...browserAuth.handoff} />;
   if (!browserAuth.isSignedIn) {
     if (import.meta.env.BASE_URL !== '/test/') return <LoginScreen notice={browserAuth.notice} />;
+    if (firstRunId) return <div className="login-screen">
+      <ScreenState error title="Не удалось продолжить путь новичка" description={browserAuth.notice}
+        onRetry={() => location.reload()} />
+      <button className="ui-button ui-button--primary" onClick={exitFirstRun}>Вернуться в свой профиль</button>
+    </div>;
     return <div className="login-screen"><ScreenState error
       title={browserAuth.notice || 'Не удалось открыть дневник. Разреши cookie и попробуй снова.'}
       onRetry={() => window.location.reload()} /></div>;
@@ -159,7 +165,8 @@ function useBrowserSession() {
         else clearSession({ announce: false });
       }).catch(error => {
         if (active && current === revision && !getSession()) {
-          setNotice(isTestSite && error.status === 429 ? error.message : 'Не удалось проверить вход. Проверь интернет и попробуй снова.');
+          setNotice(firstRunId && error.status === 401 ? 'Время действия временного профиля истекло.'
+            : isTestSite && error.status === 429 ? error.message : 'Не удалось проверить вход. Проверь интернет и попробуй снова.');
         }
       }).finally(() => { if (active && current === revision) setIsRestoring(false); });
     }

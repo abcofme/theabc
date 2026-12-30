@@ -14,6 +14,7 @@ import { useBackHandler } from '../../navigation/backStack';
 import { useAppNav, useErrorHandler } from '../../navigation/appNav';
 import { useProfile, portraitState } from '../../context/profile';
 import { api } from '../../utils/api';
+import { readFirstRun } from '../auth/firstRun';
 import { formatLeaves } from '../diary/utils';
 import { leavesForAnswers } from '../bonuses/testRewards';
 import { TestResult } from './DiaryTopicBanner';
@@ -27,7 +28,7 @@ const SECONDS_PER_QUESTION = 5;
 
 function storage(action) {
   try {
-    return action(localStorage);
+    return action(import.meta.env.BASE_URL === '/test/' && readFirstRun() ? sessionStorage : localStorage);
   } catch {
     return null;
   }

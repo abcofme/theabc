@@ -1,5 +1,6 @@
 import { start, end, week } from './winter.js';
 import { appearanceKeyFor } from './appearance.js';
+import { runKey } from '../auth/firstRun.js';
 
 // Выбираем тему до первого кадра заставки и в окне оплаты, где нет React.
 // Берём локальную дату, а разницу в днях считаем без смещений часовых поясов.
@@ -20,7 +21,7 @@ export default {
         const meta = document.querySelector('meta[name="theme-color"]');
         let winter = date >= ${Date.parse(start)} && date <= ${Date.parse(end)} ? week[day % week.length] : null;
         try {
-          const choice = localStorage.getItem('${appearanceKeyFor(base)}');
+          const choice = ${base === '/test/' ? `(globalThis.sessionStorage?.getItem('${runKey}') ? sessionStorage : localStorage)` : 'localStorage'}.getItem('${appearanceKeyFor(base)}');
           if (choice === 'light' || choice === 'dark') {
             root.dataset.theme = choice;
             meta.content = choice === 'dark' ? '#3B1819' : '#E6D0AD';

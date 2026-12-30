@@ -38,48 +38,14 @@ async def lifespan(app):
         yield
 
 
-def browser_user(user):
-    user.update(auth_provider="browser", avatar_kind="logo")
-    return user
-
-
-async def stand_user(request: Request, session: AsyncSession = Depends(get_session)):
-    # Только cookie этого приложения, включая запросы из WebView.
-    user = await validate_twa_data(request, auth_header=None, session=session)
-    if request.method == "POST" and request.url.path.rstrip("/") == "/api/diary/transcribe":
-        await guests.limit(request, "voice", 5, 15, 60)
-    return browser_user(user)
-
-
 app = FastAPI(openapi_url=None, docs_url=None, redoc_url=None, lifespan=lifespan)
-app.dependency_overrides[validate_twa_data] = stand_user
+app.dependency_overrides[validate_twa_data] = guests.stand_user
 app.add_middleware(RequestLimits)
+app.include_router(guests.router)
 app.include_router(cabinet.router)
 app.include_router(guide.router)
 app.include_router(invitation_router())
 app.include_router(pair_cards_router(None))
-
-
-@app.get("/api/auth/session")
-async def session_info(request: Request, session: AsyncSession = Depends(get_session)):
-    result = await auth.browser_session(request, session)
-    browser_user(result["user"])
-    return result
-
-
-@app.post("/api/auth/guest", dependencies=[Depends(require_same_origin)])
-async def guest_login(request: Request, response: Response, session: AsyncSession = Depends(get_session)):
-    try:
-        return await session_info(request, session)
-    except HTTPException as error:
-        if error.status_code != 401:
-            raise
-    result = await guests.open_guest(request, response, session)
-    browser_user(result["user"])
-    return result
-
-
-app.post("/api/auth/logout", dependencies=[Depends(require_same_origin)])(auth.logout)
 
 
 class ProfileName(BaseModel):
@@ -94,7 +60,7 @@ async def change_name(req: ProfileName, user: dict = Depends(validate_twa_data),
         raise HTTPException(422, "Введи имя или псевдоним.")
     owner.tg_first_name = name
     await session.commit()
-    return {"user": browser_user(auth.browser_user_data(owner))}
+    return {"user": guests.browser_user(auth.browser_user_data(owner))}
 
 
 async def after_change(request: Request, user_data: dict = Depends(validate_twa_data)):

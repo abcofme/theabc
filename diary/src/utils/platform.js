@@ -1,10 +1,17 @@
 import { showBrowserDialog } from './browserDialog';
+import { readFirstRun } from '../features/auth/firstRun';
 
 const WebApp = window.Telegram.WebApp;
 
 // Приложение открывается в Telegram (мини-апп) или в браузере — на сайте и как установленное на главный экран.
 // В Telegram пользователя подтверждает подписанный initData, в браузере — сессия после входа через бота
 export const isTestSite = import.meta.env.BASE_URL === '/test/';
+// Меняем профиль только при полной загрузке, чтобы фоновый запрос со
+// старого экрана никогда не отправился от имени нового пользователя.
+export const firstRunId = isTestSite ? readFirstRun() : null;
+if (isTestSite) window.addEventListener('pageshow', event => {
+  if (event.persisted && readFirstRun() !== firstRunId) location.reload();
+});
 export const isTelegram = !isTestSite && Boolean(WebApp.initData);
 export const isStandalone = window.matchMedia?.('(display-mode: standalone)').matches || window.navigator.standalone === true;
 export const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
@@ -75,6 +82,7 @@ export const isSignedIn = () => isTelegram || Boolean(session);
 export function apiHeaders() {
   if (isTelegram) return { Authorization: `Bearer ${WebApp.initData}` };
   const headers = { 'X-ABC-CSRF': '1' };
+  if (firstRunId) headers['X-ABC-First-Run'] = firstRunId;
   if (session) headers['X-ABC-Account'] = String(session.user.id);
   return headers;
 }
