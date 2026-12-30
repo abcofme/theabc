@@ -120,8 +120,9 @@ export function makeScene(canvas) {
     resize(width,height) {
       renderer.setSize(width,height,false);
     },
-    draw(rows,time,pull=0,spin=0) {
-      const progress=rows.at(-1)?.to ?? 0;
+    draw(rows,time,pull=0,spin=0,hoopOnly=false) {
+      // В квадратном окне сразу ставим пяльцы в центр. Стежки растут по rows.
+      const progress=hoopOnly ? 1 : rows.at(-1)?.to ?? 0;
       const done=ease(clamp((progress-.92)/.08));
       const tension=Math.min(1,pull+done);
       ball.group.position.x=-1.24+.09*pull;

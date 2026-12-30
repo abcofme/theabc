@@ -98,7 +98,7 @@ export default function StrandPlay({ moment, rows, level, seed, colors, result, 
     <div className="strand-head">
       <YarnGuide progress={progress} joy={!!result && !paused}/>
       <h2 aria-live="polite">{question.title}</h2>
-      <div className="yarn-stage" ref={stage} role="img" aria-label={'Сердечко вышито на '+Math.round(progress*100)+'%'}>
+      <div className="yarn-stage" data-hoop ref={stage} role="img" aria-label={'Сердечко вышито на '+Math.round(progress*100)+'%'}>
         <canvas aria-hidden="true"/><canvas aria-hidden="true"/>
       </div>
     </div>

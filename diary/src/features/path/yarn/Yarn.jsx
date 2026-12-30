@@ -270,7 +270,7 @@ export default function Yarn({ today, back, go, sourceNote }) {
           <i key={name} data-current={i===level} style={(scores[i] || (quick && threadByLevel[i])) ? {background:threadByLevel[i]??'#ffd36c'} : undefined}/>)}</div>
         {playing && <h3>{!level?'Распутай день':chapters[level][0]}</h3>}
       </div>
-      <div className="yarn-stage" ref={stage} role={step?'img':undefined} aria-label={step?'Сердечко вышито на '+percent+'%':undefined}>
+      <div className="yarn-stage" data-hoop={stand && !step && !playing || undefined} ref={stage} role={step?'img':undefined} aria-label={step?'Сердечко вышито на '+percent+'%':undefined}>
         <canvas aria-hidden="true"/><canvas aria-hidden="true"/>
         {!step && !playing && !quick && <FinishSeam count={sewn} stitch={stitch}/>}
       </div>

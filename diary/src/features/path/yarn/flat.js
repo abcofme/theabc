@@ -14,9 +14,9 @@ export function makeFlat(canvas, invalidate) {
   return {
     flat:true,
     resize(w,h) { canvas.width=w;canvas.height=h; },
-    draw(rows,time,pull) {
+    draw(rows,time,pull,_spin,hoopOnly=false) {
       if(!sprites.naturalWidth) return;
-      const p=rows.at(-1)?.to ?? 0, end=Math.max(0,(p-.92)/.08);
+      const p=rows.at(-1)?.to ?? 0, end=hoopOnly ? 1 : Math.max(0,(p-.92)/.08);
       ctx.setTransform(canvas.width/5.02,0,0,canvas.height/2.78,canvas.width/2,canvas.height/2);
       ctx.clearRect(-2.51,-1.39,5.02,2.78);
       for(const [x,y] of [[-2.15,-.9],[.16,-.6],[2.25,.84],[-.35,-1.04],[2.18,-.78]]) {
@@ -25,7 +25,7 @@ export function makeFlat(canvas, invalidate) {
         ctx.fillText('✦',x-.09,y);
       }
       const hoopX=1.24*(1-end), scale=.96+end*.15;
-      if(p<1) sprite(Math.min(14,Math.round(p*15)),-1.24+pull*.09,.03,2.6);
+      if(!hoopOnly && p<1) sprite(Math.min(14,Math.round(p*15)),-1.24+pull*.09,.03,2.6);
       sprite(15,hoopX,.03,scale*2.6);
       ctx.lineCap=ctx.lineJoin='round';
       ctx.lineWidth=.05*scale;
@@ -41,7 +41,7 @@ export function makeFlat(canvas, invalidate) {
         ctx.lineTo(x+.032,y-.04);
         ctx.stroke();
       }
-      if(p>=1) return;
+      if(hoopOnly || p>=1) return;
       ctx.strokeStyle=rows.at(-1)?.color ?? '#ff838e';
       ctx.lineWidth=.078;
       ctx.beginPath();

@@ -62,8 +62,7 @@
   box-shadow:none;
 }
 .strand-head .yarn-stage::before {display:none;}
-/* До завершения вышивки пяльцы находятся справа от клубка в общей сцене. */
-.strand-head .yarn-stage canvas {left:-84.892%;width:180.576%;max-width:none;}
+.strand-head .yarn-stage canvas {left:-40.288%;width:180.576%;max-width:none;}
 :root .yarn[data-strand] .knot-board {
   background:#10343f;
   box-shadow:0 0 0 .85cqi #1c6b6d,0 0 0 1.52cqi #59c3af,0 0 0 1.86cqi #a5e8ce,

@@ -38,7 +38,7 @@ export function makePlayer(stage) {
     progress=start+(target-start)*t;
     const power=still ? 0 : Math.max(drag,Math.sin(age*Math.PI));
     const visible=rows.filter(r=>r.from<progress).map(r=>({...r,to:Math.min(progress,r.to)}));
-    view.draw(visible,still?0:time,power);
+    view.draw(visible,still?0:time,power,0,stage.hasAttribute('data-hoop'));
     invalid=false;
   }
   const invalidate=()=>{invalid=true;};
