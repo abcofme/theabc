@@ -21,7 +21,7 @@ from backend.api.routers.guide import test_wording
 from backend.api.security import require_same_origin, validate_twa_data
 from backend.database import async_session
 from backend.database.models import DiaryEntry
-from backend.ember import _sensitive, materials, reserve
+from backend.ember import _clean, _sensitive, materials, reserve
 
 router = APIRouter()
 completion_slots = asyncio.Semaphore(8)
@@ -70,6 +70,12 @@ async def memory(user_id: int, day: date, *, include_entries=True, include_test_
         readings = [replace(test, text=test_wording(test.text).partition("**Что попробовать**")[0])
                     for test in tests]
         data = materials(records, readings, include_unanswered=True)
+        if include_test_ids:
+            by_id = {test.test_id: test for test in readings}
+            for row in data["tests"]:
+                test = by_id[row["id"]]
+                row["progress_id"] = test.progress_id
+                row["reading"] = _clean(re.sub(r"^Баллы:\s*-?\d+\s*", "", test.text), 2400)
     return {
         "entries": [{"date": row["date"], "text": text} for row in data["entries"]
                     if (text := support.personal(row["text"]))],

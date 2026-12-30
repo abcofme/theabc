@@ -133,14 +133,21 @@ TOPICS = {
 }
 
 
-def diary_questions(test_id: int, result) -> list[str]:
+def result_bands(result):
     """Используем диапазон найденной интерпретации, а не угадываем профиль по её названию."""
-    topics = TOPICS.get(test_id)
-    if not topics or result is None or not result.name or result.range_from is None:
-        return GENERAL
+    if result is None or not result.name or result.range_from is None:
+        return None
     # В этих 20 тестах каждая строка каталога описывает два диапазона из десяти ответов.
     second, first = divmod(result.range_from, 100)
     if not (0 <= second <= 10 and first in (0, 6) and result.range_to == second * 100 + (5 if first == 0 else 10)):
+        return None
+    return int(first == 6), int(second >= 6)
+
+
+def diary_questions(test_id: int, result) -> list[str]:
+    topics = TOPICS.get(test_id)
+    bands = result_bands(result)
+    if not topics or bands is None:
         return GENERAL
-    a, b = topics[int(first == 6)], topics[2 + int(second >= 6)]
+    a, b = topics[bands[0]], topics[2 + bands[1]]
     return [a[0], b[0], a[1], b[1]]

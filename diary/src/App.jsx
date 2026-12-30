@@ -413,7 +413,7 @@ function Shell() {
     // Черновик ответа остаётся доступен при повторном выборе вопроса.
     if (tab === 'diary' && activeTab !== tab) {
       if (journey === true && ['thought', 'record'].includes(guide.run.stage)) guide.pause();
-      if (request.tab === tab && (request.focus || request.question)) return navigate({ tab });
+      if (request.tab === tab && (request.focus || request.question || request.discussion)) return navigate({ tab });
     }
     selectTab(tab);
   };

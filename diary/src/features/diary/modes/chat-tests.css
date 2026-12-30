@@ -37,3 +37,10 @@
 .chat-offer p { font-size: 16px; }
 .diary-chat .chat-offer .ui-button { min-height: 46px; font-size: 17px; }
 .diary-chat .chat-offer button:last-child { font-size: 15px; }
+.chat-header:has(.topic-save) .chat-name { min-width: 0; overflow-wrap: anywhere; }
+.chat-header:has(.topic-save) .chat-name small {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}

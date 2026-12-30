@@ -101,6 +101,7 @@ export function answered({ outgoing, ...state }, mode, { reply, summary, turn: s
   const turn = stored || { words: state.words.trim(), ...outgoing, reply, mode, repliedAt };
   const item = outgoing?.choice ? { ...turn, choice: true } : turn;
   if (outgoing?.discussId) item.discussId = outgoing.discussId;
+  if (outgoing?.resultQuestion) item.resultQuestion = outgoing.resultQuestion;
   const link = test || (item.discussId && { kind: 'source', id: item.discussId });
   return { ...state, turns: [...state.turns, link ? { ...item, test: link } : item], draft: state.prepared ? state.draft : summary ?? state.draft,
     words: outgoing ? state.words : '' };

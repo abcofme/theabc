@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { subjects, themes } from '../src/features/diary/picker.js';
 import { clarify, fitRequest, recentSignals, signals } from '../src/features/diary/testFit.js';
-import { dismissTest, discussTest, testContext } from '../src/features/diary/modes/chatTests.js';
+import { askResult, discussionDraft, dismissTest, discussTest, testContext } from '../src/features/diary/modes/chatTests.js';
 import { answered, asEntry, beginMessage, edit, requestFor, resume, storySource } from '../src/features/diary/modes/conversation.js';
 
 const catalog = Object.keys(subjects).map(Number).map(id => ({ id, passed: id === 5 || id === 19 }));
@@ -75,4 +75,37 @@ test('Одно приглашение, отмена сохраняется, вы
   assert.deepEqual(next.turns.at(-1).test, { kind: 'source', id: 5 });
   assert.equal(next.words, 'В процессе');
   assert.deepEqual(storySource(next), { words: [text], draft: '' });
+});
+
+test('Готовый вопрос сохраняет набранный текст, привязан к прохождению и не становится рассказом автора', () => {
+  const discussion = { testId: 5, progressId: 33, question: 'Как мне сделать паузу?' };
+  const draft = 'Ещё не отправлено';
+  const outgoing = askResult(resume('', draft), discussion);
+  const retry = askResult(resume(JSON.stringify(outgoing), asEntry(outgoing)), discussion);
+  assert.equal(outgoing.outgoing.messageId, retry.outgoing.messageId);
+  assert.equal(requestFor(retry, '2026-12-30').words, discussion.question);
+  assert.equal(asEntry(retry), draft);
+  assert.deepEqual(testContext(retry), { allow_offer: false, discussion: {
+    test_id: 5, progress_id: 33, opening: true, suggested: true,
+  } });
+  const reply = answered(retry, 'chat', { turn: { id: 8, mode: 'chat', words: discussion.question, reply: 'Можно начать с перерыва.' } });
+  assert.equal(storySource(reply), null);
+  assert.equal(discussionDraft(reply, discussion), 'Хочу понять, как мне сделать паузу.');
+  const more = beginMessage(resume(JSON.stringify(reply), asEntry(reply)), 3);
+  assert.deepEqual(testContext(more).discussion, { test_id: 5, progress_id: 33, opening: false, suggested: false });
+  assert.deepEqual(requestFor(more, '2026-12-30').entry_turn_ids, [8]);
+  const next = answered(more, 'chat', { reply: 'Это возможно.' });
+  assert.deepEqual(storySource(next), { words: [draft], draft: '' });
+  assert.equal(discussionDraft(next, discussion), null);
+});
+
+test('Свой вопрос отправляется только вручную, в чате после теста сохраняется контекст', () => {
+  const discussion = { testId: 6, progressId: 11, question: null };
+  const blank = resume('', '');
+  assert.equal(askResult(blank, discussion), blank);
+  const own = beginMessage(edit(blank, 'Почему я устаю?', false), 23);
+  assert.deepEqual(testContext(own, discussion).discussion, { test_id: 6, progress_id: 11, opening: true, suggested: false });
+  const initial = answered(discussTest(blank, 6, 11), 'chat', { reply: 'Вот результат' });
+  const followup = beginMessage(edit(initial, 'А что делать?', false), 24);
+  assert.deepEqual(testContext(followup).discussion, { test_id: 6, progress_id: 11, opening: false, suggested: false });
 });

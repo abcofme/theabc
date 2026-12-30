@@ -95,4 +95,8 @@ test('результат обычного теста сразу доступен
   assert.equal(quizResult(catalog, 21, submitted).id, 21);
   const updated = { id: 8, passed: true, result_text: 'Сохранённый результат' };
   assert.equal(quizResult([updated], 8, submitted), updated);
+  const stale = { ...updated, discussion: { progress_id: 18 } };
+  const retake = { ...submitted, discussion: { progress_id: 19 } };
+  assert.equal(quizResult([stale], 8, retake), retake);
+  assert.equal(quizResult([retake], 8, stale), retake);
 });

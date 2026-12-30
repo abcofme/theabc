@@ -7,7 +7,7 @@ import { subjects, themes, totalQuestions } from '../diary/picker';
 import { illustrations } from '../diary/topicArt';
 import { rememberMatch } from '../path/journey';
 import RecommendedTest from '../tests/RecommendedTest';
-import { DiaryTopicArt, TestPreview } from '../tests/DiaryTopicBanner';
+import { DiaryTopicArt, ResultQuestions, TestPreview } from '../tests/DiaryTopicBanner';
 import useQuestions from './useQuestions';
 import { recommend, situation } from './context';
 import { previousQuizStep, quizResult, readQuiz, saveQuiz, selection } from './quiz';
@@ -31,7 +31,8 @@ function Topics({ suggested, choose }) {
 function Result({ test, onQuestion, retake, concern, hint = 0 }) {
   const { id, name, diary_questions: questions } = test;
   const { refreshProfile } = useProfile();
-  const { rows, loading, guideKey } = useQuestions(id, questions, concern, hint);
+  const discussion = import.meta.env.BASE_URL === '/test/' && test.discussion;
+  const { rows, loading, guideKey } = useQuestions(id, discussion ? null : questions, concern, hint);
   return <>
     <TestPreview test={test} retake={retake} guided>
       <div className="quiz-heading">
@@ -39,7 +40,7 @@ function Result({ test, onQuestion, retake, concern, hint = 0 }) {
         <h2>{subjects[id]?.[0] ?? name}</h2>
       </div>
     </TestPreview>
-    {questions?.length ? <>
+    {discussion ? <ResultQuestions discussion={discussion} testId={id} /> : questions?.length ? <>
       <h2 className="q-title quiz-ask">Что спросить у дневника?</h2>
       <div className="quiz-options">
         {loading ? <p role="status" className="q-copy">Подбираю 4 вопроса по результату…</p> : rows.map(question => <button type="button" key={question} className="q-option quiz-answer"

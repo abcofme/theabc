@@ -109,7 +109,7 @@ function Messages({ history, turns, outgoing, prompt, pending, day, topic, testC
         <History size={17} />{expanded ? 'Скрыть прошлые сообщения' : 'Прошлые сообщения'}
       </button>}
       {expanded && <div className="chat-day">Новая запись</div>}
-      {!turns.length && <Bubble>{prompt}</Bubble>}
+      {!turns.length && prompt && <Bubble>{prompt}</Bubble>}
       {renderTurns(turns, topic && prompt)}
       {outgoing && (outgoing.discussId ? <div className="chat-day">{outgoing.words}</div>
         : <Bubble mine at={outgoing.sentAt}>{outgoing.words}</Bubble>)}
@@ -122,7 +122,7 @@ function Messages({ history, turns, outgoing, prompt, pending, day, topic, testC
   </div>;
 }
 
-function ChatInput({ state, change, dictation, pending, submit, error, volatile, history, topic, chooseStyle }) {
+function ChatInput({ state, change, dictation, pending, submit, error, volatile, history, topic, discussion, chooseStyle }) {
   const field = useRef(null);
   const { supported, access, busy, seconds, meterRef, start, stop, cancel } = dictation;
   const { words, outgoing } = state;
@@ -178,7 +178,7 @@ function ChatInput({ state, change, dictation, pending, submit, error, volatile,
         </button>
       </div>
     </>}
-    {!topic && !waiting && !state.turns.length && !words && !outgoing && !busy && !error && <div className="chat-starters">
+    {!topic && !discussion && !waiting && !state.turns.length && !words && !outgoing && !busy && !error && <div className="chat-starters">
       {['Просто выслушай', 'Нужен совет'].map(text => <button key={text} type="button"
         onClick={() => { update(text + '. '); field.current.focus(); }}>{text}</button>)}
     </div>}
@@ -192,7 +192,7 @@ function ChatInput({ state, change, dictation, pending, submit, error, volatile,
       </> : <span role="status">{dictation.state === 'starting' ? 'Включаю микрофон…' : 'Распознаю…'}</span>}
     </div> : <div className="chat-composer">
       <div className="chat-field">
-        <textarea aria-label="Сообщение дневнику" ref={field} rows={1} placeholder="Сообщение…"
+        <textarea aria-label="Сообщение дневнику" ref={field} rows={1} placeholder={discussion && !state.turns.length && !outgoing ? "Твой вопрос…" : "Сообщение…"}
           enterKeyHint="send" value={words} onKeyDown={keydown} onChange={event => update(event.target.value)} />
         {supported && access !== 'locked' &&
           <button type="button" disabled={!!outgoing} onClick={start} aria-label="Надиктовать"><Mic size={22} /></button>}
@@ -235,7 +235,8 @@ function ChatMenu({ state, close, locked, history }) {
 export default function DiaryChat({ state, prompt, day, review, close, owner, topic, testCard, ...props }) {
   const modal = useRef(null);
   const [menu, setMenu] = useState(false);
-  const { change, pending, dictation } = props;
+  const { change, pending, dictation, discussion } = props;
+  const guidedChat = topic || discussion;
   const history = useChatHistory(owner, state, change, pending);
   const back = () => menu ? setMenu(false) : close();
   useBackHandler(true, back);
@@ -270,13 +271,15 @@ export default function DiaryChat({ state, prompt, day, review, close, owner, to
           <source media="(prefers-reduced-motion: no-preference)" srcSet={pending ? thinking : waving} />
           <img alt="" src={welcome} draggable="false" width={46} height={46} />
         </picture>
-        <div className="chat-name">{topic?.title || 'Дневник'}<small>{pending ? 'печатает…' : 'Чат с ИИ'}</small></div>
+        <div className="chat-name">{topic?.title || 'Дневник'}
+          <small>{pending ? 'печатает…' : discussion?.title || 'Чат с ИИ'}</small>
+        </div>
         {(state.turns.length > 0 || (state.outgoing && !pending)) && <button type="button"
-          aria-label={topic ? 'Записать в дневник' : 'Собрать запись'} className={topic ? 'chat-review topic-save' : 'chat-review'}
+          aria-label={guidedChat ? 'Записать в дневник' : 'Собрать запись'} className={guidedChat ? 'chat-review topic-save' : 'chat-review'}
           disabled={pending || dictation.busy} onClick={() => {
             if (state.outgoing) change(restoreMessage(state));
             review();
-          }}><BookOpen size={17} />{topic ? 'Записать в дневник' : 'В запись'}</button>}
+          }}><BookOpen size={17} />{guidedChat ? 'Записать в дневник' : 'В запись'}</button>}
         <button type="button" aria-label="Настройки чата" aria-expanded={menu} onClick={() => setMenu(!menu)}>
           <Ellipsis />
         </button>

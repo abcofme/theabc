@@ -1,0 +1,16 @@
+.result-discussion { margin-top: 16px; }
+.result-discussion .journey-say { align-items: center; margin-bottom: 12px; }
+.result-discussion .journey-topic-art { width: 68px; flex: none; }
+.result-questions { display: grid; gap: 12px; }
+.result-questions .ui-button {
+  min-height: 46px;
+  font-size: clamp(16px, 4.3vw, 18px);
+  line-height: 1.26;
+  padding: 11px 13px;
+}
+.result-questions .ui-button--secondary {
+  justify-content: space-between;
+  text-align: left;
+  border-radius: 20px;
+}
+.result-questions svg { flex: none; }

@@ -67,7 +67,7 @@ export default function TestsTab({ request, active = true, guide }) {
   const closeTest = useCallback(() => setRunner(null), [setRunner]);
   const finishGuided = data => {
     setRunner(null);
-    showResult({ ...runningTest, passed: true, result_text: data.result, diary_questions: data.diary_questions });
+    showResult({ ...runningTest, passed: true, result_text: data.result, discussion: data.discussion, diary_questions: data.diary_questions });
   };
   const retake = useRetake(test => {
     setSelectedResult(null);
@@ -140,7 +140,7 @@ export default function TestsTab({ request, active = true, guide }) {
         </div>
       </>}
       {selectedResult && !selectedResult.routeId && <Page title={selectedResult.name} onBack={() => setSelectedResult(null)}>
-        <TestResult testId={selectedResult.id} name={selectedResult.name} text={selectedResult.result_text} questions={selectedResult.diary_questions}
+        <TestResult discussion={selectedResult.discussion} testId={selectedResult.id} name={selectedResult.name} text={selectedResult.result_text} questions={selectedResult.diary_questions}
           onClose={() => setSelectedResult(null)} />
         <div className="flex flex-col gap-3 mt-6">
         {nextTest && <button type="button" onClick={() => { setSelectedResult(null); openTest(nextTest); }} className="ui-button ui-button--primary">Продолжить тесты</button>}

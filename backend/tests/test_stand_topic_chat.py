@@ -131,6 +131,36 @@ class TopicChatTests(unittest.IsolatedAsyncioTestCase):
         result = await self.client.post(self.path, json={**data, "words": "Подбери тест на стресс"})
         self.assertEqual(result.json()["test"], {"id": 5, "kind": "offer"})
 
+    async def test_discussion_pins_result_and_uses_relevant_notes_without_a_new_offer(self):
+        note = {"text": "Я откладываю задачу, когда сдвигаются сроки."}
+        self.memory.return_value = {"entries": [{"text": "Сходили в кино."}, note], "tests": [
+            {"id": 6, "name": "Запас сил", "text": "Кратко", "progress_id": 10, "reading": "Другой текст"},
+            {"id": 5, "name": "Копинг", "text": "Начало", "progress_id": 40, "reading": "Полная интерпретация"},
+        ]}
+        self.reply.return_value = '{"reply":"Начни с малого.","source":5,"offer":14}'
+        data = {**self.data, "topic": "diary", "words": "Как сделать первый шаг?",
+                "discussion": {"test_id": 5, "progress_id": 40, "opening": True, "suggested": True}}
+        result = await self.client.post(self.path, json=data)
+        self.assertEqual(result.status_code, 200)
+        self.assertEqual(result.json()["test"], {"kind": "source", "id": 5})
+        system, message = self.reply.await_args.args[0]
+        self.assertIn("готовый вопрос", system["content"])
+        self.assertEqual(json.loads(message["content"])["memory"], {"related": [note], "tests": [
+            {"id": 5, "name": "Копинг", "text": "Полная интерпретация"},
+            {"id": 6, "name": "Запас сил", "text": "Кратко"},
+        ]})
+        self.append.assert_awaited_once()
+
+    async def test_discussion_never_silently_substitutes_another_result(self):
+        for tests in ([], [{"id": 5, "progress_id": 41}], [{"id": 6, "progress_id": 40}]):
+            self.memory.return_value = {"tests": tests, "entries": []}
+            result = await self.client.post(self.path, json={
+                **self.data, "discussion": {"test_id": 5, "progress_id": 40, "opening": False},
+            })
+            self.assertEqual(result.status_code, 409)
+        self.reply.assert_not_awaited()
+        self.append.assert_not_awaited()
+
     async def test_main_endpoint_never_selects_tests(self):
         self.reply.return_value = '{"reply":"Я рядом.","source":5,"offer":6}'
         path = self.path.removesuffix("/topic")

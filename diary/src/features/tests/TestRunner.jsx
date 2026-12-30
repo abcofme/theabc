@@ -272,7 +272,7 @@ export default function TestRunner(props) {
                 {submission.first_test ? 'за первый тест' : 'за прохождение теста'}
               </p>
             )}
-            <TestResult testId={test.id} name={test.name} text={result} questions={submission.saved ? submission.diary_questions : null}
+            <TestResult discussion={submission.saved ? submission.discussion : null} testId={test.id} name={test.name} text={result} questions={submission.saved ? submission.diary_questions : null}
               onClose={onClose} unlock={submission.first_test} />
               {portraitState(profile) === 'ready' ? (
                 <div className="mt-6 border-t border-[var(--ui-text)]/10 pt-6">

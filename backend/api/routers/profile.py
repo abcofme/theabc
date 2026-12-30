@@ -8,6 +8,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import joinedload
 
 from backend.analysis_results import has_test_result
+from backend.diary_discussion import discussion_fields
 from backend.diary_questions import diary_questions
 from backend.api.common import get_session, is_admin, run_in_background
 from backend.api.routers.ember import after_change
@@ -257,6 +258,7 @@ async def get_profile(
                 "passed": passed,
                 "result_text": test_wording(user_results.get(t.id)) if passed else None,
                 "diary_questions": diary_questions(t.id, matched_results.get(t.id)) if passed else [],
+                **(discussion_fields(t.id, matched_results.get(t.id), latest_progress[t.id].id) if passed else {}),
             })
         result_data.append(cat_data)
 

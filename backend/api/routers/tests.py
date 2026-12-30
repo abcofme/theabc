@@ -14,6 +14,7 @@ from backend.bonuses import available_test_bonus, award_test_bonus, test_history
 from backend.database.models import Test, Question, Answer, Progress, ProgressLog
 from backend.database.patterns.result import result_for_points
 from backend.diary_questions import diary_questions
+from backend.diary_discussion import discussion_fields
 from backend.telegram.views.hardcoded_tests import get_hardcoded_test_result
 from backend.progress import lock_user_progress, save_test_progress
 
@@ -132,6 +133,7 @@ async def submit_test(
         return {
             "result": test_wording(result_text), "bonus_amount": bonus_amount, "saved": True, "first_test": not history,
             "diary_questions": diary_questions(test_id, result_obj),
+            **discussion_fields(test_id, result_obj, progress.id),
         }
     except HTTPException:
         raise

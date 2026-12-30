@@ -33,7 +33,7 @@ function Questions({ open, close }) {
     </select>}
     {test ? <>
       <Say title="Выбери один вопрос"><p>{test.name}</p></Say>
-      <DiaryTopicBanner testId={test.id} questions={test.diary_questions} onClose={close} />
+      <DiaryTopicBanner discussion={test.discussion} testId={test.id} questions={test.diary_questions} onClose={close} />
     </> : <>
       <Say title="Начни с теста"><p>По его результатам ты сможешь выбрать вопрос для дневника.</p></Say>
     </>}

@@ -13,7 +13,7 @@ import { entryHeading, initialWords } from '../questions';
 import { answered, asEntry, beginMessage, edit, firstMode, preparedStory, requestFor, restoreMessage, resume,
   selectStyle, storySource, threadKey } from './conversation';
 import DiaryChat from './DiaryChat';
-import { testContext } from './chatTests';
+import { discussionDraft, testContext } from './chatTests';
 import ModeButtons from './ModeButtons';
 
 const WebApp = window.Telegram.WebApp;
@@ -105,20 +105,21 @@ function useComposer(text, scroll, chat) {
   return { form, input };
 }
 
-export default function PersonalEditor({ draftKey, focus, question, onSubmit, onCancel, topic, active,
-  pastDay, plainDraft, scrollToDialog, scrollRequestId }) {
+export default function PersonalEditor({ draftKey, focus, question, onSubmit, onCancel, topic, discussion, active,
+  pastDay, plainDraft, scrollToDialog, scrollRequestId, suppressChatOpen }) {
   const owner = currentUser()?.id;
   const key = threadKey(owner, draftKey);
   const day = draftKey.split(':')[1];
   const depth = useBackDepth();
+  const guidedChat = !!topic || !!discussion;
   const [mode, setMode] = useState(() => {
-    if (topic) return 'chat';
+    if (guidedChat) return 'chat';
     if (plainDraft) return 'note';
     const params = new URLSearchParams(location.search);
     if (!pastDay && params.get('tab') === 'diary' && params.get('mode') === 'chat') return 'chat';
     return firstMode(readJourney().diaryMode);
   });
-  const [chatOpen, setChatOpen] = useState(() => !!topic || mode === 'chat' && !depth && !pastDay &&
+  const [chatOpen, setChatOpen] = useState(() => guidedChat || !suppressChatOpen && mode === 'chat' && !depth && !pastDay &&
     document.querySelector('.app-main')?.dataset.tab === 'diary');
   useLayoutEffect(() => {
     // Одноразовая ссылка не должна отменять последующий выбор режима.
@@ -146,7 +147,8 @@ export default function PersonalEditor({ draftKey, focus, question, onSubmit, on
   const text = writing ? (state.prepared ? state.draft : asEntry(state)) : state.words;
   const last = state.turns.at(-1);
   const [heading] = useState(() => entryHeading(asEntry(state), supplied));
-  const prompt = topic?.opening || (supplied && heading ? heading : 'Что у тебя на уме? Я слушаю.');
+  const prompt = discussion ? (discussion.question ? null : 'Что хочешь спросить о результате?')
+    : topic?.opening || (supplied && heading ? heading : 'Что у тебя на уме? Я слушаю.');
   const review = preview || !!last;
 
   const { form, input } = useComposer(text, !!(scrollToDialog || scrollRequestId != null || supplied), chat || preparing);
@@ -181,7 +183,7 @@ export default function PersonalEditor({ draftKey, focus, question, onSubmit, on
   const update = value => change(edit(state, value, writing));
   const dictation = useDictation(phrase => update(appendDictated(text, phrase)));
   const locked = !!busy || dictation.busy;
-  useBackHandler(!!topic && active && preview, () => { if (!locked) showPreview(false); }, { keepLayout: true });
+  useBackHandler(guidedChat && active && preview, () => { if (!locked) showPreview(false); }, { keepLayout: true });
   const choose = next => {
     if (locked) return;
     if (state.outgoing && next !== 'chat') change(restoreMessage(state));
@@ -215,7 +217,10 @@ export default function PersonalEditor({ draftKey, focus, question, onSubmit, on
     try {
       if (writing) {
         const options = { analyze: false };
-        if (focus) options.focus = focus;
+        if (discussion) options.focus = {
+          test_id: discussion.testId, progress_id: discussion.progressId, question: discussion.question,
+        };
+        else if (focus) options.focus = focus;
         else if (supplied) options.dialogue_question = supplied;
         await onSubmit(text.trim(), options);
         const unsent = state.prepared ? state.words : '';
@@ -225,7 +230,7 @@ export default function PersonalEditor({ draftKey, focus, question, onSubmit, on
         }
         storeActive(key, null);
         // Следующая запись начинается с чистого листа. История остаётся в «Диалоге».
-        if (!topic && owner === currentUser()?.id && mode === 'chat') setJourney({ diaryMode: 'note' });
+        if (!guidedChat && owner === currentUser()?.id && mode === 'chat') setJourney({ diaryMode: 'note' });
         if (current()) {
           setState(resume('', unsent));
           showPreview(false);
@@ -237,7 +242,7 @@ export default function PersonalEditor({ draftKey, focus, question, onSubmit, on
       change(beginMessage(pending, Date.now()));
       const body = requestFor(token.pending, day, supplied, topic || (stand ? { id: 'diary' } : null));
       const result = await api(stand ? '/api/diary/conversation/topic' : '/api/diary/conversation', {
-        method: 'POST', body: stand ? { ...body, ...testContext(token.pending) } : body,
+        method: 'POST', body: stand ? { ...body, ...testContext(token.pending, discussion) } : body,
       });
       if (!current()) return;
       if (readDraft(owner, draftKey, null, focus) !== token.before) {
@@ -265,22 +270,26 @@ export default function PersonalEditor({ draftKey, focus, question, onSubmit, on
       back={() => preview ? showPreview(false) : choose('chat')} />
   </div>;
   if (chat) return <div className="quick-entry dialog-editor mode-editor">
-    <ModeButtons mode={mode} choose={choose} disabled={locked} />
+    {!guidedChat && <ModeButtons mode={mode} choose={choose} disabled={locked} />}
     <button type="button" className="ui-button ui-button--primary" onClick={() => setChatOpen(true)}>
       <MessageCircle size={20} />{last || state.outgoing ? 'Продолжить диалог' : 'Открыть чат'}
     </button>
     {actions}
     {chatOpen && <Suspense fallback={<p role="status">Открываю чат…</p>}>
-      <Chat day={day} prompt={prompt} state={state} change={change} owner={owner} topic={topic}
+      <Chat day={day} prompt={prompt} state={state} change={change} owner={owner} topic={topic} discussion={discussion}
       chooseStyle={style => {
         const next = selectStyle(state, style);
         if (next.outgoing) submit(next);
         else change(next);
       }}
       dictation={dictation} pending={busy === 'reply'} error={error} volatile={volatile}
-      submit={() => submit()} sendResult={submit} review={() => showPreview(true)} close={() => {
+      submit={() => submit()} sendResult={submit} review={() => {
+        const intention = stand && discussionDraft(state, discussion);
+        if (intention) change(preparedStory(state, intention));
+        showPreview(true);
+      }} close={() => {
         if (dictation.busy) dictation.cancel();
-        if (topic) return onCancel();
+        if (guidedChat) return onCancel();
         setChatOpen(false);
       }} /></Suspense>}
   </div>;
@@ -290,7 +299,7 @@ export default function PersonalEditor({ draftKey, focus, question, onSubmit, on
   </button>;
 
   return <div className="quick-entry dialog-editor mode-editor" ref={form}>
-    {!topic && <ModeButtons mode={mode} choose={choose} disabled={locked} />}
+    {!guidedChat && <ModeButtons mode={mode} choose={choose} disabled={locked} />}
     {review ? <div className="mode-review">
       <label htmlFor={fieldId}>Твоя запись</label>
       <small>{state.prepared && !text ? 'Расскажи, что произошло, здесь или в чате.' : 'Проверь и поправь текст перед сохранением.'}</small>
@@ -305,7 +314,7 @@ export default function PersonalEditor({ draftKey, focus, question, onSubmit, on
     </DictationField>
     {volatile && <p className="ui-secondary" role="status">Черновик доступен до закрытия страницы.</p>}
     {error && <p role="alert" className="mode-error">{error}</p>}
-    {last && <details className="mode-original">
+    {last && (!discussion || state.turns.some(turn => !turn.choice)) && <details className="mode-original">
       <summary>Мои слова</summary>
       {state.turns.filter(turn => !turn.choice).map((turn, index) => <p key={index}>{turn.words}</p>)}
     </details>}

@@ -4,7 +4,7 @@ from typing import Annotated, Literal
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Response
-from pydantic import Field, StrictBool
+from pydantic import BaseModel, ConfigDict, Field, StrictBool
 from sqlalchemy import Table
 
 from backend.api.routers import chat_history, diary_modes
@@ -74,6 +74,14 @@ STYLES = {
 }
 
 
+class Discussion(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    test_id: int = Field(strict=True, gt=0)
+    progress_id: int = Field(strict=True, gt=0)
+    opening: StrictBool
+    suggested: StrictBool = False
+
+
 class TopicMessage(diary_modes.Conversation):
     mode: Literal["chat"]
     topic: Literal["stress", "sleep", "energy", "thoughts", "diary"]
@@ -83,6 +91,7 @@ class TopicMessage(diary_modes.Conversation):
     allow_offer: StrictBool = False
     discuss_test_id: Annotated[int, Field(strict=True, gt=0)] | None = None
     hint_test_id: Annotated[int, Field(strict=True, gt=0)] | None = None
+    discussion: Discussion | None = None
     entry_turn_ids: list[Annotated[int, Field(strict=True, ge=1, le=2**53 - 1)]] = Field(max_length=32)
 
 
@@ -95,7 +104,61 @@ def keywords(text):
     }
 
 
+DISCUSSION = """
+Это разговор о результате теста. В memory.tests первым идёт выбранный результат.
+Ответь на вопрос по существу в двух-трёх коротких фразах, без вступления и ярлыков.
+Дай понятное объяснение или пример того, что можно попробовать, опираясь на деталь результата.
+Для ответа можно привлечь другой результат и одну запись из related только при прямой связи.
+Отличай слова человека от интерпретации. Запись относится к прошлому, пример не является
+фактом биографии. Не объясняй причины поведения одним тестом и не ставь диагноз.
+Если не хватает деталей, после ответа задай ровно один простой уточняющий вопрос.
+Не проси описать всё заново. Короткий ответ человека дополняет уже сказанное.
+Не назначай другой тест. В offer всегда null. В source укажи id основного результата,
+если использовал его. Не называй номера и не обсуждай интерфейс.
+"""
+
+# Для коротких вопросов ищем также слова по теме теста. Простого совпадения
+# вроде «работа» недостаточно для переноса истории в текущий разговор.
+RELATED = {
+    2: "знакомиться заговорить общение", 3: "впечатление жесты голос",
+    4: "профессия работа интерес", 5: "стресс напряжение дедлайн сроки откладываю",
+    6: "усталость отдых силы", 8: "самооценка сравниваю требую",
+    9: "счастье мечта жизнь", 10: "дружба границы поддержка", 11: "слушать перебиваю разговор",
+    12: "команда организация коллеги", 13: "ссора конфликт споры уступать",
+    14: "настроение переживания задевает", 15: "волнение встреча тревога",
+    16: "занятие задачи интересно", 17: "карьера стабильность повышение",
+    18: "мотивация работа интерес", 19: "выбор решение сомнения",
+    20: "переживания чужие сочувствие", 21: "помощь просьба отказать", 27: "темп переключение общение",
+}
+
+
+def discussion_context(req, personal):
+    context = req.discussion
+    tests = personal["tests"]
+    result = next((row for row in tests if row["id"] == context.test_id), None)
+    if not result or result.get("progress_id") != context.progress_id:
+        raise HTTPException(409, "Результат изменился. Открой его заново в тестах.")
+    tests.remove(result)
+    tests.insert(0, result)
+    instructions = DISCUSSION
+    if context.suggested:
+        instructions += "\nЧеловек выбрал готовый вопрос. Его формулировка не подтверждает, что это уже случилось."
+    if context.opening:
+        instructions += "\nСейчас нужен ответ на выбранный вопрос. Начни сразу с того, что подсказывает этот результат."
+    else:
+        instructions += "\nПродолжай беседу. Если тема изменилась, следуй за человеком, не навязывай выводы теста."
+
+    def select(source, offer):
+        if type(source) is int and any(row["id"] == source for row in tests):
+            return {"kind": "source", "id": source}
+        return None
+
+    return instructions, select
+
+
 def test_context(req, data, personal):
+    if req.discussion:
+        return discussion_context(req, personal)
     results = {row["id"]: row for row in personal["tests"] if row.get("id") in SUBJECTS}
     target = req.discuss_test_id
     words = data["words"]
@@ -158,13 +221,23 @@ def topic_context(req, data, personal, recall):
         if current == "Найти решение" and data["history"]:
             current = data["history"][-1]["words"]
         terms = keywords(current)
+        if req.discussion:
+            terms |= keywords(RELATED.get(req.discussion.test_id, ""))
+            if not req.discussion.opening:
+                terms |= keywords(" ".join(row["words"] for row in data["history"][-2:]))
         related = sorted(
             ((len(terms & keywords(row["text"])), row) for row in entries),
             key=lambda item: item[0], reverse=True,
         )
         personal["related"] = [row for hits, row in related[:2] if hits >= 2]
     hints, select = test_context(req, data, personal)
-    return {"instructions": opening + GUIDANCE + STYLES[req.style] + "\n" + hints, "select_test": select}
+    for row in personal["tests"]:
+        reading = row.pop("reading", None)
+        row.pop("progress_id", None)
+        if reading and req.discussion and row["id"] == req.discussion.test_id:
+            row["text"] = reading
+    style = "" if req.discussion else STYLES[req.style]
+    return {"instructions": opening + GUIDANCE + style + "\n" + hints, "select_test": select}
 
 
 @router.post("/api/diary/conversation/topic", dependencies=[Depends(require_same_origin)])

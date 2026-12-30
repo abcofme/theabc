@@ -7,6 +7,7 @@ from fastapi import HTTPException
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import select
 
+from backend import diary_discussion
 from backend.analysis_results import has_test_result
 from backend.database.models import DiaryEntry, Progress
 from backend.database.patterns.result import result_for_points
@@ -26,6 +27,14 @@ async def checked_focus(session, user_id: int, focus) -> dict | None:
     if not progress or not has_test_result(progress.hardcode_value, progress.value):
         raise HTTPException(409, "Результат теста уже недоступен. Открой тест ещё раз.")
     result = None if progress.hardcode_value else await session.scalar(result_for_points(test_id, progress.value))
+    if "progress_id" in focus and diary_discussion.enabled():
+        if type(focus["progress_id"]) is not int or focus["progress_id"] != progress.id:
+            raise HTTPException(409, "Результат изменился. Открой его заново.")
+        if focus.get("question") is None:
+            return {"test_id": test_id, "progress_id": progress.id}
+        if focus["question"] not in diary_discussion.suggestions(test_id, result):
+            raise HTTPException(400, "Выбери вопрос из результата теста.")
+        return {"test_id": test_id, "progress_id": progress.id, "question": focus["question"]}
     if focus.get("question") not in diary_questions(test_id, result):
         raise HTTPException(409, "Результат изменился. Выбери вопрос из нового результата.")
     return {"test_id": test_id, "question": focus["question"]}

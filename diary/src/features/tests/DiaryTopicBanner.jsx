@@ -1,5 +1,5 @@
 import useQuestions from '../quest/useQuestions';
-import { useId, useState } from 'react';
+import { lazy, Suspense, useId, useState } from 'react';
 import { ChevronRight } from '../../components/ClayIcon';
 import ClayText from '../../components/ClayText';
 import ResultContent from '../../components/ResultContent';
@@ -10,6 +10,15 @@ import { preview } from '../quest/quiz';
 import { diaryTopic } from './diaryTopics';
 import diaryAnswers from '../../assets/tests/diary-answers.webp';
 import '../diary/journey.css';
+
+const Discussion = import.meta.env.BASE_URL === '/test/' ? lazy(() => import('./ResultDiscussion')) : null;
+
+export function ResultQuestions({ discussion, ...props }) {
+  if (!Discussion || !discussion) return <Topics {...props} />;
+  return <Suspense fallback={<p role="status">Открываю вопросы…</p>}>
+    <Discussion {...props} discussion={discussion} />
+  </Suspense>;
+}
 
 const sheets = import.meta.glob('../../assets/tests/diary-topics/*.webp', { eager: true, query: '?url', import: 'default' });
 
@@ -24,10 +33,10 @@ export function DiaryTopicArt({ testId }) {
 }
 
 // Единый порядок и для только что пройденного теста, и для сохранённого результата.
-export function TestResult({ name, text, questions, testId, onClose, unlock }) {
+export function TestResult({ name, text, questions, testId, onClose, unlock, discussion }) {
   const result = <ResultContent content={text || 'Нет детального описания результата.'} titles={[name, 'Результат']}
     contents={false} variant="document" clayHeadings testResult />;
-  const topics = questions?.length ? <Topics testId={testId} questions={questions} onClose={onClose} unlock={unlock}
+  const topics = discussion || questions?.length ? <ResultQuestions discussion={discussion} testId={testId} questions={questions} onClose={onClose} unlock={unlock}
     afterResult /> : null;
   return <>{result}{topics}</>;
 }
@@ -57,7 +66,7 @@ function SavedResult({ testId }) {
 export default function DiaryTopicBanner(props) {
   return <>
     <SavedResult key={props.testId} testId={props.testId} />
-    <Topics {...props} />
+    <ResultQuestions {...props} />
   </>;
 }
 

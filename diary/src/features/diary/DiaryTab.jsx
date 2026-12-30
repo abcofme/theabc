@@ -43,12 +43,14 @@ export default function DiaryTab({ active, covered, today, winter, isMonthOpen, 
   const [picking, setPicking] = useState(false);
   const activeRequest = request?.date === today && request.id !== dismissedRequest ? request : null;
   const compose = activeRequest?.compose;
+  const discussion = import.meta.env.BASE_URL === '/test/' && activeRequest?.discussion;
   const checkStep = activeRequest?.checkStep && overviewStatus === 'ready';
   const focus = activeRequest?.focus;
   const question = focus?.question || activeRequest?.question;
   const card = activeRequest?.card;
   const plainDraft = opensDayDraft(activeRequest);
-  const draftKey = card && !focus ? `card:${today}:${card}` : entryDraftKey(today, focus);
+  const draftKey = discussion ? `discussion:${today}:${discussion.testId}:${discussion.progressId}:${discussion.slot}`
+    : card && !focus ? `card:${today}:${card}` : entryDraftKey(today, focus);
   const [savedEntryId, setSavedEntryId] = useState(null);
 
   const checking = (checkStep || picking === 'step') && diary.pendingStep;
@@ -161,7 +163,10 @@ export default function DiaryTab({ active, covered, today, winter, isMonthOpen, 
       <div className="ui-card dialog-box">
         <EntryForm
           journal
-          key={question || card || activeRequest?.freshDraft ? request.id : today}
+          discussion={discussion}
+          suppressChatOpen={!!request?.discussion && request.id === dismissedRequest}
+          active={active}
+          key={discussion || question || card || activeRequest?.freshDraft ? request.id : today}
           cardQuestion={card ? question : undefined}
           askBeforeAnalysis
           plainDraft={plainDraft}
@@ -173,7 +178,7 @@ export default function DiaryTab({ active, covered, today, winter, isMonthOpen, 
           question={question}
           focus={focus}
           onSubmit={addToday}
-          onCancel={question || (todayEntries.length > 0 && isComposerOpen !== 'initial') ? () => closeComposer() : undefined}
+          onCancel={discussion || question || (todayEntries.length > 0 && isComposerOpen !== 'initial') ? () => closeComposer() : undefined}
         />
       </div>
     )}

@@ -28,8 +28,10 @@ export function readQuiz(ownerId, runId, concern, hint = 0) {
 // Результат из каталога можно открыть на любом шаге и потом продолжить подбор.
 // Текст и вопросы берём из текущего профиля, а сразу после отправки — из ответа API.
 export function quizResult(catalog, id, incoming) {
-  return catalog.find(test => test.id === id && test.passed)
-    ?? (incoming?.id === id && incoming?.passed ? incoming : null);
+  const saved = catalog.find(test => test.id === id && test.passed);
+  const recent = incoming?.id === id && incoming?.passed ? incoming : null;
+  if (recent?.discussion?.progress_id > (saved?.discussion?.progress_id ?? 0)) return recent;
+  return saved ?? recent;
 }
 
 export function saveQuiz(ownerId, runId, concern, state, hint = 0) {
