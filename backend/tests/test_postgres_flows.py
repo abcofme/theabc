@@ -912,6 +912,7 @@ class PostgresFlows(unittest.IsolatedAsyncioTestCase):
         async with self.sessions.begin() as db:
             await (await db.connection()).run_sync(chat_history.schema.create_all)
         self.enterContext(patch.object(chat_history, "async_session", self.sessions))
+        self.enterContext(patch.object(diary_modes, "async_session", self.sessions))
         self.enterContext(patch.object(chat_history, "PAGE_SIZE", 1))
         self.enterContext(patch.object(diary_modes.guests, "limit"))
         reserve = self.enterContext(patch.object(diary_modes, "reserve"))
@@ -940,6 +941,8 @@ class PostgresFlows(unittest.IsolatedAsyncioTestCase):
         self.user_id = 1
         second = (await client.post(url, json={**data, "day": "2026-12-31", "message_id": str(uuid4()),
                                                "words": "Солнце"})).json()["turn"]
+        self.assertNotIn("memory", generate.await_args_list[1].args[1])
+        self.assertEqual(generate.await_args.args[1]["memory"]["entries"][0]["text"], "Моя запись")
         page = await client.get(url)
         self.assertIn("no-store", page.headers["cache-control"])
         self.assertEqual(page.json(), {"turns": [second], "more": True})
@@ -954,19 +957,31 @@ class PostgresFlows(unittest.IsolatedAsyncioTestCase):
         self.user_id = 2
         self.assertEqual((await client.get(url)).json()["turns"], [other])
 
-    async def test_stand_conversation_memory_belongs_to_profile_and_selected_week(self):
+    async def test_stand_conversation_memory_uses_own_recent_entries_and_latest_tests(self):
         from deploy.testing import diary_modes
 
         day = datetime(2026, 12, 30).date()
         async with self.sessions.begin() as db:
+            db.add(Category(id=1, name="Общение", price=0, description=""))
+            await db.flush()
+            db.add_all([Test(id=i, category_id=1, name=f"Тест {i}") for i in range(1, 13)])
+            await db.flush()
+            db.add_all([Progress(user_id=1, test_id=i, hardcode_value=f"Итог теста {i}") for i in range(1, 12)])
+            await db.flush()
+            db.add(Progress(user_id=1, test_id=1, hardcode_value="Обновлённый результат"))
             for user, days, text in [(1, 0, "Сегодня в лесу"), (1, 6, "Наша прогулка"), (1, 7, "Старая запись"),
                                      (1, -1, "Следующий день"), (2, 0, "Другая запись")]:
                 db.add(DiaryEntry(user_id=user, date=day - timedelta(days=days), event=text, reaction=""))
         with patch.object(diary_modes, "async_session", self.sessions):
             context = await diary_modes.memory(1, day)
-            self.assertEqual([e["text"] for e in context["entries"]], ["Сегодня в лесу", "Наша прогулка"])
-            self.assertEqual(context["tests"], [])
+            self.assertEqual([e["text"] for e in context["entries"]], [
+                "Сегодня в лесу", "Наша прогулка", "Старая запись",
+            ])
+            self.assertEqual(len(context["tests"]), 11)
+            self.assertEqual(context["tests"][0], {"name": "Тест 1", "text": "Обновлённый результат"})
+            self.assertEqual(context["tests"][-1]["text"], "Итог теста 11")
             other = await diary_modes.memory(2, day)
+            self.assertEqual(other["tests"], [])
             self.assertEqual([e["text"] for e in other["entries"]], ["Другая запись"])
 
     async def test_free_access_dictation_ignores_used_trial_and_restores_it_after_expiry(self):

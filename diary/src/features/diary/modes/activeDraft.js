@@ -2,7 +2,7 @@ import { readNote, writeNote } from '../../quest/route';
 import { resume, threadKey } from './conversation';
 
 // Кэш только незавершённой записи. Нужен для разделения текста черновика
-// и ещё не отправленных слов после закрытия вкладки. Интервью остаётся во вкладке.
+// и ещё не отправленных слов после закрытия вкладки.
 export function readActive(key, text) {
   let raw;
   try { raw = localStorage.getItem(key); } catch { /* Резерв во вкладке. */ }
@@ -10,8 +10,8 @@ export function readActive(key, text) {
 }
 
 export function storeActive(key, active) {
-  const { turns = [], outgoing, draft, remember, prepared } = active || {};
-  const raw = turns.length || outgoing ? JSON.stringify({ turns, draft, remember, outgoing, prepared }) : '';
+  const { turns = [], outgoing, draft, prepared } = active || {};
+  const raw = turns.length || outgoing ? JSON.stringify({ turns, draft, outgoing, prepared }) : '';
   try {
     if (outgoing || turns.some(turn => turn.id)) {
       localStorage.setItem(key, raw);

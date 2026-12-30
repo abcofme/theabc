@@ -15,14 +15,16 @@ import brain from '../../assets/icons/brain.webp';
 
 const themeArt = [work, moon, fire, brain];
 
-export function Start({ choose, pause, resume }) {
+export function Start({ choose, pause, resume, modes }) {
   const { profile } = useProfile();
   const { openPath } = useAppNav();
   const [more, toggle] = useState(false);
   return <div className="q-scene q-start">
     <Question active prompt="Что у тебя на уме?">
-      <small>Выбери тему или напиши своими словами.</small>
+      <small>{modes ? 'В диалоге я учитываю твои записи и тесты.' : 'Выбери тему или напиши своими словами.'}</small>
     </Question>
+    {modes}
+    {modes && <strong className="mode-topics">Или выбери тему</strong>}
     <div className="q-grid">
       {themes.map(({ title }, i) => <button key={title} className="q-tile" onClick={() => choose(i)}>
         <img src={themeArt[i]} alt="" />{title}
@@ -35,7 +37,7 @@ export function Start({ choose, pause, resume }) {
       <button className="q-link" type="button" aria-expanded={more} onClick={() => toggle(!more)}>
         {more ? 'Свернуть' : 'Что получу?'}
       </button>
-      <button className="q-link" type="button" onClick={pause}>Писать без подсказок <ChevronRight size={16} /></button>
+      {!modes && <button className="q-link" type="button" onClick={pause}>Писать без подсказок <ChevronRight size={16} /></button>}
     </div>
     {more && <ol className="q-preview">
       <li><b>Сейчас</b>Запиши, что беспокоит, и выбери один шаг.</li>

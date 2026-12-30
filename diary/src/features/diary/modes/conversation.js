@@ -25,17 +25,17 @@ function turnOk(turn) {
 }
 
 export function resume(raw, text) {
-  const empty = { turns: [], draft: '', words: text, remember: false };
+  const empty = { turns: [], draft: '', words: text };
   try {
     const saved = raw && JSON.parse(raw);
     if (!Array.isArray(saved?.turns) || (!saved.turns.length && !saved.outgoing) || !saved.turns.every(turnOk) ||
         typeof saved.draft !== 'string') return empty;
     // Игра может дописать абзац к сохранённому черновику. Если текст
     // полностью заменён в другой вкладке, старую беседу не подмешиваем.
-    const { draft, turns, remember, outgoing } = saved;
+    const { draft, turns, outgoing } = saved;
     if (draft && text !== draft && !text.startsWith(draft + '\n\n')) return empty;
     const words = draft ? text.slice(draft.length + 2) : text;
-    const state = { turns, draft, words, remember: remember === true };
+    const state = { turns, draft, words };
     if (Number.isInteger(saved.prepared) && saved.prepared > 0 && saved.prepared <= turns.length) {
       state.prepared = saved.prepared;
     }
@@ -71,11 +71,11 @@ export function timeline(archive, active) {
     .sort((a, b) => (a.repliedAt || 0) - (b.repliedAt || 0));
 }
 
-export function requestFor(state, mode, day, question, history = state.turns) {
+export function requestFor(state, day, question, history = state.turns) {
   return {
-    mode, day, question: question || '', words: (state.outgoing || state).words.trim(),
-    ...(state.outgoing?.messageId && mode === 'chat' ? { message_id: state.outgoing.messageId, defer_entry: true } : {}),
-    draft: state.draft, remember: state.remember,
+    mode: 'chat', day, question: question || '', words: (state.outgoing || state).words.trim(),
+    ...(state.outgoing?.messageId ? { message_id: state.outgoing.messageId, defer_entry: true } : {}),
+    draft: state.draft, remember: true,
     history: history.slice(-8).map(({ words, reply }) => ({ words, reply })),
   };
 }
@@ -87,5 +87,5 @@ export function answered({ outgoing, ...state }, mode, { reply, summary, turn: s
 }
 
 export function firstMode(value) {
-  return ['note', 'chat', 'interview'].includes(value) ? value : 'note';
+  return value === 'chat' || value === 'interview' ? 'chat' : 'note';
 }

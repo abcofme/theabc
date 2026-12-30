@@ -10,12 +10,23 @@ test('Обычный текст и ответ из игры переходят �
   const text = 'Мой день.\n\nПеред сном хочу почитать.';
   const state = resume('', text);
   assert.equal(firstMode('unknown'), 'note');
-  for (const mode of ['chat', 'interview']) {
-    assert.equal(firstMode(mode), mode);
-    const req = requestFor(state, mode, day, question);
-    assert.deepEqual(req, { mode, day, question, words: text, history: [], draft: '', remember: false });
-    assert.equal(asEntry(state), text);
-  }
+  assert.equal(firstMode('note'), 'note');
+  assert.equal(firstMode('chat'), 'chat');
+  assert.equal(firstMode('interview'), 'chat');
+  assert.deepEqual(requestFor(state, day, question),
+    { mode: 'chat', day, question, words: text, history: [], draft: '', remember: true });
+  assert.equal(asEntry(state), text);
+});
+
+test('Старое интервью открывается в диалоге, выключенная ранее память не мешает учитывать записи', () => {
+  const saved = { ...chat, turns: [{ ...chat.turns[0], mode: 'interview' }], remember: false };
+  const draft = resume(JSON.stringify(saved), saved.draft + '\n\nЕщё одна мысль');
+  const req = requestFor(draft, day);
+  assert.equal(req.mode, 'chat');
+  assert.equal(req.remember, true);
+  assert.equal(req.draft, saved.draft);
+  assert.equal(req.words, 'Ещё одна мысль');
+  assert.equal(req.history[0].words, chat.turns[0].words);
 });
 
 test('Черновик и история сохраняют правку, недописанный ответ и переход между режимами', () => {
@@ -23,12 +34,12 @@ test('Черновик и история сохраняют правку, нед
   assert.equal(asEntry(typed), 'Встретились в парке.\n\nОчень тепло');
   const current = resume(JSON.stringify(chat), asEntry(typed));
   assert.deepEqual(current, typed);
-  const interview = requestFor(current, 'interview', day);
-  assert.deepEqual(interview.history, [{ words: 'Встреча в парке', reply: question }]);
-  assert.equal(interview.words, 'Очень тепло');
+  const request = requestFor(current, day);
+  assert.deepEqual(request.history, [{ words: 'Встреча в парке', reply: question }]);
+  assert.equal(request.words, 'Очень тепло');
   const edited = edit(current, 'Мне было тепло в парке.', true);
   assert.equal(edited.words, '');
-  assert.equal(requestFor(edited, 'chat', day).draft, 'Мне было тепло в парке.');
+  assert.equal(requestFor(edited, day).draft, 'Мне было тепло в парке.');
   assert.equal(asEntry(edited), edited.draft);
   assert.equal(edited.turns[0].words, 'Встреча в парке');
 });
@@ -47,7 +58,7 @@ test('В запрос идут последние восемь пар и ито�
   let state = chat;
   for (let n = 1; n <= 10; n++) state = answered(edit(state, 'Мысль ' + n, false), 'chat',
     { reply: 'Ответ ' + n, summary: 'Итог ' + n });
-  const req = requestFor(state, 'interview', day);
+  const req = requestFor(state, day);
   assert.equal(req.history.length, 8);
   assert.equal(req.history[0].words, 'Мысль 3');
   assert.equal(state.turns.length, 11);
@@ -58,7 +69,7 @@ test('Следующее сообщение можно писать во вре�
   const sent = beginMessage(edit(chat, 'Увидели белку.', false), 100);
   assert.equal(sent.words, '');
   const typed = edit(sent, 'А ещё…', false);
-  const request = requestFor(typed, 'chat', day);
+  const request = requestFor(typed, day);
   assert.equal(request.words, 'Увидели белку.');
   assert.equal(request.draft, chat.draft);
   assert.equal(JSON.stringify(request).includes('А ещё'), false);
@@ -67,7 +78,7 @@ test('Следующее сообщение можно писать во вре�
   assert.equal(next.outgoing, undefined);
   assert.equal(next.turns.at(-1).sentAt, 100);
   assert.equal(next.turns.at(-1).repliedAt, 200);
-  assert.deepEqual(requestFor(next, 'chat', day).history.at(-1), { words: 'Увидели белку.', reply: 'Как здорово!' });
+  assert.deepEqual(requestFor(next, day).history.at(-1), { words: 'Увидели белку.', reply: 'Как здорово!' });
   assert.deepEqual(resume(JSON.stringify(next), asEntry(next)), next);
 });
 
@@ -75,7 +86,7 @@ test('Повтор запроса не дублирует реплику. Пра
   const sent = beginMessage(edit(chat, 'Первая мысль', false), 100);
   const typed = edit(sent, 'Вторая мысль', false);
   assert.equal(beginMessage(typed, 500), typed);
-  assert.equal(requestFor(typed, 'chat', day).words, 'Первая мысль');
+  assert.equal(requestFor(typed, day).words, 'Первая мысль');
   const restored = restoreMessage(typed);
   assert.equal(restored.words, 'Первая мысль\n\nВторая мысль');
   assert.deepEqual(resume(JSON.stringify(chat), asEntry(typed)), restored);
@@ -86,7 +97,7 @@ test('Повтор запроса не дублирует реплику. Пра
 test('После сохранения чат видит старые сообщения, а текст новой записи начинается с нуля', () => {
   const turn = { ...chat.turns[0], id: 21, repliedAt: 170, messageId: 'old' };
   const draft = beginMessage(resume('', 'А завтра на каток'), 200, 'second');
-  const req = requestFor(draft, 'chat', '2026-12-31', '', timeline([turn], draft.turns));
+  const req = requestFor(draft, '2026-12-31', '', timeline([turn], draft.turns));
   assert.equal(req.history.length, 1);
   assert.equal(req.history[0].words, turn.words);
   assert.equal(req.draft, '');
@@ -105,14 +116,14 @@ test('Отправка, прерванная закрытием вкладки, 
     const typed = edit(pending, 'Следующая мысль', false);
     const current = resume(JSON.stringify(typed), asEntry(typed));
     assert.deepEqual(typed, current);
-    assert.deepEqual(requestFor(current, 'chat', day), requestFor(pending, 'chat', day));
-    assert.equal(requestFor(current, 'interview', day).message_id, undefined);
+    assert.deepEqual(requestFor(current, day), requestFor(pending, day));
+    assert.equal(requestFor(current, day).remember, true);
   }
 });
 
 test('Ситуация составляется из новых слов автора. Архив, ответы, прежняя выжимка и неотправленное не попадают', () => {
   const turn = beginMessage(edit(chat, 'Я злюсь', false), 501, 'pending');
-  assert.equal(requestFor(turn, 'chat', day).defer_entry, true);
+  assert.equal(requestFor(turn, day).defer_entry, true);
   const updated = answered(edit(turn, 'Ещё не решил', false), 'chat', { reply: 'Может, тебе тревожно?' });
   assert.deepEqual(storySource(updated), { draft: '', words: ['Встреча в парке', 'Я злюсь'] });
   const ready = preparedStory(updated, 'Я злюсь из-за встречи в парке.');

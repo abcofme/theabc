@@ -10,7 +10,7 @@ import EntryList, { AnalysisHint } from './EntryList';
 import EntryForm from './EntryForm';
 import { entryDraftKey } from './drafts';
 import { currentUser } from '../../utils/platform';
-import { recordDay } from '../path/journey';
+import { recordDay, setJourney } from '../path/journey';
 import { nightForEntry } from '../path/night/link';
 import MonthSheet from './MonthSheet';
 import DaySheet from './DaySheet';
@@ -26,6 +26,7 @@ import ReplyStep from './ReplyStep';
 import './diary-today.css';
 import './journey.css';
 
+const ModeButtons = import.meta.env.BASE_URL === '/test/' ? lazy(() => import('./modes/ModeButtons')) : null;
 const DiaryGuide = lazy(() => import('../quest/Quest'));
 const TestPicker = lazyScreen(() => import('./TestPicker'));
 
@@ -141,16 +142,24 @@ export default function DiaryTab({ active, covered, today, winter, isMonthOpen, 
     <ScreenState error title="Не удалось загрузить дневник" onRetry={() => setReloadTick(t => t + 1)} />
   ) : null;
 
+  const openMode = diaryMode => {
+    setJourney({ diaryMode, guideHidden: true });
+    setIsComposerOpen(true);
+    guide?.pause();
+  };
+
   const visibleEntries = journeyActive && guide?.run.stage === 'answer'
     ? todayEntries.filter(row => row.id !== guide.run.entryId) : todayEntries;
   const composer = guide ? (
     <Suspense fallback={<ScreenState loading />}>
-      <DiaryGuide guide={guide} active={active} covered={diaryCovered} today={today} diary={diary} />
+      <DiaryGuide guide={guide} openMode={openMode} active={active} covered={diaryCovered} today={today} diary={diary} />
     </Suspense>
   ) : <>
-    {!showComposer && <button type="button" onClick={() => setIsComposerOpen(true)} className="ui-button ui-button--primary">
+    {!showComposer && (ModeButtons ? <Suspense fallback={<ScreenState loading />}>
+      <ModeButtons compact choose={openMode} />
+    </Suspense> : <button type="button" onClick={() => setIsComposerOpen(true)} className="ui-button ui-button--primary">
       <Plus size={20} /> Новая запись
-    </button>}
+    </button>)}
     {showComposer && (
       <div className="ui-card dialog-box">
         <EntryForm
@@ -265,6 +274,5 @@ export default function DiaryTab({ active, covered, today, winter, isMonthOpen, 
   return ChatJournal ? <ChatJournal.Provider value={{
     today, winter, daysWithEntries, onSelect: selectDay,
     onCalendar: () => { setOpenDay(null); setIsMonthOpen(true); },
-    openMode: isComposerOpen === true ? 'note' : null,
   }}>{screen}</ChatJournal.Provider> : screen;
 }

@@ -2,7 +2,7 @@
 import asyncio
 import json
 import re
-from datetime import date, timedelta
+from datetime import date
 from typing import Literal
 from uuid import UUID
 
@@ -20,7 +20,6 @@ from backend.ember import _sensitive, materials, reserve
 from deploy.testing import chat_history, diary_support as support, guests
 
 router = APIRouter()
-Mode = Literal["chat", "interview"]
 
 
 class Turn(BaseModel):
@@ -31,13 +30,14 @@ class Turn(BaseModel):
 
 class Conversation(BaseModel):
     model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
-    mode: Mode
+    # Старые вкладки ещё присылают interview и remember. Диалог для всех один.
+    mode: Literal["chat", "interview"]
     day: date
     words: str = Field(min_length=1, max_length=6000)
     history: list[Turn] = Field(default_factory=list, max_length=8)
     draft: str = Field(default="", max_length=24000)
     question: str = Field(default="", max_length=600)
-    remember: StrictBool = False
+    remember: StrictBool = True
     message_id: UUID | None = None
     defer_entry: StrictBool = False
 
@@ -53,13 +53,14 @@ async def memory(user_id: int, day: date):
     # пригодятся и в первом разговоре, когда записей ещё нет.
     async with async_session() as db:
         records = (await db.scalars(select(DiaryEntry).where(
-            DiaryEntry.user_id == user_id, DiaryEntry.date.between(day - timedelta(days=6), day),
-        ).order_by(DiaryEntry.date.desc(), DiaryEntry.id.desc()).limit(7))).all()
+            DiaryEntry.user_id == user_id, DiaryEntry.date <= day,
+        ).order_by(DiaryEntry.date.desc(), DiaryEntry.id.desc()).limit(20))).all()
         tests = await load_analysis_test_results(db, user_id, require_all_categories=False)
         data = materials(records, tests, include_unanswered=True)
     return {
-        "entries": [{"date": row["date"], "text": row["text"][:600]} for row in data["entries"]],
-        "tests": [{"name": row["name"], "text": row["text"]} for row in data["tests"][:10]],
+        "entries": [{"date": row["date"], "text": text} for row in data["entries"]
+                    if (text := support.personal(row["text"]))],
+        "tests": [{"name": row["name"], "text": row["text"]} for row in data["tests"]],
     }
 
 
@@ -97,19 +98,14 @@ def decode(text):
     return data
 
 
-def parse_reply(text, mode, separate=False):
+def parse_reply(text, separate=False):
     data = decode(text)
     reply = data.get("reply")
     if not isinstance(reply, str) or not reply.strip() or len(reply) > 1600:
         raise ValueError
-    result = {"reply": support.reply_or_boundary(reply.strip(), mode)}
+    result = {"reply": support.reply_or_boundary(reply.strip())}
     if not separate:
         result["summary"] = support.check_story(data.get("summary"))
-    if mode == "interview":
-        question, sep, _ = result["reply"].partition("?")
-        if not sep or not question.strip():
-            raise ValueError
-        result["reply"] = question.strip() + "?"
     return result
 
 
@@ -132,10 +128,10 @@ async def completion(messages, tokens):
 
 
 async def generate(req: Conversation, data: dict):
-    separate = req.mode == "chat" and req.defer_entry
-    raw = await completion(support.messages(data, req.mode, separate), 850 if separate else 1500)
+    separate = req.defer_entry
+    raw = await completion(support.messages(data, separate), 850 if separate else 1500)
     try:
-        return parse_reply(raw, req.mode, separate)
+        return parse_reply(raw, separate)
     except (ValueError, RecursionError):
         raise HTTPException(503, "Дневник не смог ответить. Попробуй ещё раз.") from None
 
@@ -180,8 +176,8 @@ async def converse(req: Conversation, request: Request, response: Response, user
     try:
         await guests.limit(request, "diary-chat", 60, 300, 3600)
         sent = chat_history.now_ms()
-        # Старые вкладки и интервью работают без записи реплик в историю.
-        persist = req.mode == "chat" and req.message_id is not None
+        # Старые вкладки без идентификатора сообщения не пополняют историю.
+        persist = req.message_id is not None
         if persist:
             previous = await chat_history.previous(uid, req.message_id, req.words)
             if previous:
@@ -198,8 +194,11 @@ async def converse(req: Conversation, request: Request, response: Response, user
             "draft": support.personal(req.draft),
             "history": context(await chat_history.recent(uid) if persist else [], req.history),
         }
-        if req.remember:
-            data["memory"] = await memory(uid, req.day)
+        # Берём свежие данные профиля для каждой новой реплики, в том числе
+        # после сохранения записи или прохождения теста в другой вкладке.
+        personal = await memory(uid, req.day)
+        if personal["entries"] or personal["tests"]:
+            data["memory"] = personal
         result = await generate(req, data)
         if persist:
             turn = await chat_history.append(uid, req.message_id, req.words, result["reply"], sent)

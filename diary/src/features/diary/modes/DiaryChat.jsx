@@ -171,7 +171,7 @@ function ChatInput({ state, change, dictation, pending, submit, error, volatile,
   </footer>;
 }
 
-function ChatMenu({ state, change, close, locked, history }) {
+function ChatMenu({ state, close, locked, history }) {
   const [removing, setRemoving] = useState(false);
   const [failed, setFailed] = useState(false);
   const remove = async () => {
@@ -191,9 +191,7 @@ function ChatMenu({ state, change, close, locked, history }) {
         <button type="button" disabled={removing} onClick={remove}>Удалить</button>
         <button type="button" disabled={removing} onClick={close}>Отмена</button>
       </> : <>
-        <label><input type="checkbox" className="ui-checkbox" checked={state.remember} disabled={locked}
-          onChange={event => change({ ...state, remember: event.target.checked })} />
-          Учесть записи за неделю и тесты</label>
+        <p>В диалоге я учитываю твои записи и результаты тестов.</p>
         <small>Переписка хранится в твоём профиле. Можно вернуться к ней и после сохранения записи.</small>
         {(history.turns.length > 0 || state.words || state.outgoing) && <button type="button" disabled={locked}
           onClick={() => setConfirm(true)}><Trash2 size={18} />Очистить чат</button>}
@@ -252,7 +250,7 @@ export default function DiaryChat({ state, prompt, day, review, close, owner, ..
       </header>
       <Messages history={history} outgoing={state.outgoing} day={day} pending={pending} prompt={prompt} />
       <ChatInput state={state} {...props} history={history} submit={() => props.submit(history.turns)} />
-      {menu && <ChatMenu history={history} state={state} change={change} locked={!!state.outgoing || dictation.busy}
+      {menu && <ChatMenu history={history} state={state} locked={!!state.outgoing || dictation.busy}
         close={() => setMenu(false)} />}
     </div>
   </dialog>, document.body);
