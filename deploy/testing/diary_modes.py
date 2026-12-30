@@ -2,6 +2,7 @@
 import asyncio
 import json
 import re
+from dataclasses import replace
 from datetime import date
 from typing import Literal
 from uuid import UUID
@@ -13,6 +14,7 @@ from sqlalchemy import select
 
 from backend.analysis_results import load_analysis_test_results
 from backend.api.common import AI_MODEL, ai_endpoint
+from backend.api.routers.guide import test_wording
 from backend.api.security import require_same_origin, validate_twa_data
 from backend.database import async_session
 from backend.database.models import DiaryEntry
@@ -56,7 +58,11 @@ async def memory(user_id: int, day: date):
             DiaryEntry.user_id == user_id, DiaryEntry.date <= day,
         ).order_by(DiaryEntry.date.desc(), DiaryEntry.id.desc()).limit(20))).all()
         tests = await load_analysis_test_results(db, user_id, require_all_categories=False)
-        data = materials(records, tests, include_unanswered=True)
+        # Берём ту же интерпретацию, что видит человек в результате теста.
+        # Совет под результатом не описывает действия самого пользователя.
+        readings = [replace(test, text=test_wording(test.text).partition("**Что попробовать**")[0])
+                    for test in tests]
+        data = materials(records, readings, include_unanswered=True)
     return {
         "entries": [{"date": row["date"], "text": text} for row in data["entries"]
                     if (text := support.personal(row["text"]))],

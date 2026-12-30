@@ -968,7 +968,9 @@ class PostgresFlows(unittest.IsolatedAsyncioTestCase):
             await db.flush()
             db.add_all([Progress(user_id=1, test_id=i, hardcode_value=f"Итог теста {i}") for i in range(1, 12)])
             await db.flush()
-            db.add(Progress(user_id=1, test_id=1, hardcode_value="Обновлённый результат"))
+            db.add(Progress(user_id=1, test_id=1, hardcode_value=(
+                "Магнетический лидер (Высокая уверенность + Высокая открытость): старое описание"
+            )))
             for user, days, text in [(1, 0, "Сегодня в лесу"), (1, 6, "Наша прогулка"), (1, 7, "Старая запись"),
                                      (1, -1, "Следующий день"), (2, 0, "Другая запись")]:
                 db.add(DiaryEntry(user_id=user, date=day - timedelta(days=days), event=text, reaction=""))
@@ -978,7 +980,12 @@ class PostgresFlows(unittest.IsolatedAsyncioTestCase):
                 "Сегодня в лесу", "Наша прогулка", "Старая запись",
             ])
             self.assertEqual(len(context["tests"]), 11)
-            self.assertEqual(context["tests"][0], {"name": "Тест 1", "text": "Обновлённый результат"})
+            reading = context["tests"][0]
+            self.assertEqual(reading["name"], "Тест 1")
+            self.assertIn("Высокая уверенность и высокая открытость", reading["text"])
+            self.assertIn("легко начать разговор", reading["text"])
+            self.assertNotIn("Магнетический лидер", reading["text"])
+            self.assertNotIn("Что попробовать", reading["text"])
             self.assertEqual(context["tests"][-1]["text"], "Итог теста 11")
             other = await diary_modes.memory(2, day)
             self.assertEqual(other["tests"], [])
