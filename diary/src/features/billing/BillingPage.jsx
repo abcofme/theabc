@@ -13,6 +13,7 @@ import { DeliveryInformation, ContactInformation } from '../legal/ServiceInforma
 import giftArt from '../../assets/bonuses/friend_invited.webp';
 import GiftHistory from './GiftHistory';
 import { giftOffers } from './giftPricing';
+import { canBuyPremium, hasPremiumRenewal } from './premium';
 
 const WebApp = window.Telegram.WebApp;
 const LEAF_PACKS = [50, 100, 200, 300, 500, 1000];
@@ -34,7 +35,7 @@ function readPending(key) {
   return null;
 }
 
-export default function BillingPage({ onBack, gifts = false }) {
+export default function BillingPage({ onBack, initialPage }) {
   // Бесплатные функции скрывают оплату листиками, но не покупку Premium.
   const { profile, isPremium: premiumOnly, refreshProfile } = useProfile();
   const paidPremium = profile?.access_level === 'Premium';
@@ -45,11 +46,12 @@ export default function BillingPage({ onBack, gifts = false }) {
   });
   const activePayment = useRef(pending);
   const restoredPayment = useRef(pending);
-  const [showGifts, setShowGifts] = useState(gifts);
+  const [showGifts, setShowGifts] = useState(initialPage === 'gifts');
   const [giftDays, setGiftDays] = useState(pending?.days);
   const [paidGift, setPaidGift] = useState(null);
   const [selectedMode, setMode] = useState(() => {
     if (pending) return pending.kind === 'premium' ? 'premium' : 'balance';
+    if (initialPage === 'premium') return 'premium';
     const requested = new URLSearchParams(window.location.search).get('billing');
     if (requested === 'balance' || requested === 'premium') return requested;
     return premiumOnly ? 'premium' : 'balance';
@@ -216,7 +218,7 @@ export default function BillingPage({ onBack, gifts = false }) {
     const offers = giftOffers(profile);
     const selected = offers.find(offer => offer.days === giftDays) ?? offers[0];
     const back = () => {
-      if (gifts) return onBack();
+      if (initialPage === 'gifts') return onBack();
       setOfferAccepted(false);
       setShowGifts(false);
     };
@@ -343,9 +345,10 @@ export default function BillingPage({ onBack, gifts = false }) {
             <p className="ui-secondary mb-4">Все функции с ИИ без ограничений:</p>
             <ul className="flex flex-col gap-3">{PREMIUM_BENEFITS.map(item => <li key={item} className="flex gap-3 text-base leading-6"><Check size={20} className="text-[var(--ui-gold)] shrink-0 mt-0.5" /><span>{item}</span></li>)}</ul>
             {paidPremium && <p className="ui-secondary mt-5">Все возможности Premium уже доступны.</p>}
-            {!paidPremium && paymentsEnabled && (profile.premium_autorenew && profile.autorenew_amount != null ? (
+            {!paidPremium && paymentsEnabled && hasPremiumRenewal(profile) && (
               <p className="ui-secondary mt-5">Чтобы оплатить новый период вручную, сначала отключи текущее автопродление.</p>
-            ) : <>
+            )}
+            {canBuyPremium(profile) && <>
               <p className="ui-secondary text-sm mt-4">
                 {purchaseTerms ? 'ЮKassa сохранит банковскую карту. О списании сообщим в Telegram не менее чем за сутки. Отключить продление можно в этом разделе.' : `Разовая оплата за ${premiumDays} дней доступа.`}
               </p>
@@ -360,7 +363,7 @@ export default function BillingPage({ onBack, gifts = false }) {
                 creating={busy === 'premium'}
                 cardOnly={!!purchaseTerms}
               />
-            </>)}
+            </>}
           </>}
         </section>
         <section className="ui-card">

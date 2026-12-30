@@ -1,0 +1,84 @@
+.premium-banner {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  container: premium / inline-size;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  text-align: left;
+  padding-block: clamp(14px, 4%, 24px) clamp(18px, 5%, 28px);
+  border-radius: 26px;
+  background: #ffcf54;
+  color: #093e40;
+  box-shadow: inset 0 3px 4px #fff3ae, inset 0 -3px 6px #f4a222,
+    0 5px #db821c, 0 10px 15px #47220938;
+}
+.premium-banner > span {
+  margin-left: 5%;
+  max-width: 53%;
+}
+.premium-banner::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  right: -3%;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 43%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: #ffe997;
+  box-shadow: 0 0 0 clamp(10px, 3cqi, 20px) #ffdd73;
+}
+.premium-banner__book {
+  position: absolute;
+  right: 0;
+  top: 0;
+  height: 100%;
+  width: 44%;
+  object-fit: contain;
+  filter: drop-shadow(0 6px 4px #7f390b44);
+  pointer-events: none;
+}
+:root .premium-banner .premium-banner__title.clay-text {
+  font-size: min(8.9cqi, 46px);
+  line-height: 1;
+  filter: hue-rotate(184deg) brightness(.77);
+}
+.premium-banner__benefit {
+  margin-block: 5px 13px;
+  font-size: clamp(14px, 4.3cqi, 19px);
+  line-height: 1.24;
+  font-weight: 600;
+  text-wrap: balance;
+}
+.premium-banner__action {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  width: min(53%, 248px);
+  gap: 7px;
+  min-height: 44px;
+  padding: 8px;
+  border-radius: 50px;
+  background: #006c61;
+  color: #fffcef;
+  font-size: clamp(14px, 4.2cqi, 18px);
+  font-weight: 750;
+  line-height: 1.15;
+  box-shadow: inset 0 2px 3px #ffffff66, 0 4px #023d3e, 0 7px 8px #55320e44;
+}
+.premium-banner__action .clay-icon { filter: brightness(0) invert(1); }
+@container premium (max-width: 335px) {
+  .premium-banner__action .clay-icon { display: none; }
+}
+.premium-banner:active { transform: translateY(3px); }
+@media (prefers-reduced-motion: no-preference) {
+  .premium-banner__book { animation: premium-float 3.6s ease-in-out; }
+  @keyframes premium-float {
+    50% { transform: translateY(-4px) rotate(4deg); }
+  }
+}
