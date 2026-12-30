@@ -1,8 +1,10 @@
 import { entryDraftKey, readDraft, readTextDraft, saveTextDraft } from '../../diary/drafts.js';
 import { readMarkedDraft } from './fragment.js';
 import { promptFor } from './story.js';
+import { lineActions } from './lineStory.js';
 
-const steps = () => promptFor(2).choices.map(([, text]) => text);
+// Сначала оставляем прежние номера готовых фраз из «Пар».
+const steps = () => promptFor(2).choices.map(([, text]) => text).concat(lineActions);
 
 // Игра уже перенесла текст в дневник. Если в другой вкладке его успели
 // заменить, не помечаем произвольный черновик как вечерний.

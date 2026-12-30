@@ -1,7 +1,11 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Flame, Lightbulb } from 'lucide-react';
-import { SIZE, preview, put, suggestion } from './blocks';
-import { anchor, cellUnderPointer, locate, pieceScale, stage } from './blockTouch';
+import { SIZE, preview, put, suggestion, waitForAnswer } from './blocks';
+import { useBackHandler } from '../../../navigation/backStack';
+import DiaryMascot from '../../profile/DiaryMascot';
+import LineChoices from './LineChoices';
+import bookArt from '../../../assets/intro/diary-curious.webp';
+import { flightFrom, anchor, cellUnderPointer, locate, pieceScale, stage } from './blockTouch';
 import star from '../../../assets/ember/star.webp';
 import './block-play.css';
 
@@ -9,15 +13,15 @@ const names=['Жёлтый','Коралловый','Бирюзовый','Зел�
 const tint=['#ffdc62','#ff685a','#42edd3','#ace957','#ff9e50','#6bcfff'];
 const pct=n=>n*100+'%';
 
-function ClayStage({ board, held, move, match, wrong, progress }) {
+function ClayStage({ board, held, move, match, wrong, progress, pending }) {
   const ref=useRef(null);
   const scene=useRef(null);
   const pose=useRef(null);
   const [live,setLive]=useState(false);
   useLayoutEffect(()=>{
-    pose.current={board,held,move,match,wrong,progress};
+    pose.current={board,held,move,match,wrong,progress,pending};
     scene.current?.update(pose.current);
-  },[board,held,move,match,wrong,progress]);
+  },[board,held,move,match,wrong,progress,pending]);
   useEffect(()=>{
     const canvas=ref.current;
     let active=true;
@@ -58,6 +62,7 @@ function Piece({ piece, floating }) {
 }
 
 function statusLine(held,move,wrong,match,free) {
+  if(move?.answered)return move.lines>1 ? 'Комбо! Ответ летит в дневник' : 'Ответ летит в дневник';
   if(wrong!==null)return 'Здесь не помещается. Попробуй рядом';
   if(held?.keyboard)return match ? 'Нажми Enter, чтобы поставить фигуру' : 'Здесь занято. Сдвинь фигуру стрелками';
   if(held?.hint)return 'Коснись подсвеченного места';
@@ -65,12 +70,21 @@ function statusLine(held,move,wrong,match,free) {
   if(held?.drag && match?.lines)return 'Отпусти, чтобы собрать линию';
   if(held?.drag)return 'Поставь на свободные клетки';
   if(move?.lines>1)return 'Сразу несколько линий!';
-  if(move?.lines)return free?'Линия собрана!':'Линия собрана! Откроем вопрос';
+  if(move?.lines)return 'Линия собрана!';
   if(move?.refreshed)return 'Вот новые фигуры, которые поместятся';
-  return 'Собери полный ряд или столбец';
+  return free?'Собери полный ряд или столбец':'Собери ряд или столбец для ответа';
 }
 
-export default function BlockPlay({ board, setBoard, progress, onFinish, free }) {
+export default function BlockPlay({ board, setBoard, count, collected, question, art, onAnswer, free, children }) {
+  const [pending,setPending]=useState(null);
+  const [flight,setFlight]=useState(null);
+  const resolving=useRef(false);
+  const book=useRef(null);
+  const area=useRef(null);
+  const finale=!!flight && collected.length+1===count;
+  const progress=(collected.length+(flight?1:0))/count;
+  const visible=pending?.full ?? board;
+  const locked=!!(pending || flight);
   const [held,hold]=useState(null);
   const [move,setMove]=useState(null);
   const [wrong,reject]=useState(null);
@@ -83,6 +97,13 @@ export default function BlockPlay({ board, setBoard, progress, onFinish, free })
   const match=target && preview(board.cells,piece,target.x,target.y);
   const haptic=window.Telegram?.WebApp?.HapticFeedback;
   useEffect(()=>()=>clearTimeout(timer.current),[]);
+
+  // До ответа можно вернуть фигуру. После выбора ждём окончания полёта символа.
+  useBackHandler(locked,()=>{
+    if(!pending)return;
+    setPending(null);
+    busy.current=false;
+  },{keepLayout:true});
 
   function choose(slot) {
     if(busy.current || grip.current)return;
@@ -109,15 +130,40 @@ export default function BlockPlay({ board, setBoard, progress, onFinish, free })
     busy.current=true;
     hold(null);
     reject(null);
-    setMove({...next, before:board.cells, color:p.color, x:position.x+p.w/2-SIZE/2, y:-position.y-p.h/2});
-    setBoard(next.board);
-    haptic?.impactOccurred?.(next.lines?'medium':'light');
+    const placed={...next, before:board.cells, color:p.color, x:position.x+p.w/2-SIZE/2, y:-position.y-p.h/2};
     clearTimeout(timer.current);
+    if(next.lines && !free) {
+      setMove(null);
+      resolving.current=false;
+      setPending(waitForAnswer(board,slot,placed));
+      haptic?.selectionChanged?.();
+    } else {
+      releaseBlocks(placed);
+    }
+  }
+  function releaseBlocks(placed,answer=null) {
+    setPending(null);
+    setMove(placed);
+    setBoard(placed.board);
+    haptic?.impactOccurred?.(placed.lines?'medium':'light');
+    const reduced=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const last=answer && collected.length+1===count;
+    const duration=last ? 1830 : placed.lines ? 970 : placed.refreshed ? 540:135;
     timer.current=setTimeout(()=>{
       busy.current=false;
-      if(next.lines && !free)onFinish();
-      else if(next.lines || next.refreshed)setMove(null);
-    },next.lines ? 1040 : next.refreshed ? 540:135);
+      if(placed.lines || placed.refreshed)setMove(null);
+      if(answer) {
+        setFlight(null);
+        onAnswer(answer.choice,answer.own);
+      }
+    },reduced ? 95 : duration);
+  }
+  function respond(choice,own,button) {
+    if(!pending || resolving.current)return;
+    resolving.current=true;
+    const picked=choice!==undefined;
+    if(picked)setFlight(flightFrom(button,book.current,area.current,art.at(choice)));
+    releaseBlocks({...pending,answered:picked},picked ? {choice,own} : null);
   }
   function down(event,slot) {
     if(!event.isPrimary || event.button!==0 || grip.current || busy.current)return;
@@ -177,21 +223,17 @@ export default function BlockPlay({ board, setBoard, progress, onFinish, free })
     hold({slot,target:{x,y},keyboard:true});
   }
   const hint=statusLine(held,move,wrong,match,free);
-  const cells=board.cells;
-  return <div className="clay-game">
+  const cells=visible.cells;
+  return <div className="clay-game" ref={area} data-wait={!!pending} data-flight={!!flight} data-finale={finale}>
     <div className="clay-stage" style={{'--pick-color':piece ? tint[piece.color] : undefined}}>
       <header className="clay-header">
-        <h2>Перед сном</h2>
-        <span className="clay-points" aria-label={'Очки '+board.score+(board.streak>1 ? ', серия '+board.streak : '')}>
-          <img alt="" src={star} width="25" height="25"/><b key={board.score}>{board.score}</b>
-          {board.streak>1 && <small><Flame size={15} fill="currentColor"/>{board.streak}</small>}
-        </span>
-        <button type="button" className="clay-help" aria-label="Подсказать ход" onClick={guide}>
+        {free ? <h2>Перед сном</h2> : <h2 className="line-question" aria-live="polite">{finale ? 'Спокойной ночи!' : question.title}</h2>}
+        <button type="button" className="clay-help" disabled={locked} aria-label="Подсказать ход" onClick={guide}>
           <Lightbulb size={24} strokeWidth={2.5} />
         </button>
       </header>
-      <ClayStage board={board} held={held} move={move} match={match} wrong={wrong} progress={progress}/>
-      <div className="clay-grid" ref={grid} role="group" aria-label="Поле восемь на восемь">
+      <ClayStage board={visible} pending={pending} held={held} move={move} match={match} wrong={wrong} progress={progress}/>
+      <div className="clay-grid" inert={locked} ref={grid} role="group" aria-label="Поле восемь на восемь">
         {cells.map((color,i)=>{
           const here=match?.placed.includes(i);
           const glow=match?.cleared.includes(i);
@@ -208,8 +250,8 @@ export default function BlockPlay({ board, setBoard, progress, onFinish, free })
         {move && <b key={board.score} aria-hidden="true" className="clay-bonus" data-clear={move.lines>0}
           style={{left:pct(.5+move.x/10),top:pct(Math.max(.18,-move.y/SIZE))}}>+{move.points}</b>}
       </div>
-      <div className="clay-tray" role="group" aria-label="Перенеси фигуру на поле">
-        {board.hand.map((item,slot)=>item ?
+      <div className="clay-tray" inert={locked} role="group" aria-label="Перенеси фигуру на поле">
+        {visible.hand.map((item,slot)=>item ?
           <button type="button" key={item.id} className="clay-piece"
             aria-label={'Фигура '+(slot+1)+'. '+names[item.color]+', '+item.shape.length+' кл.'}
             aria-pressed={held?.slot===slot} data-wrong={wrong===slot||undefined}
@@ -221,7 +263,27 @@ export default function BlockPlay({ board, setBoard, progress, onFinish, free })
             <Piece piece={item}/>
           </button> : <span aria-hidden="true" key={'empty'+slot} className="clay-slot"/>)}
       </div>
+      {finale && <div className="line-finish" aria-hidden="true">
+        <DiaryMascot initial="joy" active decorative/>
+        {[...collected,flight.src].map((src,i)=><img key={i} style={{'--n':i}} src={src} alt=""/>)}
+      </div>}
+      {pending && <LineChoices pending={pending} question={question} art={art} choose={respond}/>}
     </div>
-    <div className="clay-tip" role="status">{hint}</div>
+    {flight && <img className="line-flying" style={flight.style} src={flight.src} alt="" />}
+    <div className="line-collect">
+      <span className="clay-points" aria-label={'Очки '+board.score+(board.streak>1 ? ', серия '+board.streak : '')}>
+        <img alt="" src={star} width="25" height="25"/><b key={board.score}>{board.score}</b>
+        {board.streak>1 && <small><Flame size={15} fill="currentColor"/>{board.streak}</small>}
+      </span>
+      <div className="line-tokens" role="img" aria-label={'Ответов в черновике '+collected.length+' из '+count}>
+        {Array.from({length:count},(_,i)=><i key={i} data-now={!free && collected.length===i}>
+          {collected[i] && <img alt="" src={collected[i]}/>}
+        </i>)}
+      </div>
+      <img className="line-book" src={bookArt} ref={book} alt=""/>
+    </div>
+    {!pending && <div className="clay-tip" role="status">{finale ? 'Собираю черновик' : hint}</div>}
+    {pending && <button type="button" className="line-skip" onClick={()=>respond()}>Продолжить без ответа</button>}
+    {!locked && children}
   </div>;
 }

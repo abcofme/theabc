@@ -173,3 +173,25 @@ export function suggestion(board) {
   if (max < 1000) best = pair(holes, options, false)?.[0] ?? best;
   return { slot:best.slot, x:best.x, y:best.y };
 }
+
+// При комбо отвечаем один раз, на линии с наибольшим числом новых кубиков.
+// Счёт, следующая раздача и удаление всех линий уже рассчитаны в move.
+// До ответа показываем отдельный снимок поля, не изменяя состояние партии.
+export function waitForAnswer(board, slot, move) {
+  if (!move?.lines) return null;
+  const cells = board.cells.slice();
+  for (const i of move.placed) cells[i] = board.hand[slot].color;
+  let primary, most = 0;
+  lines.forEach((line, n) => {
+    if (!line.every(i => cells[i] !== null)) return;
+    const added = line.filter(i => move.placed.includes(i)).length;
+    if (added > most) {
+      most = added;
+      primary = n;
+    }
+  });
+  const hand = board.hand.slice();
+  hand[slot] = null;
+  return { ...move, axis:primary < SIZE ? 'row' : 'column', index:primary % SIZE,
+    full:{ ...board, cells, hand } };
+}

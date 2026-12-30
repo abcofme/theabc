@@ -16,6 +16,7 @@ const wave=t=>Math.sin(Math.PI*clamp(t));
 const white=new Color('#fffbbe');
 const honey=new Color('#ffb122');
 const pale=new Color('#e0ffff');
+const shade=new Color('#0c2942');
 
 export function mountBlocks(canvas,ready) {
   const context=canvas.getContext('webgl2',{alpha:true,antialias:true});
@@ -57,15 +58,18 @@ export function mountBlocks(canvas,ready) {
     add(sparks,white,x,y,z+.01,s*1.14,0,0,0,-.69);
   }
 
-  let state,visible=true,frame=0,last=0,clock=0,landed=-5,hit=-5,loaded=false;
+  let state,visible=true,frame=0,last=0,clock=0,landed=-5,hit=-5,raised=-5,loaded=false;
   const arriving=new Map();
   function paint() {
     if(!state)return;
-    const {board,held,move,match,progress}=state;
+    const {board,held,move,match,progress,pending}=state;
     for(const mesh of batches)mesh.count=0;
     const still=motion.matches;
     const time=still?0:clock;
     const age=still?3:clock-landed;
+    const waiting=still?3:clock-raised;
+    const dim=pending ? clamp(waiting/.22) : move?.answered ? 1-clamp(age/.36) : 0;
+    const combo=move?.lines>1;
     const joy=move?.lines ? wave((age-.06)/.83) : .24*wave(age/.42);
     moon.animate(time,progress,joy);
     moon.group.position.y=1.31+.036*Math.sin(time*1.7)+joy*.047;
@@ -74,20 +78,41 @@ export function mountBlocks(canvas,ready) {
     // outwards as the clay breaks up, leaving every other cell in place.
     for(let i=0;i<board.cells.length;i++) {
       const px=X(i),py=Y(i);
+      if(pending?.cleared.includes(i)) {
+        // The clay rises in sequence beneath the four choices. Keep other
+        // complete lines glowing until the same tap releases the whole combo.
+        const row=pending.axis==='row';
+        const along=row ? i%SIZE : Math.floor(i/SIZE);
+        const main=(row ? Math.floor(i/SIZE) : i%SIZE)===pending.index;
+        const t=waiting-.013*along;
+        const lift=clamp(t/.13), spring=wave(t/.24);
+        const ripple=still ? 0 : Math.sin(waiting*4.6-.81*along)*lift;
+        const height=(main ? .12 : .055)*lift+.14*spring+.035*ripple;
+        tint.copy(colors[board.cells[i]]).lerp(white,.16*lift+.37*spring+.055*ripple);
+        add(bodies,tint,px,py+height,.2+.65*lift+.4*spring,1+.049*lift+.06*spring,
+          -.13*spring,.07*ripple,.051*ripple,-.092*spring);
+        // Sparkles alternate sides, facing inwards on the outermost lines.
+        const side=pending.index===0 ? -1 : pending.index===SIZE-1 ? 1 : along%2 ? 1 : -1;
+        const glint=still ? .07 : .15*spring+.14*clamp(ripple)**2;
+        const edge=main ? side*(.87+.13*ripple) : .39;
+        shine(px+(row ? -.23 : edge),py+height+(row ? edge : .22),1.75,glint);
+        continue;
+      }
       if(age<1 && move?.cleared.includes(i)) {
         const color=colors[move.before[i] ?? move.color];
         const d=Math.hypot(px-move.x,py-move.y);
         const t=clamp((age-.096-d*.025)/.54);
         if(t===1)continue;
         tint.copy(color).lerp(white,.72*wave((t+.1)*2.1));
-        const size=1+wave(t*4.5)*.11-clamp((t-.18)*4.5);
-        add(bodies,tint,px,py,.24+wave(t*3)*.33,size,-t,t,.29*t);
+        const lifted=move.answered ? 1-clamp(t*4) : 0;
+        const size=1+.049*lifted+wave(t*4.5)*.11-clamp((t-.18)*4.5);
+        add(bodies,tint,px,py+.12*lifted,.24+.65*lifted+wave(t*3)*.33,size,-t,t,.29*t);
         if(t>.12) {
           const u=(t-.12)/.88;
           for(let k=0;k<4;k++) {
             const a=k*Math.PI*.5+i*4.11;
-            const r=(.57+k*.19)*Math.sqrt(u);
-            add(crumbs,color,px+Math.cos(a)*r,py+Math.sin(a)*r+.72*u-u*u,1.1+k*.03,
+            const r=(.57+k*.19)*Math.sqrt(u)*(combo ? 1.26 : 1);
+            add(crumbs,combo && !k ? honey : color,px+Math.cos(a)*r,py+Math.sin(a)*r+.72*u-u*u,1.1+k*.03,
               (.09+.037*k)*(1-u),a,t*6,a+t*8);
           }
           shine(px+Math.sin(i*28)*.36,py+.84*u,1.55,.14*wave(u));
@@ -100,6 +125,7 @@ export function mountBlocks(canvas,ready) {
       const bounce=fresh ? wave(age/.19) : 0;
       const clear=match?.cleared.includes(i);
       tint.copy(colors[color]);
+      if(dim)tint.lerp(shade,.58*dim);
       if(clear)tint.lerp(white,.41+.14*Math.sin(time*9));
       const intro=still ? 1:clamp((clock-i%SIZE*.012)/.26);
       add(bodies,tint,px,py-.035*bounce,.2,.91+.09*intro+.07*wave(intro),0,0,0,.075*bounce);
@@ -115,16 +141,26 @@ export function mountBlocks(canvas,ready) {
       const s=flying?1:pieceScale(piece)*(t+.1*wave(t))*(picked ? 1.075 : 1);
       const sx=flying ? held.x-half+piece.w/2 : trayX(slot);
       const sy=flying ? -held.y-piece.h/2 : -stage.trayY-.26*(1-t)+(picked ? .088 : 0);
-      const sway=still || flying?0:.048*Math.sin(time*2.7+slot*2.3);
+      const sway=still || flying?0:.048*Math.sin(time*2.7+slot*2.3)*(1-dim);
       const tilt=flying ? .05 : -.07;
       const error=state.wrong===slot && !still && clock-hit<.36 ? .12*Math.sin((clock-hit)*47) : 0;
+      tint.copy(colors[piece.color]).lerp(shade,.61*dim);
       for(const [a,b] of piece.shape) {
         const x=sx+(a-(piece.w-1)/2)*s+error;
         const y=sy-(b-(piece.h-1)/2)*s+sway;
-        add(bodies,colors[piece.color],x,y,flying?1.86:.55,s,tilt,sway*2,sway*.48);
+        add(bodies,tint,x,y,flying?1.86:.55,s,tilt,sway*2,sway*.48);
       }
     });
-    if(move?.lines && age<.96 && age>.21) {
+    if(combo && age>.1 && age<.96) {
+      // One expanding ring of stars for the entire crossing, not one per cell.
+      for(let j=0;j<12;j++) {
+        const t=clamp((age-.1-.08*(j%2))/.78);
+        const a=j*Math.PI/6+.19*t;
+        const r=(1-(1-t)**3)*(j%2 ? 2.45 : 3.25);
+        shine(move.x+Math.cos(a)*r,move.y+Math.sin(a)*r+.44*wave(t),2,.185*wave(t));
+      }
+    }
+    if(move?.lines && !move.answered && age<.96 && age>.21) {
       // A tiny comet carries the line up to the sleeping moon.
       for(let j=0;j<10;j++) {
         const t=clamp((age-.21-j*.016)/.59);
@@ -143,7 +179,7 @@ export function mountBlocks(canvas,ready) {
   }
   function tick(now) {
     frame=requestAnimationFrame(tick);
-    const quick=state?.held?.drag || clock-landed<1 || clock-hit<.4;
+    const quick=state?.held?.drag || clock-landed<1 || clock-hit<.4 || clock-raised<.42;
     if(last && now-last<(quick?14:32))return;
     clock+=Math.min(.075,(now-(last||now))/1000);
     last=now;
@@ -171,6 +207,7 @@ export function mountBlocks(canvas,ready) {
   return {
     update(next) {
       if(next.move && state?.move!==next.move)landed=clock;
+      if(next.pending && !state?.pending)raised=clock;
       if(next.wrong!=null && next.wrong!==state?.wrong)hit=clock;
       if(!state || next.board!==state.board) {
         const ids=next.board.hand.filter(Boolean).map(p=>p.id);

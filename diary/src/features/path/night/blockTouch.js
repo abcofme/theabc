@@ -59,3 +59,17 @@ export function anchor(cells,piece,index) {
   }
   return best;
 }
+
+// Проекция центров элементов на сцену сохраняет траекторию и при прокрутке.
+export function flightFrom(button, book, area, src) {
+  const origin=(button.querySelector('img') ?? button).getBoundingClientRect();
+  const end=book.getBoundingClientRect();
+  const bounds=area.getBoundingClientRect();
+  const left=origin.x+origin.width/2;
+  const top=origin.y+origin.height/2;
+  return {src, style:{
+    left:left-bounds.x, top:top-bounds.y,
+    '--dx':(end.x+end.width/2-left)+'px',
+    '--dy':(end.y+end.height/2-top)+'px',
+  }};
+}

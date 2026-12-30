@@ -2,33 +2,19 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { ArrowLeftRight, ArrowRight, BookHeart, ChevronRight, Moon, NotebookPen, RotateCcw, Sun, Undo2 } from 'lucide-react';
 import Modal from '../../../components/Modal';
 import { useBackHandler } from '../../../navigation/backStack';
-import DictationField from '../../diary/DictationField';
-import { appendDictated, useDictation } from '../../diary/useDictation';
+import Words from './NightWords';
+import DiaryMascot from '../../profile/DiaryMascot';
 import GameDraft from '../GameDraft';
 import { COLS, makeTiles, collect, hint } from './tiles';
 import { newBoard } from './blocks';
 import BlockPlay from './BlockPlay';
 import { nightStory, promptFor, selectAnswer } from './story';
 import { markNightDraft } from './link';
-import work from '../../../assets/intro/topic-work.webp';
-import chat from '../../../assets/bonuses/report_effective_reactions.webp';
-import plans from '../../../assets/reports/memory-calendar.webp';
-import feeling from '../../../assets/reports/my-values.webp';
-import send from '../../../assets/icons/send.webp';
-import thought from '../../../assets/icons/brain.webp';
-import friend from '../../../assets/pairs/friendship.webp';
-import trip from '../../../assets/pairs/adventures.webp';
-import cup from '../../../assets/pairs/everyday.webp';
-import quiet from '../../../assets/pairs/dreams.webp';
+import { linePrompt, lineQuestions, selectLineAnswer } from './lineStory';
+import { illustrations } from './nightArt';
 import './night.css';
 
-const images=[
-  [work,chat,plans,feeling],
-  [[send,work,thought],[chat,thought,friend],[thought,plans,work],[friend,feeling,trip],[thought,plans,chat]],
-  [trip,cup,plans,quiet],
-];
-
-const targets=[9,12,15];
+const targets=[9,12,15,15];
 const names=['Звёздочка','Сердечко','Капля','Клевер'];
 const empty=[];
 
@@ -64,21 +50,6 @@ function NightSky({ tiles, playing, progress, highlight }) {
     return clear;
   },[]);
   return <canvas className="night-sky" data-live={live} ref={ref} aria-hidden="true" width="632" height="763" />;
-}
-
-function Words({ title, initial, accept, close }) {
-  const [value,setValue]=useState(initial);
-  const voice=useDictation(text=>setValue(prev=>appendDictated(prev,text).slice(0,2000)));
-  return <Modal title={title} onClose={close} footer={
-    <button className="ui-button ui-button--primary" type="button" disabled={!value.trim() || voice.busy}
-      onClick={()=>accept(value)}>Готово</button>
-  }>
-    <DictationField dictation={voice}>
-      <textarea className="ui-input" aria-label="Своими словами" rows={4} value={value}
-        readOnly={voice.busy} maxLength={2000} placeholder="Напиши или надиктуй свою фразу"
-        onChange={event=>setValue(event.target.value)} />
-    </DictationField>
-  </Modal>;
 }
 
 function Puzzle({ tiles, setTiles, goal, onFinish, onProgress, highlight, focusHint }) {
@@ -136,6 +107,10 @@ function Puzzle({ tiles, setTiles, goal, onFinish, onProgress, highlight, focusH
 export default function Night({ today, open, go, back, sourceNote }) {
   const [answers,write]=useState([]);
   const [blocks,chooseBlocks]=useState(true);
+  // При смене игры продолжаем начатые ответы в исходном порядке.
+  const [startedInBlocks,setStartedInBlocks]=useState(null);
+  const lineStory=startedInBlocks ?? blocks;
+  const count=lineStory ? lineQuestions : 3;
   const [board,setBoard]=useState(newBoard);
   const [tiles,setTiles]=useState(makeTiles);
   const [total,score]=useState(0);
@@ -147,14 +122,19 @@ export default function Night({ today, open, go, back, sourceNote }) {
   const [playAgain,repeat]=useState(false);
   const root=useRef(null);
   const index=edit ?? answers.length;
-  const question=promptFor(index,answers[0]?.choice);
+  const prompt=i=>lineStory ? linePrompt(i,answers) : promptFor(i,answers[0]?.choice);
+  const question=prompt(index);
   const current=answers[index];
-  const art=index===1 ? images[1][answers[0].choice] ?? images[1][4] : images[index];
+  const art=illustrations(question,index,answers[0]?.choice);
+  const collected=answers.map(({choice},i)=>{
+    const images=illustrations(prompt(i),i,answers[0].choice);
+    return choice===-1 ? images.at(-1) : images[choice];
+  });
   const playing=scene==='play';
   const highlight=useMemo(()=>focus && playing ? hint(tiles) : empty,[tiles,focus,playing]);
   const text=nightStory(answers);
-  const action=answers[2]?.choice>=0 ? answers[2].text : '';
-  const target=targets[answers.length] ?? targets[2];
+  const action=answers[count-1]?.choice>=0 ? answers[count-1].text : '';
+  const target=targets[answers.length] ?? targets.at(-1);
   const goal=Math.max(0,target-total);
   const close=()=>setPanel(null);
 
@@ -174,12 +154,15 @@ export default function Night({ today, open, go, back, sourceNote }) {
   });
 
   function answer(choice,own) {
-    const next=selectAnswer(answers,index,choice,own);
+    const select=lineStory ? selectLineAnswer : selectAnswer;
+    const next=select(answers,index,choice,own);
+    if(next===answers)return;
+    if(!answers.length)setStartedInBlocks(blocks);
     write(next);
     close();
     score(0);
     focusHint(false);
-    if(next.length===3 || edit!==null) recap();
+    if(next.length===count || edit!==null) recap();
     else {
       revise(null);
       show(quick ? 'ask':'play');
@@ -193,23 +176,8 @@ export default function Night({ today, open, go, back, sourceNote }) {
   const draft=<GameDraft today={today} go={go} text={text} sourceNote={sourceNote}
     link={owner=>markNightDraft(owner,today,text,action)} question="Что хочется оставить в дневнике перед сном?" />;
 
-  return <section className="bedtime" ref={root} data-play={playing} data-blocks={playing && blocks}>
-    {playing && blocks ? <BlockPlay board={board} setBoard={setBoard} progress={answers.length/3}
-      onFinish={finish} free={playAgain}/> : <div className="sleep-stage">
-      <header className="sleep-title">
-        <h2>Перед сном</h2>
-        <div className="sleep-lights" role="img" aria-label={'Ответов в черновике '+answers.length+' из 3'}>
-          {targets.map((_,i)=><i key={i} data-filled={i<answers.length} data-current={i===index}/>)}
-        </div>
-        <strong role="status">{playing ? (goal ? <>{total ? 'Осталось' : 'Собери'} <b>{goal}</b> {total ? '' : 'фигурок'}</> : 'Получилось!') :
-          scene==='story' ? 'Черновик готов' : index===1 && answers[0]?.choice===3 ? 'На память' : ['Мысль','До утра','Завтра'][index]}</strong>
-      </header>
-      <NightSky tiles={tiles} playing={playing} progress={Math.min(1,(answers.length+(playing ? 1-goal/target : 0))/3)} highlight={highlight}/>
-      {playing && <Puzzle tiles={tiles} setTiles={setTiles} goal={goal} onFinish={finish}
-        focusHint={focusHint} highlight={highlight} onProgress={count=>score(n=>n+count)}/>}
-    </div>}
-    {playing && <div className="sleep-path">
-      {!answers.length && <p>{blocks ? 'Линия откроет вопрос для дневника' : 'Из твоих ответов соберу запись в дневник.'}</p>}
+  const path=<div className="sleep-path">
+      {!answers.length && !blocks && <p>Из твоих ответов соберу запись в дневник.</p>}
       <div>
         {playAgain ? <button type="button" className="sleep-gold" onClick={recap}>К черновику</button> : <>
           <button type="button" className="sleep-shortcut" onClick={()=>{hurry(true);show('ask');}}>
@@ -221,7 +189,31 @@ export default function Night({ today, open, go, back, sourceNote }) {
       {!playAgain && <button type="button" className="night-variant" onClick={()=>chooseBlocks(!blocks)}>
         <ArrowLeftRight size={17}/>{blocks ? 'Играть в «Пары»' : 'Играть в «Блоки»'}
       </button>}
+    </div>;
+
+  return <section className="bedtime" ref={root} data-play={playing} data-blocks={playing && blocks}>
+    {playing && blocks ? <BlockPlay board={board} setBoard={setBoard} count={count} collected={collected}
+      question={question} art={art} onAnswer={answer} free={playAgain}>{path}</BlockPlay> :
+    scene==='story' && lineStory ? <header className="line-recap">
+      <DiaryMascot initial="joy" active decorative/>
+      <div>
+        <h2>{answers.length===count ? 'Черновик готов' : 'Мой черновик'}</h2>
+        <div className="line-memories">{collected.map((src,i)=><img key={i} src={src} alt=""/>)}</div>
+      </div>
+    </header> : <div className="sleep-stage">
+      <header className="sleep-title">
+        <h2>Перед сном</h2>
+        <div className="sleep-lights" role="img" aria-label={'Ответов в черновике '+answers.length+' из '+count}>
+          {targets.slice(0,count).map((_,i)=><i key={i} data-filled={i<answers.length} data-current={i===index}/>)}
+        </div>
+        <strong role="status">{playing ? (goal ? <>{total ? 'Осталось' : 'Собери'} <b>{goal}</b> {total ? '' : 'фигурок'}</> : 'Получилось!') :
+          scene==='story' ? 'Черновик готов' : lineStory ? ['Мысли','Чувства','Желания','Завтра'][index] : index===1 && answers[0]?.choice===3 ? 'На память' : ['Мысль','До утра','Завтра'][index]}</strong>
+      </header>
+      <NightSky tiles={tiles} playing={playing} progress={Math.min(1,(answers.length+(playing ? 1-goal/target : 0))/count)} highlight={highlight}/>
+      {playing && <Puzzle tiles={tiles} setTiles={setTiles} goal={goal} onFinish={finish}
+        focusHint={focusHint} highlight={highlight} onProgress={count=>score(n=>n+count)}/>}
     </div>}
+    {playing && !blocks && path}
     {scene==='ask' && <div key={index} className="sleep-choice">
       <h3>{question.title}</h3>
       {question.choices.map(([label],i)=><button type="button" key={i} className="sleep-option"
@@ -233,8 +225,8 @@ export default function Night({ today, open, go, back, sourceNote }) {
     </div>}
     {scene==='story' && <div className="sleep-story">
       {draft}
-      {answers.length<3 && <button type="button" className="sleep-option" onClick={()=>show('ask')}>
-        Ещё один вопрос<ArrowRight size={19}/></button>}
+      {answers.length<count && <button type="button" className="sleep-option" onClick={()=>show(blocks && !quick ? 'play' : 'ask')}>
+        {blocks && !quick ? 'Продолжить игру' : 'Ещё один вопрос'}<ArrowRight size={19}/></button>}
       <div className="sleep-links">
         <button type="button" onClick={()=>setPanel('edit')}><Undo2 size={16}/>Изменить ответ</button>
         <button type="button" onClick={()=>{score(0);focusHint(false);repeat(true);show('play');}}><RotateCcw size={16}/>Ещё поиграть</button>

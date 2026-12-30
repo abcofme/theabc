@@ -1,6 +1,7 @@
 import { beforeEach, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { clearDraft, entryDraftKey, readDraft, readTextDraft, saveDraft, saveTextDraft } from '../src/features/diary/drafts.js';
+import { lineActions } from '../src/features/path/night/lineStory.js';
 import { markNightDraft, nightForEntry } from '../src/features/path/night/link.js';
 import { transferToDiary } from '../src/features/path/yarn/transfer.js';
 import { morningReturn, pauseHistory } from '../src/features/path/observations.js';
@@ -115,4 +116,15 @@ test('неверная метка и отказ хранилища не порт
   assert.equal(markNightDraft(owner, day, story, action), false);
   assert.equal(current(), story);
   assert.equal(marker(), null);
+});
+
+test('четвёртая линия передаёт на утро только выбранную готовую фразу',()=>{
+  for(const sentence of lineActions) {
+    clearDraft(owner,key);
+    transfer('Думаю о близких.\n'+sentence, sentence);
+    assert.deepEqual(marker(),{night:true,nightAction:sentence});
+  }
+  clearDraft(owner,key);
+  transfer('Записано своими словами.', 'Записано своими словами.');
+  assert.deepEqual(marker(),{night:true,nightAction:''});
 });
