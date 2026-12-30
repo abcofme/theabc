@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { answered, asEntry, edit, firstMode, requestFor, resume, threadKey } from '../src/features/diary/modes/conversation.js';
+import { answered, asEntry, beginMessage, edit, firstMode, requestFor, restoreMessage, resume, threadKey } from '../src/features/diary/modes/conversation.js';
 
 const day = '2026-12-30';
 const question = 'Что запомнилось?';
@@ -52,4 +52,33 @@ test('В запрос идут последние восемь пар и ито�
   assert.equal(req.history[0].words, 'Мысль 3');
   assert.equal(state.turns.length, 11);
   assert.equal(req.draft, 'Итог 10');
+});
+
+test('Следующее сообщение можно писать во время ответа. На сервер уходит только отправленное', () => {
+  const sent = beginMessage(edit(chat, 'Увидели белку.', false), 100);
+  assert.equal(sent.words, '');
+  const typed = edit(sent, 'А ещё…', false);
+  const request = requestFor(typed, 'chat', day);
+  assert.equal(request.words, 'Увидели белку.');
+  assert.equal(request.draft, chat.draft);
+  assert.equal(JSON.stringify(request).includes('А ещё'), false);
+  const next = answered(typed, 'chat', { reply: 'Как здорово!', summary: 'В парке увидели белку.' }, 200);
+  assert.equal(next.words, 'А ещё…');
+  assert.equal(next.outgoing, undefined);
+  assert.equal(next.turns.at(-1).sentAt, 100);
+  assert.equal(next.turns.at(-1).repliedAt, 200);
+  assert.deepEqual(requestFor(next, 'chat', day).history.at(-1), { words: 'Увидели белку.', reply: 'Как здорово!' });
+  assert.deepEqual(resume(JSON.stringify(next), asEntry(next)), next);
+});
+
+test('Повтор запроса не дублирует реплику. Правка и перезагрузка возвращают оба текста', () => {
+  const sent = beginMessage(edit(chat, 'Первая мысль', false), 100);
+  const typed = edit(sent, 'Вторая мысль', false);
+  assert.equal(beginMessage(typed, 500), typed);
+  assert.equal(requestFor(typed, 'chat', day).words, 'Первая мысль');
+  const restored = restoreMessage(typed);
+  assert.equal(restored.words, 'Первая мысль\n\nВторая мысль');
+  assert.deepEqual(resume(JSON.stringify(chat), asEntry(typed)), restored);
+  assert.equal(asEntry(restored), asEntry(typed));
+  assert.deepEqual(restored.turns, chat.turns);
 });

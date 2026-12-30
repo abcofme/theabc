@@ -4,8 +4,20 @@ export function threadKey(owner, key) {
   return 'azbuka-test:conversation:' + owner + ':' + key;
 }
 
-export function asEntry({ draft, words }) {
-  return [draft, words].filter(Boolean).join('\n\n');
+export function asEntry({ draft, outgoing, words }) {
+  return [draft, outgoing?.words, words].filter(Boolean).join('\n\n');
+}
+
+// Пока идёт запрос, следующая реплика уже может быть в поле ввода.
+// При перезагрузке обе реплики вернутся одним редактируемым черновиком.
+export function beginMessage(state, sentAt) {
+  if (state.outgoing) return state;
+  return { ...state, outgoing: { words: state.words.trim(), sentAt }, words: '' };
+}
+
+export function restoreMessage({ outgoing, ...state }) {
+  if (!outgoing) return state;
+  return { ...state, words: asEntry({ outgoing, words: state.words }) };
 }
 
 function turnOk(turn) {
@@ -34,15 +46,15 @@ export function edit(state, value, writing) {
 
 export function requestFor(state, mode, day, question) {
   return {
-    mode, day, question: question || '', words: state.words.trim(),
+    mode, day, question: question || '', words: (state.outgoing || state).words.trim(),
     draft: state.draft, remember: state.remember,
     history: state.turns.slice(-8).map(({ words, reply }) => ({ words, reply })),
   };
 }
 
-export function answered(state, mode, { reply, summary }) {
-  const turn = { words: state.words.trim(), reply, mode };
-  return { ...state, turns: [...state.turns, turn], draft: summary, words: '' };
+export function answered({ outgoing, ...state }, mode, { reply, summary }, repliedAt = Date.now()) {
+  const turn = { words: state.words.trim(), ...outgoing, reply, mode, repliedAt };
+  return { ...state, turns: [...state.turns, turn], draft: summary, words: outgoing ? state.words : '' };
 }
 
 export function firstMode(value) {
