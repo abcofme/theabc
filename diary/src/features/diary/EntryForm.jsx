@@ -2,7 +2,7 @@ import { lazy, Suspense, useState, useEffect, useLayoutEffect, useRef, useId } f
 import { Check } from '../../components/ClayIcon';
 import ClayText from '../../components/ClayText';
 import { readDraft, saveDraft, clearDraft } from './drafts';
-import { initialWords, insertQuestion } from './questions';
+import { initialWords } from './questions';
 import { useProfile } from '../../context/profile';
 import { analysisLock, formatLeaves } from './utils';
 import DictationField from './DictationField';
@@ -140,7 +140,7 @@ function useDialogViewport(isDialog, formRef, fieldRef) {
 function EntryEditor({ initial, draftKey, question, focus, cardQuestion, rows = 6, quick = false,
   dialogue, journal, plainDraft,
   askBeforeAnalysis = false, scrollRequestId,
-  submitLabel = 'Спросить у дневника', onSubmit, onCancel, onOtherQuestion }) {
+  submitLabel = 'Спросить у дневника', onSubmit, onCancel }) {
   const owner = currentUser()?.id || 'current';
   const { profile, isPremium } = useProfile();
   // В знакомстве текст принадлежит маршруту. Обычный черновик этого дня
@@ -181,10 +181,6 @@ function EntryEditor({ initial, draftKey, question, focus, cardQuestion, rows = 
     if (guide) return guide.onNote(value);
     setText(value);
     setDraftSaved(saveDraft(owner, draftKey, value));
-  };
-  const insert = (prompt, replace) => {
-    change(insertQuestion(text === replace ? '' : text, prompt));
-    document.getElementById(fieldId)?.focus({ preventScroll: true });
   };
   const dictation = useDictation(phrase => {
     change(appendDictated(text, phrase));
@@ -229,7 +225,7 @@ function EntryEditor({ initial, draftKey, question, focus, cardQuestion, rows = 
     setIsSubmitting(true);
     try {
       await onSubmit(text.trim(), focus ? { focus, analyze }
-        : dialogue ? { analyze, dialogue_question: dialogue.prompt } : offerChoice ? { analyze } : undefined);
+        : dialogue?.prompt ? { analyze, dialogue_question: dialogue.prompt } : offerChoice ? { analyze } : undefined);
       if (!guide) {
         clearDraft(owner, draftKey);
         setText('');
@@ -255,7 +251,7 @@ function EntryEditor({ initial, draftKey, question, focus, cardQuestion, rows = 
     <div ref={formRef} className={dialogue ? 'quick-entry dialog-editor' : quick ? 'quick-entry' : 'flex flex-col gap-4'}
       role={dialogue ? 'group' : undefined} aria-label={dialogue ? 'Диалог с дневником' : undefined}
       style={focus || compose || dialogue ? { scrollMarginBottom: 'var(--entry-scroll-gap, calc(104px + var(--app-bottom-inset)))' } : undefined}>
-      {dialogue ? dialogue.header({ fieldId, locked, dictation, text, insert }) : title ? <h2 className="text-balance">{label}</h2> : label}
+      {dialogue ? dialogue.header({ fieldId, dictation, text }) : title ? <h2 className="text-balance">{label}</h2> : label}
       <DictationField dictation={dictation} disabled={isSubmitting} action={quick ? dialogue?.consent ?? save : null}>
         <div className="entry-input">
           <textarea
@@ -282,7 +278,6 @@ function EntryEditor({ initial, draftKey, question, focus, cardQuestion, rows = 
         {dialogue.controls({ locked, canAsk })}</> : dialogue && <div className="dialog-actions">
         {canAsk && <button type="button" disabled={!canSubmit} onClick={() => handleSubmit(false)}>Сохранить без ответа</button>}
         {onCancel && <button type="button" disabled={locked} onClick={onCancel}>Позже</button>}
-        {onOtherQuestion && <button type="button" disabled={locked} onClick={onOtherQuestion}>К другим вопросам</button>}
       </div>}
       {dialogue && canAsk && !isPremium && <p className="dialog-price">
         Ответ — {formatLeaves(price)} · На балансе {formatLeaves(profile.balance)}
@@ -297,10 +292,6 @@ function EntryEditor({ initial, draftKey, question, focus, cardQuestion, rows = 
       </div>}
       {!dialogue && (focus || offerChoice) && canAsk && <button type="button" disabled={!canSubmit} onClick={() => handleSubmit(false)}
         className="ui-button ui-button--secondary">{saveLabel}</button>}
-      {!dialogue && onOtherQuestion && <div className="flex items-center justify-between">
-        <button type="button" disabled={locked} onClick={onCancel} className="ui-button ui-button--quiet w-auto!">Позже</button>
-        <button type="button" disabled={locked} onClick={onOtherQuestion} className="ui-button ui-button--quiet w-auto!">К другим вопросам</button>
-      </div>}
       {!journal && draftNotice && <p className="ui-muted">{draftNotice}</p>}
     </div>
   );

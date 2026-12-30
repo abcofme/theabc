@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { holdVerticalSwipes } from '../src/features/path/yarn/telegramSwipes.js';
+import { holdVerticalSwipes } from '../src/features/path/telegramSwipes.js';
 
 function telegram(enabled = true) {
   return {
@@ -12,7 +12,7 @@ function telegram(enabled = true) {
   };
 }
 
-test('Клубок отключает сворачивание до касания и возвращает его при каждом выходе', () => {
+test('Игра отключает сворачивание до касания и возвращает его при каждом выходе', () => {
   const app = telegram();
   for (let i = 0; i < 2; i++) {
     const leave = holdVerticalSwipes(app);

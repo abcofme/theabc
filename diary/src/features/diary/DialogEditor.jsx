@@ -1,25 +1,8 @@
 import { useState } from 'react';
-import { RefreshCw, Send } from '../../components/ClayIcon';
-import { currentUser } from '../../utils/platform';
-import { readTextDraft, saveTextDraft } from './drafts';
+import { Send } from '../../components/ClayIcon';
 import { Question } from './DialogTurns';
-import { includesQuestion } from './questions';
+import { entryHeading } from './questions';
 import { themes } from '../quest/route';
-
-const today = [
-  'Что сегодня запомнилось?',
-  'Что тебя сегодня удивило?',
-  'Что сейчас не выходит из головы?',
-  'В какой момент тебе стало легче?',
-  'Что сегодня получилось по-твоему?',
-  'О чём тебе хочется рассказать, пока не забылись детали?',
-];
-const past = [
-  'Что тебе запомнилось в тот день?',
-  'Какой разговор из того дня вспоминается первым?',
-  'Когда в тот день у тебя поменялось настроение?',
-  'Что в тот день получилось по-твоему?',
-];
 
 function GuidedDialog({ Editor, guide, ...props }) {
   const { run, keep, toggle, onNext, onBack } = guide;
@@ -34,9 +17,8 @@ function GuidedDialog({ Editor, guide, ...props }) {
     onFocusConflict: () => setStale(true),
     placeholder: thought ? 'Твоя мысль…' : 'Что произошло и как тебе было?',
     scroll: true,
-    header: ({ fieldId, dictation, text }) => <Question
-      prompt={focus && includesQuestion(text, prompt) ? 'Что произошло? Что ты при этом чувствуешь?' : prompt} fieldId={fieldId}
-      listening={dictation.state === 'recording'} active />,
+    header: ({ fieldId, dictation, text }) => <EntryQuestion fieldId={fieldId} text={text}
+      supplied={prompt} listening={dictation.state === 'recording'} />,
     consent: thought ? <label className="stand-note-consent">
       <input type="checkbox" className="ui-checkbox" checked={keep} onChange={event => toggle(event.target.checked)} />
       Запомнить текст в этой вкладке до записи
@@ -68,39 +50,20 @@ export default function DialogEditor(props) {
   return <RegularDialog {...props} />;
 }
 
-function RegularDialog({ Editor, pastDay, scrollToDialog, ...props }) {
-  const prompts = pastDay ? past : today;
-  const owner = currentUser()?.id || 'current';
-  const key = 'dialog:' + props.draftKey;
-  const [index, setIndex] = useState(() => Number(readTextDraft(owner, key)) || 0);
+function RegularDialog({ Editor, scrollToDialog, ...props }) {
   const supplied = props.focus?.question || props.question;
-  const prompt = supplied || prompts[index] || prompts[0];
-  const next = (index + 1) % prompts.length;
-  const advance = () => {
-    setIndex(next);
-    saveTextDraft(owner, key, String(next));
-  };
   const dialogue = {
-    prompt,
+    prompt: supplied,
     scroll: scrollToDialog || !!supplied,
-    header: ({ fieldId, locked, dictation, text, insert }) => {
-      const included = includesQuestion(text, prompt);
-      return <Question prompt={included ? 'Добавь пару слов о том, что случилось.' : prompt} fieldId={fieldId}
-        listening={dictation.state === 'recording'} active>
-        {!included && <button type="button" disabled={locked} onClick={() => insert(prompt)}>Вставить вопрос</button>}
-        {!supplied && <button type="button" disabled={locked} onClick={() => {
-          if (!text.trim() || text === prompt) insert(prompts[next], prompt);
-          advance();
-        }}>
-          <RefreshCw size={14} /> Другой вопрос
-        </button>}
-      </Question>;
-    },
+    header: ({ fieldId, dictation, text }) => <EntryQuestion fieldId={fieldId} text={text}
+      supplied={supplied} listening={dictation.state === 'recording'} />,
   };
-  const submit = async (...args) => {
-    await props.onSubmit(...args);
-    if (!supplied) saveTextDraft(owner, key, String(next));
-  };
-  return <Editor {...props} dialogue={dialogue} quick askBeforeAnalysis onSubmit={submit}
+  return <Editor {...props} dialogue={dialogue} quick askBeforeAnalysis
     submitLabel={<><Send size={18} /> Отправить</>} />;
+}
+
+function EntryQuestion({ fieldId, text, supplied, listening }) {
+  // При редактировании подставленного вопроса подпись не меняется.
+  const [prompt] = useState(() => entryHeading(text, supplied) || 'Можешь добавить детали.');
+  return <Question prompt={prompt} fieldId={fieldId} listening={listening} active />;
 }

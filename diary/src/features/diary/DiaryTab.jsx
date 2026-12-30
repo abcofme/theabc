@@ -3,7 +3,6 @@ import { format, parseISO, subDays } from 'date-fns';
 import { ru } from 'date-fns/locale';
 import { Plus, MessageCircle, ChevronRight } from '../../components/ClayIcon';
 import { useProfile } from '../../context/profile';
-import { useAppNav } from '../../navigation/appNav';
 import { opensDayDraft } from '../../navigation/routes';
 import useDiary from './useDiary';
 import EntryList, { AnalysisHint } from './EntryList';
@@ -33,7 +32,6 @@ const TestPicker = lazyScreen(() => import('./TestPicker'));
 // Дневник открывается на сегодняшнем дне: что произошло сегодня, ответ дневника и неделя вокруг.
 export default function DiaryTab({ active, covered, today, winter, isMonthOpen, setIsMonthOpen, request, guide, journeyActive }) {
   const { profile } = useProfile();
-  const { navigate } = useAppNav();
   const [reloadTick, setReloadTick] = useState(0);
   const diary = useDiary(today);
   const { entries, overviewStatus, loadOverview, loadMonth } = diary;
@@ -175,7 +173,6 @@ export default function DiaryTab({ active, covered, today, winter, isMonthOpen, 
           draftKey={draftKey}
           question={question}
           focus={focus}
-          onOtherQuestion={focus ? () => navigate({ tab: 'tests', testId: focus.test_id }) : undefined}
           onSubmit={addToday}
           onCancel={question || (todayEntries.length > 0 && isComposerOpen !== 'initial') ? () => closeComposer() : undefined}
         />

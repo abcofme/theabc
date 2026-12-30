@@ -133,7 +133,7 @@ export function mountBlocks(canvas,ready) {
     }
 
     board.hand.forEach((piece,slot)=>{
-      if(!piece)return;
+      if(!piece || pending || move?.answered)return;
       const active=held?.slot===slot;
       const flying=active && held.drag;
       const picked=active && !flying;

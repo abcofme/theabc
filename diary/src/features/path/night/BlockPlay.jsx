@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Flame, Lightbulb } from 'lucide-react';
 import { SIZE, preview, put, suggestion, waitForAnswer } from './blocks';
 import { useBackHandler } from '../../../navigation/backStack';
+import { holdVerticalSwipes } from '../telegramSwipes';
 import DiaryMascot from '../../profile/DiaryMascot';
 import LineChoices from './LineChoices';
 import bookArt from '../../../assets/intro/diary-curious.webp';
@@ -76,6 +77,7 @@ function statusLine(held,move,wrong,match,free) {
 }
 
 export default function BlockPlay({ board, setBoard, count, collected, question, art, onAnswer, free, children }) {
+  useLayoutEffect(()=>holdVerticalSwipes(window.Telegram?.WebApp),[]);
   const [pending,setPending]=useState(null);
   const [flight,setFlight]=useState(null);
   const resolving=useRef(false);
@@ -228,7 +230,18 @@ export default function BlockPlay({ board, setBoard, count, collected, question,
   return <div className="clay-game" ref={area} data-wait={!!pending} data-flight={!!flight} data-finale={finale}>
     <div className="clay-stage" style={{'--pick-color':piece ? tint[piece.color] : undefined}}>
       <header className="clay-header">
-        {free ? <h2>Перед сном</h2> : <h2 className="line-question" aria-live="polite">{finale ? (sorting ? 'Всё собрано!' : 'Спокойной ночи!') : question.title}</h2>}
+        <div className="line-collect">
+          <span className="clay-points" aria-label={'Очки '+board.score+(board.streak>1 ? ', серия '+board.streak : '')}>
+            <img alt="" src={star} width="25" height="25"/><b key={board.score}>{board.score}</b>
+            {board.streak>1 && <small><Flame size={15} fill="currentColor"/>{board.streak}</small>}
+          </span>
+          {sorting ? <strong className="group-progress">Запись {collected.length+1} из {count}</strong> :
+          <div className="line-tokens" role="img" aria-label={'Ответов в черновике '+collected.length+' из '+count}>
+            {Array.from({length:count},(_,i)=><i key={i} data-now={!free && collected.length===i}>
+              {collected[i] && <img alt="" src={collected[i]}/>}
+            </i>)}
+          </div>}
+        </div>
         <button type="button" className="clay-help" disabled={locked} aria-label="Подсказать ход" onClick={guide}>
           <Lightbulb size={24} strokeWidth={2.5} />
         </button>
@@ -268,22 +281,15 @@ export default function BlockPlay({ board, setBoard, count, collected, question,
         <DiaryMascot initial="joy" active decorative/>
         {[...collected,flight.src].slice(-4).map((src,i)=><img key={i} style={{'--n':i}} src={src} alt=""/>)}
       </div>}
-      {pending && <LineChoices pending={pending} question={question} art={art} choose={respond}/>}
     </div>
     {flight && <img className="line-flying" style={flight.style} src={flight.src} alt="" />}
-    <div className="line-collect">
-      <span className="clay-points" aria-label={'Очки '+board.score+(board.streak>1 ? ', серия '+board.streak : '')}>
-        <img alt="" src={star} width="25" height="25"/><b key={board.score}>{board.score}</b>
-        {board.streak>1 && <small><Flame size={15} fill="currentColor"/>{board.streak}</small>}
-      </span>
-      {sorting ? <strong className="group-progress">Запись {collected.length+1} из {count}</strong> :
-      <div className="line-tokens" role="img" aria-label={'Ответов в черновике '+collected.length+' из '+count}>
-        {Array.from({length:count},(_,i)=><i key={i} data-now={!free && collected.length===i}>
-          {collected[i] && <img alt="" src={collected[i]}/>}
-        </i>)}
-      </div>}
+    <div className="line-prompt">
       <img className="line-book" src={bookArt} ref={book} alt=""/>
+      {free ? <h2>Перед сном</h2> : <h2 className="line-question" aria-live="polite">
+        {finale ? (sorting ? 'Всё собрано!' : 'Спокойной ночи!') : question.title}
+      </h2>}
     </div>
+    {pending && <LineChoices pending={pending} question={question} art={art} choose={respond}/>}
     {!pending && <div className="clay-tip" role="status">{finale ? (sorting ? 'Собираю группы' : 'Собираю черновик') : hint}</div>}
     {pending && <button type="button" className="line-skip" onClick={()=>respond()}>{sorting ? 'Собрать другую линию' : 'Продолжить без ответа'}</button>}
     {!locked && children}

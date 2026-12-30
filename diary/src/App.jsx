@@ -408,6 +408,15 @@ function Shell() {
   const nav = useMemo(() => ({ navigate, openBilling, openPath, openThemes: () => showThemes(true) }), [navigate, openBilling, openPath]);
 
   const requestFor = (tab) => (request.tab === tab ? request : null);
+  const openMenuTab = tab => {
+    // Возврат через меню не повторяет переход из теста или карты.
+    // Черновик ответа остаётся доступен при повторном выборе вопроса.
+    if (tab === 'diary' && activeTab !== tab) {
+      if (journey === true && ['thought', 'record'].includes(guide.run.stage)) guide.pause();
+      if (request.tab === tab && (request.focus || request.question)) return navigate({ tab });
+    }
+    selectTab(tab);
+  };
 
   return (
     <AppNavContext.Provider value={nav}>
@@ -441,7 +450,7 @@ function Shell() {
                     key={tab.id}
                     type="button"
                     aria-current={isActive ? 'page' : undefined}
-                    onClick={() => selectTab(tab.id)}
+                    onClick={() => openMenuTab(tab.id)}
                     className={`clay-navigation__item flex-1 flex flex-col items-center justify-center py-2 transition-all duration-300 ${
                       isActive ? 'text-[var(--ui-text)]' : 'text-[var(--ui-muted)] hover:text-[var(--ui-secondary)]'
                     }`}

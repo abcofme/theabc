@@ -8,7 +8,7 @@ import { readJourney, setJourney } from '../journey';
 import { inspectMoment, stages } from './questions';
 import { heartsForDay, pattern, threads } from './thread';
 import { makePlayer } from './player';
-import { holdVerticalSwipes } from './telegramSwipes';
+import { holdVerticalSwipes } from '../telegramSwipes';
 import MomentSummary from '../MomentSummary';
 import { stitches } from './stitches';
 import KnotBoard from './KnotBoard';

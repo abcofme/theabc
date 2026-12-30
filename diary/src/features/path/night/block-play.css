@@ -12,7 +12,6 @@
   aspect-ratio:860/1328;
   position:relative;
   isolation:isolate;
-  --cell:11.62791cqi;
   user-select:none;
   -webkit-user-select:none;
   -webkit-touch-callout:none;
@@ -39,7 +38,7 @@
   align-items:center;
   justify-content:center;
   gap:1.55cqi;
-  padding-left:12cqi;
+  padding-inline:28cqi 16cqi;
 }
 .clay-header::before {
   content:"";
@@ -51,7 +50,7 @@
   background:url(../../../assets/night/moon.webp) center / contain no-repeat;
 }
 .clay-stage:has(.clay-sky[data-live=true]) .clay-header::before {visibility:hidden;}
-.clay-header h2 {
+.line-prompt h2:not(.line-question) {
   font-size:clamp(20px,7cqi,31px);
   color:#fff4d5;
   font-weight:890;
@@ -92,6 +91,7 @@
 }
 .clay-help svg {fill:#fff6a6;pointer-events:none;}
 .clay-grid {
+  touch-action:none;
   position:absolute;
   display:grid;
   grid-template-columns:repeat(8,1fr);

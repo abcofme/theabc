@@ -1,4 +1,4 @@
-// Telegram распознаёт свайп раньше первого движения нити. Отключаем
+// Telegram распознаёт свайп раньше первого движения фигуры или нити. Отключаем
 // сворачивание до касания и только если оно было доступно до игры.
 export function holdVerticalSwipes(webApp) {
   if (!webApp?.isVersionAtLeast?.('7.7') || !webApp.isVerticalSwipesEnabled ||

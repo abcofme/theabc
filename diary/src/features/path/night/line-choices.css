@@ -1,18 +1,31 @@
-.clay-game {position:relative;}
-.clay-header .line-question {
-  position:absolute;
-  left:29%;
-  width:53.2%;
+.clay-game {position:relative;--cell:11.62791cqi;}
+.line-prompt {
+  position:relative;
+  display:flex;
+  align-items:center;
+  gap:3cqi;
+  padding:1cqi 3cqi 2cqi;
+}
+.clay-game:is([data-wait=true],[data-flight=true]) .clay-tray {visibility:hidden;}
+/* Когда линия собрана, вопрос занимает место фигур. До конца полёта
+   дневник остаётся на месте, чтобы ответ прилетел к нему точно. */
+.clay-game:is([data-wait=true],[data-flight=true]) .line-prompt {
+  margin-top:-26.8cqi;
+  min-height:26.8cqi;
+}
+.line-question {
+  position:relative;
+  flex:1;
   display:grid;
   place-items:center;
   text-wrap:balance;
   text-align:center;
-  font-size:clamp(15px,5.05cqi,23px);
+  font-size:clamp(16px,5.5cqi,24px);
   line-height:1.13;
   letter-spacing:-.016em;
   font-weight:810;
   padding:1.7cqi 1.8cqi 2cqi;
-  min-height:17cqi;
+  min-height:15cqi;
   color:#633618;
   background:#ffedc1;
   box-shadow:inset 0 3px 4px #fffbee,inset 0 -3px 4px #ecab592e,0 1cqi 0 #c98953,0 1.6cqi 1.3cqi #0616267a;
@@ -99,24 +112,13 @@
 .line-option[data-long] img {height:8cqi;}
 .bedtime .line-option:focus-visible {outline-color:#fff4b1;outline-offset:1px;}
 .bedtime .line-option:active {scale:.94;}
-.clay-game[data-wait=true] .clay-tray {visibility:hidden;}
 .line-call {
-  position:absolute;
-  left:0;
-  bottom:0;
-  width:100%;
-  height:26.8cqi;
   display:flex;
   flex-direction:column;
   align-items:center;
-  justify-content:center;
-  border-radius:5cqi;
-  z-index:4;
+  gap:1cqi;
   color:#fff6d8;
-  background:#0e3452;
-  font-size:5.25cqi;
-  font-weight:780;
-  letter-spacing:-.014em;
+  font-size:clamp(15px,4.65cqi,20px);
   text-align:center;
 }
 .line-call span,.line-call button {color:#ffd75a;font-size:4.7cqi;}
@@ -124,9 +126,8 @@
 .line-collect {
   display:flex;
   align-items:center;
-  justify-content:space-between;
-  padding:0 4cqi;
-  height:13cqi;
+  flex-direction:column;
+  gap:2.2cqi;
 }
 .line-tokens {display:flex;align-items:center;gap:1.75cqi;}
 .line-tokens i {
@@ -142,7 +143,7 @@
 .line-tokens i[data-now=true] {border-color:#ffda73;background:#624c2c;}
 .line-tokens i:has(img) {background:#ffe5a0;border-color:#ffc85f;box-shadow:inset 0 .6cqi .6cqi #ffffeeaa,0 .6cqi 0 #b97838;}
 .line-tokens img {width:7cqi;height:7cqi;object-fit:contain;}
-.line-book {width:12cqi;height:13cqi;object-fit:contain;filter:drop-shadow(0 3px 2px #031b30b0);}
+.line-book {flex:none;width:16cqi;height:18cqi;object-fit:contain;filter:drop-shadow(0 3px 2px #031b30b0);}
 .line-flying {
   position:absolute;
   z-index:8;
@@ -228,13 +229,13 @@
   }
   @keyframes line-lights {from{opacity:0;}to{opacity:1;}}
   @keyframes line-awake {
-    0% {transform:translate(40cqi,57cqi) scale(.33);}
+    0% {transform:translate(-38cqi,59cqi) scale(.33);}
     36% {transform:translateY(-1.5cqi) scale(1.13) rotate(-8deg);}
     67% {transform:translateY(2cqi) scale(.95) rotate(4deg);}
     85% {transform:translateY(-1.4cqi) scale(1.05) rotate(-3deg);}
   }
   @keyframes line-keep {
-    0% {transform:translate(calc((var(--n) - 1.5) * 11cqi),58cqi) scale(.54);opacity:0;}
+    0% {transform:translate(calc((var(--n) - 1.5) * 11cqi),-59cqi) scale(.54);opacity:0;}
     40% {transform:translate(calc((var(--n) - 1.5) * 20cqi),-26cqi) rotate(-8deg) scale(1.03);opacity:1;}
     69% {opacity:1;}
     100% {transform:translateY(1cqi) scale(.18) rotate(25deg);opacity:0;}

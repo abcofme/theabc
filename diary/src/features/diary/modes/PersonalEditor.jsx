@@ -9,7 +9,7 @@ import Pondering from '../Pondering';
 import DictationField from '../DictationField';
 import { appendDictated, useDictation } from '../useDictation';
 import { clearDraft, readDraft, saveDraft } from '../drafts';
-import { includesQuestion, initialWords } from '../questions';
+import { entryHeading, initialWords } from '../questions';
 import { answered, asEntry, beginMessage, edit, firstMode, preparedStory, requestFor, restoreMessage, resume,
   storySource, threadKey } from './conversation';
 import DiaryChat from './DiaryChat';
@@ -102,7 +102,7 @@ function useComposer(text, scroll, chat) {
   return { form, input };
 }
 
-export default function PersonalEditor({ draftKey, focus, question, onSubmit, onCancel, onOtherQuestion,
+export default function PersonalEditor({ draftKey, focus, question, onSubmit, onCancel,
   pastDay, plainDraft, scrollToDialog, scrollRequestId }) {
   const owner = currentUser()?.id;
   const key = threadKey(owner, draftKey);
@@ -141,8 +141,8 @@ export default function PersonalEditor({ draftKey, focus, question, onSubmit, on
   const preparing = writing && !!storySource(state);
   const text = writing ? (state.prepared ? state.draft : asEntry(state)) : state.words;
   const last = state.turns.at(-1);
-  const topic = includesQuestion(text, supplied) ? null : supplied;
-  const prompt = topic || 'Что у тебя на уме? Я слушаю.';
+  const [heading] = useState(() => entryHeading(asEntry(state), supplied));
+  const prompt = supplied && heading ? heading : 'Что у тебя на уме? Я слушаю.';
   const review = preview || !!last;
 
   const { form, input } = useComposer(text, !!(scrollToDialog || scrollRequestId != null || supplied), chat || preparing);
@@ -251,9 +251,8 @@ export default function PersonalEditor({ draftKey, focus, question, onSubmit, on
       }
     }
   };
-  const actions = (onCancel || onOtherQuestion) && <div className="dialog-actions">
-    {onCancel && <button type="button" disabled={locked} onClick={onCancel}>Позже</button>}
-    {onOtherQuestion && <button type="button" disabled={locked} onClick={onOtherQuestion}>К другим вопросам</button>}
+  const actions = onCancel && <div className="dialog-actions">
+    <button type="button" disabled={locked} onClick={onCancel}>Позже</button>
   </div>;
   if (preparing) return <div className="quick-entry dialog-editor mode-editor" ref={form}>
     <PrepareStory state={state} change={change} owner={owner} draftKey={draftKey} focus={focus}
@@ -282,13 +281,13 @@ export default function PersonalEditor({ draftKey, focus, question, onSubmit, on
     {review ? <div className="mode-review">
       <label htmlFor={fieldId}>Твоя запись</label>
       <small>{state.prepared && !text ? 'Расскажи, что произошло, здесь или в чате.' : 'Проверь и поправь текст перед сохранением.'}</small>
-    </div> : topic && <label className="mode-topic" htmlFor={fieldId}>{topic}</label>}
+    </div> : heading && <label className="mode-topic" htmlFor={fieldId}>{heading}</label>}
     <DictationField dictation={dictation} disabled={!!busy} action={action}>
       <div className="entry-input">
         <textarea id={fieldId} ref={input} name="text" className="ui-input resize-none"
           aria-label="Текст записи" rows={5} value={text}
           disabled={!!busy} readOnly={dictation.busy} onChange={event => update(event.target.value)}
-          placeholder={dictation.state === 'recording' ? 'Я слушаю…' : 'Что хочется запомнить?'} />
+          placeholder={dictation.state === 'recording' ? 'Я слушаю…' : 'Твоя запись…'} />
       </div>
     </DictationField>
     {volatile && <p className="ui-secondary" role="status">Черновик доступен до закрытия страницы.</p>}
