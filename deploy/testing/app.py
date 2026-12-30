@@ -14,7 +14,7 @@ from backend.api.security import require_same_origin, validate_twa_data
 from backend.database import engine
 from backend.database.models import User
 from backend.ember import EmberRequest
-from deploy.testing import cabinet, guests, guide, values
+from deploy.testing import cabinet, diary_modes, guests, guide, values
 from deploy.testing.campfire import CampRequest
 from deploy.testing.ember import analyze, fireside, schedule
 from deploy.testing.invitations import invitation_router
@@ -42,6 +42,7 @@ app = FastAPI(openapi_url=None, docs_url=None, redoc_url=None, lifespan=lifespan
 app.dependency_overrides[validate_twa_data] = guests.stand_user
 app.add_middleware(RequestLimits)
 app.include_router(guests.router)
+app.include_router(diary_modes.router)
 app.include_router(cabinet.router)
 app.include_router(guide.router)
 app.include_router(invitation_router())

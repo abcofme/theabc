@@ -1,6 +1,6 @@
 import Answer from './Answer';
 import { api } from '../../utils/api';
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { lazy, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useBackHandler } from '../../navigation/backStack';
 import { ideas } from '../path/observations';
 import EntryForm from '../diary/EntryForm';
@@ -8,6 +8,8 @@ import { Start, Pause, Insight } from './Scenes';
 import { Finish } from './Finish';
 import '../diary/guide-editor.css';
 import './quest.css';
+
+const ModeWelcome = import.meta.env.BASE_URL === '/test/' ? lazy(() => import('../diary/modes/ModeWelcome')) : null;
 
 // Это одна из реплик в сегодняшнем дневнике. Вкладка, календарь, огонёк,
 // редактор и сохранённые диалоги у знакомства и обычной записи общие.
@@ -67,7 +69,9 @@ export default function DiaryGuide({ guide, today, active, diary, covered }) {
   };
   return <section className="ui-card dialog-box quest" ref={panel} aria-label="Подсказки дневника" data-stage={stage}>
     {lost && <p className="ui-secondary" role="alert">Текст доступен до обновления страницы.</p>}
-    {stage === 'start' && <Start pause={guide.pause} choose={value => next('thought', { concern:value, action:null, focus:null })} />}
+    {stage === 'start' && (ModeWelcome
+      ? <ModeWelcome pause={guide.pause} choose={value => next('thought', { concern:value, action:null, focus:null })} />
+      : <Start pause={guide.pause} choose={value => next('thought', { concern:value, action:null, focus:null })} />)}
     {writing && <EntryForm key={stage} journal quick guide={guide} draftKey={'guide:' + run.runId}
       focus={stage === 'record' ? focus : null}
       question={stage === 'record' ? focus?.question || ideas[concern][0] : undefined}

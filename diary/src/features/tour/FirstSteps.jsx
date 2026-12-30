@@ -17,7 +17,7 @@ export default function FirstSteps({ step, close }) {
     const watch = new MutationObserver(find);
     function find() {
       const node = pane.querySelector(`[data-journal] .quest[data-stage="${stage}"] .dialog-bubble`);
-      if (node) {
+      if (node && !node.closest('.mode-welcome')) {
         watch.disconnect();
         setBubble(node);
       }

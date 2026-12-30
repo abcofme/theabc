@@ -53,7 +53,7 @@ export default function FirstRun() {
           <button type="button" className="ui-button ui-button--primary" disabled={busy}
             onClick={exitFirstRun}>Вернуться в свой профиль</button>
         </> : <>
-          <p>В пустом дневнике ты выберешь тему, запишешь мысль и наметишь шаг. Твои записи, тесты и листики останутся в твоём профиле.</p>
+          <p>В пустом дневнике можно выбрать режим или начать с подсказками. Твои записи, тесты и листики останутся в твоём профиле.</p>
           <p className="ui-secondary">Для возврата нажми «Новичок» → «Путь новичка».</p>
         </>}
         {error && <p role="alert">{error}</p>}

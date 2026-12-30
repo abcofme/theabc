@@ -149,7 +149,7 @@ export default function DiaryTab({ active, covered, today, winter, isMonthOpen, 
   ) : <>
     {!showComposer && (
       <button type="button" onClick={() => setIsComposerOpen(true)} className="ui-button ui-button--primary">
-        <Plus size={20} /> Новый диалог
+        <Plus size={20} />{import.meta.env.BASE_URL === '/test/' ? ' Новая запись' : ' Новый диалог'}
       </button>
     )}
     {showComposer && (
@@ -171,7 +171,7 @@ export default function DiaryTab({ active, covered, today, winter, isMonthOpen, 
           onSubmit={addToday}
           onCancel={question || (todayEntries.length > 0 && isComposerOpen !== 'initial') ? () => closeComposer() : undefined}
         />
-        <AnalysisHint lock={lock} />
+        {import.meta.env.BASE_URL !== '/test/' && <AnalysisHint lock={lock} />}
       </div>
     )}
   </>;

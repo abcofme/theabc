@@ -906,6 +906,21 @@ class PostgresFlows(unittest.IsolatedAsyncioTestCase):
                 self.assertEqual(recipient.premium_until, recipient.free_access_until + timedelta(days=90))
                 self.assertIsNone(recipient.yookassa_payment_method_id)
 
+    async def test_stand_conversation_memory_belongs_to_profile_and_selected_week(self):
+        from deploy.testing import diary_modes
+
+        day = datetime(2026, 12, 30).date()
+        async with self.sessions.begin() as db:
+            for user, days, text in [(1, 0, "Сегодня в лесу"), (1, 6, "Наша прогулка"), (1, 7, "Старая запись"),
+                                     (1, -1, "Следующий день"), (2, 0, "Другая запись")]:
+                db.add(DiaryEntry(user_id=user, date=day - timedelta(days=days), event=text, reaction=""))
+        with patch.object(diary_modes, "async_session", self.sessions):
+            context = await diary_modes.memory(1, day)
+            self.assertEqual([e["text"] for e in context["entries"]], ["Сегодня в лесу", "Наша прогулка"])
+            self.assertEqual(context["tests"], [])
+            other = await diary_modes.memory(2, day)
+            self.assertEqual([e["text"] for e in other["entries"]], ["Другая запись"])
+
     async def test_free_access_dictation_ignores_used_trial_and_restores_it_after_expiry(self):
         from backend import dictation
 
