@@ -5,7 +5,7 @@ from unittest.mock import patch
 from uuid import uuid4
 
 import httpx
-from fastapi import FastAPI
+from fastapi import FastAPI, HTTPException
 
 from backend.api.routers import chat_history, diary_modes
 from deploy.testing import topic_chat
@@ -28,7 +28,7 @@ class TopicChatTests(unittest.IsolatedAsyncioTestCase):
                      "style": "support", "topic": "stress"}
         self.enterContext(patch.object(chat_history, "previous", return_value=None))
         self.recent = self.enterContext(patch.object(chat_history, "recent", return_value=[]))
-        self.enterContext(patch.object(chat_history, "append", return_value={"id": 13}))
+        self.append = self.enterContext(patch.object(chat_history, "append", return_value={"id": 13}))
         self.reserve = self.enterContext(patch.object(diary_modes, "reserve"))
         self.memory = self.enterContext(patch.object(diary_modes, "memory", return_value={"tests": [], "entries": []}))
         self.reply = self.enterContext(patch.object(diary_modes, "completion", return_value='{"reply":"Я рядом."}'))
@@ -141,3 +141,25 @@ class TopicChatTests(unittest.IsolatedAsyncioTestCase):
         self.assertNotIn('"offer"', self.reply.await_args.args[0][0]["content"])
         result = await self.client.post(path, json={**data, "allow_offer": True})
         self.assertEqual(result.status_code, 422)
+
+    async def test_retry_reuses_context_and_does_not_duplicate_a_turn_or_quota(self):
+        self.reply.side_effect = [diary_modes.InterruptedReply(), '{"reply":"Похоже, нужна пауза.","source":5}']
+        self.memory.return_value = {"entries": [], "tests": [{"id": 5, "name": "Копинг", "text": "Переждать"}]}
+        result = await self.client.post(self.path, json={**self.data, "discuss_test_id": 5})
+        self.assertEqual(result.status_code, 200)
+        self.assertEqual(result.json()["test"]["id"], 5)
+        self.assertEqual(self.reply.await_count, 2)
+        first, retry = self.reply.await_args_list
+        self.assertEqual(first.args[0], retry.args[0])
+        self.append.assert_awaited_once()
+        self.reserve.assert_awaited_once()
+
+    async def test_retry_stops_after_one_attempt_and_never_retries_rejections(self):
+        for status, attempts in [(503, 2), (429, 1), (422, 1)]:
+            self.memory.return_value = {"entries": [], "tests": []}
+            self.reply.reset_mock()
+            self.reply.side_effect = diary_modes.InterruptedReply() if status == 503 else HTTPException(status)
+            result = await self.client.post(self.path, json=self.data)
+            self.assertEqual(result.status_code, status)
+            self.assertEqual(self.reply.await_count, attempts)
+            self.append.assert_not_awaited()

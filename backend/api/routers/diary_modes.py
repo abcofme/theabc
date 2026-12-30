@@ -127,6 +127,11 @@ def parse_reply(text, separate=False, *, select_test=None):
     return result
 
 
+class InterruptedReply(HTTPException):
+    def __init__(self):
+        super().__init__(503, "Не получилось ответить. Попробуй ещё раз или сохрани свои слова.")
+
+
 async def completion(messages, tokens):
     url, token = ai_endpoint()
     # В основной версии используется агент приложения, на полигоне только его внутренний шлюз.
@@ -141,10 +146,16 @@ async def completion(messages, tokens):
             response = await client.post(url, json=payload, headers={"Authorization": f"Bearer {token}"})
             response.raise_for_status()
             choice = response.json()["choices"][0]
+        if choice.get("finish_reason") in ("length", "max_tokens"):
+            raise InterruptedReply()
         if choice.get("finish_reason") not in (None, "stop", "end_turn"):
             raise ValueError
         return choice["message"]["content"]
-    except (TimeoutError, httpx.HTTPError, ValueError, KeyError, TypeError, IndexError, AttributeError, RecursionError):
+    except (TimeoutError, httpx.HTTPError, ValueError, KeyError, TypeError, IndexError, AttributeError, RecursionError) as error:
+        if isinstance(error, httpx.TransportError) or (
+            isinstance(error, httpx.HTTPStatusError) and error.response.status_code in (404, 502, 503, 504)
+        ):
+            raise InterruptedReply() from None
         raise HTTPException(503, "Не получилось ответить. Попробуй ещё раз или сохрани свои слова.") from None
 
 
@@ -153,7 +164,22 @@ async def generate(req: Conversation, data: dict, *, instructions="", select_tes
     messages = support.messages(data, separate, test_links=select_test is not None)
     if instructions:
         messages[0]["content"] += "\n" + instructions
-    raw = await completion(messages, 850 if separate else 1500)
+    if select_test:
+        # На полигоне ответ со ссылкой на результат иногда обрывается. Повторяем
+        # только генерацию, в пределах того же запроса, лимита и пары реплик.
+        try:
+            async with asyncio.timeout(55):
+                try:
+                    raw = await completion(messages, 1600)
+                except InterruptedReply:
+                    if completion_slots.locked():
+                        raise
+                    await asyncio.sleep(0.35)
+                    raw = await completion(messages, 2200)
+        except TimeoutError:
+            raise HTTPException(503, "Дневник не успел ответить. Попробуй ещё раз.") from None
+    else:
+        raw = await completion(messages, 850 if separate else 1500)
     try:
         return parse_reply(raw, separate, select_test=select_test)
     except (ValueError, RecursionError):
