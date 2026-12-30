@@ -69,7 +69,7 @@ export default function App() {
     WebApp.ready();
     WebApp.expand();
     // Полный экран только на телефонах: в Telegram на Mac/ПК он прячет кнопку закрытия
-    if (WebApp.requestFullscreen && ['ios', 'android'].includes(WebApp.platform)) {
+    if (['ios', 'android'].includes(WebApp.platform) && WebApp.isVersionAtLeast?.('8.0')) {
       WebApp.requestFullscreen();
     }
   }, []);
