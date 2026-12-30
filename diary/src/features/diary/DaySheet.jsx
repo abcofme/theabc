@@ -39,9 +39,8 @@ export default function DaySheet({ day, entries, diary, addEntry, lock, onNaviga
       <div className="mb-4" ref={editor}>
         {entries.length === 0 || composing ? <div className="ui-card dialog-box">
           <EntryForm pastDay draftKey={`new:${day}`} onSubmit={add} onCancel={entries.length > 0 ? () => setComposing(false) : undefined} />
-          {import.meta.env.BASE_URL !== '/test/' && <AnalysisHint lock={lock} onNavigate={onNavigate} />}
         </div> : <button type="button" onClick={() => setComposing(true)} className="ui-button ui-button--primary">
-          <Plus size={20} />{import.meta.env.BASE_URL === '/test/' ? ' Новая запись' : ' Новый диалог'}
+          <Plus size={20} /> Новая запись
         </button>}
       </div>
       {entries.length > 0 && (

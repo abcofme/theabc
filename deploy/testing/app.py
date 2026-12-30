@@ -5,16 +5,17 @@ from contextlib import asynccontextmanager
 from fastapi import Depends, FastAPI, HTTPException, Request, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
+from sqlalchemy import MetaData
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from backend.api.common import get_session
 from backend.api.limits import RequestLimits
-from backend.api.routers import auth, diary, friends, portrait, profile, reports, tests
+from backend.api.routers import auth, chat_history, diary, diary_modes, friends, portrait, profile, reports, tests
 from backend.api.security import require_same_origin, validate_twa_data
 from backend.database import engine
-from backend.database.models import User
+from backend.database.models import User, diary_chat_table
 from backend.ember import EmberRequest
-from deploy.testing import cabinet, chat_history, diary_modes, guests, guide, values
+from deploy.testing import cabinet, guests, guide, values
 from deploy.testing.campfire import CampRequest
 from deploy.testing.ember import analyze, fireside, schedule
 from deploy.testing.invitations import invitation_router
@@ -30,11 +31,19 @@ if (
     raise RuntimeError("Нужны отдельная база, сессии и внутренний сервис ИИ")
 
 
+guest_turns = diary_chat_table("stand_diary_chat", MetaData())
+
+
+async def guest_chat_limit(request: Request):
+    action = "chat-entry" if request.url.path.rstrip("/").endswith("/entry") else "diary-chat"
+    await guests.limit(request, action, 60, 300, 3600)
+
+
 @asynccontextmanager
 async def lifespan(app):
     async with engine.begin() as conn:
         await conn.run_sync(cabinet.schema.create_all)
-        await conn.run_sync(chat_history.schema.create_all)
+        await conn.run_sync(guest_turns.metadata.create_all)
     async with card_lifespan(app):
         yield
 
@@ -43,7 +52,8 @@ app = FastAPI(openapi_url=None, docs_url=None, redoc_url=None, lifespan=lifespan
 app.dependency_overrides[validate_twa_data] = guests.stand_user
 app.add_middleware(RequestLimits)
 app.include_router(guests.router)
-app.include_router(diary_modes.router)
+app.dependency_overrides[chat_history.get_turns] = lambda: guest_turns
+app.include_router(diary_modes.router, dependencies=[Depends(guest_chat_limit)])
 app.include_router(chat_history.router)
 app.include_router(cabinet.router)
 app.include_router(guide.router)

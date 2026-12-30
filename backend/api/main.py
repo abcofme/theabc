@@ -10,8 +10,8 @@ from fastapi.responses import JSONResponse
 from backend.api.common import run_in_background
 from backend.api.limits import RequestLimits
 from backend.api.routers import (
-    admin, auth, cabinet, codex, diary, ember, friends, gifts, guide, invitations, mailings, pair_cards, payments, portrait, profile, referral, reports,
-    tests, values,
+    admin, auth, cabinet, chat_history, codex, diary, diary_modes, ember, friends, gifts, guide, invitations, mailings,
+    pair_cards, payments, portrait, profile, referral, reports, tests, values,
 )
 from backend.performance import record_request
 from settings import settings
@@ -72,7 +72,8 @@ class TimingMiddleware:
 
 app.add_middleware(TimingMiddleware)
 
-for module in (auth, profile, diary, portrait, reports, tests, admin, codex, mailings, friends, payments, gifts, referral,
-               values, pair_cards, ember, guide, cabinet, invitations):
+# Фиксированный путь /diary/conversation должен совпасть до /diary/{entry_id}.
+for module in (auth, profile, chat_history, diary_modes, diary, portrait, reports, tests, admin, codex, mailings, friends,
+               payments, gifts, referral, values, pair_cards, ember, guide, cabinet, invitations):
     dependencies = [Depends(ember.after_change)] if module in (tests, diary, values) else []
     app.include_router(module.router, dependencies=dependencies)

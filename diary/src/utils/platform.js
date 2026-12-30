@@ -80,7 +80,7 @@ export function onSessionChangeInAnotherTab(listener) {
 
 export const isSignedIn = () => isTelegram || Boolean(session);
 export function apiHeaders() {
-  if (isTelegram) return { Authorization: `Bearer ${WebApp.initData}` };
+  if (isTelegram) return { Authorization: `Bearer ${WebApp.initData}`, 'X-ABC-CSRF': '1' };
   const headers = { 'X-ABC-CSRF': '1' };
   if (firstRunId) headers['X-ABC-First-Run'] = firstRunId;
   if (session) headers['X-ABC-Account'] = String(session.user.id);

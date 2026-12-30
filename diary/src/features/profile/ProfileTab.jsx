@@ -1,7 +1,7 @@
 import ClayText from '../../components/ClayText';
 import { useRef, useState } from 'react';
 import { appearanceNames } from '../winter/appearance';
-import { User, Sparkles, BalanceLeaf, Bell, FileText, Shield, ChevronRight, Users, Leaf, Download, ArrowRight } from '../../components/ClayIcon';
+import { User, Sparkles, BalanceLeaf, Bell, FileText, Shield, ChevronRight, Users, Leaf, Download, ArrowRight, MessageCircle } from '../../components/ClayIcon';
 import Avatar from '../../components/Avatar';
 import Switch from '../../components/Switch';
 import Page from '../../components/Page';
@@ -145,7 +145,7 @@ function DisplayName({ user }) {
 function SettingsSection({ onOpen }) {
   const { appearance } = useTheme();
   const { profile, isPremium, refreshProfile } = useProfile();
-  const { openBilling, openThemes } = useAppNav();
+  const { openBilling, openThemes, navigate } = useAppNav();
   const handleError = useErrorHandler();
   const [isSavingReminder, setIsSavingReminder] = useState(false);
   const reminderRequest = useRef(false);
@@ -190,6 +190,8 @@ function SettingsSection({ onOpen }) {
           onClick={openBilling}
         />
         <MenuRow icon={Leaf} label="Оформление" hint={themeHint} onClick={openThemes} />
+        {!isTestSite && <MenuRow icon={MessageCircle} label="Как вести дневник" hint="Повторить подсказки"
+          onClick={() => navigate({ tab: 'diary', showTour: true })} />}
         {!isTestSite && tgUser.auth_provider !== 'password' && <MenuRow icon={Bell} label="Напоминания о дневнике" hint="Вечером, если за день не было записей">
           <Switch checked={!!profile?.diary_reminders} label="Напоминания о дневнике" onClick={toggleReminders} disabled={!profile || isSavingReminder} />
         </MenuRow>}

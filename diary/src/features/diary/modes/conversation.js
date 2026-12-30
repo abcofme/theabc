@@ -1,6 +1,7 @@
 // Черновик ограничен днём и темой. Лента чата общая для профиля.
 export function threadKey(owner, key) {
-  return 'azbuka-test:conversation:' + owner + ':' + key;
+  const prefix = import.meta.env?.BASE_URL === '/test/' ? 'azbuka-test' : 'azbuka';
+  return prefix + ':conversation:' + owner + ':' + key;
 }
 
 export function asEntry({ draft, outgoing, words }) {

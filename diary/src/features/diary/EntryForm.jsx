@@ -11,10 +11,10 @@ import { currentUser } from '../../utils/platform';
 
 const WebApp = window.Telegram.WebApp;
 const DialogEditor = lazy(() => import('./DialogEditor'));
-const PersonalEditor = import.meta.env.BASE_URL === '/test/' ? lazy(() => import('./modes/PersonalEditor')) : null;
+const PersonalEditor = lazy(() => import('./modes/PersonalEditor'));
 
 export default function EntryForm(props) {
-  if (PersonalEditor && !props.initial && !props.guide) return <Suspense fallback={<div className="h-52" />}>
+  if (!props.initial && !props.guide) return <Suspense fallback={<div className="h-52" />}>
     <PersonalEditor key={props.draftKey} {...props} />
   </Suspense>;
   if (!props.initial) return <Suspense fallback={<div className="h-52" />}>

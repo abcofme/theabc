@@ -23,7 +23,7 @@ export function AnalysisHint({ lock, onNavigate }) {
       className="w-full mt-3 flex items-center gap-2 text-left text-sm text-[var(--ui-secondary)] active:opacity-70"
     >
       <Lock size={14} className="shrink-0" />
-      <span className="flex-1">{import.meta.env.BASE_URL === '/test/' && lock.action === 'tests'
+      <span className="flex-1">{lock.action === 'tests'
         ? 'Пройди тест для подробного разбора записи' : lock.text}</span>
       <ChevronRight size={16} className="shrink-0" />
     </button>

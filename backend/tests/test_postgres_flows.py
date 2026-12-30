@@ -906,23 +906,21 @@ class PostgresFlows(unittest.IsolatedAsyncioTestCase):
                 self.assertEqual(recipient.premium_until, recipient.free_access_until + timedelta(days=90))
                 self.assertIsNone(recipient.yookassa_payment_method_id)
 
-    async def test_stand_history_survives_diary_save_and_is_private_and_paginated(self):
-        from deploy.testing import chat_history, diary_modes
+    async def test_history_survives_diary_save_and_is_private_and_paginated(self):
+        from backend.api.main import app as production
+        from backend.api.routers import chat_history, diary_modes
 
-        async with self.sessions.begin() as db:
-            await (await db.connection()).run_sync(chat_history.schema.create_all)
         self.enterContext(patch.object(chat_history, "async_session", self.sessions))
         self.enterContext(patch.object(diary_modes, "async_session", self.sessions))
         self.enterContext(patch.object(chat_history, "PAGE_SIZE", 1))
-        self.enterContext(patch.object(diary_modes.guests, "limit"))
         reserve = self.enterContext(patch.object(diary_modes, "reserve"))
         generate = self.enterContext(patch.object(diary_modes, "generate", return_value={
             "summary": "День у моря.", "reply": "Что запомнилось?",
         }))
         app = FastAPI()
         app.dependency_overrides[diary_modes.validate_twa_data] = lambda: {"id": self.user_id}
-        app.include_router(diary_modes.router)
-        app.include_router(chat_history.router)
+        # Важен и порядок маршрутов относительно /api/diary/{entry_id}.
+        app.include_router(production.router)
         client = AsyncClient(transport=ASGITransport(app=app), base_url="https://app.example.org",
                              headers={"origin": "https://app.example.org", "x-abc-csrf": "1"})
         self.addAsyncCleanup(client.aclose)
@@ -957,8 +955,8 @@ class PostgresFlows(unittest.IsolatedAsyncioTestCase):
         self.user_id = 2
         self.assertEqual((await client.get(url)).json()["turns"], [other])
 
-    async def test_stand_conversation_memory_uses_own_recent_entries_and_latest_tests(self):
-        from deploy.testing import diary_modes
+    async def test_conversation_memory_uses_own_recent_entries_and_latest_tests(self):
+        from backend.api.routers import diary_modes
 
         day = datetime(2026, 12, 30).date()
         async with self.sessions.begin() as db:

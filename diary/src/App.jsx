@@ -33,7 +33,7 @@ import './components/clay-navigation.css';
 
 const WebApp = window.Telegram.WebApp;
 const AppearancePicker = lazyScreen(() => import('./features/winter/AppearancePicker'));
-const DiaryTour = import.meta.env.BASE_URL === '/test/' ? lazy(() => import('./features/tour/DiaryTour')) : null;
+const DiaryTour = lazy(() => import('./features/tour/DiaryTour'));
 const Psychologist = location.pathname === import.meta.env.BASE_URL + 'psychologist/' ||
   location.pathname === import.meta.env.BASE_URL + 'psychologist/index.html'
   ? lazyScreen(() => import('./features/psychologist/StandCrm.jsx')) : null;
@@ -467,12 +467,13 @@ function Shell() {
         {billingPage && profile && (billingPage === 'gift' && ReceiveGift
           ? <ReceiveGift onBack={() => setBillingPage(null)} />
           : <BillingPage gifts={billingPage !== 'billing'} onBack={() => setBillingPage(null)} />)}
-        {import.meta.env.BASE_URL === '/test/' ? profile && <Suspense fallback={null}>
+        {profile && !isInstallOfferOpen && <Suspense fallback={null}>
           <DiaryTour key={request.id} profile={profile} tabs={TABS} replay={request.showTour}
             stage={journey === true && !guide.run.resting ? guide.run.stage : null}
             initial={request.id === 0 && startInDiary && journey === true && guide.run.stage === 'start'}
             active={activeTab === 'diary' && !hasOverlay && !pathPage && !billingPage && !choosingTheme && !isMonthOpen} />
-        </Suspense> : isInstallOfferOpen && profile && !billingPage && <InstallOffer onClose={() => setIsInstallOfferOpen(false)} />}
+        </Suspense>}
+        {isInstallOfferOpen && profile && !billingPage && <InstallOffer onClose={() => setIsInstallOfferOpen(false)} />}
         <BonusToast />
         <ReportNotice />
         {choosingTheme && <AppearancePicker close={() => showThemes(false)} />}

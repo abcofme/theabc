@@ -1,4 +1,4 @@
-"""Живой разговор на полигоне. Сохранение записи остаётся отдельным действием."""
+"""Диалог с дневником. Сохранение записи остаётся отдельным действием."""
 import asyncio
 import json
 import re
@@ -8,20 +8,23 @@ from typing import Literal
 from uuid import UUID
 
 import httpx
-from fastapi import APIRouter, Depends, HTTPException, Request, Response
+from fastapi import APIRouter, Depends, HTTPException, Response
 from pydantic import BaseModel, ConfigDict, Field, StrictBool
-from sqlalchemy import select
+from sqlalchemy import Table, select
 
+from backend import diary_support as support
 from backend.analysis_results import load_analysis_test_results
+from backend.api.ai_jobs import check_prompt_size
 from backend.api.common import AI_MODEL, ai_endpoint
+from backend.api.routers import chat_history
 from backend.api.routers.guide import test_wording
 from backend.api.security import require_same_origin, validate_twa_data
 from backend.database import async_session
 from backend.database.models import DiaryEntry
 from backend.ember import _sensitive, materials, reserve
-from deploy.testing import chat_history, diary_support as support, guests
 
 router = APIRouter()
+completion_slots = asyncio.Semaphore(8)
 
 
 class Turn(BaseModel):
@@ -117,12 +120,15 @@ def parse_reply(text, separate=False):
 
 async def completion(messages, tokens):
     url, token = ai_endpoint()
-    # Внутренний шлюз проверяет модель, размер и роли сообщений, хранит внешний ключ.
-    if url != "http://test-ember:8001/v1/chat/completions" or not token:
+    # В основной версии используется агент приложения, на полигоне только его внутренний шлюз.
+    if not url or not token or not (url.startswith("https://") or url == "http://test-ember:8001/v1/chat/completions"):
         raise HTTPException(503, "Дневник пока не может ответить.")
+    check_prompt_size(*(message["content"] for message in messages))
+    if completion_slots.locked():
+        raise HTTPException(503, "Дневник занят. Попробуй чуть позже.")
     payload = {"model": AI_MODEL, "max_tokens": tokens, "messages": messages}
     try:
-        async with asyncio.timeout(55), httpx.AsyncClient(timeout=52, trust_env=False) as client:
+        async with completion_slots, asyncio.timeout(55), httpx.AsyncClient(timeout=52, trust_env=False) as client:
             response = await client.post(url, json=payload, headers={"Authorization": f"Bearer {token}"})
             response.raise_for_status()
             choice = response.json()["choices"][0]
@@ -143,7 +149,7 @@ async def generate(req: Conversation, data: dict):
 
 
 @router.post("/api/diary/conversation/entry", dependencies=[Depends(require_same_origin)])
-async def entry(req: EntrySource, request: Request, response: Response, user: dict = Depends(validate_twa_data)):
+async def entry(req: EntrySource, response: Response, user: dict = Depends(validate_twa_data)):
     response.headers["Cache-Control"] = "private, no-store"
     if any(len(part) > 6000 for part in req.words) or sum(map(len, req.words)) > 80000:
         raise HTTPException(422, "В этой беседе слишком много текста для одной записи.")
@@ -153,7 +159,6 @@ async def entry(req: EntrySource, request: Request, response: Response, user: di
     draft = support.personal(req.draft)
     if not words:
         return {"summary": draft}
-    await guests.limit(request, "chat-entry", 60, 300, 3600)
     await reserve(user["id"], "chat-entry")
     source = json.dumps({"draft": draft, "words": words}, ensure_ascii=False)
     if len(source) > 110000:
@@ -168,7 +173,8 @@ async def entry(req: EntrySource, request: Request, response: Response, user: di
 
 
 @router.post("/api/diary/conversation", dependencies=[Depends(require_same_origin)])
-async def converse(req: Conversation, request: Request, response: Response, user: dict = Depends(validate_twa_data)):
+async def converse(req: Conversation, response: Response, user: dict = Depends(validate_twa_data),
+                   turns: Table = Depends(chat_history.get_turns)):
     response.headers["Cache-Control"] = "private, no-store"
     uid = user["id"]
     if uid in chat_history.busy:
@@ -180,12 +186,11 @@ async def converse(req: Conversation, request: Request, response: Response, user
         raise HTTPException(422, "Напиши пару слов без ссылок и контактов.")
     chat_history.busy.add(uid)
     try:
-        await guests.limit(request, "diary-chat", 60, 300, 3600)
         sent = chat_history.now_ms()
         # Старые вкладки без идентификатора сообщения не пополняют историю.
         persist = req.message_id is not None
         if persist:
-            previous = await chat_history.previous(uid, req.message_id, req.words)
+            previous = await chat_history.previous(turns, uid, req.message_id, req.words)
             if previous:
                 # Ответ потерялся по пути в браузер. Не списываем второй запрос,
                 # восстанавливаем черновик из слов автора без хранения его копии.
@@ -198,7 +203,7 @@ async def converse(req: Conversation, request: Request, response: Response, user
             "words": support.personal(words) or support.SHARED_CODE,
             "question": support.personal(req.question),
             "draft": support.personal(req.draft),
-            "history": context(await chat_history.recent(uid) if persist else [], req.history),
+            "history": context(await chat_history.recent(turns, uid) if persist else [], req.history),
         }
         # Берём свежие данные профиля для каждой новой реплики, в том числе
         # после сохранения записи или прохождения теста в другой вкладке.
@@ -207,7 +212,7 @@ async def converse(req: Conversation, request: Request, response: Response, user
             data["memory"] = personal
         result = await generate(req, data)
         if persist:
-            turn = await chat_history.append(uid, req.message_id, req.words, result["reply"], sent)
+            turn = await chat_history.append(turns, uid, req.message_id, req.words, result["reply"], sent)
             return {**result, "turn": turn}
         return result
     finally:

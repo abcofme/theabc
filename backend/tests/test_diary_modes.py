@@ -1,4 +1,4 @@
-"""На полигоне подготовка черновика не создаёт запись и не требует теста."""
+"""Подготовка черновика не создаёт запись и не требует теста."""
 import json
 import unittest
 from datetime import date
@@ -8,7 +8,7 @@ from uuid import uuid4
 import httpx
 from fastapi import FastAPI, HTTPException
 
-from deploy.testing import diary_modes as modes
+from backend.api.routers import diary_modes as modes
 
 
 class DiaryConversationTests(unittest.IsolatedAsyncioTestCase):
@@ -21,13 +21,28 @@ class DiaryConversationTests(unittest.IsolatedAsyncioTestCase):
             headers={"origin": "https://example.org", "x-abc-csrf": "1"},
         )
         self.addAsyncCleanup(self.client.aclose)
-        self.enterContext(patch.object(modes.guests, "limit"))
         self.reserve = self.enterContext(patch.object(modes, "reserve"))
         self.memory = self.enterContext(patch.object(modes, "memory", return_value={"entries": [], "tests": []}))
         self.result = {"reply": "Что запомнилось?", "summary": "Я у моря."}
         self.answer = self.enterContext(patch.object(modes, "generate", return_value=self.result))
         self.path = "/api/diary/conversation"
         self.data = {"day": "2026-12-30", "words": "Я у моря.", "mode": "chat"}
+
+    async def test_app_and_stand_use_configured_agent_only(self):
+        messages = [{"role": "user", "content": "Мне спокойно."}]
+        with patch.object(modes.httpx, "AsyncClient") as client:
+            post = client.return_value.__aenter__.return_value.post
+            post.return_value = httpx.Response(200, request=httpx.Request("POST", "https://example.org"),
+                                              json={"choices": [{"message": {"content": "Ответ"}}]})
+            for url in ("http://example.org", None):
+                with patch.object(modes, "ai_endpoint", return_value=(url, "key")), self.assertRaises(HTTPException):
+                    await modes.completion(messages, 850)
+            post.assert_not_awaited()
+            for url in ("https://example.org/v1/chat/completions", "http://test-ember:8001/v1/chat/completions"):
+                with patch.object(modes, "ai_endpoint", return_value=(url, "key")):
+                    self.assertEqual(await modes.completion(messages, 850), "Ответ")
+                post.assert_awaited_with(url, json={"model": modes.AI_MODEL, "messages": messages, "max_tokens": 850},
+                                         headers={"Authorization": "Bearer key"})
 
     async def test_each_reply_gets_current_profile_materials_even_with_old_switch_off(self):
         for i, flags in enumerate(({}, {"remember": False}, {"remember": True})):
@@ -81,7 +96,7 @@ class DiaryConversationTests(unittest.IsolatedAsyncioTestCase):
                 patch.object(modes.chat_history, "recent", return_value=stored) as recent, \
                 patch.object(modes.chat_history, "append", return_value={"id": 34}):
             self.assertEqual((await self.client.post(self.path, json=data)).status_code, 200)
-        recent.assert_awaited_once_with(-13)
+        recent.assert_awaited_once_with(modes.chat_history.get_turns(), -13)
         messages = modes.support.messages(self.answer.await_args.args[1], True)
         self.assertEqual(len(messages), 28)
         self.assertEqual(messages[1]["content"], stored[0].words)

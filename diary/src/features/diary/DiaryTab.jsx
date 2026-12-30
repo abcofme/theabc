@@ -1,7 +1,7 @@
 import { lazy, Suspense, useState, useEffect, useMemo } from 'react';
 import { format, parseISO, subDays } from 'date-fns';
 import { ru } from 'date-fns/locale';
-import { Plus, MessageCircle, ChevronRight } from '../../components/ClayIcon';
+import { MessageCircle, ChevronRight } from '../../components/ClayIcon';
 import { useProfile } from '../../context/profile';
 import { opensDayDraft } from '../../navigation/routes';
 import useDiary from './useDiary';
@@ -25,7 +25,7 @@ import ReplyStep from './ReplyStep';
 import './diary-today.css';
 import './journey.css';
 
-const ModeButtons = import.meta.env.BASE_URL === '/test/' ? lazy(() => import('./modes/ModeButtons')) : null;
+const ModeButtons = lazy(() => import('./modes/ModeButtons'));
 const DiaryGuide = lazy(() => import('../quest/Quest'));
 const TestPicker = lazyScreen(() => import('./TestPicker'));
 
@@ -153,11 +153,9 @@ export default function DiaryTab({ active, covered, today, winter, isMonthOpen, 
       <DiaryGuide guide={guide} openMode={openMode} active={active} covered={diaryCovered} today={today} diary={diary} />
     </Suspense>
   ) : <>
-    {!showComposer && (ModeButtons ? <Suspense fallback={<ScreenState loading />}>
+    {!showComposer && <Suspense fallback={<ScreenState loading />}>
       <ModeButtons compact choose={openMode} />
-    </Suspense> : <button type="button" onClick={() => setIsComposerOpen(true)} className="ui-button ui-button--primary">
-      <Plus size={20} /> Новая запись
-    </button>)}
+    </Suspense>}
     {showComposer && (
       <div className="ui-card dialog-box">
         <EntryForm
@@ -176,7 +174,6 @@ export default function DiaryTab({ active, covered, today, winter, isMonthOpen, 
           onSubmit={addToday}
           onCancel={question || (todayEntries.length > 0 && isComposerOpen !== 'initial') ? () => closeComposer() : undefined}
         />
-        {import.meta.env.BASE_URL !== '/test/' && <AnalysisHint lock={lock} />}
       </div>
     )}
   </>;
@@ -268,8 +265,8 @@ export default function DiaryTab({ active, covered, today, winter, isMonthOpen, 
       )}
     </>
   );
-  return ChatJournal ? <ChatJournal.Provider value={{
+  return <ChatJournal.Provider value={{
     today, winter, daysWithEntries, onSelect: selectDay,
     onCalendar: () => { setOpenDay(null); setIsMonthOpen(true); },
-  }}>{screen}</ChatJournal.Provider> : screen;
+  }}>{screen}</ChatJournal.Provider>;
 }

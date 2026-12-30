@@ -284,6 +284,25 @@ class AppMailingRecipient(Base):
     started_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))
 
 
+def diary_chat_table(name, metadata):
+    """На полигоне та же структура хранится в прежней таблице гостевых разговоров."""
+    return Table(
+        name, metadata,
+        Column("id", BigInteger, primary_key=True),
+        Column("owner", BigInteger, ForeignKey(User.id, ondelete="CASCADE"), nullable=False),
+        Column("message_id", Uuid, nullable=False),
+        Column("words", Text, nullable=False),
+        Column("reply", Text, nullable=False),
+        Column("sent", BigInteger, nullable=False),
+        Column("received", BigInteger, nullable=False),
+        UniqueConstraint("owner", "message_id"),
+        Index(f"{name}_page", "owner", "id"),
+    )
+
+
+diary_chat = diary_chat_table("diary_chat", Base.metadata)
+
+
 class DiaryEntry(BaseModel):
     __tablename__ = "diary_entries"
 
