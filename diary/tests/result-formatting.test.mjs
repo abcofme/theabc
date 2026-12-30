@@ -5,7 +5,7 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
-import { formatResultText, remarkTestProse, remarkResultLabels, remarkResultLayout, remarkDiaryReply } from '../src/components/resultFormatting.js';
+import { formatResultText, remarkTestProse, remarkResultLabels, remarkResultLayout, remarkDiaryReply, replyPreview } from '../src/components/resultFormatting.js';
 
 const render = content => renderToStaticMarkup(createElement(ReactMarkdown, {
   remarkPlugins: [remarkGfm, [remarkResultLabels, { blocks: true }], [remarkResultLayout, { sections: true }]],
@@ -162,6 +162,55 @@ test('Двоеточия в списках, ссылках, коде и внут
 const renderReply = content => renderToStaticMarkup(createElement(ReactMarkdown, {
   remarkPlugins: [remarkGfm, remarkDiaryReply],
 }, formatResultText(content, [], { reply: true })));
+
+function cardsOf(content, keepMirror = true) {
+  const cards = [];
+  renderToStaticMarkup(createElement(ReactMarkdown, {
+    remarkPlugins: [remarkGfm, [remarkDiaryReply, { cards: true, keepMirror }]],
+    components: { section: ({ node, children }) => {
+      cards.push({ preview: replyPreview(node), full: renderToStaticMarkup(createElement('section', null, children)) });
+      return null;
+    } },
+  }, formatResultText(content, [], { reply: true })));
+  return cards;
+}
+
+test('Краткие карточки оставляют весь текст «Зеркала» в первой части, а шаг и вопрос видны сразу', () => {
+  const source = [
+    '## Зеркало', '**Ты переживаешь из-за сроков.** Отказать было трудно.',
+    '> Боюсь подвести команду.', 'Это похоже на ситуацию, в которой важно сохранить возможность самому решать, как организовать работу.',
+    'Подготовка к урокам по-прежнему радует тебя.',
+    '## Мои предположения', 'Возможно, тебе важна поддержка.',
+    '- **Вероятная:** могло не хватить времени на разговор.\n- **Возможная:** ты хотел сохранить доверие команды и решил не спорить, хотя на этот проект почти не осталось времени.',
+    '## Что можно дополнить', 'Что тебе помогло бы?',
+    '## Могу предложить попробовать', '**Запиши один вопрос о сроках.**',
+    '## Что проверить после', '*Стало понятнее, с чего начать?*',
+  ].join('\n\n');
+  const cards = cardsOf(source);
+  assert.equal(cards.length, 5);
+  assert.equal(cardsOf(source, false).length, 6);
+  assert.equal(cards[0].preview, 'Ты переживаешь из-за сроков. Отказать было трудно.');
+  assert.match(cards[0].full, /<blockquote>[\s\S]*Боюсь подвести команду[\s\S]*Подготовка к урокам/);
+  assert.equal(cards[1].preview, 'Возможно, тебе важна поддержка.');
+  assert.match(cards[1].full, /<li><strong class="reply-label">Вероятная:/);
+  assert.deepEqual(cards.slice(2).map(card => card.preview), ['', '', '']);
+  assert.match(cards[3].full, /<strong>Запиши один вопрос/);
+  assert.match(cards[4].full, /reply-question/);
+});
+
+test('В старом ответе берём цельные предложения или первый пункт без потери исходного текста', () => {
+  const long = 'Ты можешь дать себе время подумать, чтобы решить, когда обсудить вопрос с руководителем.';
+  const [plain] = cardsOf('**Зеркало**\n\n' + [long, long, long, long].join(' '));
+  assert.equal(plain.preview, long + ' ' + long);
+  assert.equal(plain.full.split(long).length, 5);
+  const [list] = cardsOf('Мои предположения\n\n- **Вероятная:** нужна пауза.\n- ' + long.repeat(3));
+  assert.equal(list.preview, 'Вероятная: нужна пауза.');
+  assert.match(list.full, /<ul>/);
+  const [single] = cardsOf('Сейчас ' + 'очень '.repeat(60) + 'сложно.');
+  assert.ok(single.preview.length <= 200 && single.preview.endsWith('…'));
+  assert.match(single.full, /сложно\./);
+  assert.equal(cardsOf('Нужно время.\n\nСделай паузу.')[0].preview, '');
+});
 
 test('Виден только последний абзац «Зеркала», предыдущий и четыре категории свёрнуты отдельно', () => {
   const html = renderReply('## Зеркало\n\nПервая мысль.\n\nВторая мысль.\n\n## Мои предположения\n\n- **Вероятная:** нужна пауза.\n- **Вторая:** усталость.\n\n## Что можно дополнить\n\nПодробнее.\n\n## Могу предложить попробовать\n\n1. Шаг.\n\n## Что проверить после\n\nВопрос?');

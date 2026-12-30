@@ -89,10 +89,14 @@ export function formatResultText(content, titles = [], { testResult = false, rep
 const sentenceSegmenter = typeof Intl.Segmenter === 'function' ? new Intl.Segmenter('ru', { granularity: 'sentence' }) : null;
 const newTopic = /^(?:Однако|При этом|Вместе с тем|В то же время|Вам |Тебе |Для вас |Для тебя |Ваш[а-яё]* (?:главн|основн|ключев)|Тво[а-яё]* (?:главн|основн|ключев)|Рекоменд|Совет)/i;
 
-function proseParagraphs(value) {
-  const sentences = sentenceSegmenter
+function splitSentences(value) {
+  return sentenceSegmenter
     ? Array.from(sentenceSegmenter.segment(value), item => item.segment.trim())
     : value.replace(/([.!?][»”"')\]]*)\s+(?=[А-ЯЁA-Z«“„"])/g, '$1\n').split('\n').map(item => item.trim());
+}
+
+function proseParagraphs(value) {
+  const sentences = splitSentences(value);
   const paragraphs = [];
   let current = '';
   let count = 0;
@@ -215,6 +219,27 @@ function headingText(node) {
   return node.value ?? node.children?.map(headingText).join('') ?? '';
 }
 
+// Берём смысловой блок из разобранного Markdown. Цитаты и остальные версии
+// остаются в полном тексте. Для старых ответов без абзацев ищем границу фразы.
+export function replyPreview(section) {
+  const blocks = section.children.filter(node => node.type === 'element');
+  const plain = node => headingText(node).replace(/\s+/g, ' ').trim();
+  const text = blocks.map(plain).join(' ');
+  const limit = 180;
+  if (text.length <= limit) return '';
+  const first = blocks.find(node => ['p', 'ul', 'ol'].includes(node.tagName));
+  if (!first) return '';
+  const lead = plain(first.tagName === 'p' ? first : first.children.find(node => node.tagName === 'li') || first);
+  let brief = '';
+  for (const sentence of splitSentences(lead).slice(0, 3)) {
+    const next = brief ? brief + ' ' + sentence : sentence;
+    if (next.length > limit) break;
+    brief = next;
+  }
+  if (brief) return brief;
+  return lead.slice(0, limit - 1).replace(/\s+\S*$/, '').trimEnd() + '…';
+}
+
 // Длинные абзацы старых ответов делим только в простом тексте, вне цитат и списков.
 function replyParagraphs(node) {
   if (node.type !== 'paragraph' || node.children.length !== 1 || node.children[0].type !== 'text') return node;
@@ -248,9 +273,9 @@ function replyBlock(body, heading) {
   };
 }
 
-// Последний абзац «Зеркала» всегда идёт первым и встречается ровно один раз.
-// И карточки, и свёрнутый вид получают те же узлы Markdown, включая старые ответы.
-export function remarkDiaryReply({ cards = false } = {}) {
+// В кратких карточках весь текст «Зеркала» раскрывается на месте. В прежнем
+// формате последний абзац выносится отдельно. Оба вида сохраняют исходную разметку.
+export function remarkDiaryReply({ cards = false, keepMirror = false } = {}) {
   return tree => {
     let intro = [];
     const categories = [];
@@ -274,7 +299,7 @@ export function remarkDiaryReply({ cards = false } = {}) {
 
     const mirror = categories.find(item => item.mirror);
     const leadIndex = mirror ? mirror.body.findLastIndex(node => node.type === 'paragraph') : -1;
-    if (leadIndex >= 0) {
+    if (!keepMirror && leadIndex >= 0) {
       const [lead] = mirror.body.splice(leadIndex, 1);
       // В старых ответах перед «Зеркалом» иногда есть вводный текст.
       mirror.body.unshift(...intro);

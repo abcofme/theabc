@@ -1,5 +1,6 @@
-import { Children, createContext, isValidElement, lazy, Suspense, useContext, useLayoutEffect, useRef, useState } from 'react';
-import { ArrowLeft, ArrowRight } from '../../components/ClayIcon';
+import { Children, createContext, isValidElement, lazy, Suspense, useContext, useId, useLayoutEffect, useRef, useState } from 'react';
+import { ArrowLeft, ArrowRight, ChevronDown, ChevronUp } from '../../components/ClayIcon';
+import { replyPreview } from '../../components/resultFormatting';
 import ResultContent from '../../components/ResultContent';
 import './entry-game.css';
 
@@ -128,7 +129,27 @@ function ReplyCards({ children }) {
   );
 }
 
-const components = { article: ReplyCards };
+function BriefReply({ node, children }) {
+  const [open, setOpen] = useState(false);
+  const id = useId();
+  const preview = replyPreview(node);
+  if (!preview) return <section>{children}</section>;
+  return <section className="reply-brief">
+    <div id={id}>{open ? children : <p>{preview}</p>}</div>
+    <button type="button" className="reply-more" aria-expanded={open} aria-controls={id}
+      onClick={event => {
+        const panel = event.currentTarget.closest('.reply-stack, .reply-single');
+        setOpen(!open);
+        // После чтения длинного ответа возвращаемся к той же карточке.
+        if (open) requestAnimationFrame(() => { if (panel?.isConnected) fitCard(panel, false); });
+      }}>
+      {open ? <>Свернуть <ChevronUp size={16} /></> : <>Подробнее <ChevronDown size={16} /></>}
+    </button>
+  </section>;
+}
+
+const brief = import.meta.env.BASE_URL === '/test/';
+const components = brief ? { article: ReplyCards, section: BriefReply } : { article: ReplyCards };
 
 export default function EntryGame({ entry, pending, diary, concern }) {
   const root = useRef(null);
@@ -150,7 +171,7 @@ export default function EntryGame({ entry, pending, diary, concern }) {
       </Suspense> : <>
         {entry.portrait_match_explanation && <ReplyContext.Provider value={{ task, entry, concern }}>
           <ResultContent key={entry.portrait_match_explanation} content={entry.portrait_match_explanation} contents={false} compact
-            variant="reply" foldReply="cards" components={components} />
+            variant="reply" foldReply={brief ? 'brief' : 'cards'} components={components} />
         </ReplyContext.Provider>}
       </>}
     </div>

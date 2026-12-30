@@ -196,6 +196,7 @@ class AnalysisResultsTest(unittest.IsolatedAsyncioTestCase):
         award.assert_awaited_once_with(1, "diary_answer", session=self.session)
         system_message, user_message = client.post.call_args.kwargs["json"]["messages"]
         self.assertTrue(system_message["content"].startswith(diary.DIARY_ANALYSIS_PROMPT + "\n\n"))
+        self.assertNotIn("КАРТОЧКИ РАЗБОРА", system_message["content"])
         self.assertIn("Не проси оценивать состояние по шкале.", system_message["content"])
         self.assertIn(diary.DIARY_ANALYSIS_MISSING_TESTS, system_message["content"])
         self.assertTrue(system_message["content"].endswith(
@@ -208,6 +209,31 @@ class AnalysisResultsTest(unittest.IsolatedAsyncioTestCase):
         for text in ("Новый результат", "Вторая шкала", "Сильная мотивация", "Шкала самооценки", "Реакция дневника"):
             self.assertIn(text, prompt)
         self.assertNotIn("Результат другого пользователя", prompt)
+
+    async def test_stand_requests_short_openings_but_stores_the_entire_analysis(self):
+        @asynccontextmanager
+        async def database_session():
+            yield self.session
+
+        text = "## Зеркало\n\n**Срок близко.** Ты волнуешься.\n\n> Вчера не удалось отдохнуть.\n\nЕщё одна мысль."
+        client = AsyncMock()
+        client.post.return_value = httpx.Response(200, json={"choices": [{"message": {"content": "75\n===\n" + text}}]})
+        results = await load_analysis_test_results(self.session, 1, require_all_categories=False)
+        with (
+            patch("backend.database.async_session", database_session),
+            patch("httpx.AsyncClient") as http,
+            patch.object(diary, "ai_endpoint", return_value=("http://test-ember:8001/v1/chat/completions", "test")),
+            patch.object(diary, "award", new_callable=AsyncMock),
+        ):
+            http.return_value.__aenter__.return_value = client
+            result = await diary._run_reaction_analysis(1, 1, results)
+        client.post.assert_awaited_once()
+        system = client.post.call_args.kwargs["json"]["messages"][0]["content"]
+        self.assertIn("КАРТОЧКИ РАЗБОРА", system)
+        self.assertIn("до 180 знаков", system)
+        self.assertNotIn(diary.DIARY_ANALYSIS_MISSING_TESTS, system)
+        self.assertEqual(result["explanation"], text)
+        self.assertEqual(self.db.get(DiaryEntry, 1).portrait_match_explanation, text)
 
     async def test_inclusive_report_days_and_long_diary_streak(self):
         today = date(2024, 3, 1)
