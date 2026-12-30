@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Copy, Download, Send } from '../../components/ClayIcon';
+import { Copy, Send } from '../../components/ClayIcon';
 import ClayText from '../../components/ClayText';
 import Page from '../../components/Page';
 import { api } from '../../utils/api';
@@ -7,6 +7,7 @@ import { currentUser } from '../../utils/platform';
 import { daysLabel } from '../diary/utils';
 import { certificateDesigns, certificateFor, copyGiftLink } from '../billing/certificateDesigns';
 import { CertificateStyles } from '../billing/GiftCertificate';
+import CertificateTransfer from '../billing/CertificateTransfer';
 import TelegramCertificate from '../billing/TelegramCertificate';
 import { telegramPhoto } from '../billing/telegramPhoto';
 
@@ -101,15 +102,13 @@ function GiftPage({ initial, close }) {
             {busy ? 'Выполняем…' : !draft ? 'Отправить в Telegram' : direct ? 'Создать и отправить' : 'Создать подарок'}
           </button>}
         {!draft && !busy && <>
+          {image && <CertificateTransfer image={image} giftId={gift.id} admin />}
           {image && !direct && currentUser()?.id > 0 && <TelegramCertificate admin giftId={gift.id} image={image} />}
           <button type="button" onClick={copy} className="ui-button ui-button--outline">
             <Copy size={18} /> {copied ? 'Ссылка скопирована' : 'Скопировать ссылку'}
           </button>
           {manualCopy && <input className="ui-input" aria-label="Ссылка на подарок" readOnly value={gift.link}
             onFocus={event => event.target.select()} />}
-          {image && <a className="ui-button ui-button--outline" download={image.file.name} href={image.url}>
-            <Download size={18} /> Скачать сертификат
-          </a>}
         </>}
       </>}
       <button type="button" className="ui-button ui-button--secondary" disabled={busy} onClick={back}>

@@ -10,7 +10,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from backend.api.common import get_session, require_admin
 from backend.api.routers.admin import AccessTarget, resolve_target
-from backend.api.routers.gifts import PAGE_SIZE, send_certificate
+from backend.api.routers.gifts import PAGE_SIZE, prepare_download, send_certificate
 from backend.api.security import validate_twa_data
 from backend.database.models import AdminGift, User
 from backend.premium_gifts import gift_link
@@ -83,6 +83,20 @@ async def issue(req: IssueGift, response: Response, user_data: dict = Depends(va
         raise HTTPException(409, "Этот номер выпуска уже используется.")
     await session.commit()
     return describe(gift)
+
+
+@router.post("/{gift_id}/download")
+async def save_certificate(gift_id: int, request: Request, response: Response,
+                           user_data: dict = Depends(validate_twa_data), session: AsyncSession = Depends(get_session)):
+    response.headers["Cache-Control"] = "private, no-store"
+    admin = await require_admin(user_data, session)
+    gift = await session.get(AdminGift, gift_id) if 0 < gift_id < 2**63 else None
+    if not gift or gift.sender_id != admin.id:
+        raise HTTPException(404, "Подарок недоступен.")
+    if gift.claimed_by is not None:
+        raise HTTPException(409, "Подарок уже принят.")
+    await session.commit()
+    return await prepare_download(request, user_data["id"])
 
 
 @router.post("/{gift_id}/telegram")

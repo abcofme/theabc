@@ -1357,6 +1357,31 @@ class PostgresFlows(unittest.IsolatedAsyncioTestCase):
         self.assertIsNone(history["link"])
         self.assertIsNotNone(history["claimed_at"])
 
+    async def test_admin_certificate_download_requires_issuer_and_leaves_gift_unsent(self):
+        async with self.sessions.begin() as db:
+            (await db.get(User, 1)).admin = True
+        path = "/api/admin/gifts"
+        req = {"grant_id": str(uuid4()), "style": "pine", "days": 180}
+        gift = (await self.client.post(path, json=req)).json()
+        url = f"{path}/{gift['id']}/download"
+
+        async def prepare():
+            return await self.client.post(url, content=b"\xff\xd8\xffimage\xff\xd9", headers={"Content-Type": "image/jpeg"})
+
+        with patch.object(gifts.async_redis, "set", AsyncMock(return_value=True)) as save:
+            self.user_id = 2
+            self.assertEqual((await prepare()).status_code, 403)
+            async with self.sessions.begin() as db:
+                (await db.get(User, 2)).admin = True
+            self.assertEqual((await prepare()).status_code, 404)
+            save.assert_not_awaited()
+            self.user_id = 1
+            self.assertEqual((await prepare()).status_code, 200)
+            self.assertEqual((await self.client.get(path)).json()["gifts"], [gift])
+            async with self.sessions.begin() as db:
+                (await db.get(AdminGift, gift["id"])).claimed_by = 2
+            self.assertEqual((await prepare()).status_code, 409)
+
     async def test_admin_delivery_targets_confirmed_account_and_keeps_one_code_after_failure(self):
         from aiogram.exceptions import TelegramForbiddenError
         from backend.telegram.bot import bot

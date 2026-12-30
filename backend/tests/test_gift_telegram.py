@@ -110,3 +110,49 @@ class TelegramGiftTests(unittest.IsolatedAsyncioTestCase):
         self.copy.side_effect = TelegramForbiddenError(method=None, message="Blocked")
         self.assertEqual((await self.send()).status_code, 403)
         self.prepare.assert_not_awaited()
+
+    async def test_native_download_is_temporary_and_never_sends_or_claims(self):
+        image = b"\xff\xd8\xffimage\xff\xd9"
+
+        async def save(body=image):
+            return await self.client.post("/api/gifts/42/download", content=body, headers={"Content-Type": "image/jpeg"})
+
+        self.owner = 987
+        self.assertEqual((await save()).status_code, 404)
+        self.owner = 123
+        self.order.success = False
+        self.assertEqual((await save()).status_code, 404)
+        self.order.success = True
+        self.assertEqual((await save(b"bad")).status_code, 422)
+        self.assertEqual((await save(b"x" * 524289)).status_code, 413)
+        self.throttle.assert_not_awaited()
+        self.throttle.return_value = None
+        self.assertEqual((await save()).status_code, 429)
+        self.throttle.return_value = True
+        with patch.object(settings, "TELEGRAM_WEB_APP_URL", "https://app.example.org/"):
+            prepared = await save()
+        self.assertEqual(prepared.status_code, 200)
+        params = prepared.json()
+        self.assertRegex(params["url"], r"^https://app\.example\.org/api/gifts/files/[\w-]{32}\.jpg$")
+        self.assertNotIn(self.gift.code, params["url"])
+        token = params["url"].split("/")[-1].removesuffix(".jpg")
+        self.throttle.assert_awaited_with("gift:file:" + token, image, ex=120)
+        with patch.object(gifts.async_redis, "get", AsyncMock(return_value=image)) as read:
+            head = await self.client.head(params["url"])
+            self.assertEqual(head.status_code, 200)
+            self.assertFalse(head.content)
+            self.assertEqual(int(head.headers["content-length"]), len(image))
+            result = await self.client.get(params["url"])
+            self.assertEqual(result.content, image)
+            self.assertEqual(result.headers["content-type"], "image/jpeg")
+            self.assertEqual(result.headers["content-disposition"], f'attachment; filename="{params["file_name"]}"')
+            self.assertEqual(result.headers["access-control-allow-origin"], "https://web.telegram.org")
+            self.assertIn("no-store", result.headers["cache-control"])
+            read.assert_awaited_with("gift:file:" + token)
+            read.return_value = None
+            self.assertEqual((await self.client.get(params["url"])).status_code, 404)
+        self.assertIsNone(self.gift.claimed_by)
+        self.gift.claimed_by = 987
+        self.assertEqual((await save()).status_code, 409)
+        self.copy.assert_not_awaited()
+        self.prepare.assert_not_awaited()

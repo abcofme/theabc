@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react';
-import { ChevronRight, Download, Send } from '../../components/ClayIcon';
+import { ChevronRight, Send } from '../../components/ClayIcon';
 import Page from '../../components/Page';
 import { daysLabel } from '../diary/utils';
 import { currentUser } from '../../utils/platform';
 import { certificateDesigns, certificateFor, certificateShare, readCertificateStyle, saveCertificateStyle } from './certificateDesigns';
+import CertificateTransfer from './CertificateTransfer';
 import TelegramCertificate from './TelegramCertificate';
 import './gift-certificate.css';
 
@@ -110,17 +111,16 @@ function CertificatePage({ design, giftId, onChoose, close }) {
             </label>
           </div>
           {image && <>
+            {ready ? <CertificateTransfer key={'transfer-' + image.url} image={image} giftId={giftId} />
+              : <button type="button" className="ui-button ui-button--primary" disabled>Обновляем подпись…</button>}
             {currentUser()?.id > 0 && <TelegramCertificate key={image.url} giftId={giftId} image={image} disabled={!ready} />}
-            {ready ? <a className="ui-button ui-button--outline" download={image.file.name} href={image.url}>
-              <Download size={18} /> Скачать сертификат
-            </a> : <button type="button" className="ui-button ui-button--primary" disabled>Обновляем подпись…</button>}
             {navigator.share && navigator.canShare?.(payload) && <button type="button"
               className="ui-button ui-button--outline" disabled={!ready} onClick={share}>
               <Send size={18} /> Поделиться со ссылкой
             </button>}
           </>}
           {shareError && <p role="alert">Не удалось поделиться. Можно отправить ссылку из истории подарков.</p>}
-          <p className="ui-secondary">PNG для печати 10 × 15 см. Если скачивание недоступно, зажми картинку для сохранения.</p>
+          <p className="ui-secondary">Для печати подойдёт формат 10 × 15 см.</p>
         </> : <>
           <p className="ui-secondary">После оплаты сможешь подписать сертификат и отправить его вместе со ссылкой на активацию.</p>
           <button type="button" className="ui-button ui-button--primary" onClick={close}>Вернуться к выбору срока</button>
