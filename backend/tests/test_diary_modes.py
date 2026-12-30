@@ -53,12 +53,29 @@ class DiaryConversationTests(unittest.IsolatedAsyncioTestCase):
             response = await self.client.post(self.path, json={**self.data, **flags, "defer_entry": True})
             self.assertEqual(response.json(), self.result)
             self.assertIn("no-store", response.headers["cache-control"])
-            self.memory.assert_awaited_with(-13, date(2026, 12, 30))
+            self.memory.assert_awaited_with(-13, date(2026, 12, 30), include_entries=True)
             self.assertEqual(self.memory.await_count, i + 1)
             self.reserve.assert_awaited_with(-13, "diary-chat")
             messages = modes.support.messages(self.answer.await_args.args[1], True)
             current = json.loads(messages[-1]["content"])
             self.assertEqual(current, {"memory": self.memory.return_value, "words": self.data["words"]})
+
+    async def test_new_entry_keeps_tests_and_does_not_request_past_entries(self):
+        self.memory.return_value = {"entries": [], "tests": [{"name": "Общение", "text": "Легко знакомиться"}]}
+        for words in ["Привет!", "Не знаю, о чём я думаю", "Пишу в дневнике", "Новая запись",
+                      "Мы говорили с папой о работе", "Давай продолжим", "Не хочу возвращаться к прошлой записи."]:
+            data = {**self.data, "words": words, "entry_turn_ids": [], "defer_entry": True}
+            self.assertEqual((await self.client.post(self.path, json=data)).status_code, 200)
+            self.memory.assert_awaited_with(-13, date(2026, 12, 30), include_entries=False)
+            current = self.answer.await_args.args[1]
+            self.assertEqual(current["history"], [])
+            self.assertEqual(current["memory"]["tests"], self.memory.return_value["tests"])
+
+    def test_explicit_recall(self):
+        for words in ["Помнишь наш разговор?", "Что я писала сегодня?", "Расскажи о предыдущей записи",
+                      "Напомни, что я решил", "Вспомним, с чего начали", "О чём мы вчера говорили?",
+                      "Давай вернёмся к нашей теме", "Что в моих записях повторяется?"]:
+            self.assertTrue(modes.support.recall_requested(words), words)
 
     async def test_legacy_client_can_continue_with_edited_draft(self):
         data = {**self.data, "mode": "interview", "draft": "Мне спокойно на берегу.",
@@ -66,7 +83,7 @@ class DiaryConversationTests(unittest.IsolatedAsyncioTestCase):
                 "words": "Волны", "remember": True}
         response = await self.client.post(self.path, json=data)
         self.assertEqual(response.status_code, 200)
-        self.memory.assert_awaited_once_with(-13, date(2026, 12, 30))
+        self.memory.assert_awaited_once_with(-13, date(2026, 12, 30), include_entries=True)
         req, payload = self.answer.await_args.args
         self.assertEqual(req.mode, "interview")
         self.assertEqual(payload["draft"], data["draft"])
@@ -75,6 +92,7 @@ class DiaryConversationTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_no_injected_profile_or_note_mode_or_cross_origin(self):
         for bad in [{"mode": "note"}, {"memory": {}}, {"user_id": 25}, {"words": " "}, {"words": "а" * 6001},
+                    {"entry_turn_ids": [0]}, {"entry_turn_ids": [1] * 33}, {"entry_turn_ids": [True]},
                     {"remember": "true"}, {"history": [{"words": "a", "reply": "b"}] * 9}]:
             self.assertEqual((await self.client.post(self.path, json={**self.data, **bad})).status_code, 422)
         for headers in [{"origin": "https://other.example.org"}, {"x-abc-csrf": ""}]:
@@ -96,7 +114,7 @@ class DiaryConversationTests(unittest.IsolatedAsyncioTestCase):
                 patch.object(modes.chat_history, "recent", return_value=stored) as recent, \
                 patch.object(modes.chat_history, "append", return_value={"id": 34}):
             self.assertEqual((await self.client.post(self.path, json=data)).status_code, 200)
-        recent.assert_awaited_once_with(modes.chat_history.get_turns(), -13)
+        recent.assert_awaited_once_with(modes.chat_history.get_turns(), -13, ids=None)
         messages = modes.support.messages(self.answer.await_args.args[1], True)
         self.assertEqual(len(messages), 28)
         self.assertEqual(messages[1]["content"], stored[0].words)
@@ -144,6 +162,10 @@ class DiaryConversationTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn(modes.support.REDIRECT, modes.support.messages(data, True)[0]["content"])
         data["words"] = "Я пишу код по ночам и очень устаю"
         self.assertNotIn(modes.support.REDIRECT, modes.support.messages(data, True)[0]["content"])
+
+    def test_paragraphs_and_open_offer_survive_filtering(self):
+        text = "Здорово!\n\nХочешь рассказать или просто отпразднуем?"
+        self.assertEqual(modes.support.reply_or_boundary(text), text)
 
     def test_chat_accepts_replies_without_a_question(self):
         text = '{"reply":"Я рядом.","summary":"Люблю лето."}'

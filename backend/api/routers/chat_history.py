@@ -48,12 +48,17 @@ async def append(turns: Table, owner: int, message_id: UUID, words: str, reply: 
         return view(row)
 
 
-async def recent(turns: Table, owner: int):
-    """История для ответа не зависит от загруженной в браузере страницы."""
+async def recent(turns: Table, owner: int, *, ids=None, exclude=()):
+    """Ограничиваем выборку профилем даже для ID, присланных из браузера."""
+    if ids == []:
+        return []
+    query = select(turns.c.words, turns.c.reply).where(turns.c.owner == owner)
+    if ids is not None:
+        query = query.where(turns.c.id.in_(ids))
+    if exclude:
+        query = query.where(turns.c.id.not_in(exclude))
     async with async_session() as db:
-        rows = (await db.execute(select(turns.c.words, turns.c.reply).where(
-            turns.c.owner == owner,
-        ).order_by(turns.c.id.desc()).limit(32))).all()
+        rows = (await db.execute(query.order_by(turns.c.id.desc()).limit(32))).all()
     return list(reversed(rows))
 
 

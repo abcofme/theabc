@@ -2,7 +2,7 @@ import { useEffect, useEffectEvent, useMemo, useRef, useState } from 'react';
 import { currentUser } from '../../../utils/platform';
 import { api } from '../../../utils/api';
 import { clearActiveChats } from './activeDraft';
-import { answered, resume, timeline } from './conversation';
+import { answered, resume, archivedTurns } from './conversation';
 
 const path = '/api/diary/conversation';
 const empty = { turns: [], more: false };
@@ -60,9 +60,9 @@ export default function useChatHistory(owner, state, change, pending) {
     setPage(empty);
     setStatus('ready');
   };
-  const turns = useMemo(() => timeline(page.turns, state.turns), [page.turns, state.turns]);
+  const archive = useMemo(() => archivedTurns(page.turns, state.turns), [page.turns, state.turns]);
   return {
-    turns, more: page.more, status, clear, older,
+    archive, more: page.more, status, clear, older,
     reload: () => { setStatus('loading'); retry(n => n + 1); },
   };
 }

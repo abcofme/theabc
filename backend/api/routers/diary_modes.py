@@ -4,7 +4,7 @@ import json
 import re
 from dataclasses import replace
 from datetime import date
-from typing import Literal
+from typing import Annotated, Literal
 from uuid import UUID
 
 import httpx
@@ -40,6 +40,8 @@ class Conversation(BaseModel):
     day: date
     words: str = Field(min_length=1, max_length=6000)
     history: list[Turn] = Field(default_factory=list, max_length=8)
+    # Пустой список начинает новую запись, None оставлен для уже открытых старых вкладок.
+    entry_turn_ids: list[Annotated[int, Field(strict=True, ge=1, le=2**53 - 1)]] | None = Field(default=None, max_length=32)
     draft: str = Field(default="", max_length=24000)
     question: str = Field(default="", max_length=600)
     remember: StrictBool = True
@@ -53,13 +55,15 @@ class EntrySource(BaseModel):
     draft: str = Field(default="", max_length=24000)
 
 
-async def memory(user_id: int, day: date):
+async def memory(user_id: int, day: date, *, include_entries=True):
     # Не держим соединение с БД во время генерации. Результаты тестов
     # пригодятся и в первом разговоре, когда записей ещё нет.
     async with async_session() as db:
-        records = (await db.scalars(select(DiaryEntry).where(
-            DiaryEntry.user_id == user_id, DiaryEntry.date <= day,
-        ).order_by(DiaryEntry.date.desc(), DiaryEntry.id.desc()).limit(20))).all()
+        records = []
+        if include_entries:
+            records = (await db.scalars(select(DiaryEntry).where(
+                DiaryEntry.user_id == user_id, DiaryEntry.date <= day,
+            ).order_by(DiaryEntry.date.desc(), DiaryEntry.id.desc()).limit(20))).all()
         tests = await load_analysis_test_results(db, user_id, require_all_categories=False)
         # Берём ту же интерпретацию, что видит человек в результате теста.
         # Совет под результатом не описывает действия самого пользователя.
@@ -73,7 +77,7 @@ async def memory(user_id: int, day: date):
     }
 
 
-def context(stored, local):
+def context(stored, local, *, budget=48000):
     # Не удваиваем пары, уже присутствующие в ленте. Вкладка также может
     # содержать интервью или последние слова из предыдущей версии приложения.
     recent = [(turn.words, turn.reply) for turn in stored]
@@ -82,7 +86,7 @@ def context(stored, local):
         last = next((i for i in range(len(tail) - 1, -1, -1) if tail[i] in recent), -1)
         tail = tail[last + 1:]
     result = []
-    remaining = 48000
+    remaining = budget
     for words, reply in reversed((recent + tail)[-32:]):
         if _sensitive.search(words):
             continue
@@ -199,16 +203,22 @@ async def converse(req: Conversation, response: Response, user: dict = Depends(v
                 draft = "\n\n".join(filter(None, (req.draft, req.words)))
                 return {"reply": previous["reply"], "turn": previous, "summary": draft}
         await reserve(uid, "diary-chat")
+        ids = req.entry_turn_ids
+        stored = await chat_history.recent(turns, uid, ids=ids) if persist else []
         data = {
             "words": support.personal(words) or support.SHARED_CODE,
             "question": support.personal(req.question),
             "draft": support.personal(req.draft),
-            "history": context(await chat_history.recent(turns, uid) if persist else [], req.history),
+            "history": context(stored, req.history),
         }
-        # Берём свежие данные профиля для каждой новой реплики, в том числе
-        # после сохранения записи или прохождения теста в другой вкладке.
-        personal = await memory(uid, req.day)
-        if personal["entries"] or personal["tests"]:
+        # У старых вкладок ещё нет границы между записями. В новых история
+        # профиля доступна по просьбе, отдельно от реплик текущей записи.
+        recall = ids is None or support.recall_requested(words)
+        personal = await memory(uid, req.day, include_entries=recall)
+        if recall and ids is not None and persist:
+            past = await chat_history.recent(turns, uid, exclude=ids)
+            personal = {**personal, "past": context(past, [], budget=12000)}
+        if any(personal.values()):
             data["memory"] = personal
         result = await generate(req, data)
         if persist:

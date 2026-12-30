@@ -195,7 +195,7 @@ export default function PersonalEditor({ draftKey, focus, question, onSubmit, on
     }
   });
 
-  const submit = async history => {
+  const submit = async () => {
     const message = state.outgoing?.words || text;
     if (request.current || locked || !message.trim()) return;
     if (message.length > (writing ? 24000 : 6000)) {
@@ -231,7 +231,7 @@ export default function PersonalEditor({ draftKey, focus, question, onSubmit, on
       }
       change(beginMessage(state, Date.now()));
       const result = await api('/api/diary/conversation', {
-        method: 'POST', body: requestFor(token.pending, day, supplied, history),
+        method: 'POST', body: requestFor(token.pending, day, supplied),
       });
       if (!current()) return;
       if (readDraft(owner, draftKey, null, focus) !== token.before) {

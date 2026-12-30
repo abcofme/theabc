@@ -64,20 +64,21 @@ export function preparedStory(state, draft) {
   return { ...state, draft, prepared: state.turns.length };
 }
 
-// В черновике могут быть и ответы интервью. В ленте сервера — только чат.
-// Одна и та же пара может прийти и из ленты, и из незавершённой записи.
-export function timeline(archive, active) {
-  const known = new Set(archive.map(t => t.id));
-  return [...archive, ...active.filter(t => !t.id || !known.has(t.id))]
-    .sort((a, b) => (a.repliedAt || 0) - (b.repliedAt || 0));
+// Уже полученные ответы на текущую запись не дублируем в архиве.
+export function archivedTurns(page, active) {
+  const current = new Set(active.map(t => t.id));
+  return page.filter(t => !current.has(t.id));
 }
 
-export function requestFor(state, day, question, history = state.turns) {
+export function requestFor(state, day, question) {
+  // У ленты профиля и текущей записи разные границы. Из архива не отправляем ничего.
+  const active = state.turns.slice(-32);
   return {
     mode: 'chat', day, question: question || '', words: (state.outgoing || state).words.trim(),
     ...(state.outgoing?.messageId ? { message_id: state.outgoing.messageId, defer_entry: true } : {}),
     draft: state.draft, remember: true,
-    history: history.slice(-8).map(({ words, reply }) => ({ words, reply })),
+    entry_turn_ids: active.filter(t => t.id).map(t => t.id),
+    history: active.filter(t => !t.id).slice(-8).map(({ words, reply }) => ({ words, reply })),
   };
 }
 

@@ -947,6 +947,24 @@ class PostgresFlows(unittest.IsolatedAsyncioTestCase):
         self.assertNotIn("summary", second)
         self.assertEqual((await client.get(url, params={"before": second["id"]})).json(),
                          {"turns": [first], "more": False})
+        # В тот же день начинаем ещё одну запись. Ни чужой ID, ни старая
+        # запись, ни прежние реплики не должны стать частью нового диалога.
+        async def send(words, ids):
+            response = await client.post(url, json={**data, "words": words, "entry_turn_ids": ids,
+                                                    "message_id": str(uuid4()), "defer_entry": True})
+            self.assertEqual(response.status_code, 200)
+            return response.json()["turn"], generate.await_args.args[1]
+
+        new, payload = await send("Меня взяли в театр!", [])
+        self.assertNotIn("memory", payload)
+        self.assertEqual(payload["history"], [])
+        followup, payload = await send("Ура!", [new["id"], other["id"]])
+        self.assertEqual([t["words"] for t in payload["history"]], [new["words"]])
+        self.assertNotIn("memory", payload)
+        _, payload = await send("Помнишь, что я писал про море?", [new["id"], followup["id"]])
+        self.assertEqual([t["words"] for t in payload["history"]], [new["words"], followup["words"]])
+        self.assertEqual([t["words"] for t in payload["memory"]["past"]], [first["words"], second["words"]])
+        self.assertEqual(payload["memory"]["entries"][0]["text"], "Моя запись")
         self.assertEqual((await client.delete(url, headers={"x-abc-csrf": ""})).status_code, 403)
         self.assertEqual((await client.delete(url)).status_code, 200)
         self.assertEqual((await client.get(url)).json()["turns"], [])

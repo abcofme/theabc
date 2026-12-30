@@ -1,6 +1,6 @@
 import { Fragment, useContext, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { ArrowDown, ArrowLeft, ArrowUp, BookOpen, Check, Cloud, Ellipsis, Heart, Leaf, Mic, Moon,
+import { ArrowDown, ArrowLeft, ArrowUp, BookOpen, Check, Cloud, Ellipsis, Heart, History, Leaf, Mic, Moon,
   Pencil, RotateCw, Send, Sparkles, Sun, Trash2, X } from 'lucide-react';
 import { useBackHandler } from '../../../navigation/backStack';
 import welcome from '../../../assets/intro/diary-welcome.webp';
@@ -47,10 +47,13 @@ function Cover({ close }) {
   </div>;
 }
 
-function Messages({ history, outgoing, prompt, pending, day }) {
+function Messages({ history, turns, outgoing, prompt, pending, day }) {
   const box = useRef(null);
   const pinned = useRef(true);
-  const { turns, more, status, older, reload } = history;
+  const { archive, more, status, older, reload } = history;
+  const [showArchive, setShowArchive] = useState(false);
+  const expanded = showArchive && (archive.length > 0 || more);
+  const divider = useRef(null);
   const anchor = useRef(null);
   const previous = () => {
     const log = box.current;
@@ -77,24 +80,35 @@ function Messages({ history, outgoing, prompt, pending, day }) {
       anchor.current = null;
     } else if (pending || pinned.current) log.scrollTop = log.scrollHeight;
   }, [turns, pending, status]);
+  useLayoutEffect(() => {
+    if (expanded) divider.current?.scrollIntoView({ block: 'end' });
+  }, [expanded]);
   const check = () => {
     const log = box.current;
     pinned.current = log.scrollHeight - log.clientHeight - log.scrollTop < 55;
     log.dataset.away = String(!pinned.current);
   };
+  const renderTurns = items => items.map(({ id, words, reply, sentAt, repliedAt }, index) => <Fragment key={id || 'draft-' + index}>
+    {(!index || stamp(sentAt || repliedAt) !== stamp(items[index - 1].sentAt || items[index - 1].repliedAt)) &&
+      <div className="chat-day">{stamp(sentAt || repliedAt)}</div>}
+    <Bubble mine at={sentAt}>{words}</Bubble>
+    <Bubble at={repliedAt}>{reply}</Bubble>
+  </Fragment>);
   return <div className="chat-stream">
     <div className="chat-log" ref={box} onScroll={check} role="log" aria-label="Разговор с дневником" tabIndex={0}>
       {status === 'loading' ? <div className="chat-day" role="status">Загружаю переписку…</div>
         : status === 'failed' ? <button className="chat-day" type="button" onClick={reload}>Загрузить историю ещё раз</button>
-          : more ? <button className="chat-day" type="button" disabled={status === 'paging'} onClick={previous}>
+          : expanded && more && <button className="chat-day" type="button" disabled={status === 'paging'} onClick={previous}>
             {status === 'paging' ? 'Загружаю…' : status === 'page-error' ? 'Повторить загрузку' : 'Показать ранние сообщения'}
-          </button> : !turns.length && <Bubble>{prompt}</Bubble>}
-      {turns.map(({ id, words, reply, sentAt, repliedAt }, index) => <Fragment key={id || 'draft-' + index}>
-        {(!index || stamp(sentAt || repliedAt) !== stamp(turns[index - 1].sentAt || turns[index - 1].repliedAt)) &&
-          <div className="chat-day">{stamp(sentAt || repliedAt)}</div>}
-        <Bubble mine at={sentAt}>{words}</Bubble>
-        <Bubble at={repliedAt}>{reply}</Bubble>
-      </Fragment>)}
+          </button>}
+      {expanded && renderTurns(archive)}
+      {(archive.length > 0 || more) && <button type="button" ref={divider} className="chat-day chat-archive"
+        aria-expanded={expanded} onClick={() => setShowArchive(!expanded)}>
+        <History size={17} />{expanded ? 'Скрыть прошлые сообщения' : 'Прошлые сообщения'}
+      </button>}
+      {expanded && <div className="chat-day">Новая запись</div>}
+      {!turns.length && <Bubble>{prompt}</Bubble>}
+      {renderTurns(turns)}
       {outgoing && <Bubble mine at={outgoing.sentAt}>{outgoing.words}</Bubble>}
       {pending && <div className="chat-bubble chat-typing" role="status">
         <span className="sr-only">Дневник печатает</span><i /><i /><i />
@@ -146,7 +160,7 @@ function ChatInput({ state, change, dictation, pending, submit, error, volatile,
         }}><Pencil size={16} />Изменить</button>
       </div>}
     </div>}
-    {!waiting && !history.turns.length && !words && !outgoing && !busy && !error && <div className="chat-starters">
+    {!waiting && !state.turns.length && !words && !outgoing && !busy && !error && <div className="chat-starters">
       {['Просто выслушай', 'Нужен совет'].map(text => <button key={text} type="button"
         onClick={() => { update(text + '. '); field.current.focus(); }}>{text}</button>)}
     </div>}
@@ -192,8 +206,8 @@ function ChatMenu({ state, close, locked, history }) {
         <button type="button" disabled={removing} onClick={close}>Отмена</button>
       </> : <>
         <p>В диалоге я учитываю твои записи и результаты тестов.</p>
-        <small>Переписка хранится в твоём профиле. Можно вернуться к ней и после сохранения записи.</small>
-        {(history.turns.length > 0 || state.words || state.outgoing) && <button type="button" disabled={locked}
+        <small>После сохранения начинаем новую запись. Переписка остаётся в профиле. Чтобы вернуться к прошлой теме, напиши «Помнишь…».</small>
+        {(history.archive.length > 0 || state.turns.length > 0 || state.words || state.outgoing) && <button type="button" disabled={locked}
           onClick={() => setConfirm(true)}><Trash2 size={18} />Очистить чат</button>}
       </>}
     </div>
@@ -248,8 +262,8 @@ export default function DiaryChat({ state, prompt, day, review, close, owner, ..
           <Ellipsis />
         </button>
       </header>
-      <Messages history={history} outgoing={state.outgoing} day={day} pending={pending} prompt={prompt} />
-      <ChatInput state={state} {...props} history={history} submit={() => props.submit(history.turns)} />
+      <Messages history={history} turns={state.turns} outgoing={state.outgoing} day={day} pending={pending} prompt={prompt} />
+      <ChatInput state={state} {...props} history={history} />
       {menu && <ChatMenu history={history} state={state} locked={!!state.outgoing || dictation.busy}
         close={() => setMenu(false)} />}
     </div>

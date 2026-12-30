@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { answered, asEntry, beginMessage, edit, firstMode, requestFor, restoreMessage, resume, threadKey, timeline, storySource, preparedStory } from '../src/features/diary/modes/conversation.js';
+import { answered, asEntry, beginMessage, edit, firstMode, requestFor, restoreMessage, resume, threadKey, archivedTurns, storySource, preparedStory } from '../src/features/diary/modes/conversation.js';
 
 const day = '2026-12-30';
 const question = 'Что запомнилось?';
@@ -14,7 +14,7 @@ test('Обычный текст и ответ из игры переходят �
   assert.equal(firstMode('chat'), 'chat');
   assert.equal(firstMode('interview'), 'chat');
   assert.deepEqual(requestFor(state, day, question),
-    { mode: 'chat', day, question, words: text, history: [], draft: '', remember: true });
+    { mode: 'chat', day, question, words: text, history: [], entry_turn_ids: [], draft: '', remember: true });
   assert.equal(asEntry(state), text);
 });
 
@@ -94,20 +94,25 @@ test('Повтор запроса не дублирует реплику. Пра
   assert.deepEqual(restored.turns, chat.turns);
 });
 
-test('После сохранения чат видит старые сообщения, а текст новой записи начинается с нуля', () => {
+test('После сохранения в тот же день старая переписка только в архиве, в диалог идут реплики новой записи', () => {
   const turn = { ...chat.turns[0], id: 21, repliedAt: 170, messageId: 'old' };
   const draft = beginMessage(resume('', 'А завтра на каток'), 200, 'second');
-  const req = requestFor(draft, '2026-12-31', '', timeline([turn], draft.turns));
-  assert.equal(req.history.length, 1);
-  assert.equal(req.history[0].words, turn.words);
+  const req = requestFor(draft, day);
+  assert.deepEqual(req.entry_turn_ids, []);
+  assert.deepEqual(req.history, []);
+  assert.deepEqual(archivedTurns([turn], draft.turns), [turn]);
   assert.equal(req.draft, '');
   assert.equal(req.message_id, 'second');
   const stored = { id: 22, mode: 'chat', messageId: 'second', words: req.words, reply: 'Здорово!', repliedAt: 250 };
   const next = answered(draft, 'chat', { turn: stored, summary: 'Завтра на каток.' });
   assert.equal(asEntry(next), 'Завтра на каток.');
   assert.deepEqual(next.turns, [stored]);
-  assert.deepEqual(timeline([turn, stored], next.turns), [turn, stored]);
-  assert.deepEqual(timeline([turn], next.turns), [turn, stored]);
+  const followup = requestFor(edit(next, 'Очень жду', false), day);
+  assert.deepEqual(followup.entry_turn_ids, [22]);
+  assert.deepEqual(followup.history, []);
+  assert.ok(!JSON.stringify(followup).includes(turn.words));
+  assert.deepEqual(archivedTurns([turn, stored], next.turns), [turn]);
+  assert.deepEqual(archivedTurns([turn], next.turns), [turn]);
 });
 
 test('Отправка, прерванная закрытием вкладки, сохраняет идентификатор и следующую реплику', () => {

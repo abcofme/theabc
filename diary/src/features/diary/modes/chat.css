@@ -33,6 +33,12 @@
 }
 [data-winter="pine"] .chat-cover .journal-header .calendar-week { margin-bottom: 0; }
 .diary-chat button.chat-day { display: flex; padding-inline: 16px; }
+.diary-chat button.chat-archive {
+  min-height: 40px;
+  gap: 7px;
+  background: var(--chat-surface);
+  color: var(--ui-text);
+}
 .chat-log .chat-bubble + .chat-day { margin-top: 15px; }
 .chat-frame {
   position: relative;
