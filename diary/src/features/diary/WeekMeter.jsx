@@ -12,6 +12,7 @@ import idle from '../../assets/ember/idle.webp';
 import joy from '../../assets/ember/joy.webp';
 import still from '../../assets/ember/still.webp';
 import star from '../../assets/ember/star.webp';
+import dayIcon from '../../assets/reports/memory-calendar.webp';
 import values from '../../assets/reports/my-values.webp';
 import reports from '../../assets/bonuses/report_repeating_events.webp';
 
@@ -103,6 +104,6 @@ export function Meter({ data, today, onGo, onReports }) {
 }
 
 export function CardIcon() {
-  if (stand) return <img src={star} alt="" width="24" height="24" draggable="false" />;
+  if (stand) return <img src={dayIcon} alt="" width="30" height="30" draggable="false" />;
   return <span className="day-card-icon" aria-hidden="true"><img src={star} alt="" /></span>;
 }

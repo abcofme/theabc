@@ -6,7 +6,7 @@ import Page from '../../components/Page';
 import EntryList, { AnalysisHint } from './EntryList';
 import EntryForm from './EntryForm';
 import { lazyScreen } from '../../components/lazyScreen';
-import star from '../../assets/ember/star.webp';
+import dayIcon from '../../assets/reports/memory-calendar.webp';
 
 const DayMap = import.meta.env.BASE_URL === '/test/' ? lazyScreen(() => import('./DayMap')) : null;
 
@@ -35,7 +35,7 @@ export default function DaySheet({ day, entries, diary, lock, onNavigate, onClos
   return (
     <Page title={format(date, 'd MMMM yyyy, EEEEEE', { locale: ru })} onBack={onClose}>
       {DayMap && <button type="button" aria-haspopup="dialog" className="ui-button ui-button--secondary mb-3"
-        onClick={() => showMap(true)}><img alt="" src={star} width="25" height="25" />Карта дня</button>}
+        onClick={() => showMap(true)}><img alt="" src={dayIcon} width="31" height="31" />Карта дня</button>}
       <div className="mb-4" ref={editor}>
         {entries.length === 0 || composing ? <div className="ui-card dialog-box">
           <EntryForm pastDay draftKey={`new:${day}`} onSubmit={add} onCancel={entries.length > 0 ? () => setComposing(false) : undefined} />

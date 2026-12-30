@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { dayOverview, matchesDayRow } from '../src/features/diary/dayOverview.js';
+import { dayOverview, daySections, matchesDayRow } from '../src/features/diary/dayOverview.js';
 import { attemptText } from '../src/features/diary/standAttempts.js';
 
 const day = '2026-12-30';
@@ -92,4 +92,36 @@ test('поиск понимает ё, произвольные пробелы и
   }
   assert.equal(matchesDayRow(row, 'не было'), false);
   assert.equal(row.reaction, 'ВСЁ хорошо.');
+});
+
+test('записи с несколькими темами показаны один раз рядом с общей темой, без потери записей без темы', () => {
+  const overview=dayOverview([
+    {date:day,id:5,event:'Устал на работе'},
+    {date:day,id:1,event:'На работе мне помогли'},
+    {date:day,id:2,event:'Увидел радугу'},
+    {date:day,id:3,event:'Удалось помочь другу'},
+    {date:day,id:4,event:'Вечером обсуждали работу'},
+  ],day);
+  const groups=daySections(overview);
+  assert.deepEqual(groups.map(({topic,items})=>[topic,items.map(row=>row.id)]),
+    [['Работа',[1,4,5]],['',[2]],['Помощь',[3]]]);
+  assert.deepEqual(daySections(dayOverview([],day)),[]);
+});
+
+test('разговор с мамой не считается рабочим созвоном', () => {
+  const overview=dayOverview([
+    {date:day,id:1,event:'На работе созвон с коллегой'},
+    {date:day,id:2,event:'Созвонились с мамой'},
+  ],day);
+  assert.ok(!overview.rows[1].topics.includes('Работа'));
+  assert.ok(overview.rows[1].topics.includes('Семья'));
+});
+
+test('место созвона в обзоре зависит от контекста', () => {
+  const overview=dayOverview([
+    {date:day,id:1,event:'На работе созвон с коллегой'},
+    {date:day,id:2,event:'Созвонились с мамой'},
+    {date:day,id:3,event:'Запланировали созвон'},
+  ],day);
+  assert.deepEqual(daySections(overview).map(group=>group.topic), ['Работа','Семья','Разговор']);
 });

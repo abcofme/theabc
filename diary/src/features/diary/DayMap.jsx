@@ -1,27 +1,33 @@
 import { useMemo, useRef, useState } from 'react';
 import { format, parseISO } from 'date-fns';
 import { ru } from 'date-fns/locale';
-import { ArrowLeft, ChevronRight, Crown, Footprints, Heart, NotebookPen, Plus, Search, Sparkles, X } from 'lucide-react';
+import { ChevronDown, ChevronRight, Footprints, Heart, NotebookPen, Plus, Search, Sparkles, X } from 'lucide-react';
 import Page from '../../components/Page';
 import { useProfile } from '../../context/profile';
-import { useBackHandler } from '../../navigation/backStack';
 import { currentUser } from '../../utils/platform';
 import { drawCard, standDeck, standFirst } from './weekCards';
-import { entriesLabel } from './reportWeek';
-import { dayOverview, matchesDayRow } from './dayOverview';
-import { cleanStars, changeStar, readStars, saveStars } from './dayStars';
-import DaySky, { batchSize, StarToken } from './DaySky';
-import ember from '../../assets/ember/idle.webp';
-import happy from '../../assets/ember/joy.webp';
-import still from '../../assets/ember/still.webp';
+import { dayOverview, daySections, matchesDayRow } from './dayOverview';
+import { readFavorite, saveFavorite } from './dayStars';
+import DayStage from './DayStage';
+import camera from '../../assets/pairs/memories.webp';
+import work from '../../assets/intro/topic-work.webp';
+import sleep from '../../assets/intro/topic-rest.webp';
+import house from '../../assets/pairs/future.webp';
+import friends from '../../assets/pairs/friendship.webp';
+import walk from '../../assets/pairs/adventures.webp';
+import rest from '../../assets/pairs/everyday.webp';
+import care from '../../assets/pairs/care.webp';
+import dreams from '../../assets/pairs/dreams.webp';
+import talk from '../../assets/bonuses/report_effective_reactions.webp';
+import send from '../../assets/icons/send.webp';
+import study from '../../assets/navigation/diary-clay.webp';
+import choice from '../../assets/intro/topic-self.webp';
 import './day-map.css';
 
-function Flame({ celebrate = false }) {
-  return <picture aria-hidden="true">
-    <source media="(prefers-reduced-motion: reduce)" srcSet={still}/>
-    <img alt="" src={celebrate ? happy : ember} width="66" height="66" draggable="false"/>
-  </picture>;
-}
+const art = new Map(Object.entries({
+  Работа:work, Сон:sleep, Отдых:rest, Семья:house, Друзья:friends, Прогулка:walk, Усталость:dreams,
+  Помощь:care, Просьба:care, Спор:talk, Разговор:talk, Переписка:send, Учёба:study, Выбор:choice,
+}));
 
 function Prompt({ rows, day, onPrompt }) {
   const { profile } = useProfile();
@@ -49,91 +55,32 @@ function Prompt({ rows, day, onPrompt }) {
   </details>;
 }
 
-function Step({ item }) {
-  return <span className="moment-step"><Footprints size={18}/><span>{item.step}
-    {item.outcome && <b>{item.outcome}</b>}</span></span>;
-}
-
-function Note({ row, number, main, toggle, back, follow, next }) {
-  return <article className="moment-note">
-    <div className="moment-head">
-      <button type="button" onClick={back}><ArrowLeft size={17}/> Все записи</button>
-      <b>{main ? 'Главный момент' : 'Запись '+number}</b>
-    </div>
-    <div className="moment-content">
-      {!!row.topics.length && <h3>{row.topics.join(' · ')}</h3>}
-      <p>{row.event}</p>
-      {row.reaction && <p>{row.reaction}</p>}
-      {row.addition && <><h4>Добавлено позже</h4><p>{row.addition}</p></>}
-      {row.note && <><h4>Заметка</h4><p>{row.note}</p></>}
-      {row.priority && <span className="moment-priority"><Heart size={16}/>Мой приоритет · {row.priority}</span>}
-      {row.steps.map((item,i) => <Step key={i} item={item}/>)}
-    </div>
-    <button type="button" className="moment-crown" aria-pressed={main} onClick={toggle}>
-      <Crown size={20}/>{main ? 'Снять отметку «Главное»' : 'Выбрать главным моментом'}
+function Moment({ row, main, onMark, onEntry, target }) {
+  const [expanded,show] = useState(false);
+  const summary = row.event || row.reaction || row.addition || row.note || row.steps[0]?.step || 'Открыть запись';
+  return <article className="day-moment" ref={main ? target : null} data-main={main}>
+    <button className="day-read" type="button" aria-expanded={expanded} onClick={()=>show(!expanded)}>
+      <span>{summary}</span>
+      {row.priority && <small>Важно · {row.priority}</small>}
+      <ChevronDown size={16} aria-hidden="true"/>
     </button>
-    <div className="moment-go">
-      <button type="button" onClick={follow}><NotebookPen size={18}/>К записи</button>
-      {next && <button type="button" onClick={next}>Дальше <ChevronRight size={18}/></button>}
-    </div>
-  </article>;
-}
-
-function Summary({ data, seen, favorite, open, search, setSearch, group, selectGroup, view, setView }) {
-  const { rows, topics, steps, priorities } = data;
-  const [allTopics, expand] = useState(false);
-  const tabs = [['events','События']];
-  if (priorities.length) tabs.push(['priorities','Приоритеты']);
-  if (steps.length) tabs.push(['steps','Шаги']);
-  const mode = tabs.some(([id]) => id === view) ? view : 'events';
-  const active = topics.find(({label})=>label===group);
-  const choices = !allTopics && topics.length>4
-    ? topics.filter((topic,index) => index<3 || topic===active) : topics;
-  const show = rows.filter(row => (!active || active.entryIds.includes(row.id)) && matchesDayRow(row,search));
-  return <section className="day-summary">
-    {tabs.length>1 && <div className="day-modes">
-      {tabs.map(([id,label])=><button type="button" key={id} aria-pressed={mode===id} onClick={()=>setView(id)}>{label}</button>)}
+    <button type="button" className="day-like" aria-pressed={main}
+      aria-label={main ? 'Снять отметку «Главное»' : 'Выбрать главным моментом'}
+      aria-description={summary} onClick={()=>onMark(main ? null : row.id)}>
+      <Heart size={28} strokeWidth={2.2} aria-hidden="true"/>
+    </button>
+    {expanded && <div className="day-more">
+      {row.event && row.reaction && <p>{row.reaction}</p>}
+      {(row.event || row.reaction) && row.addition && <p><b>Добавлено позже</b>{row.addition}</p>}
+      {(row.event || row.reaction || row.addition) && row.note && <p><b>Заметка</b>{row.note}</p>}
+      {row.steps.map(({step,outcome},i)=><p key={i}>
+        <b><Footprints size={15}/>Мой шаг</b>{step}{outcome && <span>{outcome}</span>}
+      </p>)}
+      <button type="button" onClick={()=>onEntry(row.entry)}>
+        <NotebookPen size={17}/>К записи<ChevronRight size={17}/>
+      </button>
     </div>}
-    {mode==='events' && <>
-      {topics.length>0 && <div className="day-themes" role="group" aria-label="Темы записей">
-        <button type="button" onClick={()=>selectGroup('')} aria-pressed={!active}>Все <b>{rows.length}</b></button>
-        {choices.map(({label,entryIds}) => <button key={label} type="button" aria-pressed={label===group}
-          onClick={()=>selectGroup(group===label?'':label)}>{label} <b>{entryIds.length}</b></button>)}
-        {topics.length>4 && <button type="button" aria-expanded={allTopics} onClick={()=>expand(!allTopics)}>
-          {allTopics ? 'Свернуть' : 'Ещё темы'}
-        </button>}
-      </div>}
-      {(rows.length>batchSize || search) && <label className="day-search">
-        <Search size={17}/><input aria-label="Поиск по записям" placeholder="Найти в записях" value={search}
-          onChange={event=>setSearch(event.target.value)} />
-        {search && <button type="button" aria-label="Очистить поиск" onClick={()=>setSearch('')}><X size={18}/></button>}
-      </label>}
-      {!show.length && <p>Совпадений нет.</p>}
-      {show.map(row=><button type="button" className="day-event" key={row.id} onClick={()=>open(row.id)}>
-        <StarToken number={row.number} lit={seen.has(row.id)} main={favorite===row.id}/>
-        <span>
-          <b>{favorite===row.id ? 'Главный момент' : row.topics.join(' · ') || 'Запись '+row.number}</b>
-          <span>{row.event || row.reaction || row.addition}</span>
-          {row.priority && <small><Heart size={14}/>{row.priority}</small>}
-          {row.addition && <small>Есть дополнение</small>}
-        </span>
-        <ChevronRight size={18} />
-      </button>)}
-    </>}
-    {mode==='priorities' && priorities.map(({label,entryIds})=>
-      <section className="day-choices" key={label}>
-        <h3><Heart size={18}/>{label}</h3>
-        {entryIds.map(id=>{
-          const row = rows.find(item=>item.id===id);
-          return <button type="button" className="day-event" key={id} onClick={()=>open(id)}>
-            <StarToken number={row.number} lit={seen.has(id)} main={favorite===id}/>
-            <span><span>{row.event || row.reaction}</span></span><ChevronRight size={18}/>
-          </button>;
-        })}
-      </section>)}
-    {mode==='steps' && steps.map((item,i)=><button type="button" className="day-task" key={i} onClick={()=>open(item.entryId)}>
-      <Step item={item}/><ChevronRight size={18}/></button>)}
-  </section>;
+  </article>;
 }
 
 export default function DayMap(props) {
@@ -142,115 +89,65 @@ export default function DayMap(props) {
 }
 
 function MapScreen({ day, owner, entries, onEntry, onClose, onWrite, onPrompt }) {
-  const data = useMemo(() => {
+  const { rows, sections } = useMemo(()=>{
     const overview = dayOverview(entries,day);
-    return {...overview,rows:overview.rows.map((row,i)=>({...row,number:i+1}))};
-  }, [day, entries]);
-  const { rows, topics } = data;
-  const ids = rows.map(row=>row.id);
-  const [memory, setMemory] = useState(()=>readStars(owner,day,ids));
-  const [temporary, setTemporary] = useState(false);
-  const [active, select] = useState(null);
-  const [group, selectGroup] = useState('');
-  const [search, setSearch] = useState('');
-  const [view, setView] = useState('events');
-  const [batch, setBatch] = useState(0);
-  const root = useRef(null);
-  const before = useRef(0);
-  const progress = cleanStars(memory,ids);
-  const seen = new Set(progress.seen);
-  const favorite = rows.find(row=>row.id===progress.favorite);
-  const current = rows.find(row=>row.id===active);
-  const remaining = rows.filter(row=>!seen.has(row.id));
-  const complete = rows.length>0 && !remaining.length;
-  const page = Math.max(0, Math.min(batch, Math.ceil(rows.length/batchSize)-1));
-  const repeated = topics.find(item=>item.entryIds.length>1);
-  const related = !current && view==='events' ? topics.find(topic=>topic.label===group) : null;
-  function filterTopic(label) {
-    selectGroup(label);
-    setSearch('');
-    setView('events');
-    const topic = topics.find(item=>item.label===label);
-    if (topic) {
-      const first = ids.indexOf(topic.entryIds[0]);
-      setBatch(Math.floor(first/batchSize));
-      scroll(0);
+    return { rows:overview.rows, sections:daySections(overview) };
+  },[entries,day]);
+  const [favorite,select] = useState(()=>readFavorite(owner,day,rows.map(row=>row.id)));
+  const [temporary,warn] = useState(false);
+  const [response,cheer] = useState(0);
+  const [query,search] = useState(null);
+  const target = useRef(null);
+  const chosen = sections.find(section=>section.items.some(row=>row.id===favorite));
+  const visible = query ? sections.map(section=>({
+    ...section, items:section.items.filter(row=>matchesDayRow(row,query)),
+  })).filter(section=>section.items.length) : sections;
+  function mark(id) {
+    select(id);
+    warn(!saveFavorite(owner,day,id));
+    if (id) {
+      cheer(n=>n+1);
+      window.Telegram?.WebApp?.HapticFeedback?.selectionChanged?.();
     }
   }
-  function scroll(top) {
-    requestAnimationFrame(()=>root.current?.closest('.overflow-y-auto')?.scrollTo({top}));
-  }
-  function back() {
-    select(null);
-    scroll(before.current);
-  }
-  useBackHandler(!!current, back);
-  function mark(id,action) {
-    const next = changeStar(progress,id,action);
-    setMemory(next);
-    setTemporary(!saveStars(owner,day,next));
-    const haptic = window.Telegram?.WebApp?.HapticFeedback;
-    if (action==='favorite' || (remaining.length===1 && !seen.has(id))) haptic?.notificationOccurred?.('success');
-    else haptic?.selectionChanged?.();
-  }
-  function open(id) {
-    const index = ids.indexOf(id);
-    if (index<0) return;
-    if (!current) before.current = root.current.closest('.overflow-y-auto')?.scrollTop || 0;
-    setBatch(Math.floor(index/batchSize));
-    select(id);
-    mark(id,'see');
-    scroll(0);
-  }
-  function changePage(next) {
-    setBatch(next);
-    select(null);
-    scroll(0);
-  }
-  const header = complete ? (rows.length === 1 ? 'Звезда зажглась!' : 'Созвездие собрано!')
-    : rows.length === 1 ? 'Зажги первую звезду' : 'Зажги звёзды дня';
-  const hint = complete ? (favorite ? 'Главный момент выбран' : 'Выбери главный момент дня')
-    : 'Коснись звезды, чтобы вспомнить запись';
-  const next = remaining.find(row => row.number>current?.number) || remaining[0];
+
   return <Page title="Карта дня" onBack={onClose}>
-    <div className="day-map" ref={root}>
-      <header className="day-map-date">
-        <time dateTime={day}>{format(parseISO(day),'d MMMM, EEEE',{locale:ru})}</time>
-        {!!rows.length && <b>{entriesLabel(rows.length)}</b>}
-      </header>
-      <DaySky rows={rows} page={page} activeId={active} changePage={changePage} seen={seen} favorite={progress.favorite}
-        complete={complete} open={open} related={related}>
-        <div className="day-empty"><Flame/><b>Здесь появятся твои звёзды</b></div>
-      </DaySky>
-      {!rows.length ? <p className="day-empty-copy">Каждая запись за этот день станет звездой.</p> : <>
-        <div className="day-guide" role="status">
-          <Flame celebrate={complete}/>
-          {related ? <div>
-            <b>{related.label} · {entriesLabel(related.entryIds.length)}</b>
-            <button type="button" onClick={()=>filterTopic('')}>Показать весь день <X size={15}/></button>
-          </div> : <div><b>{header}</b><span>{hint}</span></div>}
+    <div className="day-map">
+      <DayStage response={response}/>
+      <div className="day-binding">
+        <div className="day-paper">
+          <div className="day-rings" aria-hidden="true"><i/><i/><i/><i/></div>
+          <header className="day-heading" data-search={rows.length>6}>
+            <h2>Карта дня</h2>
+            <time dateTime={day}>{format(parseISO(day),'d MMMM',{locale:ru})}</time>
+            {(rows.length>6 || query!==null) && <button type="button" aria-label={query===null ? 'Найти запись':'Закрыть поиск'}
+              onClick={()=>search(query===null ? '' : null)}>{query===null ? <Search size={20}/> : <X size={21}/>}</button>}
+          </header>
+          {query!==null && <input className="day-search" type="search" autoFocus aria-label="Поиск по записям"
+            placeholder="Найти в записях" value={query} onChange={e=>search(e.target.value)}/>}
+          {!rows.length ? <p className="day-empty">Что запомнилось за день?</p>
+            : !visible.length ? <p className="day-empty">Ничего не нашлось</p> :
+              !query && (chosen ?
+                <button type="button" className="day-hint day-marked" onClick={()=>target.current?.scrollIntoView({block:'center'})}>
+                  <Heart size={16} fill="currentColor"/><span>Главное за день{chosen.topic && ' · '+chosen.topic}</span>
+                  <ChevronDown size={16}/>
+                </button> :
+                <p className="day-hint">Отметь сердцем главный момент</p>)}
+          {temporary && <small role="alert">Отметка сохранится только до закрытия карты.</small>}
+          {visible.map(({topic,items})=><section className="day-chapter" key={topic}>
+            <img src={art.get(topic) || camera} alt="" draggable="false" width="56" height="56"/>
+            <div>
+              <h3>{topic || (sections.length===1 ? 'Мой день' : 'Другие моменты')}</h3>
+              {items.map(row=><Moment key={row.id} row={row} main={row.id===favorite}
+                onMark={mark} onEntry={onEntry} target={target}/>)}
+            </div>
+          </section>)}
+          <button type="button" className="day-write" onClick={onWrite}>
+            <Plus size={21} strokeWidth={3}/>{rows.length ? 'Добавить запись' : 'Сделать запись'}
+          </button>
+          {onPrompt && <Prompt rows={rows} day={day} onPrompt={onPrompt}/>}
         </div>
-        {temporary && <small role="alert">Браузер не смог сохранить отметки. Они видны, пока карта открыта.</small>}
-        {current ? <Note key={current.id} row={current} number={current.number} main={favorite===current}
-          toggle={()=>mark(current.id,'favorite')} back={back} follow={()=>onEntry(current.entry)} next={next && (()=>open(next.id))}/>
-          : <>
-            {favorite && !related && !search && view==='events' && <button type="button" className="day-winner" onClick={()=>open(favorite.id)}>
-              <Crown size={24}/><span><b>Главный момент</b><span>{favorite.event || favorite.reaction}</span></span><ChevronRight size={18}/>
-            </button>}
-            {repeated && !related && !search && view==='events' &&
-              <button className="day-repeat" type="button" onClick={()=>filterTopic(repeated.label)}>
-              <Sparkles size={17}/> «{repeated.label}» объединяет {entriesLabel(repeated.entryIds.length)}
-            </button>}
-            <Summary data={data} seen={seen} favorite={progress.favorite} open={open} search={search}
-              setSearch={setSearch} group={group} selectGroup={filterTopic} view={view} setView={setView}/>
-          </>}
-      </>}
-      {!current && <>
-        <button type="button" className="ui-button ui-button--primary" onClick={onWrite}>
-          <Plus size={19}/>{rows.length ? 'Добавить запись' : 'Сделать запись'}
-        </button>
-        {onPrompt && <Prompt rows={rows} day={day} onPrompt={onPrompt}/>}
-      </>}
+      </div>
     </div>
   </Page>;
 }

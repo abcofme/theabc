@@ -12,6 +12,7 @@ import { WeekReports } from './WeekReports';
 import { entriesLabel, groupWeekDays, starsLabel } from './reportWeek';
 import { standAttempts } from './standAttempts';
 import { goalPreview, situationLabel, standDeck, standFirst, standLevels, standObservation, standPriority, weekCards, weekPrompt } from './weekCards';
+import dayIcon from '../../assets/reports/memory-calendar.webp';
 import star from '../../assets/ember/star.webp';
 import diaryFace from '../../assets/intro/diary-curious.webp';
 import diarySmile from '../../assets/intro/diary-joy.webp';
@@ -143,7 +144,7 @@ function StandOverview({ week, today, links, open, onGo, onEntry, onStep, onPath
     </article>
     <section className="ui-card week-highlight stand-week-draw">
       <button className="week-prompt" type="button" aria-haspopup="dialog" onClick={() => open('cards')}>
-        <img alt="" src={star} width="64" height="64" />
+        <img alt="" src={dayIcon} width="64" height="64" />
         <span><b>Карта дня</b>
           <span className="week-next">События за сегодня <ChevronRight size={14} /></span></span>
       </button>

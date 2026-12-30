@@ -64,3 +64,20 @@ export function matchesDayRow(row, query) {
     ...row.steps.flatMap(item => [item.step, item.outcome])]
     .some(field => normalize(field).includes(needle));
 }
+
+// Размещаем каждую запись ровно один раз. Если она связывает несколько
+// событий, показываем рядом с самой частой общей темой этого дня.
+export function daySections({ rows, topics }) {
+  const sectionFor = new Map();
+  for (const {label, entryIds} of topics) {
+    if (entryIds.length < 2) continue;
+    for (const id of entryIds) if (!sectionFor.has(id)) sectionFor.set(id,label);
+  }
+  const sections = new Map();
+  for (const row of rows) {
+    const topic = sectionFor.get(row.id) || row.topics[0] || '';
+    if (!sections.has(topic)) sections.set(topic,{ topic, items:[] });
+    sections.get(topic).items.push(row);
+  }
+  return [...sections.values()];
+}
