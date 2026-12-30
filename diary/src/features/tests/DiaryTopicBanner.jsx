@@ -11,10 +11,10 @@ import { diaryTopic } from './diaryTopics';
 import diaryAnswers from '../../assets/tests/diary-answers.webp';
 import '../diary/journey.css';
 
-const Discussion = import.meta.env.BASE_URL === '/test/' ? lazy(() => import('./ResultDiscussion')) : null;
+const Discussion = lazy(() => import('./ResultDiscussion'));
 
 export function ResultQuestions({ discussion, ...props }) {
-  if (!Discussion || !discussion) return <Topics {...props} />;
+  if (!discussion) return <Topics {...props} />;
   return <Suspense fallback={<p role="status">Открываю вопросы…</p>}>
     <Discussion {...props} discussion={discussion} />
   </Suspense>;

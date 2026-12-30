@@ -10,7 +10,7 @@ import './first-steps.css';
 export default function FirstSteps({ step, close }) {
   const [bubble, setBubble] = useState(null);
   const { stage } = step;
-  const topicStart = import.meta.env.BASE_URL === '/test/' && stage === 'start';
+  const topicStart = stage === 'start';
   useLayoutEffect(() => {
     const pane = document.querySelector('.app-main[data-tab="diary"]');
     if (!pane) return;

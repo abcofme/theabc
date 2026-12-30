@@ -31,8 +31,7 @@ export function clearActiveChats(owner) {
   const drafts = ['topic', 'discussion'].map(kind => `diary_draft_${owner}_${kind}:`);
   try {
     for (const key of Object.keys(localStorage)) {
-      if (key.startsWith(prefix) ||
-        (import.meta.env.BASE_URL === '/test/' && drafts.some(start => key.startsWith(start)))) localStorage.removeItem(key);
+      if (key.startsWith(prefix) || drafts.some(start => key.startsWith(start))) localStorage.removeItem(key);
     }
   } catch { /* Доступ к локальному хранилищу закрыт. */ }
 }

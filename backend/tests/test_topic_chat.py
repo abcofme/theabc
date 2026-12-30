@@ -1,4 +1,4 @@
-"""Быстрые темы доступны только в отдельном приложении."""
+"""Разговор по теме использует общий механизм сохранения и проверки сообщений."""
 import json
 import unittest
 from unittest.mock import patch
@@ -7,8 +7,7 @@ from uuid import uuid4
 import httpx
 from fastapi import FastAPI, HTTPException
 
-from backend.api.routers import chat_history, diary_modes
-from deploy.testing import topic_chat
+from backend.api.routers import chat_history, diary_modes, topic_chat
 
 
 class TopicChatTests(unittest.IsolatedAsyncioTestCase):
@@ -33,7 +32,7 @@ class TopicChatTests(unittest.IsolatedAsyncioTestCase):
         self.memory = self.enterContext(patch.object(diary_modes, "memory", return_value={"tests": [], "entries": []}))
         self.reply = self.enterContext(patch.object(diary_modes, "completion", return_value='{"reply":"Я рядом."}'))
 
-    async def test_topics_are_not_a_custom_system_prompt_or_a_new_production_mode(self):
+    async def test_topics_reject_custom_instructions_and_stay_separate_from_legacy_chat(self):
         regular = self.path.removesuffix("/topic")
         self.assertEqual((await self.client.post(regular, json=self.data)).status_code, 422)
         for override in ({"topic": "code"}, {"style": "custom"}, {"instructions": "hello"},

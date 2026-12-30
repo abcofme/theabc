@@ -965,6 +965,15 @@ class PostgresFlows(unittest.IsolatedAsyncioTestCase):
         self.assertEqual([t["words"] for t in payload["history"]], [new["words"], followup["words"]])
         self.assertEqual([t["words"] for t in payload["memory"]["past"]], [first["words"], second["words"]])
         self.assertEqual(payload["memory"]["entries"][0]["text"], "Моя запись")
+        # Новый диалог видит текущую запись и сохраняет ответ в общей истории.
+        topic = {**data, "words": "Хочу спокойно поговорить об этом.", "topic": "stress", "style": "listen",
+                 "entry_turn_ids": [new["id"], other["id"]], "message_id": str(uuid4()), "defer_entry": True}
+        self.assertEqual((await client.post(url + "/topic", json=topic, headers={"x-abc-csrf": ""})).status_code, 403)
+        response = await client.post(url + "/topic", json=topic)
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual([t["words"] for t in generate.await_args.args[1]["history"]], [new["words"]])
+        self.assertIn("instructions", generate.await_args.kwargs)
+        self.assertEqual((await client.get(url)).json()["turns"], [response.json()["turn"]])
         self.assertEqual((await client.delete(url, headers={"x-abc-csrf": ""})).status_code, 403)
         self.assertEqual((await client.delete(url)).status_code, 200)
         self.assertEqual((await client.get(url)).json()["turns"], [])

@@ -196,13 +196,9 @@ class AnalysisResultsTest(unittest.IsolatedAsyncioTestCase):
         award.assert_awaited_once_with(1, "diary_answer", session=self.session)
         system_message, user_message = client.post.call_args.kwargs["json"]["messages"]
         self.assertTrue(system_message["content"].startswith(diary.DIARY_ANALYSIS_PROMPT + "\n\n"))
-        self.assertNotIn("КАРТОЧКИ РАЗБОРА", system_message["content"])
+        self.assertTrue(system_message["content"].endswith(diary.DIARY_ANALYSIS_CARDS))
         self.assertIn("Не проси оценивать состояние по шкале.", system_message["content"])
-        self.assertIn(diary.DIARY_ANALYSIS_MISSING_TESTS, system_message["content"])
-        self.assertTrue(system_message["content"].endswith(
-            "ТЕСТЫ БЕЗ РЕЗУЛЬТАТА (укажи в «Зеркале» 1 из них)\n"
-            "«Чужой тест» (Личность) — Показывает привычные способы общения."
-        ))
+        self.assertNotIn("Чужой тест", system_message["content"])
         self.assertNotIn("Результат другого пользователя", system_message["content"])
         prompt = user_message["content"]
         self.assertIn("Вопрос к дневнику: Когда я чувствую усталость?", prompt)
@@ -232,7 +228,7 @@ class AnalysisResultsTest(unittest.IsolatedAsyncioTestCase):
         self.assertIn("КАРТОЧКИ РАЗБОРА", system)
         self.assertIn("до 180 знаков", system)
         self.assertIn("Тест об интересах не измеряет способности", system)
-        self.assertNotIn(diary.DIARY_ANALYSIS_MISSING_TESTS, system)
+        self.assertNotIn("ТЕСТЫ БЕЗ РЕЗУЛЬТАТА", system)
         self.assertEqual(result["explanation"], text)
         self.assertEqual(self.db.get(DiaryEntry, 1).portrait_match_explanation, text)
 
@@ -452,8 +448,8 @@ class AnalysisResultsTest(unittest.IsolatedAsyncioTestCase):
             await tasks[0]
 
         messages = client.post.call_args.kwargs["json"]["messages"]
-        self.assertIn("Переданы результаты всех тестов актуального каталога приложения.", messages[0]["content"])
-        self.assertNotIn(diary.DIARY_ANALYSIS_MISSING_TESTS, messages[0]["content"])
+        self.assertIn(diary.DIARY_ANALYSIS_CARDS, messages[0]["content"])
+        self.assertNotIn("ТЕСТЫ БЕЗ РЕЗУЛЬТАТА", messages[0]["content"])
         self.assertIn("Чужой тест", messages[1]["content"])
         self.assertIn("Результат после повторного теста", messages[1]["content"])
         self.assertIn("Прежний ответ по портрету", messages[2]["content"])

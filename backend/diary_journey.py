@@ -27,7 +27,7 @@ async def checked_focus(session, user_id: int, focus) -> dict | None:
     if not progress or not has_test_result(progress.hardcode_value, progress.value):
         raise HTTPException(409, "Результат теста уже недоступен. Открой тест ещё раз.")
     result = None if progress.hardcode_value else await session.scalar(result_for_points(test_id, progress.value))
-    if "progress_id" in focus and diary_discussion.enabled():
+    if "progress_id" in focus:
         if type(focus["progress_id"]) is not int or focus["progress_id"] != progress.id:
             raise HTTPException(409, "Результат изменился. Открой его заново.")
         if focus.get("question") is None:

@@ -148,8 +148,7 @@ function BriefReply({ node, children }) {
   </section>;
 }
 
-const brief = import.meta.env.BASE_URL === '/test/';
-const components = brief ? { article: ReplyCards, section: BriefReply } : { article: ReplyCards };
+const components = { article: ReplyCards, section: BriefReply };
 
 export default function EntryGame({ entry, pending, diary, concern }) {
   const root = useRef(null);
@@ -171,7 +170,7 @@ export default function EntryGame({ entry, pending, diary, concern }) {
       </Suspense> : <>
         {entry.portrait_match_explanation && <ReplyContext.Provider value={{ task, entry, concern }}>
           <ResultContent key={entry.portrait_match_explanation} content={entry.portrait_match_explanation} contents={false} compact
-            variant="reply" foldReply={brief ? 'brief' : 'cards'} components={components} />
+            variant="reply" foldReply="brief" components={components} />
         </ReplyContext.Provider>}
       </>}
     </div>

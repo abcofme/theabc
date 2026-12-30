@@ -27,7 +27,7 @@ import './journey.css';
 
 const ModeButtons = lazy(() => import('./modes/ModeButtons'));
 const DiaryGuide = lazy(() => import('../quest/Quest'));
-const TestPicker = lazyScreen(() => import('./TestPicker'));
+const TestPicker = lazyScreen(() => import('./PersonalPicker'));
 
 // Дневник открывается на сегодняшнем дне: что произошло сегодня, ответ дневника и неделя вокруг.
 export default function DiaryTab({ active, covered, today, winter, isMonthOpen, setIsMonthOpen, request, guide, journeyActive }) {
@@ -43,7 +43,7 @@ export default function DiaryTab({ active, covered, today, winter, isMonthOpen, 
   const [picking, setPicking] = useState(false);
   const activeRequest = request?.date === today && request.id !== dismissedRequest ? request : null;
   const compose = activeRequest?.compose;
-  const discussion = import.meta.env.BASE_URL === '/test/' && activeRequest?.discussion;
+  const discussion = activeRequest?.discussion;
   const checkStep = activeRequest?.checkStep && overviewStatus === 'ready';
   const focus = activeRequest?.focus;
   const question = focus?.question || activeRequest?.question;
@@ -243,7 +243,7 @@ export default function DiaryTab({ active, covered, today, winter, isMonthOpen, 
           <button type="button" className="ui-button ui-button--quiet" onClick={closeTask}>В дневник</button>
         </div>
       </Page>}
-      {picking === 'tests' && <TestPicker diary={diary} checkFirst={false} onClose={closeTask} />}
+      {picking === 'tests' && <TestPicker diary={diary} onClose={closeTask} />}
       {isMonthOpen && (
         <MonthSheet
           winter={winter}

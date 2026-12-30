@@ -31,7 +31,7 @@ function Topics({ suggested, choose }) {
 function Result({ test, onQuestion, retake, concern, hint = 0 }) {
   const { id, name, diary_questions: questions } = test;
   const { refreshProfile } = useProfile();
-  const discussion = import.meta.env.BASE_URL === '/test/' && test.discussion;
+  const discussion = test.discussion;
   const { rows, loading, guideKey } = useQuestions(id, discussion ? null : questions, concern, hint);
   return <>
     <TestPreview test={test} retake={retake} guided>
@@ -177,7 +177,7 @@ export default function Quiz({ guide, active, onOpen, onRetake, incoming, clearR
               : context.topic === state.topic ? 'По теме «' + context.label + '»' : themes[state.topic].name}
           </div>
           {test.passed && <p className="q-copy">Этот тест уже пройден.</p>}
-          <RecommendedTest test={test} open={launch} retake={onRetake} />
+          <RecommendedTest test={test} open={launch} />
         </>}
         <div className="quiz-nav">
           <button type="button" className="q-link" onClick={back}><ArrowLeft size={17} />{result ? 'К подбору' : 'Назад'}</button>

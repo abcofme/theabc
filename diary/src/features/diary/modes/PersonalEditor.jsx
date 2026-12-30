@@ -12,13 +12,11 @@ import { clearDraft, readDraft, saveDraft } from '../drafts';
 import { entryHeading, initialWords } from '../questions';
 import { answered, asEntry, beginMessage, edit, firstMode, preparedStory, requestFor, restoreMessage, resume,
   selectStyle, storySource, threadKey } from './conversation';
-import DiaryChat from './DiaryChat';
 import { discussionDraft, profileDraft, testContext } from './chatTests';
 import ModeButtons from './ModeButtons';
 
 const WebApp = window.Telegram.WebApp;
-const stand = import.meta.env.BASE_URL === '/test/';
-const Chat = stand ? lazy(() => import('./ChatWithTests')) : DiaryChat;
+const Chat = lazy(() => import('./ChatWithTests'));
 
 function PrepareStory({ state, change, back, owner, draftKey, focus }) {
   const [issue, setIssue] = useState('');
@@ -38,7 +36,7 @@ function PrepareStory({ state, change, back, owner, draftKey, focus }) {
           setIssue('Черновик изменился в другой вкладке. Открой дневник заново.');
           return;
         }
-        ready(stand ? profileDraft(state, summary) : summary);
+        ready(profileDraft(state, summary));
       } catch (error) {
         if (active) setIssue(error.status === 422 ? error.message : 'Не получилось составить запись. Переписка сохранена.');
       }
@@ -240,9 +238,9 @@ export default function PersonalEditor({ draftKey, focus, question, onSubmit, on
         return;
       }
       change(beginMessage(pending, Date.now()));
-      const body = requestFor(token.pending, day, supplied, topic || (stand ? { id: 'diary' } : null));
-      const result = await api(stand ? '/api/diary/conversation/topic' : '/api/diary/conversation', {
-        method: 'POST', body: stand ? { ...body, ...testContext(token.pending, discussion) } : body,
+      const body = requestFor(token.pending, day, supplied, topic || { id: 'diary' });
+      const result = await api('/api/diary/conversation/topic', {
+        method: 'POST', body: { ...body, ...testContext(token.pending, discussion) },
       });
       if (!current()) return;
       if (readDraft(owner, draftKey, null, focus) !== token.before) {
@@ -284,7 +282,7 @@ export default function PersonalEditor({ draftKey, focus, question, onSubmit, on
       }}
       dictation={dictation} pending={busy === 'reply'} error={error} volatile={volatile}
       submit={() => submit()} sendResult={submit} review={() => {
-        const intention = stand && discussionDraft(state, discussion);
+        const intention = discussionDraft(state, discussion);
         if (intention) change(preparedStory(state, intention));
         showPreview(true);
       }} close={() => {

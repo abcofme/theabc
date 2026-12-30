@@ -10,12 +10,12 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from backend.api.common import get_session
 from backend.api.limits import RequestLimits
-from backend.api.routers import auth, chat_history, diary, diary_modes, friends, portrait, profile, reports, tests
+from backend.api.routers import auth, chat_history, diary, diary_modes, friends, portrait, profile, reports, tests, topic_chat
 from backend.api.security import require_same_origin, validate_twa_data
 from backend.database import engine
 from backend.database.models import User, diary_chat_table
 from backend.ember import EmberRequest
-from deploy.testing import cabinet, guests, guide, topic_chat, values
+from deploy.testing import cabinet, guests, guide, values
 from deploy.testing.campfire import CampRequest
 from deploy.testing.ember import analyze, fireside, schedule
 from deploy.testing.invitations import invitation_router

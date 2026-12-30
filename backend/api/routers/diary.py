@@ -15,7 +15,7 @@ from backend.api.common import AI_MODEL, GENDER_NEUTRAL_RULE, ai_endpoint, get_s
 from backend.api.security import validate_twa_data
 from backend.billing import can_use, refund, refund_charge
 from backend.bonuses import award
-from backend.database.models import BehavioralReport, Category, ContentLog, DiaryEntry, Test, User
+from backend.database.models import BehavioralReport, ContentLog, DiaryEntry, User
 from backend.diary_journey import Reflection, apply_reflection, checked_focus, pending_step, report_notes, suggested_step
 from backend.diary_streak import award_diary_streak, diary_streaks
 from backend.diary_text import format_diary_entry
@@ -493,7 +493,7 @@ async def delete_diary_rating(
 # Промпт ИИ-разбора записей дневника — в отдельном файле, чтобы его можно было менять, не трогая код.
 DIARY_PROMPTS_DIR = Path(__file__).resolve().parents[2] / "prompts"
 DIARY_ANALYSIS_PROMPT = (DIARY_PROMPTS_DIR / "diary_analysis.txt").read_text(encoding="utf-8").strip()
-DIARY_ANALYSIS_MISSING_TESTS = (DIARY_PROMPTS_DIR / "diary_missing_tests.txt").read_text(encoding="utf-8").strip()
+DIARY_ANALYSIS_CARDS = (DIARY_PROMPTS_DIR / "diary_cards.txt").read_text(encoding="utf-8").strip()
 
 # Формат ответа читает парсер в _analyze_reaction_bg (оценка → шкала в приложении, текст → разбор),
 # поэтому он живёт в коде, а не в файле промпта.
@@ -592,59 +592,7 @@ async def _run_reaction_analysis(
             journey = entry.journey or {}
             if follow_up and entry_text != follow_up["entry_text"]:
                 return None
-            completed_ids = [result.test_id for result in test_results]
-            missing_tests = (await db.execute(
-                select(Test.name, Category.name, Test.description)
-                .join(Category)
-                .where(Test.id.not_in(completed_ids))
-                .order_by(Test.id)
-            )).all()
 
-        missing_tests_text = "\n".join(
-            f"«{name}» ({category})" + (f" — {description.strip()}" if description else "")
-            for name, category, description in missing_tests
-        )
-        if ai_url == "http://test-ember:8001/v1/chat/completions":
-            # На полигоне подбор — отдельное действие в диалоге или каталоге.
-            tests_context = (
-                "Опирайся только на переданные результаты, связанные с этой записью. "
-                "Не перечисляй отсутствующие данные и не предлагай тесты ни в одной части разбора. "
-                "В «Зеркале» отрази саму ситуацию, даже если ни один результат к ней не относится.\n\n"
-                "КАРТОЧКИ РАЗБОРА. Только для полноценного разбора из пяти частей. Сохрани заголовки и порядок. "
-                "В каждой части человек сначала видит только первый абзац. Он должен быть понятен сам по себе. "
-                "Главную мысль вырази в двух коротких предложениях, максимум в трёх (до 180 знаков). "
-                "Если хватает одной фразы, остановись. Пиши так, как сказал бы близкому человеку вслух. "
-                "Одна фраза — одна мысль. Выбирай простые глаголы. Не пиши вводных и слова «Кратко». "
-                "Не перечисляй, чего человек не написал. Сохраняй различие между фактом и догадкой. "
-                "Если человек сомневается, сохрани это сомнение, не усиливай его до уверенности в неудаче. "
-                "Не заменяй поступок выдуманной репликой. Для обращения выбирай настоящее время или безличные "
-                "обороты, например «тебя тревожит» или «было трудно».\n"
-                "«Зеркало» начни с того, что произошло и как человек отреагировал. Если был вопрос, ответь на него. "
-                "Дальше через пустую строку добавь только новые детали. Не пересказывай первый абзац. "
-                "Цитата уместна, если она помогает понять реакцию. Связь с тестом показывай только как гипотезу "
-                "и только если её поддерживает конкретная деталь записи. Тест об интересах не измеряет способности. "
-                "Не делай выводов о навыках, о том, что человеку плохо даётся, или о причинах его реакции по тесту. "
-                "Если прямой связи нет, пропусти её без комментария. Не подгоняй ситуацию под профиль.\n"
-                "В «Моих предположениях» сначала назови возможное объяснение со словом «возможно» или «похоже». "
-                "Говори о том, что могло задеть человека и почему ему это важно. Избегай отвлечённых фраз "
-                "вроде «реакция на разрыв между задуманным и происходящим». "
-                "Затем через пустую строку дай другие версии, только если есть опора в записи. "
-                "Не повторяй основной вывод. В «Что можно дополнить» оставь одно короткое наблюдение. "
-                "В «Могу предложить попробовать» сразу назови одно законченное действие. "
-                "«Что проверить после» начни с отдельного короткого вопроса. Не добавляй текст ради объёма. "
-                "Если первая строка НЕТ, эти правила карточек не применяй."
-            )
-        elif missing_tests:
-            tests_context = (
-                f"{DIARY_ANALYSIS_MISSING_TESTS}\n\n"
-                f"ТЕСТЫ БЕЗ РЕЗУЛЬТАТА (укажи в «Зеркале» {min(2, len(missing_tests))} из них)\n{missing_tests_text}"
-            )
-        else:
-            tests_context = (
-                "Переданы результаты всех тестов актуального каталога приложения. "
-                "Некоторые тесты из описания кластеров могут отсутствовать в каталоге. "
-                "Дай полный разбор в пяти частях. Не добавляй в ответ упоминаний о недостающих тестах или предложений пройти тест."
-            )
         event, reaction, addition = entry_text
         if follow_up:
             addition = follow_up["earlier_addition"]
@@ -665,7 +613,7 @@ async def _run_reaction_analysis(
             "может ещё не случиться. Время создания записи неизвестно. В «Зеркале» начни с наблюдения "
             "о конкретных словах автора. Сохраняй время и степень уверенности автора. Если человек переживает, "
             "что не успевает, не утверждай, что срок уже пропущен. Не проси оценивать состояние по шкале.",
-            tests_context,
+            DIARY_ANALYSIS_CARDS,
         ))
         messages = [
             {"role": "system", "content": system_prompt},

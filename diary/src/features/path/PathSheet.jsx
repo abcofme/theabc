@@ -4,13 +4,13 @@ import { useProfile } from '../../context/profile';
 import { useTheme } from '../../context/theme';
 import { useAppNav } from '../../navigation/appNav';
 import { lazyScreen } from '../../components/lazyScreen';
-import TestPicker from '../diary/TestPicker';
 import DiaryTopicBanner from '../tests/DiaryTopicBanner';
 import { Pause, Tracker, Morning, Say, Choice, Method } from './Pause';
 import { Levels, Steps } from './JournalPath';
 import './path.css';
 import './PauseHistory.css';
 
+const TestPicker = lazyScreen(() => import('../diary/PersonalPicker'));
 const Pond = lazyScreen(() => import('./pond/Pond'));
 const Yarn = lazyScreen(() => import('./yarn/Yarn'));
 const Night = lazyScreen(() => import('./night/Night'));

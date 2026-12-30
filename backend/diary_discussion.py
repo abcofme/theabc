@@ -1,10 +1,5 @@
-"""Вопросы, которые можно задать дневнику по своему результату на полигоне."""
+"""Вопросы, которые можно задать дневнику по своему результату."""
 from backend.diary_questions import result_bands
-from settings import settings
-
-
-def enabled():
-    return settings.POSTGRES_HOST == "test-db" and settings.POSTGRES_DB == "theabc_preview"
 
 
 # Первая пара — как понять первую шкалу, вторая — в чём проявляется вторая.
@@ -190,6 +185,6 @@ def suggestions(test_id, result):
 
 
 def discussion_fields(test_id, result, progress_id):
-    if not enabled() or not progress_id:
+    if not progress_id:
         return {}
     return {"discussion": {"progress_id": progress_id, "questions": suggestions(test_id, result)}}
