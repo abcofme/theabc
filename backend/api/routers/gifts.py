@@ -12,7 +12,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from backend.api.common import get_session
 from backend.api.security import validate_twa_data
 from backend.billing import add_premium_days
-from backend.database.models import Payment, PremiumGift, User
+from backend.database.models import AdminGift, Payment, PremiumGift, User
 from backend.redis_db import async_redis
 from settings import settings
 
@@ -21,14 +21,15 @@ PAGE_SIZE = 10
 
 # Покупатель и срок всегда берутся из оплаченного заказа.
 paid_gifts = (
-    select(PremiumGift, Payment.user_id, Payment.premium_period_days, Payment.uuid)
+    select(PremiumGift, Payment.user_id, Payment.premium_period_days)
     .join(Payment, Payment.id == PremiumGift.payment_id)
     .where(Payment.success.is_(True), Payment.is_premium_gift.is_(True))
 )
 
 
-def gift_link(gift: PremiumGift) -> str:
-    return f"{settings.BOT_LINK.rstrip('/')}?startapp=gift_{gift.code}"
+def gift_link(gift: PremiumGift | AdminGift) -> str:
+    prefix = "gift_admin_" if isinstance(gift, AdminGift) else "gift_"
+    return f"{settings.BOT_LINK.rstrip('/')}?startapp={prefix}{gift.code}"
 
 
 @router.get("/api/gifts")
@@ -39,7 +40,7 @@ async def sent_gifts(
     session: AsyncSession = Depends(get_session),
 ):
     response.headers["Cache-Control"] = "private, no-store"
-    query = paid_gifts.where(Payment.user_id == user_data["id"])
+    query = paid_gifts.add_columns(Payment.uuid).where(Payment.user_id == user_data["id"])
     if before:
         query = query.where(PremiumGift.id < before)
     rows = (await session.execute(query.order_by(PremiumGift.id.desc()).limit(PAGE_SIZE + 1))).all()
@@ -65,8 +66,6 @@ async def share_certificate(
     user_data: dict = Depends(validate_twa_data),
     session: AsyncSession = Depends(get_session),
 ):
-    from backend.telegram.bot import bot
-
     response.headers["Cache-Control"] = "private, no-store"
     owner = user_data["id"]
     if owner <= 0 or not 0 < gift_id < 2**63:
@@ -75,11 +74,17 @@ async def share_certificate(
     row = (await session.execute(paid_gifts.where(PremiumGift.id == gift_id, Payment.user_id == owner))).one_or_none()
     if not row:
         raise HTTPException(404, "Подарок недоступен.")
-    gift, _, days, _ = row
+    gift, _, days = row
     if gift.claimed_by is not None:
         raise HTTPException(409, "Подарок уже принят.")
     link = gift_link(gift)
     await session.commit()
+    return await send_certificate(request, owner, days, link, prepare=prepare)
+
+
+async def send_certificate(request: Request, owner: int, days: int, link: str, *,
+                           prepare: bool = False, recipient_id: int | None = None):
+    from backend.telegram.bot import bot
 
     photo = await request.body()
     if (request.headers.get("content-type") != "image/jpeg" or len(photo) > 512 * 1024
@@ -95,20 +100,24 @@ async def share_certificate(
     caption = (f"🎁 Тебе в подарок Premium на {days} дней в «Азбуке Я»!\n\n"
                f"Открой ссылку и нажми «Принять подарок».\n{link}")
     keyboard = InlineKeyboardMarkup(inline_keyboard=[[InlineKeyboardButton(text="Открыть подарок", url=link)]])
-    # Копия в личном чате с ботом даёт file_id без публичного URL картинки с QR.
-    # Её можно переслать вместе с подписью и в клиентах без WebApp.shareMessage.
+    # Адресный подарок отправляем только получателю. Для пересылки нужна копия у отправителя.
+    direct = recipient_id is not None
     try:
         copy = await bot.send_photo(
-            chat_id=owner, photo=BufferedInputFile(photo, filename="certificate.jpg"),
-            caption=caption, parse_mode=None, reply_markup=keyboard, disable_notification=True,
+            chat_id=recipient_id if direct else owner, photo=BufferedInputFile(photo, filename="certificate.jpg"),
+            caption=caption, parse_mode=None, reply_markup=keyboard, disable_notification=not direct,
             request_timeout=20,
         )
     except TelegramForbiddenError:
+        if direct:
+            raise HTTPException(403, "Бот не может написать получателю. Передайте ему ссылку вручную.") from None
         raise HTTPException(403, "Открой чат с ботом «Азбука Я» и нажми «Старт», затем повтори отправку.") from None
     except (TelegramAPIError, TimeoutError):
+        if direct:
+            raise HTTPException(502, "Telegram не подтвердил отправку. Проверьте доставку перед повтором.") from None
         raise HTTPException(502, "Проверь чат с ботом «Азбука Я». Если картинки нет, попробуй ещё раз.") from None
 
-    if prepare and copy.photo:
+    if not direct and prepare and copy.photo:
         try:
             message = await bot.save_prepared_inline_message(
                 user_id=owner, allow_user_chats=True, allow_group_chats=False, allow_bot_chats=False,
@@ -127,16 +136,24 @@ async def share_certificate(
 
 async def received_gift(session: AsyncSession, user_data: dict, *, lock: bool = False):
     # Код приходит в подписанном Telegram start_param. Не помещаем его в URL запросов к API.
-    match = re.fullmatch(r"gift_([A-Za-z0-9_-]{32})", user_data.get("start_param", ""))
+    match = re.fullmatch(r"gift_(admin_)?([A-Za-z0-9_-]{32})", user_data.get("start_param", ""))
     if not match:
         raise HTTPException(404, "Открой ссылку на подарок в Telegram.")
-    query = paid_gifts.where(PremiumGift.code == match[1])
+    if match[1]:
+        model = AdminGift
+        query = select(AdminGift, AdminGift.sender_id, AdminGift.days).where(
+            AdminGift.code == match[2])
+    else:
+        model = PremiumGift
+        query = paid_gifts.where(PremiumGift.code == match[2])
     if lock:
-        query = query.with_for_update(of=PremiumGift)
+        query = query.with_for_update(of=model)
     row = (await session.execute(query)).one_or_none()
     if not row:
         raise HTTPException(404, "Ссылка на подарок недействительна.")
-    gift, sender_id, days, _ = row
+    gift, sender_id, days = row
+    if isinstance(gift, AdminGift) and gift.recipient_id is not None and gift.recipient_id != user_data["id"]:
+        raise HTTPException(403, "Этот подарок предназначен другому получателю.")
     if gift.claimed_by is not None and gift.claimed_by != user_data["id"]:
         raise HTTPException(409, "Этот подарок уже получил другой человек.")
     if sender_id == user_data["id"]:

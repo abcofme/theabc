@@ -1,29 +1,13 @@
 import { useEffect, useRef, useState } from 'react';
 import { Send } from '../../components/ClayIcon';
 import { api } from '../../utils/api';
+import { telegramPhoto } from './telegramPhoto';
 import { isTelegram } from '../../utils/platform';
 
 const WebApp = window.Telegram.WebApp;
 const nativePicker = isTelegram && WebApp.shareMessage && WebApp.isVersionAtLeast?.('8.0');
 
-// Сохраняем исходный PNG для печати. Для Telegram сжимаем готовую картинку
-// без изменения размера и полей QR-кода, укладываясь в общий лимит API.
-async function telegramPhoto(url) {
-  const img = new Image();
-  img.src = url;
-  await img.decode();
-  const canvas = document.createElement('canvas');
-  canvas.width = img.naturalWidth;
-  canvas.height = img.naturalHeight;
-  canvas.getContext('2d').drawImage(img, 0, 0);
-  for (const quality of [0.92, 0.82, 0.7]) {
-    const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/jpeg', quality));
-    if (blob?.type === 'image/jpeg' && blob.size <= 512 * 1024) return blob;
-  }
-  throw new Error('JPEG');
-}
-
-export default function TelegramCertificate({ giftId, image, disabled }) {
+export default function TelegramCertificate({ giftId, image, disabled, admin = false }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
@@ -50,7 +34,7 @@ export default function TelegramCertificate({ giftId, image, disabled }) {
       if (!prepared.current || prepared.current.expires * 1000 <= Date.now() + 3000) {
         const body = await telegramPhoto(image.url);
         if (!active.current) return;
-        const result = await api(`/api/gifts/${giftId}/telegram?prepare=${Boolean(nativePicker)}`, { method: 'POST', body });
+        const result = await api(`/api/${admin ? 'admin/' : ''}gifts/${giftId}/telegram?prepare=${Boolean(nativePicker)}`, { method: 'POST', body });
         if (!active.current) return;
         prepared.current = result;
       }

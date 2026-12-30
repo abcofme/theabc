@@ -7,7 +7,7 @@ import { certificateDesigns, certificateFor, certificateShare, readCertificateSt
 import TelegramCertificate from './TelegramCertificate';
 import './gift-certificate.css';
 
-function Styles({ design, onChoose, disabled }) {
+export function CertificateStyles({ design, onChoose, disabled }) {
   return <fieldset className="certificate-styles" disabled={disabled}>
     <legend>Выбери сертификат</legend>
     <div>
@@ -32,7 +32,7 @@ export default function GiftCertificate({ previewDays, gift, style, onChoose, di
   if (!design) return null;
 
   return <>
-    {!gift && <Styles design={design} onChoose={choose} disabled={disabled} />}
+    {!gift && <CertificateStyles design={design} onChoose={choose} disabled={disabled} />}
     <button type="button" className="certificate-entry" disabled={disabled} onClick={() => setOpen(true)}>
       <img src={design.scene} width="64" height="64" alt="" />
       <span className="flex-1">
@@ -89,7 +89,7 @@ function CertificatePage({ design, giftId, onChoose, close }) {
   };
   return <Page title={link ? 'Твой сертификат' : 'Образец сертификата'} onBack={close}>
     <div className="certificate-page">
-      <Styles design={design} onChoose={onChoose} />
+      <CertificateStyles design={design} onChoose={onChoose} />
       {failed ? <div className="ui-card" role="alert">
         <p>Не удалось создать сертификат. {link && 'Можно вернуться и отправить ссылку на подарок.'}</p>
         <button type="button" className="ui-button ui-button--outline mt-3"

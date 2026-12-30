@@ -14,6 +14,7 @@ import { api } from '../../utils/api';
 import { useProfile } from '../../context/profile';
 import { lazyScreen } from '../../components/lazyScreen';
 
+const AdminGifts = lazyScreen(() => import('./AdminGifts'));
 const AdminCodex = lazyScreen(() => import('./AdminCodex'));
 
 const WebApp = window.Telegram.WebApp;
@@ -23,7 +24,7 @@ const API_URL = window.location.origin;
 export default function AdminPanel({ section }) {
   const { profile } = useProfile();
   const codexEnabled = Boolean(profile?.codex_enabled);
-  const [view, setView] = useState(['monitoring', 'tools', 'partners', ...(codexEnabled ? ['codex'] : [])].includes(section) ? section : 'stats');
+  const [view, setView] = useState(['monitoring', 'tools', 'partners', 'gifts', ...(codexEnabled ? ['codex'] : [])].includes(section) ? section : 'stats');
   const [unseenAlerts, setUnseenAlerts] = useState(0);
   useEffect(() => {
     api('/api/admin/alerts').then(data => setUnseenAlerts(data.unseen)).catch(() => {});
@@ -249,7 +250,7 @@ export default function AdminPanel({ section }) {
 
   return (
     <div className="admin-content flex flex-col w-full">
-      <div role="tablist" aria-label="Разделы админ-панели" className={`ui-segmented admin-tabs ${view === 'codex' ? 'admin-tabs--codex' : 'grid! grid-cols-2 sm:flex!'} mb-6`}>
+      <div role="tablist" aria-label="Разделы админ-панели" className={`ui-segmented admin-tabs ${view === 'codex' ? 'admin-tabs--codex' : 'grid! grid-cols-2 sm:flex! sm:flex-wrap'} mb-6`}>
         <button type="button" role="tab" aria-selected={view === 'stats'} onClick={() => setView('stats')}>Статистика</button>
         <button type="button" role="tab" aria-selected={view === 'monitoring'} onClick={() => setView('monitoring')}>
           Мониторинг{unseenAlerts > 0 && <span className="admin-badge" aria-label={`новых алертов: ${unseenAlerts}`}>{unseenAlerts > 99 ? '99+' : unseenAlerts}</span>}
@@ -257,11 +258,13 @@ export default function AdminPanel({ section }) {
         <button type="button" role="tab" aria-selected={view === 'mailings'} onClick={() => setView('mailings')}>Рассылки</button>
         <button type="button" role="tab" aria-selected={view === 'tools'} onClick={() => setView('tools')}>Управление</button>
         <button type="button" role="tab" aria-selected={view === 'partners'} onClick={() => setView('partners')}>Партнёры</button>
+        <button type="button" role="tab" aria-selected={view === 'gifts'} onClick={() => setView('gifts')}>Подарки</button>
         {codexEnabled && <button type="button" role="tab" aria-selected={view === 'codex'} onClick={() => setView('codex')}>Codex</button>}
       </div>
       <div hidden={view !== 'stats'}><AdminStats active={view === 'stats'} /></div>
       {view === 'monitoring' && <AdminMonitoring onAlertsSeen={() => setUnseenAlerts(0)} />}
       {view === 'partners' && <AdminPartners />}
+      {view === 'gifts' && <AdminGifts />}
       {view === 'codex' && codexEnabled && <AdminCodex />}
       <div hidden={view !== 'mailings'}><AdminMailings active={view === 'mailings'} /></div>
       <div hidden={view !== 'tools'}><AdminLeafGrant /></div>

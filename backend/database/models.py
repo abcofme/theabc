@@ -248,6 +248,28 @@ class PremiumGift(BaseModel):
     claimed_at: Mapped[Optional[datetime]] = mapped_column(DateTime)
 
 
+class AdminGift(BaseModel):
+    """Бесплатный сертификат. Не создаёт платёж и не участвует в отчётах о продажах."""
+    __tablename__ = "admin_gifts"
+    __table_args__ = (
+        Index("admin_gifts_history", "sender_id", "id"),
+        CheckConstraint("days IN (30, 90, 180, 360)", name="admin_gifts_days"),
+    )
+
+    grant_id: Mapped[UUID] = mapped_column(Uuid, unique=True)
+    sender_id: Mapped[int] = mapped_column(ForeignKey("users.id"))
+    recipient_id: Mapped[Optional[int]] = mapped_column(ForeignKey("users.id"))
+    code: Mapped[str] = mapped_column(String(32), default=lambda: token_urlsafe(24), unique=True)
+    days: Mapped[int] = mapped_column(Integer)
+    style: Mapped[str] = mapped_column(String(16))
+    to_name: Mapped[str] = mapped_column(String(20))
+    from_name: Mapped[str] = mapped_column(String(20))
+    sending_at: Mapped[Optional[datetime]] = mapped_column(DateTime)
+    sent_at: Mapped[Optional[datetime]] = mapped_column(DateTime)
+    claimed_by: Mapped[Optional[int]] = mapped_column(ForeignKey("users.id"))
+    claimed_at: Mapped[Optional[datetime]] = mapped_column(DateTime)
+
+
 class Mailing(BaseModel):
     __tablename__ = "mailings"
 

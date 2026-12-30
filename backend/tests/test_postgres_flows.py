@@ -23,7 +23,7 @@ from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 from sqlalchemy.schema import CreateSchema, DropSchema
 
 from backend import billing, bonuses
-from backend.api.routers import admin, diary, gifts, payments, profile, referral, reports, tests
+from backend.api.routers import admin, admin_gifts, diary, gifts, payments, profile, referral, reports, tests
 from backend.database.base import Base
 from backend.database.models import (
     Answer, Bonus, Category, DiaryEntry, PartnerAccount, PartnerEarning, PartnerWithdrawal, Payment, PremiumGift,
@@ -65,7 +65,7 @@ class PostgresFlows(unittest.IsolatedAsyncioTestCase):
 
         self.user_id = 1
         self.app = app = FastAPI()
-        for module in (admin, diary, gifts, payments, profile, referral, tests):
+        for module in (admin, admin_gifts, diary, gifts, payments, profile, referral, tests):
             app.include_router(module.router)
         app.dependency_overrides[payments.get_session] = session
         app.dependency_overrides[payments.validate_twa_data] = lambda: {"id": self.user_id}
@@ -1211,6 +1211,101 @@ class PostgresFlows(unittest.IsolatedAsyncioTestCase):
         message = "\n".join(f"{k}={v}" for k, v in sorted(data.items()))
         data["hash"] = hmac.digest(key, message.encode(), "sha256").hex()
         return {"Authorization": "Bearer " + urlencode(data)}
+
+    async def test_admin_gifts_are_private_free_and_idempotent(self):
+        path = "/api/admin/gifts"
+        req = {"grant_id": str(uuid4()), "days": 90, "style": "pine", "from_name": "Азбука Я", "to_name": "Саша"}
+        self.assertEqual((await self.client.post(path, json=req)).status_code, 403)
+        self.assertEqual((await self.client.get(path)).status_code, 403)
+        async with self.sessions.begin() as db:
+            (await db.get(User, 1)).admin = True
+            (await db.get(User, 2)).admin = True
+        for invalid in ({"days": 7}, {"style": "none"}, {"to_name": "a" * 21}):
+            self.assertEqual((await self.client.post(path, json=req | invalid)).status_code, 422)
+        results = await asyncio.gather(*(self.client.post(path, json=req) for _ in range(2)))
+        self.assertTrue(all(r.status_code == 200 for r in results))
+        gift = results[0].json()
+        self.assertEqual(gift, results[1].json())
+        self.assertEqual(gift["style"], "pine")
+        self.assertEqual(gift["to_name"], "Саша")
+        self.assertEqual((await self.client.post(path, json=req | {"days": 30})).status_code, 409)
+        self.assertEqual((await self.client.get(path)).json()["gifts"], [gift])
+        self.assertEqual((await self.client.get("/api/gifts")).json()["gifts"], [])
+        self.create.assert_not_called()
+        async with self.sessions() as db:
+            self.assertEqual(await db.scalar(select(func.count()).select_from(Payment)), 0)
+        self.user_id = 2
+        self.assertEqual((await self.client.get(path)).json()["gifts"], [])
+        self.assertEqual((await self.client.post(path, json=req)).status_code, 409)
+        url = f"{path}/{gift['id']}/telegram"
+        self.assertEqual((await self.client.post(url)).status_code, 404)
+        self.app.dependency_overrides.pop(payments.validate_twa_data)
+        payload = gift["link"].split("?startapp=")[1]
+        claim = "/api/gifts/claim"
+        self.assertEqual((await self.client.post(claim, headers=self.gift_headers(1, payload))).status_code, 409)
+        replies = await asyncio.gather(*(self.client.post(claim, headers=self.gift_headers(i, payload)) for i in (3, 4)))
+        self.assertCountEqual([r.status_code for r in replies], [200, 409])
+        history = (await self.client.get(path, headers=self.gift_headers(1, payload))).json()["gifts"][0]
+        self.assertIsNone(history["link"])
+        self.assertIsNotNone(history["claimed_at"])
+
+    async def test_admin_delivery_targets_confirmed_account_and_keeps_one_code_after_failure(self):
+        from aiogram.exceptions import TelegramForbiddenError
+        from backend.telegram.bot import bot
+
+        path = "/api/admin/gifts"
+        until = datetime.utcnow() + timedelta(days=8)
+        async with self.sessions.begin() as db:
+            (await db.get(User, 1)).admin = True
+            target = await db.get(User, 2)
+            target.username = "Recipient"
+            target.premium_until = until
+        req = {"grant_id": str(uuid4()), "style": "moon", "days": 360,
+               "recipient": {"username_or_id": "@recipient", "expected_id": "2"}}
+        bad = req | {"recipient": {"username_or_id": "@recipient", "expected_id": "3"}}
+        self.assertEqual((await self.client.post(path, json=bad)).status_code, 409)
+        gift = (await self.client.post(path, json=req)).json()
+        self.assertEqual(gift["recipient_id"], "2")
+        async with self.sessions.begin() as db:
+            (await db.get(User, 2)).username = "Renamed"
+            db.add(User(id=3, username="Recipient"))
+        url = f"{path}/{gift['id']}/telegram?prepare=true"
+
+        async def send():
+            return await self.client.post(url, content=b"\xff\xd8\xffimage\xff\xd9", headers={"Content-Type": "image/jpeg"})
+
+        with (patch.object(gifts.async_redis, "set", AsyncMock(return_value=True)),
+              patch.object(bot, "send_photo", AsyncMock()) as photo,
+              patch.object(bot, "save_prepared_inline_message", AsyncMock()) as prepare):
+            photo.side_effect = TelegramForbiddenError(method=None, message="Blocked")
+            self.assertEqual((await send()).status_code, 403)
+            self.assertEqual((await self.client.get(path)).json()["gifts"], [gift])
+            photo.reset_mock(side_effect=True)
+            replies = await asyncio.gather(send(), send())
+            self.assertIn(200, [r.status_code for r in replies])
+            self.assertTrue((await send()).json()["sent_at"])
+            photo.assert_awaited_once()
+            prepare.assert_not_awaited()
+            sent = photo.await_args.kwargs
+            self.assertEqual(sent["chat_id"], 2)
+            self.assertIn(gift["link"], sent["caption"])
+            self.assertEqual(sent["reply_markup"].inline_keyboard[0][0].url, gift["link"])
+            self.assertIn("360 дней", sent["caption"])
+        async with self.sessions() as db:
+            self.assertEqual((await db.get(User, 2)).premium_until, until)
+        self.app.dependency_overrides.pop(payments.validate_twa_data)
+        payload = gift["link"].split("?startapp=")[1]
+        wrong = self.gift_headers(3, payload)
+        self.assertEqual((await self.client.get("/api/gifts/preview", headers=wrong)).status_code, 403)
+        self.assertEqual((await self.client.post("/api/gifts/claim", headers=wrong)).status_code, 403)
+        headers = self.gift_headers(2, payload)
+        for _ in range(2):
+            result = await self.client.post("/api/gifts/claim", headers=headers)
+            self.assertEqual(result.json(), {"days": 360, "claimed": True})
+        self.assertEqual((await self.client.post(url, headers=self.gift_headers(1, payload))).status_code, 409)
+        async with self.sessions() as db:
+            self.assertEqual((await db.get(User, 2)).premium_until, until + timedelta(days=360))
+            self.assertIsNone((await db.get(User, 3)).premium_until)
 
     async def test_gift_link_for_first_telegram_opening_can_only_be_accepted_once(self):
         await self.client.post("/api/gifts/buy", json={"days": 30, "amount": 299},

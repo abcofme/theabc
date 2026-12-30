@@ -59,7 +59,7 @@ function resolution(ctx, x, positive, title, words) {
   words.forEach((word, i) => label(ctx, word, x + 94, 1066 + i * 53, 40, ink, 425, 540));
 }
 
-// QR строится на устройстве. Сервер уже отдал единственную ссылку на оплаченный
+// QR строится на устройстве. Сервер уже отдал единственную ссылку на выпущенный
 // подарок. В образце вместо неё только текст, который не открывает приложение.
 function drawCode(ctx, link, days) {
   const code = qrcode(0, 'M');
