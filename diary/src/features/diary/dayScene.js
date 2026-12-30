@@ -4,7 +4,6 @@ import {
   Points, PointsMaterial, PCFSoftShadowMap, Scene, TubeGeometry, Vector3, WebGLRenderer,
 } from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import modelUrl from '../../assets/diary-day.glb?url';
 import { softSpot, spot, village } from './dayVillage';
 
 const tau=Math.PI*2;
@@ -155,13 +154,25 @@ function free(root) {
   for (const resource of resources) resource.dispose();
 }
 
+// The stand's connect-src is deliberately limited to /test/api/. Keep the
+// binary inside a lazy module, then parse locally without a fetch to /assets.
+async function loadBook() {
+  const {default: source}=await import('../../assets/diary-day.glb?url&inline');
+  const loader=new GLTFLoader();
+  if (!source.startsWith('data:')) return loader.loadAsync(source); // Vite dev
+  const raw=atob(source.slice(source.indexOf(',')+1));
+  const bytes=new Uint8Array(raw.length);
+  for (let i=0;i<raw.length;i++) bytes[i]=raw.charCodeAt(i);
+  return loader.parseAsync(bytes.buffer,'');
+}
+
 // Only mounted inside the test diary. Stop both rendering and animation clocks
 // off screen; a background tab never consumes GPU time to advance the scene.
 export async function playDay(canvas,signal,onReady) {
   if(!window.WebGL2RenderingContext || !window.IntersectionObserver || !window.ResizeObserver) return;
   const gl=canvas.getContext('webgl2',{antialias:true,alpha:false});
   if(!gl) return;
-  const {scene:model}=await new GLTFLoader().loadAsync(modelUrl);
+  const {scene:model}=await loadBook();
   if(signal.aborted){free(model);return;}
   const {winter,theme}=document.documentElement.dataset;
   const renderer=new WebGLRenderer({canvas,context:gl,antialias:true});
