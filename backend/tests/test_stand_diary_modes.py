@@ -1,7 +1,9 @@
 """На полигоне подготовка черновика не создаёт запись и не требует теста."""
+import json
 import unittest
 from datetime import date
 from unittest.mock import patch
+from uuid import uuid4
 
 import httpx
 from fastapi import FastAPI, HTTPException
@@ -62,6 +64,50 @@ class DiaryConversationTests(unittest.IsolatedAsyncioTestCase):
         self.answer.side_effect = [HTTPException(503), self.result]
         self.assertEqual((await self.client.post(self.path, json=self.data)).status_code, 503)
         self.assertEqual((await self.client.post(self.path, json=self.data)).json(), self.result)
+
+    async def test_long_chat_uses_profile_history_and_not_the_draft(self):
+        stored = [modes.Turn(words="Трудно. " * 300 + "В пятницу собеседование.", reply="Я рядом.")]
+        stored += [modes.Turn(words=f"Мысль {i}", reply="Что для тебя важно?") for i in range(12)]
+        data = {**self.data, "defer_entry": True, "message_id": str(uuid4()), "draft": "Личный черновик",
+                "words": "Что я говорил про пятницу?", "history": [t.model_dump() for t in stored[-8:]]}
+        with patch.object(modes.chat_history, "previous", return_value=None), \
+                patch.object(modes.chat_history, "recent", return_value=stored) as recent, \
+                patch.object(modes.chat_history, "append", return_value={"id": 34}):
+            self.assertEqual((await self.client.post(self.path, json=data)).status_code, 200)
+        recent.assert_awaited_once_with(-13)
+        messages = modes.support.messages(self.answer.await_args.args[1], "chat", True)
+        self.assertEqual(len(messages), 28)
+        self.assertEqual(messages[1]["content"], stored[0].words)
+        self.assertEqual(messages[2]["role"], "assistant")
+        self.assertNotIn(data["draft"], str(messages))
+        self.assertEqual(messages[-1], {"role": "user", "content": data["words"]})
+
+    async def test_entry_only_uses_the_authors_experience(self):
+        data = {"words": ["Не получается сделать калькулятор.", "x = int(input())\nprint(x)", "Мне досадно."]}
+        result = {"summary": "У меня пока не получается сделать калькулятор. Мне досадно."}
+        with patch.object(modes, "completion", return_value=json.dumps(result)) as complete:
+            response = await self.client.post(self.path + "/entry", json=data)
+            self.assertEqual(response.json(), result)
+            material = json.loads(complete.await_args.args[0][-1]["content"])
+            self.assertEqual(material["words"], [data["words"][0], data["words"][2]])
+            for key in ["reply", "user_id", "history", "memory"]:
+                response = await self.client.post(self.path + "/entry", json={**data, key: "чужие слова"})
+                self.assertEqual(response.status_code, 422)
+            code = await self.client.post(self.path + "/entry", json={"words": [data["words"][1]]})
+            self.assertEqual(code.json(), {"summary": ""})
+            complete.assert_awaited_once()
+            self.memory.assert_not_awaited()
+
+    def test_support_filters_technical_output_and_transcript(self):
+        for reply in ["Попробуй так.\nprint(7)", "Исправь оператор деления.", "x = 2", "```python\npass\n```"]:
+            raw = json.dumps({"reply": reply})
+            result = modes.parse_reply(raw, "chat", True)
+            self.assertNotIn(reply, result["reply"])
+            self.assertNotIn("summary", result)
+        for text in ["Как дела? Попросил тебя помочь.", "Я вставил свой код.", "print(2)"]:
+            with self.assertRaises(ValueError):
+                modes.support.check_story(text)
+        self.assertEqual(modes.support.personal("Мне трудно\n```python\nx = 2\n```\nи обидно"), "Мне трудно\n\nи обидно")
 
     def test_interview_returns_one_question(self):
         text = '{"reply":"Какая погода? И где?","summary":"Люблю лето."}'

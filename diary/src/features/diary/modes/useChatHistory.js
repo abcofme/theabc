@@ -2,7 +2,7 @@ import { useEffect, useEffectEvent, useMemo, useRef, useState } from 'react';
 import { currentUser } from '../../../utils/platform';
 import { api } from '../../../utils/api';
 import { clearActiveChats } from './activeDraft';
-import { answered, asEntry, resume, timeline } from './conversation';
+import { answered, resume, timeline } from './conversation';
 
 const path = '/api/diary/conversation';
 const empty = { turns: [], more: false };
@@ -17,7 +17,7 @@ export default function useChatHistory(owner, state, change, pending) {
     // Вкладку могли закрыть после отправки, пока ответ ещё шёл по сети.
     if (!pending && state.outgoing) {
       const turn = result.turns.find(t => t.messageId === state.outgoing.messageId);
-      if (turn) change(answered(state, 'chat', { turn, summary: asEntry({ draft: state.draft, words: turn.words }) }));
+      if (turn) change(answered(state, 'chat', { turn }));
     }
     setPage(result);
     setStatus('ready');

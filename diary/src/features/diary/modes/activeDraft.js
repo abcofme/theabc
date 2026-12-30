@@ -10,8 +10,8 @@ export function readActive(key, text) {
 }
 
 export function storeActive(key, active) {
-  const { turns = [], outgoing, draft, remember } = active || {};
-  const raw = turns.length || outgoing ? JSON.stringify({ turns, draft, remember, outgoing }) : '';
+  const { turns = [], outgoing, draft, remember, prepared } = active || {};
+  const raw = turns.length || outgoing ? JSON.stringify({ turns, draft, remember, outgoing, prepared }) : '';
   try {
     if (outgoing || turns.some(turn => turn.id)) {
       localStorage.setItem(key, raw);

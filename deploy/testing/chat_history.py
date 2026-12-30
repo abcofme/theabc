@@ -57,6 +57,15 @@ async def append(owner: int, message_id: UUID, words: str, reply: str, sent: int
         return view(row)
 
 
+async def recent(owner: int):
+    """История для ответа не зависит от загруженной в браузере страницы."""
+    async with async_session() as db:
+        rows = (await db.execute(select(turns.c.words, turns.c.reply).where(
+            turns.c.owner == owner,
+        ).order_by(turns.c.id.desc()).limit(32))).all()
+    return list(reversed(rows))
+
+
 @router.get("")
 async def history(response: Response, user: dict = Depends(validate_twa_data),
                   before: int | None = Query(None, ge=1, le=2**63 - 1)):

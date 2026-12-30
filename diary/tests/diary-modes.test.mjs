@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { answered, asEntry, beginMessage, edit, firstMode, requestFor, restoreMessage, resume, threadKey, timeline } from '../src/features/diary/modes/conversation.js';
+import { answered, asEntry, beginMessage, edit, firstMode, requestFor, restoreMessage, resume, threadKey, timeline, storySource, preparedStory } from '../src/features/diary/modes/conversation.js';
 
 const day = '2026-12-30';
 const question = 'Что запомнилось?';
@@ -108,4 +108,20 @@ test('Отправка, прерванная закрытием вкладки, 
     assert.deepEqual(requestFor(current, 'chat', day), requestFor(pending, 'chat', day));
     assert.equal(requestFor(current, 'interview', day).message_id, undefined);
   }
+});
+
+test('Ситуация составляется из новых слов автора. Архив, ответы, прежняя выжимка и неотправленное не попадают', () => {
+  const turn = beginMessage(edit(chat, 'Я злюсь', false), 501, 'pending');
+  assert.equal(requestFor(turn, 'chat', day).defer_entry, true);
+  const updated = answered(edit(turn, 'Ещё не решил', false), 'chat', { reply: 'Может, тебе тревожно?' });
+  assert.deepEqual(storySource(updated), { draft: '', words: ['Встреча в парке', 'Я злюсь'] });
+  const ready = preparedStory(updated, 'Я злюсь из-за встречи в парке.');
+  const manual = edit(ready, 'Я злюсь из-за того, как прошла встреча.', true);
+  assert.equal(manual.words, 'Ещё не решил');
+  assert.equal(storySource(manual), null);
+  const reopened = resume(JSON.stringify(manual), asEntry(manual));
+  assert.deepEqual(reopened, manual);
+  const more = answered(beginMessage(reopened, 502, 'next'), 'chat', { reply: 'Я рядом.' });
+  assert.deepEqual(storySource(more), { draft: manual.draft, words: ['Ещё не решил'] });
+  assert.equal(storySource(resume('', 'Обычная запись')), null);
 });

@@ -41,7 +41,8 @@ class StandEmberService(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(service.MAX_CHARS, MAX_AI_PROMPT_CHARS)
         roles = ["system", "user", "assistant", "user"]
         for shape, limit in [(["user"], 16000), (roles[:2], 16000), (roles[:2], None),
-                             (roles[:2], 8192), (roles, 8192)]:
+                             (roles[:2], 8192), (roles, 8192),
+                             (roles[:2] + ["assistant", "user"] * 32, 850)]:
             payload = {"model": AI_MODEL, "messages": [{"role": r, "content": "текст"} for r in shape]}
             if limit:
                 payload["max_tokens"] = limit
@@ -69,7 +70,8 @@ class StandEmberService(unittest.IsolatedAsyncioTestCase):
 
     async def test_requests_are_bounded_and_no_secrets_in_validation_errors(self):
         for extra in ({"model": "other"}, {"url": self.target}, {"stream": True}, {"max_tokens": 16001},
-                      {"max_tokens": True}, {"messages": [{"role": "assistant", "content": "текст"}]}):
+                      {"max_tokens": True}, {"messages": [{"role": "assistant", "content": "текст"}]},
+                      {"messages": [{"role": r, "content": "текст"} for r in ("system", "user", "system", "user")]}):
             response = await self.api.post(self.path, json={**self.job, **extra})
             self.assertEqual(response.status_code, 422)
             self.assertNotIn("текст", response.text)

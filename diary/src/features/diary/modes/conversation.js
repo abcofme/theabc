@@ -36,6 +36,9 @@ export function resume(raw, text) {
     if (draft && text !== draft && !text.startsWith(draft + '\n\n')) return empty;
     const words = draft ? text.slice(draft.length + 2) : text;
     const state = { turns, draft, words, remember: remember === true };
+    if (Number.isInteger(saved.prepared) && saved.prepared > 0 && saved.prepared <= turns.length) {
+      state.prepared = saved.prepared;
+    }
     if (outgoing?.messageId && typeof outgoing.words === 'string' &&
         (words === outgoing.words || words.startsWith(outgoing.words + '\n\n'))) {
       return { ...state, outgoing, words: words.slice(outgoing.words.length + 2) };
@@ -45,8 +48,19 @@ export function resume(raw, text) {
 }
 
 export function edit(state, value, writing) {
-  if (writing && state.turns.length) return { ...state, draft: value, words: '' };
+  if (writing && state.turns.length) return { ...state, draft: value, words: state.prepared ? state.words : '' };
   return { ...state, words: value };
+}
+
+// В запись идут слова автора с начала этой записи или с момента последней
+// правки. Архив, ответы ИИ и ещё не отправленный текст сюда не попадают.
+export function storySource({ turns, prepared = 0, draft }) {
+  if (!turns.some(t => t.mode === 'chat') || prepared >= turns.length) return null;
+  return { draft: prepared ? draft : '', words: turns.slice(prepared).map(t => t.words) };
+}
+
+export function preparedStory(state, draft) {
+  return { ...state, draft, prepared: state.turns.length };
 }
 
 // В черновике могут быть и ответы интервью. В ленте сервера — только чат.
@@ -60,7 +74,7 @@ export function timeline(archive, active) {
 export function requestFor(state, mode, day, question, history = state.turns) {
   return {
     mode, day, question: question || '', words: (state.outgoing || state).words.trim(),
-    ...(state.outgoing?.messageId && mode === 'chat' ? { message_id: state.outgoing.messageId } : {}),
+    ...(state.outgoing?.messageId && mode === 'chat' ? { message_id: state.outgoing.messageId, defer_entry: true } : {}),
     draft: state.draft, remember: state.remember,
     history: history.slice(-8).map(({ words, reply }) => ({ words, reply })),
   };
@@ -68,7 +82,8 @@ export function requestFor(state, mode, day, question, history = state.turns) {
 
 export function answered({ outgoing, ...state }, mode, { reply, summary, turn: stored }, repliedAt = Date.now()) {
   const turn = stored || { words: state.words.trim(), ...outgoing, reply, mode, repliedAt };
-  return { ...state, turns: [...state.turns, turn], draft: summary, words: outgoing ? state.words : '' };
+  return { ...state, turns: [...state.turns, turn], draft: state.prepared ? state.draft : summary ?? state.draft,
+    words: outgoing ? state.words : '' };
 }
 
 export function firstMode(value) {

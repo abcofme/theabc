@@ -35,7 +35,7 @@ class Message(BaseModel):
 class Completion(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True)
     model: Literal[MODEL]
-    messages: list[Message] = Field(min_length=1, max_length=4)
+    messages: list[Message] = Field(min_length=1, max_length=66)
     max_tokens: int | None = Field(default=None, ge=1, le=16_000)
 
 
@@ -128,7 +128,9 @@ async def completions(request: Request):
         if sum(len(item.content) for item in job.messages) > MAX_CHARS:
             raise HTTPException(413)
         roles = tuple(item.role for item in job.messages)
-        if roles not in {("user",), ("system", "user"), ("system", "user", "assistant", "user")}:
+        # Один системный промпт и до 32 полных пар, затем новая реплика.
+        alternating = ("system", "user") + ("assistant", "user") * ((len(roles) - 2) // 2)
+        if roles != ("user",) and roles != alternating:
             raise HTTPException(422)
         try:
             # Те же ограничения времени, что у вызывающих методов API, с запасом на ответ.

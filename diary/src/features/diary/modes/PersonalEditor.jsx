@@ -1,4 +1,4 @@
-import { useContext, useId, useLayoutEffect, useRef, useState } from 'react';
+import { useContext, useEffect, useEffectEvent, useId, useLayoutEffect, useRef, useState } from 'react';
 import { BookOpen, MessageCircle, Send, Trash2 } from 'lucide-react';
 import { useBackDepth } from '../../../navigation/backStack';
 import { currentUser } from '../../../utils/platform';
@@ -11,11 +11,49 @@ import Pondering from '../Pondering';
 import DictationField from '../DictationField';
 import { appendDictated, useDictation } from '../useDictation';
 import { clearDraft, readDraft, saveDraft } from '../drafts';
-import { answered, asEntry, beginMessage, edit, firstMode, requestFor, restoreMessage, resume, threadKey } from './conversation';
+import { answered, asEntry, beginMessage, edit, firstMode, preparedStory, requestFor, restoreMessage, resume,
+  storySource, threadKey } from './conversation';
 import DiaryChat from './DiaryChat';
 import ModeButtons from './ModeButtons';
 
 const WebApp = window.Telegram.WebApp;
+
+function PrepareStory({ state, change, back, owner, draftKey, focus }) {
+  const [issue, setIssue] = useState('');
+  const [attempt, retry] = useState(0);
+  const ready = useEffectEvent(draft => {
+    if (owner !== currentUser()?.id) return;
+    change(preparedStory(state, draft));
+  });
+  useEffect(() => {
+    const before = readDraft(owner, draftKey, null, focus);
+    let active = true;
+    const start = setTimeout(async () => {
+      try {
+        const { summary } = await api('/api/diary/conversation/entry', { method: 'POST', body: storySource(state) });
+        if (!active) return;
+        if (readDraft(owner, draftKey, null, focus) !== before) {
+          setIssue('Черновик изменился в другой вкладке. Открой дневник заново.');
+          return;
+        }
+        ready(summary);
+      } catch (error) {
+        if (active) setIssue(error.status === 422 ? error.message : 'Не получилось составить запись. Переписка сохранена.');
+      }
+    }, 0);
+    return () => { active = false; clearTimeout(start); };
+  }, [state, attempt, owner, draftKey, focus]);
+  return <>
+    {issue ? <>
+      <p className="mode-error" role="alert">{issue}</p>
+      <button type="button" className="ui-button ui-button--primary"
+        onClick={() => { setIssue(''); retry(n => n + 1); }}>Попробовать ещё раз</button>
+      <button type="button" className="ui-button ui-button--quiet"
+        onClick={() => change(preparedStory(state, state.prepared ? state.draft : ''))}>Написать самостоятельно</button>
+    </> : <Pondering />}
+    <button type="button" className="ui-button ui-button--secondary" onClick={back}>К разговору</button>
+  </>;
+}
 
 function Transcript({ turns, pending, followUp }) {
   const box = useRef(null);
@@ -119,7 +157,8 @@ export default function PersonalEditor({ draftKey, focus, question, onSubmit, on
   const fieldId = useId();
   const writing = mode === 'note' || preview;
   const chat = mode === 'chat' && !preview;
-  const text = writing ? asEntry(state) : state.words;
+  const preparing = writing && !!storySource(state);
+  const text = writing ? (state.prepared ? state.draft : asEntry(state)) : state.words;
   const last = state.turns.at(-1);
   const interview = mode === 'interview';
   const supplied = focus?.question || question;
@@ -129,7 +168,7 @@ export default function PersonalEditor({ draftKey, focus, question, onSubmit, on
     ? 'Что для тебя сейчас самое важное в этой истории?' : '';
   const review = preview || Boolean(last && writing);
 
-  const { form, input } = useComposer(text, writing, !!(scrollToDialog || scrollRequestId != null || supplied), chat);
+  const { form, input } = useComposer(text, writing, !!(scrollToDialog || scrollRequestId != null || supplied), chat || preparing);
   useLayoutEffect(() => {
     if (chat || (!last && busy !== 'reply')) return;
     const root = form.current;
@@ -143,7 +182,7 @@ export default function PersonalEditor({ draftKey, focus, question, onSubmit, on
       else if (rect.top < bounds.top) root.scrollIntoView({ block: 'nearest' });
     });
     return () => cancelAnimationFrame(frame);
-  }, [form, input, last, busy, writing, mode, chat]);
+  }, [form, input, last, busy, writing, mode, chat, preparing]);
   useLayoutEffect(() => () => { request.current = null; }, []);
 
   const change = next => {
@@ -197,10 +236,14 @@ export default function PersonalEditor({ draftKey, focus, question, onSubmit, on
         if (focus) options.focus = focus;
         else if (supplied) options.dialogue_question = supplied;
         await onSubmit(text.trim(), options);
-        if (readDraft(owner, draftKey, null, focus) === token.before) clearDraft(owner, draftKey);
+        const unsent = state.prepared ? state.words : '';
+        if (readDraft(owner, draftKey, null, focus) === token.before) {
+          if (unsent) saveDraft(owner, draftKey, unsent);
+          else clearDraft(owner, draftKey);
+        }
         storeActive(key, null);
         if (current()) {
-          setState(resume('', ''));
+          setState(resume('', unsent));
           showPreview(false);
           setChatOpen(false);
         }
@@ -235,6 +278,10 @@ export default function PersonalEditor({ draftKey, focus, question, onSubmit, on
     {onCancel && <button type="button" disabled={locked} onClick={onCancel}>Позже</button>}
     {onOtherQuestion && <button type="button" disabled={locked} onClick={onOtherQuestion}>К другим вопросам</button>}
   </div>;
+  if (preparing) return <div className="quick-entry dialog-editor mode-editor" ref={form}>
+    <PrepareStory state={state} change={change} owner={owner} draftKey={draftKey} focus={focus}
+      back={() => preview ? showPreview(false) : choose(last.mode)} />
+  </div>;
   if (chat) return <div className="quick-entry dialog-editor mode-editor">
     <ModeButtons mode={mode} choose={choose} disabled={locked} />
     <button type="button" className="ui-button ui-button--primary" onClick={() => setChatOpen(true)}>
@@ -260,7 +307,7 @@ export default function PersonalEditor({ draftKey, focus, question, onSubmit, on
     <ModeButtons mode={mode} choose={choose} disabled={locked} />
     {review ? <div className="mode-review">
       <label htmlFor={fieldId}>Твоя запись</label>
-      <small>Проверь и поправь текст перед сохранением.</small>
+      <small>{state.prepared && !text ? 'Расскажи, что произошло, здесь или в чате.' : 'Проверь и поправь текст перед сохранением.'}</small>
     </div> : writing ? (supplied && <label className="mode-topic" htmlFor={fieldId}>{supplied}</label>)
       : last || busy === 'reply' ? <Transcript turns={state.turns} pending={busy === 'reply' ? state.words : ''} followUp={followUp} />
       : <Question active fieldId={fieldId} prompt={prompt} listening={dictation.state === 'recording'} />}
