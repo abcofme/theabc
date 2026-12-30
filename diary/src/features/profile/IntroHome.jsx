@@ -4,7 +4,6 @@ import { useTheme } from '../../context/theme';
 import { useProfile } from '../../context/profile';
 import useJourney from '../path/useJourney';
 import DiaryMascot from './DiaryMascot';
-import ClayText from '../../components/ClayText';
 import './diary-banner.css';
 import flame from '../../assets/ember/still.webp';
 
@@ -18,7 +17,7 @@ const leads = {
 export default function IntroHome({ ProfileHeader, giftBanner, menu, active }) {
   const { openPath, navigate } = useAppNav();
   const { profile } = useProfile();
-  const { today, winter, theme } = useTheme();
+  const { today } = useTheme();
   const journey = useJourney();
   const { quest, task } = journey;
   const pending = profile.intro.pending_step && !quest?.stage;
@@ -33,7 +32,6 @@ export default function IntroHome({ ProfileHeader, giftBanner, menu, active }) {
     <ProfileHeader>
       <button className="diary-banner" type="button"
         onClick={pending ? () => navigate({tab:'diary', date:today, checkStep:true}) : resume}>
-        <ClayText className="diary-banner__title" text="Мой дневник" inverse={!winter && theme === 'light'} />
         <span className="diary-banner__art">
           <DiaryMascot initial="joy" active={active} decorative lively />
         </span>
