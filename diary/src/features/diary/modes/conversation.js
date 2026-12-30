@@ -5,7 +5,7 @@ export function threadKey(owner, key) {
 }
 
 export function asEntry({ draft, outgoing, words }) {
-  return [draft, outgoing?.words, words].filter(Boolean).join('\n\n');
+  return [draft, outgoing?.choice ? '' : outgoing?.words, words].filter(Boolean).join('\n\n');
 }
 
 // Пока идёт запрос, следующая реплика уже может быть в поле ввода.
@@ -13,6 +13,17 @@ export function asEntry({ draft, outgoing, words }) {
 export function beginMessage(state, sentAt, messageId = crypto.randomUUID()) {
   if (state.outgoing) return state;
   return { ...state, outgoing: { words: state.words.trim(), sentAt, messageId }, words: '' };
+}
+
+// Вопрос о решении отправляем только по нажатию после рассказа. Текст в поле
+// никогда не отправляем кнопкой режима и не выдаём саму кнопку за слова автора.
+export function selectStyle(state, style) {
+  const next = { ...state, style: state.style === style ? 'support' : style };
+  if (next.style === 'solve' && state.turns.length && !state.words.trim() && !state.outgoing) {
+    const sent = beginMessage({ ...next, words: 'Найти решение' }, Date.now());
+    return { ...sent, outgoing: { ...sent.outgoing, choice: true } };
+  }
+  return next;
 }
 
 export function restoreMessage({ outgoing, ...state }) {
@@ -29,7 +40,7 @@ export function resume(raw, text) {
   const empty = { turns: [], draft: '', words: text };
   try {
     const saved = raw && JSON.parse(raw);
-    if (!Array.isArray(saved?.turns) || (!saved.turns.length && !saved.outgoing) || !saved.turns.every(turnOk) ||
+    if (!Array.isArray(saved?.turns) || (!saved.turns.length && !saved.outgoing && !saved.style) || !saved.turns.every(turnOk) ||
         typeof saved.draft !== 'string') return empty;
     // Игра может дописать абзац к сохранённому черновику. Если текст
     // полностью заменён в другой вкладке, старую беседу не подмешиваем.
@@ -37,9 +48,11 @@ export function resume(raw, text) {
     if (draft && text !== draft && !text.startsWith(draft + '\n\n')) return empty;
     const words = draft ? text.slice(draft.length + 2) : text;
     const state = { turns, draft, words };
+    if (['listen', 'solve'].includes(saved.style)) state.style = saved.style;
     if (Number.isInteger(saved.prepared) && saved.prepared > 0 && saved.prepared <= turns.length) {
       state.prepared = saved.prepared;
     }
+    if (outgoing?.messageId && outgoing.choice && typeof outgoing.words === 'string') return { ...state, outgoing };
     if (outgoing?.messageId && typeof outgoing.words === 'string' &&
         (words === outgoing.words || words.startsWith(outgoing.words + '\n\n'))) {
       return { ...state, outgoing, words: words.slice(outgoing.words.length + 2) };
@@ -57,7 +70,8 @@ export function edit(state, value, writing) {
 // правки. Архив, ответы ИИ и ещё не отправленный текст сюда не попадают.
 export function storySource({ turns, prepared = 0, draft }) {
   if (!turns.some(t => t.mode === 'chat') || prepared >= turns.length) return null;
-  return { draft: prepared ? draft : '', words: turns.slice(prepared).map(t => t.words) };
+  const words = turns.slice(prepared).filter(t => !t.choice).map(t => t.words);
+  return words.length ? { draft: prepared ? draft : '', words } : null;
 }
 
 export function preparedStory(state, draft) {
@@ -70,11 +84,12 @@ export function archivedTurns(page, active) {
   return page.filter(t => !current.has(t.id));
 }
 
-export function requestFor(state, day, question) {
+export function requestFor(state, day, question, topic) {
   // У ленты профиля и текущей записи разные границы. Из архива не отправляем ничего.
   const active = state.turns.slice(-32);
   return {
     mode: 'chat', day, question: question || '', words: (state.outgoing || state).words.trim(),
+    ...(topic ? { topic: topic.id, style: state.style || 'support' } : {}),
     ...(state.outgoing?.messageId ? { message_id: state.outgoing.messageId, defer_entry: true } : {}),
     draft: state.draft, remember: true,
     entry_turn_ids: active.filter(t => t.id).map(t => t.id),
@@ -84,7 +99,7 @@ export function requestFor(state, day, question) {
 
 export function answered({ outgoing, ...state }, mode, { reply, summary, turn: stored }, repliedAt = Date.now()) {
   const turn = stored || { words: state.words.trim(), ...outgoing, reply, mode, repliedAt };
-  return { ...state, turns: [...state.turns, turn], draft: state.prepared ? state.draft : summary ?? state.draft,
+  return { ...state, turns: [...state.turns, outgoing?.choice ? { ...turn, choice: true } : turn], draft: state.prepared ? state.draft : summary ?? state.draft,
     words: outgoing ? state.words : '' };
 }
 

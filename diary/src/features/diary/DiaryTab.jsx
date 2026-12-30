@@ -150,7 +150,8 @@ export default function DiaryTab({ active, covered, today, winter, isMonthOpen, 
     ? todayEntries.filter(row => row.id !== guide.run.entryId) : todayEntries;
   const composer = guide ? (
     <Suspense fallback={<ScreenState loading />}>
-      <DiaryGuide guide={guide} openMode={openMode} active={active} covered={diaryCovered} today={today} diary={diary} />
+      <DiaryGuide guide={guide} openMode={openMode} active={active} covered={diaryCovered} today={today} diary={diary}
+        saveTopic={async (text, options) => setSavedEntryId(await diary.addEntry(today, text, options))} />
     </Suspense>
   ) : <>
     {!showComposer && <Suspense fallback={<ScreenState loading />}>

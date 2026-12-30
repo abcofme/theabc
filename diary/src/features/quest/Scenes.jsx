@@ -15,16 +15,17 @@ import brain from '../../assets/icons/brain.webp';
 
 const themeArt = [work, moon, fire, brain];
 
-export function Start({ choose, pause, resume, modes }) {
+export function Start({ choose, pause, resume, modes, chatTopics }) {
   const { profile } = useProfile();
   const { openPath } = useAppNav();
   const [more, toggle] = useState(false);
   return <div className="q-scene q-start">
     <Question active prompt="Что у тебя на уме?">
-      <small>{modes ? 'В диалоге я учитываю твои записи и тесты.' : 'Выбери тему или напиши своими словами.'}</small>
+      <small>{chatTopics ? 'Можно просто выговориться или вместе найти решение.'
+        : modes ? 'В диалоге я учитываю твои записи и тесты.' : 'Выбери тему или напиши своими словами.'}</small>
     </Question>
     {modes}
-    {modes && <strong className="mode-topics">Или выбери тему</strong>}
+    {modes && <strong className="mode-topics">{chatTopics ? 'С чего начнём разговор?' : 'Или выбери тему'}</strong>}
     <div className="q-grid">
       {themes.map(({ title }, i) => <button key={title} className="q-tile" onClick={() => choose(i)}>
         <img src={themeArt[i]} alt="" />{title}
@@ -39,7 +40,8 @@ export function Start({ choose, pause, resume, modes }) {
       </button>
       {!modes && <button className="q-link" type="button" onClick={pause}>Писать без подсказок <ChevronRight size={16} /></button>}
     </div>
-    {more && <ol className="q-preview">
+    {more && chatTopics && <p className="q-copy">Выбери тему и расскажи, что происходит. В любой момент можно собрать запись из своих слов и проверить её перед сохранением.</p>}
+    {more && !chatTopics && <ol className="q-preview">
       <li><b>Сейчас</b>Запиши, что беспокоит, и выбери один шаг.</li>
       <li><b>Завтра</b>Отметь, как прошла попытка. Любой итог пригодится.</li>
       <li><b>За неделю</b>Увидишь в отчёте, что повторяется и какие действия помогают.</li>

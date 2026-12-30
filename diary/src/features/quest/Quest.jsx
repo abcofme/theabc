@@ -9,11 +9,13 @@ import { Finish } from './Finish';
 import '../diary/guide-editor.css';
 import './quest.css';
 
-const ModeWelcome = lazy(() => import('../diary/modes/ModeWelcome'));
+const ModeWelcome = import.meta.env.BASE_URL === '/test/'
+  ? lazy(() => import('../diary/modes/TopicWelcome'))
+  : lazy(() => import('../diary/modes/ModeWelcome'));
 
 // Это одна из реплик в сегодняшнем дневнике. Вкладка, календарь, огонёк,
 // редактор и сохранённые диалоги у знакомства и обычной записи общие.
-export default function DiaryGuide({ guide, openMode, today, active, diary, covered }) {
+export default function DiaryGuide({ guide, openMode, today, active, diary, covered, saveTopic }) {
   const { run, next, settle, onBack, onSaved, restart, lost } = guide;
   const welcome = guide.visible === 'welcome';
   const resume = welcome && run.stage !== 'start' ? run : null;
@@ -71,7 +73,8 @@ export default function DiaryGuide({ guide, openMode, today, active, diary, cove
   };
   return <section className="ui-card dialog-box quest" ref={panel} aria-label="Подсказки дневника" data-stage={stage}>
     {lost && <p className="ui-secondary" role="alert">Текст доступен до обновления страницы.</p>}
-    {stage === 'start' && <ModeWelcome openMode={openMode} choose={guide.choose} welcome={welcome} resume={resume} />}
+    {stage === 'start' && <ModeWelcome key={today} openMode={openMode} choose={guide.choose} welcome={welcome}
+      resume={resume} today={today} saveTopic={saveTopic} active={active} />}
     {writing && <EntryForm key={stage} journal quick guide={guide} draftKey={'guide:' + run.runId}
       focus={stage === 'record' ? focus : null}
       question={stage === 'record' ? focus?.question || ideas[concern][0] : undefined}

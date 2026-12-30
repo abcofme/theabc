@@ -10,10 +10,10 @@ export function readActive(key, text) {
 }
 
 export function storeActive(key, active) {
-  const { turns = [], outgoing, draft, prepared } = active || {};
-  const raw = turns.length || outgoing ? JSON.stringify({ turns, draft, outgoing, prepared }) : '';
+  const { turns = [], outgoing, draft, prepared, style } = active || {};
+  const raw = turns.length || outgoing || style ? JSON.stringify({ turns, draft, outgoing, prepared, style }) : '';
   try {
-    if (outgoing || turns.some(turn => turn.id)) {
+    if (outgoing || style || turns.some(turn => turn.id)) {
       localStorage.setItem(key, raw);
       writeNote(key, '');
       return true;
@@ -30,7 +30,8 @@ export function clearActiveChats(owner) {
   const prefix = threadKey(owner, '');
   try {
     for (const key of Object.keys(localStorage)) {
-      if (key.startsWith(prefix)) localStorage.removeItem(key);
+      if (key.startsWith(prefix) ||
+        (import.meta.env.BASE_URL === '/test/' && key.startsWith(`diary_draft_${owner}_topic:`))) localStorage.removeItem(key);
     }
   } catch { /* Доступ к локальному хранилищу закрыт. */ }
 }

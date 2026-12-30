@@ -143,9 +143,12 @@ async def completion(messages, tokens):
         raise HTTPException(503, "Не получилось ответить. Попробуй ещё раз или сохрани свои слова.") from None
 
 
-async def generate(req: Conversation, data: dict):
+async def generate(req: Conversation, data: dict, *, instructions=""):
     separate = req.defer_entry
-    raw = await completion(support.messages(data, separate), 850 if separate else 1500)
+    messages = support.messages(data, separate)
+    if instructions:
+        messages[0]["content"] += "\n" + instructions
+    raw = await completion(messages, 850 if separate else 1500)
     try:
         return parse_reply(raw, separate)
     except (ValueError, RecursionError):
@@ -179,6 +182,11 @@ async def entry(req: EntrySource, response: Response, user: dict = Depends(valid
 @router.post("/api/diary/conversation", dependencies=[Depends(require_same_origin)])
 async def converse(req: Conversation, response: Response, user: dict = Depends(validate_twa_data),
                    turns: Table = Depends(chat_history.get_turns)):
+    return await respond(req, response, user, turns)
+
+
+async def respond(req, response, user, turns, *, customize=None):
+    """Общая отправка и восстановление сообщения. Правила беседы задаёт серверный маршрут."""
     response.headers["Cache-Control"] = "private, no-store"
     uid = user["id"]
     if uid in chat_history.busy:
@@ -214,13 +222,14 @@ async def converse(req: Conversation, response: Response, user: dict = Depends(v
         # У старых вкладок ещё нет границы между записями. В новых история
         # профиля доступна по просьбе, отдельно от реплик текущей записи.
         recall = ids is None or support.recall_requested(words)
-        personal = await memory(uid, req.day, include_entries=recall)
+        personal = await memory(uid, req.day, include_entries=recall or customize is not None)
         if recall and ids is not None and persist:
             past = await chat_history.recent(turns, uid, exclude=ids)
             personal = {**personal, "past": context(past, [], budget=12000)}
+        instructions = customize(req, data, personal, recall) if customize else ""
         if any(personal.values()):
             data["memory"] = personal
-        result = await generate(req, data)
+        result = await generate(req, data, instructions=instructions)
         if persist:
             turn = await chat_history.append(turns, uid, req.message_id, req.words, result["reply"], sent)
             return {**result, "turn": turn}

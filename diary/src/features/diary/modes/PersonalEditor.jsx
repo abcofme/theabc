@@ -1,6 +1,6 @@
 import { useEffect, useEffectEvent, useId, useLayoutEffect, useRef, useState } from 'react';
 import { BookOpen, MessageCircle, Trash2 } from 'lucide-react';
-import { useBackDepth } from '../../../navigation/backStack';
+import { useBackDepth, useBackHandler } from '../../../navigation/backStack';
 import { currentUser } from '../../../utils/platform';
 import { api } from '../../../utils/api';
 import { readJourney, setJourney } from '../../path/journey';
@@ -11,7 +11,7 @@ import { appendDictated, useDictation } from '../useDictation';
 import { clearDraft, readDraft, saveDraft } from '../drafts';
 import { entryHeading, initialWords } from '../questions';
 import { answered, asEntry, beginMessage, edit, firstMode, preparedStory, requestFor, restoreMessage, resume,
-  storySource, threadKey } from './conversation';
+  selectStyle, storySource, threadKey } from './conversation';
 import DiaryChat from './DiaryChat';
 import ModeButtons from './ModeButtons';
 
@@ -102,19 +102,20 @@ function useComposer(text, scroll, chat) {
   return { form, input };
 }
 
-export default function PersonalEditor({ draftKey, focus, question, onSubmit, onCancel,
+export default function PersonalEditor({ draftKey, focus, question, onSubmit, onCancel, topic, active,
   pastDay, plainDraft, scrollToDialog, scrollRequestId }) {
   const owner = currentUser()?.id;
   const key = threadKey(owner, draftKey);
   const day = draftKey.split(':')[1];
   const depth = useBackDepth();
   const [mode, setMode] = useState(() => {
+    if (topic) return 'chat';
     if (plainDraft) return 'note';
     const params = new URLSearchParams(location.search);
     if (!pastDay && params.get('tab') === 'diary' && params.get('mode') === 'chat') return 'chat';
     return firstMode(readJourney().diaryMode);
   });
-  const [chatOpen, setChatOpen] = useState(() => mode === 'chat' && !depth && !pastDay &&
+  const [chatOpen, setChatOpen] = useState(() => !!topic || mode === 'chat' && !depth && !pastDay &&
     document.querySelector('.app-main')?.dataset.tab === 'diary');
   useLayoutEffect(() => {
     // Одноразовая ссылка не должна отменять последующий выбор режима.
@@ -142,7 +143,7 @@ export default function PersonalEditor({ draftKey, focus, question, onSubmit, on
   const text = writing ? (state.prepared ? state.draft : asEntry(state)) : state.words;
   const last = state.turns.at(-1);
   const [heading] = useState(() => entryHeading(asEntry(state), supplied));
-  const prompt = supplied && heading ? heading : 'Что у тебя на уме? Я слушаю.';
+  const prompt = topic?.opening || (supplied && heading ? heading : 'Что у тебя на уме? Я слушаю.');
   const review = preview || !!last;
 
   const { form, input } = useComposer(text, !!(scrollToDialog || scrollRequestId != null || supplied), chat || preparing);
@@ -177,6 +178,7 @@ export default function PersonalEditor({ draftKey, focus, question, onSubmit, on
   const update = value => change(edit(state, value, writing));
   const dictation = useDictation(phrase => update(appendDictated(text, phrase)));
   const locked = !!busy || dictation.busy;
+  useBackHandler(!!topic && active && preview, () => { if (!locked) showPreview(false); }, { keepLayout: true });
   const choose = next => {
     if (locked) return;
     if (state.outgoing && next !== 'chat') change(restoreMessage(state));
@@ -195,8 +197,8 @@ export default function PersonalEditor({ draftKey, focus, question, onSubmit, on
     }
   });
 
-  const submit = async () => {
-    const message = state.outgoing?.words || text;
+  const submit = async (pending = state) => {
+    const message = pending.outgoing?.words || text;
     if (request.current || locked || !message.trim()) return;
     if (message.length > (writing ? 24000 : 6000)) {
       setError(writing ? 'Сократи запись до 24 000 знаков.' : 'Отправь часть текста, до 6 000 знаков за раз.');
@@ -220,7 +222,7 @@ export default function PersonalEditor({ draftKey, focus, question, onSubmit, on
         }
         storeActive(key, null);
         // Следующая запись начинается с чистого листа. История остаётся в «Диалоге».
-        if (owner === currentUser()?.id && mode === 'chat') setJourney({ diaryMode: 'note' });
+        if (!topic && owner === currentUser()?.id && mode === 'chat') setJourney({ diaryMode: 'note' });
         if (current()) {
           setState(resume('', unsent));
           showPreview(false);
@@ -229,9 +231,9 @@ export default function PersonalEditor({ draftKey, focus, question, onSubmit, on
         WebApp.HapticFeedback?.notificationOccurred('success');
         return;
       }
-      change(beginMessage(state, Date.now()));
-      const result = await api('/api/diary/conversation', {
-        method: 'POST', body: requestFor(token.pending, day, supplied),
+      change(beginMessage(pending, Date.now()));
+      const result = await api(topic ? '/api/diary/conversation/topic' : '/api/diary/conversation', {
+        method: 'POST', body: requestFor(token.pending, day, supplied, topic),
       });
       if (!current()) return;
       if (readDraft(owner, draftKey, null, focus) !== token.before) {
@@ -264,20 +266,26 @@ export default function PersonalEditor({ draftKey, focus, question, onSubmit, on
       <MessageCircle size={20} />{last || state.outgoing ? 'Продолжить диалог' : 'Открыть чат'}
     </button>
     {actions}
-    {chatOpen && <DiaryChat day={day} prompt={prompt} state={state} change={change} owner={owner}
+    {chatOpen && <DiaryChat day={day} prompt={prompt} state={state} change={change} owner={owner} topic={topic}
+      chooseStyle={style => {
+        const next = selectStyle(state, style);
+        if (next.outgoing) submit(next);
+        else change(next);
+      }}
       dictation={dictation} pending={busy === 'reply'} error={error} volatile={volatile}
-      submit={submit} review={() => showPreview(true)} close={() => {
+      submit={() => submit()} review={() => showPreview(true)} close={() => {
         if (dictation.busy) dictation.cancel();
+        if (topic) return onCancel();
         setChatOpen(false);
       }} />}
   </div>;
   const action = <button type="button" className="ui-button ui-button--primary"
-    disabled={locked || !text.trim()} onClick={submit}>
+    disabled={locked || !text.trim()} onClick={() => submit()}>
     {busy === 'save' ? 'Сохраняю…' : 'Сохранить запись'}
   </button>;
 
   return <div className="quick-entry dialog-editor mode-editor" ref={form}>
-    <ModeButtons mode={mode} choose={choose} disabled={locked} />
+    {!topic && <ModeButtons mode={mode} choose={choose} disabled={locked} />}
     {review ? <div className="mode-review">
       <label htmlFor={fieldId}>Твоя запись</label>
       <small>{state.prepared && !text ? 'Расскажи, что произошло, здесь или в чате.' : 'Проверь и поправь текст перед сохранением.'}</small>
@@ -294,7 +302,7 @@ export default function PersonalEditor({ draftKey, focus, question, onSubmit, on
     {error && <p role="alert" className="mode-error">{error}</p>}
     {last && <details className="mode-original">
       <summary>Мои слова</summary>
-      {state.turns.map((turn, index) => <p key={index}>{turn.words}</p>)}
+      {state.turns.filter(turn => !turn.choice).map((turn, index) => <p key={index}>{turn.words}</p>)}
     </details>}
     {review && <div className="mode-tools">
       <button type="button" className="ui-button ui-button--secondary" disabled={locked}

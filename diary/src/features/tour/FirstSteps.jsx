@@ -10,6 +10,7 @@ import './first-steps.css';
 export default function FirstSteps({ step, close }) {
   const [bubble, setBubble] = useState(null);
   const { stage } = step;
+  const topicStart = import.meta.env.BASE_URL === '/test/' && stage === 'start';
   useLayoutEffect(() => {
     const pane = document.querySelector('.app-main[data-tab="diary"]');
     if (!pane) return;
@@ -30,28 +31,36 @@ export default function FirstSteps({ step, close }) {
   useLayoutEffect(() => {
     if (!bubble) return;
     if (stage === 'start') setJourney({ tourSeen:true });
+    const scene = topicStart && bubble.closest('.q-start');
+    const chosen = event => {
+      if (event.target.closest('.q-tile, .mode-choice')) close();
+    };
+    if (scene) scene.addEventListener('click', chosen);
     const onKey = event => {
       if (event.key === 'Escape' && !event.isComposing) close();
     };
     document.addEventListener('keydown', onKey);
-    return () => document.removeEventListener('keydown', onKey);
-  }, [bubble, close, stage]);
+    return () => {
+      if (scene) scene.removeEventListener('click', chosen);
+      document.removeEventListener('keydown', onKey);
+    };
+  }, [bubble, close, stage, topicStart]);
 
   if (!bubble) return null;
   const done = step.index === milestones.length;
   return <>
     {createPortal(<div className="first-steps">
-      <ol aria-label="Знакомство с дневником">
+      {topicStart ? <strong>Знакомство с дневником</strong> : <ol aria-label="Знакомство с дневником">
         {milestones.map(({ title }, i) => <li key={title}
           aria-current={i === step.index ? 'step' : undefined} data-done={i < step.index}>
           <span>{i < step.index ? <Check aria-label="Готово" /> : i+1}</span>{title}
         </li>)}
-      </ol>
-      <button type="button" onClick={close}>{done ? 'Закрыть' : 'Пропустить'}</button>
+      </ol>}
+      <button type="button" onClick={close}>{topicStart ? 'Понятно' : done ? 'Закрыть' : 'Пропустить'}</button>
     </div>, bubble.parentElement)}
     {createPortal(<div className="first-hint" role="status">
       {step.greeting && <strong>{step.greeting}</strong>}
-      <span>{step.copy}</span>
+      <span>{topicStart ? 'Выбери тему. Я могу выслушать или помочь найти решение.' : step.copy}</span>
     </div>, bubble)}
   </>;
 }

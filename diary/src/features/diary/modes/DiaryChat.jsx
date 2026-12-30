@@ -47,7 +47,7 @@ function Cover({ close }) {
   </div>;
 }
 
-function Messages({ history, turns, outgoing, prompt, pending, day }) {
+function Messages({ history, turns, outgoing, prompt, pending, day, topic }) {
   const box = useRef(null);
   const pinned = useRef(true);
   const { archive, more, status, older, reload } = history;
@@ -88,9 +88,10 @@ function Messages({ history, turns, outgoing, prompt, pending, day }) {
     pinned.current = log.scrollHeight - log.clientHeight - log.scrollTop < 55;
     log.dataset.away = String(!pinned.current);
   };
-  const renderTurns = items => items.map(({ id, words, reply, sentAt, repliedAt }, index) => <Fragment key={id || 'draft-' + index}>
+  const renderTurns = (items, opening) => items.map(({ id, words, reply, sentAt, repliedAt }, index) => <Fragment key={id || 'draft-' + index}>
     {(!index || stamp(sentAt || repliedAt) !== stamp(items[index - 1].sentAt || items[index - 1].repliedAt)) &&
       <div className="chat-day">{stamp(sentAt || repliedAt)}</div>}
+    {!index && opening && <Bubble>{opening}</Bubble>}
     <Bubble mine at={sentAt}>{words}</Bubble>
     <Bubble at={repliedAt}>{reply}</Bubble>
   </Fragment>);
@@ -108,7 +109,7 @@ function Messages({ history, turns, outgoing, prompt, pending, day }) {
       </button>}
       {expanded && <div className="chat-day">Новая запись</div>}
       {!turns.length && <Bubble>{prompt}</Bubble>}
-      {renderTurns(turns)}
+      {renderTurns(turns, topic && prompt)}
       {outgoing && <Bubble mine at={outgoing.sentAt}>{outgoing.words}</Bubble>}
       {pending && <div className="chat-bubble chat-typing" role="status">
         <span className="sr-only">Дневник печатает</span><i /><i /><i />
@@ -119,7 +120,7 @@ function Messages({ history, turns, outgoing, prompt, pending, day }) {
   </div>;
 }
 
-function ChatInput({ state, change, dictation, pending, submit, error, volatile, history }) {
+function ChatInput({ state, change, dictation, pending, submit, error, volatile, history, topic, chooseStyle }) {
   const field = useRef(null);
   const { supported, access, busy, seconds, meterRef, start, stop, cancel } = dictation;
   const { words, outgoing } = state;
@@ -157,10 +158,25 @@ function ChatInput({ state, change, dictation, pending, submit, error, volatile,
         <button type="button" onClick={() => {
           change(restoreMessage(state));
           field.current.focus();
-        }}><Pencil size={16} />Изменить</button>
+        }}><Pencil size={16} />{outgoing.choice ? 'Отменить' : 'Изменить'}</button>
       </div>}
     </div>}
-    {!waiting && !state.turns.length && !words && !outgoing && !busy && !error && <div className="chat-starters">
+    {topic && !busy && !error && <>
+      {!words && !outgoing && state.style === 'listen' && <p className="topic-hint" role="status">Я рядом. Без советов и вопросов.</p>}
+      {!words && !outgoing && state.style === 'solve' && !state.turns.length &&
+        <p className="topic-hint" role="status">Расскажи, что случилось. Поищем выход вместе.</p>}
+      <div className="topic-options" role="group" aria-label="Как тебя поддержать">
+        <button type="button" aria-pressed={state.style === 'listen'} disabled={waiting || !!outgoing}
+          onClick={() => chooseStyle('listen')}>
+          {state.style === 'listen' ? <Check size={17} /> : <Heart size={17} />}Просто выговориться
+        </button>
+        <button type="button" aria-pressed={state.style === 'solve'} disabled={waiting || !!outgoing}
+          onClick={() => chooseStyle('solve')}>
+          {state.style === 'solve' ? <Check size={17} /> : <Sparkles size={17} />}Найти решение
+        </button>
+      </div>
+    </>}
+    {!topic && !waiting && !state.turns.length && !words && !outgoing && !busy && !error && <div className="chat-starters">
       {['Просто выслушай', 'Нужен совет'].map(text => <button key={text} type="button"
         onClick={() => { update(text + '. '); field.current.focus(); }}>{text}</button>)}
     </div>}
@@ -214,7 +230,7 @@ function ChatMenu({ state, close, locked, history }) {
   </>;
 }
 
-export default function DiaryChat({ state, prompt, day, review, close, owner, ...props }) {
+export default function DiaryChat({ state, prompt, day, review, close, owner, topic, ...props }) {
   const modal = useRef(null);
   const [menu, setMenu] = useState(false);
   const { change, pending, dictation } = props;
@@ -252,18 +268,19 @@ export default function DiaryChat({ state, prompt, day, review, close, owner, ..
           <source media="(prefers-reduced-motion: no-preference)" srcSet={pending ? thinking : waving} />
           <img alt="" src={welcome} draggable="false" width={46} height={46} />
         </picture>
-        <div className="chat-name">Дневник<small>{pending ? 'печатает…' : 'Чат с ИИ'}</small></div>
-        {(state.turns.length > 0 || (state.outgoing && !pending)) && <button type="button" aria-label="Собрать запись" className="chat-review"
+        <div className="chat-name">{topic?.title || 'Дневник'}<small>{pending ? 'печатает…' : 'Чат с ИИ'}</small></div>
+        {(state.turns.length > 0 || (state.outgoing && !pending)) && <button type="button"
+          aria-label={topic ? 'Записать в дневник' : 'Собрать запись'} className={topic ? 'chat-review topic-save' : 'chat-review'}
           disabled={pending || dictation.busy} onClick={() => {
             if (state.outgoing) change(restoreMessage(state));
             review();
-          }}><BookOpen size={17} />В запись</button>}
+          }}><BookOpen size={17} />{topic ? 'Записать в дневник' : 'В запись'}</button>}
         <button type="button" aria-label="Настройки чата" aria-expanded={menu} onClick={() => setMenu(!menu)}>
           <Ellipsis />
         </button>
       </header>
-      <Messages history={history} turns={state.turns} outgoing={state.outgoing} day={day} pending={pending} prompt={prompt} />
-      <ChatInput state={state} {...props} history={history} />
+      <Messages history={history} turns={state.turns} outgoing={state.outgoing} day={day} pending={pending} prompt={prompt} topic={topic} />
+      <ChatInput state={state} {...props} history={history} topic={topic} />
       {menu && <ChatMenu history={history} state={state} locked={!!state.outgoing || dictation.busy}
         close={() => setMenu(false)} />}
     </div>
