@@ -398,7 +398,7 @@ function Shell() {
       navigate({ tab:guideTab, guided:true, date:today, freshDraft:true });
     } else setPathPage(name);
   }, [guideTab, navigate, today]);
-  const openBilling = useCallback(page => setBillingPage(page === 'gifts' || page === 'premium' ? page : 'billing'), []);
+  const openBilling = useCallback(page => setBillingPage(page === 'gifts' ? 'gifts' : 'billing'), []);
   const nav = useMemo(() => ({ navigate, openBilling, openPath, openThemes: () => showThemes(true) }), [navigate, openBilling, openPath]);
 
   const requestFor = (tab) => (request.tab === tab ? request : null);
@@ -451,7 +451,7 @@ function Shell() {
 
         {billingPage && profile && (billingPage === 'gift' && ReceiveGift
           ? <ReceiveGift onBack={() => setBillingPage(null)} />
-          : <BillingPage initialPage={billingPage} onBack={() => setBillingPage(null)} />)}
+          : <BillingPage gifts={billingPage !== 'billing'} onBack={() => setBillingPage(null)} />)}
         {import.meta.env.BASE_URL === '/test/' ? profile && <Suspense fallback={null}>
           <DiaryTour key={request.id} profile={profile} tabs={TABS} replay={request.showTour}
             stage={journey && !guide.run.resting ? guide.run.stage : null}

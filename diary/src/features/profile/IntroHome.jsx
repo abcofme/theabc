@@ -1,16 +1,11 @@
 import { ArrowRight, ChevronRight } from '../../components/ClayIcon';
-import ClayText from '../../components/ClayText';
 import { useAppNav } from '../../navigation/appNav';
 import { useTheme } from '../../context/theme';
 import { useProfile } from '../../context/profile';
 import useJourney from '../path/useJourney';
 import DiaryMascot from './DiaryMascot';
-import { canBuyPremium } from '../billing/premium';
-import { daysLabel } from '../diary/utils';
 import '../diary/dialogue.css';
-import './premium-banner.css';
 import flame from '../../assets/ember/still.webp';
-import premiumDiary from '../../assets/profile/premium-diary.webp';
 
 const leads = {
   thought:'Вернуться к мысли', pause:'Выбрать маленький шаг', insight:'Посмотреть, что изменилось',
@@ -18,21 +13,8 @@ const leads = {
   return:'Как прошёл шаг?', week:'Мои итоги за день',
 };
 
-function PremiumBanner({ days }) {
-  const { openBilling } = useAppNav();
-  const { theme } = useTheme();
-  return (
-    <button className="premium-banner" type="button" onClick={() => openBilling('premium')}>
-      <ClayText className="premium-banner__title" text="Premium" inverse={theme === 'dark'} />
-      <span className="premium-banner__benefit">Диктовка и&nbsp;ответы&nbsp;ИИ без&nbsp;ограничений</span>
-      <span className="premium-banner__action">Купить на {daysLabel(days)} <ArrowRight size={18} /></span>
-      <img className="premium-banner__book" src={premiumDiary} width="540" height="620" alt="" draggable="false" />
-    </button>
-  );
-}
-
 // Профиль показывает состояние того же диалога, что уже идёт в дневнике.
-export default function IntroHome({ ProfileHeader, menu, active }) {
+export default function IntroHome({ ProfileHeader, giftBanner, menu, active }) {
   const { openPath, navigate } = useAppNav();
   const { profile } = useProfile();
   const { today } = useTheme();
@@ -44,8 +26,7 @@ export default function IntroHome({ ProfileHeader, menu, active }) {
     : leads[quest?.stage] ?? 'Разгрузить голову';
   return <div className="ui-stack">
     <ProfileHeader />
-    {import.meta.env.BASE_URL !== '/test/' && canBuyPremium(profile) &&
-      <PremiumBanner days={profile.premium_period_days ?? 30} />}
+    {giftBanner}
     <div className="ui-card dialog-box ui-stack">
       <div className="dialog-question">
         <div className="dialog-mascot"><DiaryMascot initial="welcome" active={active} /></div>

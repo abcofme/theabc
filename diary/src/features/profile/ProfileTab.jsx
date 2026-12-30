@@ -10,6 +10,7 @@ import { lazyScreen } from '../../components/lazyScreen';
 import InstallPage from '../install/InstallPage';
 import BonusesSection from '../bonuses/BonusesSection';
 import { giftOffers } from '../billing/giftPricing';
+import giftParcel from '../billing/new-year-parcel.webp';
 import premiumStar from '../../assets/ember/star.webp';
 import { ContactInformation } from '../legal/ServiceInformation';
 import ProfileTile from './ProfileTile';
@@ -22,6 +23,7 @@ import { formatLeaves } from '../diary/utils';
 import { clearSession, currentUser, saveSession, isStandalone, isTelegram, isTestSite } from '../../utils/platform';
 import { useTheme } from '../../context/theme';
 import './profile-header.css';
+import './gift-banner.css';
 
 const WebApp = window.Telegram.WebApp;
 const ReferralPage = lazyScreen(() => import('../referrals/ReferralCabinet'));
@@ -44,6 +46,22 @@ function subscriptionHint(profile) {
   const until = paid ? profile.access_expires_at : profile.free_access_until;
   if (!until) return paid ? 'Premium активен' : 'Баланс расходуется по мере использования';
   return `${paid ? 'Premium' : 'Бесплатно'} до ${new Date(until).toLocaleDateString('ru-RU')}`;
+}
+
+function GiftBanner({ profile }) {
+  const { theme } = useTheme();
+  const { openBilling } = useAppNav();
+  const discount = profile.free_access ? 0 : Math.max(0, ...giftOffers(profile).map(offer => offer.discount));
+  const caption = discount > 0 ? `В подарок со скидкой до ${discount}%` : 'Для тех, кто тебе дорог';
+  return (
+    <button className="gift-banner" type="button" aria-label="Подарить Premium" aria-description={caption}
+      onClick={() => openBilling('gifts')}>
+      <ClayText className="gift-banner__title" text="Premium" inverse={theme === 'dark'} />
+      <span className="gift-banner__benefit">{caption}</span>
+      <span className="gift-banner__action">Подарить <ArrowRight size={18} /></span>
+      <img className="gift-banner__parcel" src={giftParcel} width="440" height="440" alt="" draggable="false" />
+    </button>
+  );
 }
 
 function MenuRow({ icon: Icon, label, hint, onClick, children }) {
@@ -222,8 +240,8 @@ export default function ProfileTab({ request, active }) {
   const bonuses = profile.bonuses ?? [];
   const completed = bonuses.filter(b => b.done).length;
   const bonusStatus = !bonuses.length ? 'Пока нет заданий' : completed === bonuses.length ? 'Всё выполнено' : `${completed} из ${bonuses.length} заданий`;
-  const maxDiscount = profile.free_access ? 0 : Math.max(0, ...giftOffers(profile).map(offer => offer.discount));
-  const giftHint = profile.payments_enabled && maxDiscount ? `Скидка до ${maxDiscount}%` : 'Отправить подарок по ссылке';
+  const giftBanner = import.meta.env.BASE_URL !== '/test/' && profile.payments_enabled && profile.prices?.premium_gifts?.length > 0
+    ? <GiftBanner profile={profile} /> : null;
 
   // Вкладки остаются смонтированными. При уходе из «Я» закрываем её страницы и их обработчики «Назад».
   if (!active && route) setRoute(null);
@@ -254,8 +272,8 @@ export default function ProfileTab({ request, active }) {
       {import.meta.env.BASE_URL === '/test/' ? <FirstRun /> : <>
         {(profile.free_access || profile.access_level === 'Premium') && <ProfileTile title="Подписка" caption={subscriptionHint(profile)}
           art={{ image: premiumStar }} onClick={openBilling} />}
-        <ProfileTile title="Подарить Premium" caption={giftHint}
-          art="gift" onClick={() => openBilling('gifts')} />
+        {!giftBanner && <ProfileTile title="Подарить Premium" caption="История подарков"
+          art="gift" onClick={() => openBilling('gifts')} />}
       </>}
       <ProfileTile title="Бонусы" caption={bonusStatus}
         art="bonuses" onClick={() => openPage('bonuses')} />
@@ -268,7 +286,7 @@ export default function ProfileTab({ request, active }) {
   return (
     <div className="app-screen profile-screen ui-stack" lang="ru">
       <div className="profile-home" inert={!!section || page === 'help' || page === 'bonuses' || page === 'portrait'}>
-        <ProfileHome active={active} resetId={route?.showIntro ? route.id : null} ProfileHeader={ProfileHeader} menu={menu}
+        <ProfileHome active={active} resetId={route?.showIntro ? route.id : null} ProfileHeader={ProfileHeader} giftBanner={giftBanner} menu={menu}
           onSettings={() => setRoute({ section: 'settings' })} />
       </div>
 

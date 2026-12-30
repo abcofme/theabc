@@ -1,7 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { analysisLock, dictationAccess } from '../src/features/diary/utils.js';
-import { canBuyPremium } from '../src/features/billing/premium.js';
 import { reportGoal } from '../src/features/diary/standGoal.js';
 import { standLevels } from '../src/features/diary/weekCards.js';
 import { OFFER_WITHOUT_PRICES, PREMIUM_OFFER_TEXT, PUBLIC_OFFER_TEXT } from '../src/features/legal/offer.js';
@@ -22,16 +21,6 @@ test('Бесплатный период открывает ответы и от�
     const withoutTests = { ...active, categories: [{ tests: [{ passed: false }] }] };
     assert.equal(analysisLock(withoutTests).action, 'tests');
     assert.ok(reportGoal(withoutTests, week).lock);
-  }
-});
-
-test('Баннер и покупка Premium доступны до и после окончания бесплатного периода', () => {
-  for (const free_access of [true, false]) {
-    const user = { ...profile, free_access, payments_enabled: true, premium_autorenew: true };
-    assert.equal(canBuyPremium(user), true);
-    assert.equal(canBuyPremium({ ...user, payments_enabled: false }), false);
-    assert.equal(canBuyPremium({ ...user, access_level: 'Premium' }), false);
-    assert.equal(canBuyPremium({ ...user, autorenew_amount: 299 }), false);
   }
 });
 

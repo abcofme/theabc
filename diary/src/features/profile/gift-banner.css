@@ -1,8 +1,8 @@
-.premium-banner {
+.gift-banner {
   position: relative;
   isolation: isolate;
   overflow: hidden;
-  container: premium / inline-size;
+  container: gift / inline-size;
   display: flex;
   flex-direction: column;
   align-items: flex-start;
@@ -15,11 +15,11 @@
   box-shadow: inset 0 3px 4px #fff3ae, inset 0 -3px 6px #f4a222,
     0 5px #db821c, 0 10px 15px #47220938;
 }
-.premium-banner > span {
+.gift-banner > span {
   margin-left: 5%;
   max-width: 53%;
 }
-.premium-banner::before {
+.gift-banner::before {
   content: '';
   position: absolute;
   z-index: -1;
@@ -32,29 +32,29 @@
   background: #ffe997;
   box-shadow: 0 0 0 clamp(10px, 3cqi, 20px) #ffdd73;
 }
-.premium-banner__book {
+.gift-banner__parcel {
   position: absolute;
   right: 0;
   top: 0;
   height: 100%;
-  width: 44%;
+  width: 46%;
   object-fit: contain;
   filter: drop-shadow(0 6px 4px #7f390b44);
   pointer-events: none;
 }
-:root .premium-banner .premium-banner__title.clay-text {
+:root .gift-banner .gift-banner__title.clay-text {
   font-size: min(8.9cqi, 46px);
   line-height: 1;
   filter: hue-rotate(184deg) brightness(.77);
 }
-.premium-banner__benefit {
+.gift-banner__benefit {
   margin-block: 5px 13px;
   font-size: clamp(14px, 4.3cqi, 19px);
   line-height: 1.24;
   font-weight: 600;
   text-wrap: balance;
 }
-.premium-banner__action {
+.gift-banner__action {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -66,19 +66,16 @@
   border-radius: 50px;
   background: #006c61;
   color: #fffcef;
-  font-size: clamp(14px, 4.2cqi, 18px);
+  font-size: clamp(14px, 4.6cqi, 18px);
   font-weight: 750;
   line-height: 1.15;
   box-shadow: inset 0 2px 3px #ffffff66, 0 4px #023d3e, 0 7px 8px #55320e44;
 }
-.premium-banner__action .clay-icon { filter: brightness(0) invert(1); }
-@container premium (max-width: 335px) {
-  .premium-banner__action .clay-icon { display: none; }
-}
-.premium-banner:active { transform: translateY(3px); }
+.gift-banner__action .clay-icon { filter: brightness(0) invert(1); }
+.gift-banner:active { transform: translateY(3px); }
 @media (prefers-reduced-motion: no-preference) {
-  .premium-banner__book { animation: premium-float 3.6s ease-in-out; }
-  @keyframes premium-float {
-    50% { transform: translateY(-4px) rotate(4deg); }
+  .gift-banner__parcel { animation: gift-float 3.6s ease-in-out; }
+  @keyframes gift-float {
+    50% { transform: translateY(-4px) rotate(5deg); }
   }
 }
