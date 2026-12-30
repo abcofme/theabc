@@ -159,12 +159,14 @@ def check_story(text):
     return text.strip()
 
 
-def messages(data, separate):
+def messages(data, separate, *, test_links=False):
     # Предыдущие ответы идут со своей ролью. Текст черновика не становится репликой пользователя.
     system = SUPPORT + CHAT
     if _TASK.search(data["words"]):
         system += REDIRECT
-    if separate:
+    if test_links:
+        system += '\nВерни только JSON {"reply":"ответ","source":null,"offer":null} без Markdown.'
+    elif separate:
         system += '\nВерни только JSON {"reply":"ответ"} без Markdown.'
     else:
         system += '\nВерни только JSON {"reply":"ответ","summary":"запись"} без Markdown.\n'

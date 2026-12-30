@@ -1,0 +1,6 @@
+.personal-picker form { gap: 10px; }
+.personal-picker textarea { resize: vertical; font-size: 17px; line-height: 1.35; }
+.personal-picker .journey-row .journey-topic-art { width: clamp(46px, 13vw, 62px); }
+.personal-picker .journey-say .journey-topic-art { width: clamp(62px, 18vw, 86px); }
+.personal-picker .journey-match .ui-secondary { font-size: 15px; }
+.personal-picker .journey-row .clay-icon { flex-shrink: 0; }

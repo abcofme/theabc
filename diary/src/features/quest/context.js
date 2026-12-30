@@ -60,14 +60,18 @@ const interests = [
   [27, / (?:переключаться |переключаюсь |темп(?:е|а)? работы |многозадачност)/u],
 ];
 
+export function mentionedTests(text) {
+  const clean = words(text);
+  return interests.filter(([, pattern]) => pattern.test(clean)).map(([id]) => id);
+}
+
 export function situation(hint, concern, note) {
   const [,topic, test, label, action] = cues[hint] || [null, suggestedTopic(concern), [5,6,6,15][concern],
     ['стресс','сон','усталость','повторяющиеся мысли'][concern]];
   if (note && ![2, 8].includes(hint)) {
-    const clean = words(note);
-    const matches = interests.filter(([, pattern]) => pattern.test(clean));
+    const matches = mentionedTests(note);
     if (matches.length === 1) {
-      const id = matches[0][0];
+      const id = matches[0];
       return { topic: themes.findIndex(t => t.ids.includes(id)), test: id, label: subjects[id][0], action };
     }
   }

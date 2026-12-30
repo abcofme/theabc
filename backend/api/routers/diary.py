@@ -604,7 +604,14 @@ async def _run_reaction_analysis(
             f"«{name}» ({category})" + (f" — {description.strip()}" if description else "")
             for name, category, description in missing_tests
         )
-        if missing_tests:
+        if ai_url == "http://test-ember:8001/v1/chat/completions":
+            # На полигоне подбор — отдельное действие в диалоге или каталоге.
+            tests_context = (
+                "Опирайся только на переданные результаты, связанные с этой записью. "
+                "Не перечисляй отсутствующие данные и не предлагай тесты ни в одной части разбора. "
+                "В «Зеркале» отрази саму ситуацию, даже если ни один результат к ней не относится."
+            )
+        elif missing_tests:
             tests_context = (
                 f"{DIARY_ANALYSIS_MISSING_TESTS}\n\n"
                 f"ТЕСТЫ БЕЗ РЕЗУЛЬТАТА (укажи в «Зеркале» {min(2, len(missing_tests))} из них)\n{missing_tests_text}"

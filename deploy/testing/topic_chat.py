@@ -3,8 +3,8 @@ import re
 from typing import Annotated, Literal
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, Response
-from pydantic import Field
+from fastapi import APIRouter, Depends, HTTPException, Response
+from pydantic import Field, StrictBool
 from sqlalchemy import Table
 
 from backend.api.routers import chat_history, diary_modes
@@ -19,8 +19,7 @@ OPENINGS = {
     "thoughts": "Какая мысль всё время возвращается?",
 }
 
-GUIDANCE = """Ты уже начал разговор вопросом «{}». Не повторяй его. Реплика человека может
-быть коротким ответом на него. Дальше следуй за человеком, даже если тема меняется.
+GUIDANCE = """Следуй за человеком, даже если тема меняется.
 Не отправляй проходить тесты, в другой раздел или в игру. Никаких шкал и обязательных шагов.
 При явной связи с тем, что человек рассказал, можешь учесть одну подходящую деталь из tests
 или related. Это фон, не объяснение причины и не сегодняшнее событие. Не возвращай беседу
@@ -29,6 +28,31 @@ GUIDANCE = """Ты уже начал разговор вопросом «{}». �
 дней, чужие ожидания и договорённости. Не начинай со слов «Понимаю, как…» и не пересказывай
 условия режима. Последняя явная просьба человека важнее выбранного ранее стиля беседы.
 """
+
+# Идентификаторы совпадают с каталогом. Модель не создаёт названий, ссылок или результатов.
+SUBJECTS = {
+    2: "начало общения", 3: "первое впечатление", 4: "выбор профессии",
+    5: "как справляюсь со стрессом", 6: "усталость и восстановление", 8: "самооценка и ожидания",
+    9: "удовлетворённость жизнью", 10: "дружба и личные границы", 11: "умение слушать",
+    12: "моя роль в команде", 13: "поведение в конфликте", 14: "перепады настроения",
+    15: "волнение и общение", 16: "любимые занятия", 17: "ценности в карьере",
+    18: "мотивация к работе", 19: "принятие решений", 20: "эмпатия",
+    21: "помощь другим в ущерб себе", 27: "темп и переключение",
+}
+TESTS = """
+Поля source и offer — номера или null. Обычно оба null. В reply не говори о подборе.
+Если в memory.tests есть результат, который прямо помогает понять именно эту ситуацию,
+включи одно конкретное наблюдение из него в тёплый ответ. Свяжи его со словами человека
+как предположение, без ярлыков и вывода о причинах. Укажи в source номер id использованного
+результата. Если ответ основан лишь на словах человека, source оставь null.
+Сначала проверяй готовые результаты. Стресс и способы справляться с ним относятся к 5.
+14 относится к перепадам настроения, не приписывай их из-за одного упоминания стресса.
+Для бессонницы отдельного теста нет. Не подбирай по одному названию кнопки.
+"""
+DECLINE = re.compile(r"без (?:всяких )?тест|не (?:хочу|нуж\w*|предлагай|надо)[^.!?]{0,32}тест|"
+                     r"просто (?:выслушай|послушай|выговориться)", re.I)
+ASK = re.compile(r"(?:подбер|подобра|посовету|хочу|пройти|како\w*|нужен)[^.!?]{0,36}тест|"
+                 r"тест (?:на|по|про)\b", re.I)
 STYLES = {
     "support": """Сначала откликнись на то, что задело человека. Не спеши решать его проблему.
 Если уместно, задай один простой вопрос о конкретной детали. Не превращай разговор в интервью.""",
@@ -47,10 +71,13 @@ STYLES = {
 
 class TopicMessage(diary_modes.Conversation):
     mode: Literal["chat"]
-    topic: Literal["stress", "sleep", "energy", "thoughts"]
+    topic: Literal["stress", "sleep", "energy", "thoughts", "diary"]
     style: Literal["support", "listen", "solve"]
     message_id: UUID
     defer_entry: Literal[True]
+    allow_offer: StrictBool = False
+    discuss_test_id: Annotated[int, Field(strict=True, gt=0)] | None = None
+    hint_test_id: Annotated[int, Field(strict=True, gt=0)] | None = None
     entry_turn_ids: list[Annotated[int, Field(strict=True, ge=1, le=2**53 - 1)]] = Field(max_length=32)
 
 
@@ -63,8 +90,59 @@ def keywords(text):
     }
 
 
+def test_context(req, data, personal):
+    results = {row["id"]: row for row in personal["tests"] if row.get("id") in SUBJECTS}
+    target = req.discuss_test_id
+    words = data["words"]
+    declined = req.style == "listen" or DECLINE.search(words)
+    if target is not None and target not in results:
+        raise HTTPException(422, "Не нашёл этот результат в твоём профиле. Можно продолжить разговор.")
+    if declined:
+        return "Не упоминай тесты и не делай выводов по ним.", None
+    hints = TESTS
+    if target:
+        personal["tests"] = [results[target]]
+        hints += f"""
+Только что пройден тест {target}. Вернись к ситуации из беседы перед тестом.
+В двух коротких фразах свяжи одну деталь результата с этой ситуацией и уточни,
+откликается ли это человеку. В source укажи {target}. Не начинай разговор заново.
+"""
+    elif req.hint_test_id in SUBJECTS:
+        hints += f"\nВозможная тема текущего запроса — {req.hint_test_id} ({SUBJECTS[req.hint_test_id]}). Проверь по смыслу."
+    # Не прерываем самый первый рассказ, не повторяем карточку и не подменяем отказ.
+    asked = ASK.search(words)
+    permitted = (req.allow_offer and not target and (data["history"] or asked)
+                 and req.hint_test_id not in results)
+    available = {key: title for key, title in SUBJECTS.items() if permitted and key not in results}
+    if available:
+        hints += f"""
+Только если готового результата нет и запрос на самопонимание уже ясен, в offer можно
+указать номер одного полезного теста из списка {available}. Выбирай по сути запроса.
+Не предлагай при смене темы, просьбе о поддержке, отказе, кризисе, неясной ситуации.
+Не делай выводов по непройденному тесту. Карточку покажет приложение, в reply продолжай беседу.
+"""
+    else:
+        hints += "\nВ offer всегда null."
+
+    def select(source, offer):
+        if target:
+            return {"kind": "source", "id": target}
+        if type(source) is int and source in results:
+            return {"kind": "source", "id": source}
+        if source is None and asked and req.hint_test_id in available:
+            return {"kind": "offer", "id": req.hint_test_id}
+        if source is None and type(offer) is int and offer in available:
+            return {"kind": "offer", "id": offer}
+        return None
+
+    return hints, select
+
+
 def topic_context(req, data, personal, recall):
-    data.pop("question", None)
+    opening = ""
+    if req.topic in OPENINGS:
+        data.pop("question", None)
+        opening = f"Ты уже начал разговор вопросом «{OPENINGS[req.topic]}». Не повторяй его. "
     if not recall:
         # Используем слова автора, не предположения собеседника и не название кнопки.
         entries = personal.pop("entries", [])
@@ -77,7 +155,8 @@ def topic_context(req, data, personal, recall):
             key=lambda item: item[0], reverse=True,
         )
         personal["related"] = [row for hits, row in related[:2] if hits >= 2]
-    return GUIDANCE.format(OPENINGS[req.topic]) + STYLES[req.style]
+    hints, select = test_context(req, data, personal)
+    return {"instructions": opening + GUIDANCE + STYLES[req.style] + "\n" + hints, "select_test": select}
 
 
 @router.post("/api/diary/conversation/topic", dependencies=[Depends(require_same_origin)])

@@ -47,7 +47,7 @@ function Cover({ close }) {
   </div>;
 }
 
-function Messages({ history, turns, outgoing, prompt, pending, day, topic }) {
+function Messages({ history, turns, outgoing, prompt, pending, day, topic, testCard }) {
   const box = useRef(null);
   const pinned = useRef(true);
   const { archive, more, status, older, reload } = history;
@@ -88,12 +88,13 @@ function Messages({ history, turns, outgoing, prompt, pending, day, topic }) {
     pinned.current = log.scrollHeight - log.clientHeight - log.scrollTop < 55;
     log.dataset.away = String(!pinned.current);
   };
-  const renderTurns = (items, opening) => items.map(({ id, words, reply, sentAt, repliedAt }, index) => <Fragment key={id || 'draft-' + index}>
+  const renderTurns = (items, opening) => items.map(({ id, words, reply, sentAt, repliedAt, test, discussId }, index) => <Fragment key={id || 'draft-' + index}>
     {(!index || stamp(sentAt || repliedAt) !== stamp(items[index - 1].sentAt || items[index - 1].repliedAt)) &&
       <div className="chat-day">{stamp(sentAt || repliedAt)}</div>}
     {!index && opening && <Bubble>{opening}</Bubble>}
-    <Bubble mine at={sentAt}>{words}</Bubble>
+    {discussId ? <div className="chat-day">{words}</div> : <Bubble mine at={sentAt}>{words}</Bubble>}
     <Bubble at={repliedAt}>{reply}</Bubble>
+    {test && testCard?.(test, index === items.length - 1)}
   </Fragment>);
   return <div className="chat-stream">
     <div className="chat-log" ref={box} onScroll={check} role="log" aria-label="Разговор с дневником" tabIndex={0}>
@@ -110,7 +111,8 @@ function Messages({ history, turns, outgoing, prompt, pending, day, topic }) {
       {expanded && <div className="chat-day">Новая запись</div>}
       {!turns.length && <Bubble>{prompt}</Bubble>}
       {renderTurns(turns, topic && prompt)}
-      {outgoing && <Bubble mine at={outgoing.sentAt}>{outgoing.words}</Bubble>}
+      {outgoing && (outgoing.discussId ? <div className="chat-day">{outgoing.words}</div>
+        : <Bubble mine at={outgoing.sentAt}>{outgoing.words}</Bubble>)}
       {pending && <div className="chat-bubble chat-typing" role="status">
         <span className="sr-only">Дневник печатает</span><i /><i /><i />
       </div>}
@@ -230,7 +232,7 @@ function ChatMenu({ state, close, locked, history }) {
   </>;
 }
 
-export default function DiaryChat({ state, prompt, day, review, close, owner, topic, ...props }) {
+export default function DiaryChat({ state, prompt, day, review, close, owner, topic, testCard, ...props }) {
   const modal = useRef(null);
   const [menu, setMenu] = useState(false);
   const { change, pending, dictation } = props;
@@ -279,7 +281,7 @@ export default function DiaryChat({ state, prompt, day, review, close, owner, to
           <Ellipsis />
         </button>
       </header>
-      <Messages history={history} turns={state.turns} outgoing={state.outgoing} day={day} pending={pending} prompt={prompt} topic={topic} />
+      <Messages history={history} turns={state.turns} outgoing={state.outgoing} day={day} pending={pending} prompt={prompt} topic={topic} testCard={testCard} />
       <ChatInput state={state} {...props} history={history} topic={topic} />
       {menu && <ChatMenu history={history} state={state} locked={!!state.outgoing || dictation.busy}
         close={() => setMenu(false)} />}

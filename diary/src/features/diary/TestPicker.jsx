@@ -1,6 +1,7 @@
 import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { ChevronRight } from '../../components/ClayIcon';
 import Page from '../../components/Page';
+import { lazyScreen } from '../../components/lazyScreen';
 import { useProfile } from '../../context/profile';
 import { useAppNav } from '../../navigation/appNav';
 import useRetake from '../tests/useRetake';
@@ -14,7 +15,12 @@ import { illustrations } from './topicArt';
 
 const ReplyStep = lazy(() => import('./ReplyStep'));
 
-export default function TestPicker({ diary, onClose, onBack = onClose, initialTopic = null, checkFirst = true }) {
+const Picker = import.meta.env.BASE_URL === '/test/'
+  ? lazyScreen(() => import('./PersonalPicker')) : TestPicker;
+
+export default Picker;
+
+function TestPicker({ diary, onClose, onBack = onClose, initialTopic = null, checkFirst = true }) {
   const { profile } = useProfile();
   const { navigate } = useAppNav();
   const [topic, setTopic] = useState(initialTopic);

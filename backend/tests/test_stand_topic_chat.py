@@ -70,3 +70,64 @@ class TopicChatTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(result.status_code, 200)
         self.assertEqual(self.recent.await_args.kwargs, {"exclude": []})
         self.assertIn("Я у моря.", self.reply.await_args.args[0][-1]["content"])
+
+    async def test_real_sources_only_and_no_retake_even_for_a_bad_model_choice(self):
+        for selection, expected in [
+            ({"source": 5}, {"kind": "source", "id": 5}),
+            ({"offer": 5}, None), ({"offer": 14}, None), ({"source": 14}, None),
+            ({"source": [5], "offer": "5"}, None), ({"offer": 923}, None),
+        ]:
+            self.memory.return_value = {"entries": [], "tests": [
+                {"id": 5, "name": "Копинг", "text": "Сначала обдумываю ситуацию."},
+            ]}
+            self.reply.return_value = json.dumps({"reply": "Может помочь пауза.", **selection})
+            result = await self.client.post(self.path, json={
+                **self.data, "topic": "diary", "allow_offer": True, "hint_test_id": 5,
+                "words": "Хочу тест про стресс", "question": "Что я делаю в трудной ситуации?",
+            })
+            self.assertEqual(result.status_code, 200)
+            self.assertEqual(result.json().get("test"), expected)
+            payload = json.loads(self.reply.await_args.args[0][-1]["content"])
+            self.assertEqual(payload["question"], "Что я делаю в трудной ситуации?")
+            self.assertEqual(payload["memory"]["tests"][0]["id"], 5)
+
+    async def test_offer_is_optional_and_silent_while_listening_or_declining(self):
+        self.reply.return_value = '{"reply":"Я рядом.","offer":5}'
+        for overrides, show in [
+            ({}, False),
+            ({"words": "Хочу тест про стресс"}, True),
+            ({"words": "Хочу тест про стресс", "style": "listen"}, False),
+            ({"words": "Хочу тест про стресс", "allow_offer": False}, False),
+            ({"history": [{"words": "Переживаю из-за работы", "reply": "Что случилось?"}]}, True),
+            ({"words": "Не хочу проходить тест про стресс"}, False),
+        ]:
+            self.memory.return_value = {"entries": [], "tests": []}
+            result = await self.client.post(self.path, json={**self.data, "allow_offer": True, **overrides})
+            self.assertEqual(result.status_code, 200)
+            self.assertEqual(result.json().get("test"), {"id": 5, "kind": "offer"} if show else None)
+
+    async def test_discuss_result_requires_owned_result_and_keeps_conversation(self):
+        data = {**self.data, "discuss_test_id": 5, "words": "Тест пройден · Реакция на стресс",
+                "entry_turn_ids": [32], "allow_offer": True}
+        result = await self.client.post(self.path, json=data)
+        self.assertEqual(result.status_code, 422)
+        self.reply.assert_not_awaited()
+        found = {"id": 5, "name": "Копинг", "text": "Чаще составляешь план."}
+        self.memory.return_value = {"entries": [], "tests": [found, {"id": 6, "name": "Запас сил", "text": "Другое"}]}
+        result = await self.client.post(self.path, json=data)
+        self.assertEqual(result.json()["test"], {"id": 5, "kind": "source"})
+        self.assertEqual(self.recent.await_args.kwargs, {"ids": [32]})
+        system, message = self.reply.await_args.args[0]
+        self.assertIn("Только что пройден тест 5", system["content"])
+        self.assertEqual(json.loads(message["content"])["memory"]["tests"], [found])
+
+    async def test_main_endpoint_never_selects_tests(self):
+        self.reply.return_value = '{"reply":"Я рядом.","source":5,"offer":6}'
+        path = self.path.removesuffix("/topic")
+        data = {key: value for key, value in self.data.items() if key not in {"topic", "style"}}
+        result = await self.client.post(path, json=data)
+        self.assertEqual(result.status_code, 200)
+        self.assertNotIn("test", result.json())
+        self.assertNotIn('"offer"', self.reply.await_args.args[0][0]["content"])
+        result = await self.client.post(path, json={**data, "allow_offer": True})
+        self.assertEqual(result.status_code, 422)

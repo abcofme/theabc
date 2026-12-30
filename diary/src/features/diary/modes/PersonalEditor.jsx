@@ -1,4 +1,4 @@
-import { useEffect, useEffectEvent, useId, useLayoutEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useEffectEvent, useId, useLayoutEffect, useRef, useState } from 'react';
 import { BookOpen, MessageCircle, Trash2 } from 'lucide-react';
 import { useBackDepth, useBackHandler } from '../../../navigation/backStack';
 import { currentUser } from '../../../utils/platform';
@@ -13,9 +13,12 @@ import { entryHeading, initialWords } from '../questions';
 import { answered, asEntry, beginMessage, edit, firstMode, preparedStory, requestFor, restoreMessage, resume,
   selectStyle, storySource, threadKey } from './conversation';
 import DiaryChat from './DiaryChat';
+import { testContext } from './chatTests';
 import ModeButtons from './ModeButtons';
 
 const WebApp = window.Telegram.WebApp;
+const stand = import.meta.env.BASE_URL === '/test/';
+const Chat = stand ? lazy(() => import('./ChatWithTests')) : DiaryChat;
 
 function PrepareStory({ state, change, back, owner, draftKey, focus }) {
   const [issue, setIssue] = useState('');
@@ -232,8 +235,9 @@ export default function PersonalEditor({ draftKey, focus, question, onSubmit, on
         return;
       }
       change(beginMessage(pending, Date.now()));
-      const result = await api(topic ? '/api/diary/conversation/topic' : '/api/diary/conversation', {
-        method: 'POST', body: requestFor(token.pending, day, supplied, topic),
+      const body = requestFor(token.pending, day, supplied, topic || (stand ? { id: 'diary' } : null));
+      const result = await api(stand ? '/api/diary/conversation/topic' : '/api/diary/conversation', {
+        method: 'POST', body: stand ? { ...body, ...testContext(token.pending) } : body,
       });
       if (!current()) return;
       if (readDraft(owner, draftKey, null, focus) !== token.before) {
@@ -266,18 +270,19 @@ export default function PersonalEditor({ draftKey, focus, question, onSubmit, on
       <MessageCircle size={20} />{last || state.outgoing ? 'Продолжить диалог' : 'Открыть чат'}
     </button>
     {actions}
-    {chatOpen && <DiaryChat day={day} prompt={prompt} state={state} change={change} owner={owner} topic={topic}
+    {chatOpen && <Suspense fallback={<p role="status">Открываю чат…</p>}>
+      <Chat day={day} prompt={prompt} state={state} change={change} owner={owner} topic={topic}
       chooseStyle={style => {
         const next = selectStyle(state, style);
         if (next.outgoing) submit(next);
         else change(next);
       }}
       dictation={dictation} pending={busy === 'reply'} error={error} volatile={volatile}
-      submit={() => submit()} review={() => showPreview(true)} close={() => {
+      submit={() => submit()} sendResult={submit} review={() => showPreview(true)} close={() => {
         if (dictation.busy) dictation.cancel();
         if (topic) return onCancel();
         setChatOpen(false);
-      }} />}
+      }} /></Suspense>}
   </div>;
   const action = <button type="button" className="ui-button ui-button--primary"
     disabled={locked || !text.trim()} onClick={() => submit()}>

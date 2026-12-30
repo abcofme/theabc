@@ -55,7 +55,7 @@ class EntrySource(BaseModel):
     draft: str = Field(default="", max_length=24000)
 
 
-async def memory(user_id: int, day: date, *, include_entries=True):
+async def memory(user_id: int, day: date, *, include_entries=True, include_test_ids=False):
     # Не держим соединение с БД во время генерации. Результаты тестов
     # пригодятся и в первом разговоре, когда записей ещё нет.
     async with async_session() as db:
@@ -73,7 +73,9 @@ async def memory(user_id: int, day: date, *, include_entries=True):
     return {
         "entries": [{"date": row["date"], "text": text} for row in data["entries"]
                     if (text := support.personal(row["text"]))],
-        "tests": [{"name": row["name"], "text": row["text"]} for row in data["tests"]],
+        "tests": data["tests"] if include_test_ids else [
+            {"name": row["name"], "text": row["text"]} for row in data["tests"]
+        ],
     }
 
 
@@ -111,12 +113,15 @@ def decode(text):
     return data
 
 
-def parse_reply(text, separate=False):
+def parse_reply(text, separate=False, *, select_test=None):
     data = decode(text)
     reply = data.get("reply")
     if not isinstance(reply, str) or not reply.strip() or len(reply) > 1600:
         raise ValueError
     result = {"reply": support.reply_or_boundary(reply.strip())}
+    if select_test and result["reply"] == reply.strip():
+        if card := select_test(data.get("source"), data.get("offer")):
+            result["test"] = card
     if not separate:
         result["summary"] = support.check_story(data.get("summary"))
     return result
@@ -143,14 +148,14 @@ async def completion(messages, tokens):
         raise HTTPException(503, "Не получилось ответить. Попробуй ещё раз или сохрани свои слова.") from None
 
 
-async def generate(req: Conversation, data: dict, *, instructions=""):
+async def generate(req: Conversation, data: dict, *, instructions="", select_test=None):
     separate = req.defer_entry
-    messages = support.messages(data, separate)
+    messages = support.messages(data, separate, test_links=select_test is not None)
     if instructions:
         messages[0]["content"] += "\n" + instructions
     raw = await completion(messages, 850 if separate else 1500)
     try:
-        return parse_reply(raw, separate)
+        return parse_reply(raw, separate, select_test=select_test)
     except (ValueError, RecursionError):
         raise HTTPException(503, "Дневник не смог ответить. Попробуй ещё раз.") from None
 
@@ -222,14 +227,15 @@ async def respond(req, response, user, turns, *, customize=None):
         # У старых вкладок ещё нет границы между записями. В новых история
         # профиля доступна по просьбе, отдельно от реплик текущей записи.
         recall = ids is None or support.recall_requested(words)
-        personal = await memory(uid, req.day, include_entries=recall or customize is not None)
+        personal = (await memory(uid, req.day, include_test_ids=True) if customize
+                    else await memory(uid, req.day, include_entries=recall))
         if recall and ids is not None and persist:
             past = await chat_history.recent(turns, uid, exclude=ids)
             personal = {**personal, "past": context(past, [], budget=12000)}
-        instructions = customize(req, data, personal, recall) if customize else ""
+        options = customize(req, data, personal, recall) if customize else {}
         if any(personal.values()):
             data["memory"] = personal
-        result = await generate(req, data, instructions=instructions)
+        result = await generate(req, data, **options)
         if persist:
             turn = await chat_history.append(turns, uid, req.message_id, req.words, result["reply"], sent)
             return {**result, "turn": turn}

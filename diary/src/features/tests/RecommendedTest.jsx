@@ -5,6 +5,8 @@ import { currentUser } from '../../utils/platform';
 
 // Вопросы подбора выбирают тест, они не дают результата самого теста.
 export default function RecommendedTest({ test, open, retake }) {
+  if (import.meta.env.BASE_URL === '/test/' && test.passed) return <button type="button"
+    className="ui-button ui-button--primary" onClick={open}>Посмотреть результат<ArrowRight size={20}/></button>;
   const progress = !test.passed && nextTestStep(currentUser()?.id, [test]).progress;
   if (progress) return <NextTestBanner name={test.name} progress={progress} onOpen={open}/>;
   return <>

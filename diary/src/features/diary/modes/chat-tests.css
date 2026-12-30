@@ -1,0 +1,39 @@
+.chat-source, .chat-offer {
+  width: min(94%, 370px);
+  margin: 7px 0 12px;
+  line-height: 1.32;
+  overflow-wrap: anywhere;
+}
+.chat-source summary {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  width: fit-content;
+  min-height: 40px;
+  list-style: none;
+  cursor: pointer;
+  background: var(--chat-surface);
+  color: var(--ui-text);
+  border-radius: 22px;
+  font-size: 14px;
+  font-weight: 720;
+  padding: 6px 13px;
+}
+.chat-source summary::-webkit-details-marker { display: none; }
+.chat-source[open] summary svg:last-child { transform: rotate(180deg); }
+.chat-source > div, .chat-offer {
+  background: var(--chat-surface);
+  box-shadow: var(--chat-shadow);
+  padding: 12px 15px;
+  border-radius: 22px;
+}
+.chat-source > div { margin-top: 6px; }
+.chat-source strong { display: block; margin-bottom: 10px; }
+.chat-offer { display: grid; gap: 9px; padding-bottom: 4px; }
+.chat-offer > div { display: flex; align-items: center; gap: 9px; }
+.chat-offer .journey-topic-art { width: 56px; }
+.chat-offer h3 { font-weight: 850; font-size: 18px; text-wrap: balance; }
+.chat-offer small { color: var(--ui-secondary); font-size: 14px; }
+.chat-offer p { font-size: 16px; }
+.diary-chat .chat-offer .ui-button { min-height: 46px; font-size: 17px; }
+.diary-chat .chat-offer button:last-child { font-size: 15px; }

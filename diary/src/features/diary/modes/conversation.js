@@ -97,9 +97,12 @@ export function requestFor(state, day, question, topic) {
   };
 }
 
-export function answered({ outgoing, ...state }, mode, { reply, summary, turn: stored }, repliedAt = Date.now()) {
+export function answered({ outgoing, ...state }, mode, { reply, summary, turn: stored, test }, repliedAt = Date.now()) {
   const turn = stored || { words: state.words.trim(), ...outgoing, reply, mode, repliedAt };
-  return { ...state, turns: [...state.turns, outgoing?.choice ? { ...turn, choice: true } : turn], draft: state.prepared ? state.draft : summary ?? state.draft,
+  const item = outgoing?.choice ? { ...turn, choice: true } : turn;
+  if (outgoing?.discussId) item.discussId = outgoing.discussId;
+  const link = test || (item.discussId && { kind: 'source', id: item.discussId });
+  return { ...state, turns: [...state.turns, link ? { ...item, test: link } : item], draft: state.prepared ? state.draft : summary ?? state.draft,
     words: outgoing ? state.words : '' };
 }
 
