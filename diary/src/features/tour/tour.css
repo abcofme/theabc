@@ -1,0 +1,103 @@
+.app-main[data-touring] { overflow-y: hidden; overflow-anchor: none; }
+.diary-tour {
+  position: fixed;
+  inset: calc(var(--app-system-top) + 10px) calc(var(--app-right-inset) + 12px)
+    calc(var(--app-bottom-inset) + 12px) calc(var(--app-left-inset) + 12px);
+  z-index: 180;
+  pointer-events: none;
+  --tour-panel: var(--winter-nav, var(--color-rose-900));
+  --tour-ink: var(--ink, var(--ui-text));
+  --tour-dim: color-mix(in srgb, var(--tour-ink) 78%, var(--tour-panel));
+  --tour-tint: color-mix(in srgb, var(--tour-ink) 12%, var(--tour-panel));
+  --tour-gold: #ffda60;
+  color: var(--tour-ink);
+}
+.tour-light {
+  position: fixed;
+  border: 3px solid var(--tour-gold);
+  border-radius: 23px;
+  box-shadow: 0 0 0 100vmax #031621ba, 0 0 0 5px #ffdb6038, 0 0 22px #ffda6080;
+}
+.tour-tip {
+  position: fixed;
+  outline:none;
+  width: min(394px, calc(100vw - var(--app-left-inset) - var(--app-right-inset) - 24px));
+  border-radius: 28px;
+  background: var(--tour-panel);
+  box-shadow: 0 5px 0 color-mix(in srgb, var(--tour-panel) 74%, #000), 0 12px 30px #0017215c,
+    inset 0 2px 3px #ffffff57;
+  pointer-events: auto;
+}
+.tour-tip::before {
+  content: '';
+  position: absolute;
+  left: var(--tip-x);
+  bottom: -9px;
+  width: 23px;
+  height: 23px;
+  border-radius: 5px;
+  background: var(--tour-panel);
+  transform: translateX(-50%) rotate(45deg);
+  box-shadow: 3px 3px 0 color-mix(in srgb, var(--tour-panel) 74%, #000);
+}
+.tour-tip[data-side="below"]::before { top:-9px; bottom:auto; box-shadow:none; }
+.tour-content {
+  position: relative;
+  max-height: inherit;
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 2px 17px 19px;
+  border-radius: inherit;
+  scrollbar-width: thin;
+}
+.tour-actions, .tour-top, .tour-dots, .tour-tip button { display:flex; align-items:center; }
+.tour-top { justify-content:space-between; }
+.tour-dots { gap:6px; padding-left:3px; }
+.tour-dots i { width:9px; height:9px; border-radius:12px; background:color-mix(in srgb, var(--tour-ink) 24%, var(--tour-panel)); }
+.tour-dots [data-done="true"] { background:var(--tour-ink); }
+.tour-dots [data-current="true"] { width:24px; background:var(--tour-gold); box-shadow:inset 0 -2px 0 #b5681a60; }
+.tour-tip button {
+  appearance:none;
+  min-height:44px;
+  padding-inline:12px;
+  gap:8px;
+  border-radius:17px;
+  justify-content:center;
+  font-weight:780;
+  line-height:1.15;
+  touch-action:manipulation;
+}
+.tour-tip .tour-skip { color:var(--tour-dim); font-size:14px; margin-right:-9px; }
+.tour-message {
+  display:grid;
+  grid-template-columns:clamp(60px,19vw,84px) minmax(0,1fr);
+  align-items:center;
+  gap:10px;
+  margin:1px 0 16px -5px;
+}
+.tour-message .intro-book { display:block; width:100%; aspect-ratio:7/8; pointer-events:none; }
+.tour-message img { width:100%; height:100%; object-fit:contain; filter:drop-shadow(0 5px 4px #47341024); }
+.tour-message img[hidden] { display:none; }
+.tour-message h2 { font-size:clamp(18px,5vw,21px); font-weight:850; line-height:1.14; letter-spacing:-.025em; }
+.tour-message p { font-size:clamp(15px,4.1vw,17px); line-height:1.28; font-weight:550; margin-top:5px; text-wrap:pretty; }
+.tour-actions { gap:11px; }
+.tour-actions svg { width:21px; height:21px; stroke-width:3; }
+.tour-actions .tour-next { color:#512b0e; background:var(--tour-gold); flex:1; font-size:18px;
+  box-shadow:inset 0 3px 3px #fff3ac, 0 4px 0 #dc9027, 0 6px 6px #37190322; }
+.tour-prev { color:var(--tour-ink); background:var(--tour-tint); box-shadow:0 3px 0 var(--tour-tint); }
+.tour-actions button:active { transform:translateY(3px); box-shadow:none; }
+@media (max-height:620px), (max-width:350px) {
+  .tour-content { padding:0 13px 15px; }
+  .tour-message { grid-template-columns:52px minmax(0,1fr); margin:0 0 10px -2px; gap:7px; }
+  .tour-message p { font-size:14px; margin-top:3px; }
+}
+@media (max-height:450px) {
+  .tour-message .intro-book { display:none; }
+  .tour-message { display:block; }
+  .tour-message h2, .tour-message p { display:inline; font-size:14px; margin-right:4px; }
+}
+@media (prefers-reduced-motion:no-preference) {
+  .tour-message { animation:tour-arrive .22s ease-out; }
+  .tour-dots i { transition:width .18s ease; }
+}
+@keyframes tour-arrive { from { opacity:.4; transform:translateY(4px); } }

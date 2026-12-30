@@ -1,5 +1,6 @@
 import { useLayoutEffect, useRef, useState } from 'react';
 import Modal from '../../components/Modal';
+import { useAppNav } from '../../navigation/appNav';
 import { api } from '../../utils/api';
 import { firstRunId } from '../../utils/platform';
 import { beginFirstRun, exitFirstRun } from '../auth/firstRun';
@@ -8,6 +9,7 @@ import welcome from '../../assets/intro/diary-welcome.webp';
 import wink from '../../assets/intro/diary-wink.webp';
 
 export default function FirstRun() {
+  const { navigate } = useAppNav();
   const [open, setOpen] = useState(() => new URLSearchParams(location.search).get('demo') === 'first');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -59,6 +61,8 @@ export default function FirstRun() {
           disabled={busy} onClick={start}>
           {busy ? 'Открываем…' : firstRunId ? 'Начать заново' : 'Начать с нуля'}
         </button>
+        <button type="button" className="ui-button ui-button--quiet" disabled={busy}
+          onClick={() => { close(); navigate({ tab:'diary', showTour:true }); }}>Повторить тур</button>
       </div>
     </Modal>}
   </>;
