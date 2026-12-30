@@ -1,8 +1,19 @@
-// В туре нет пробных действий. Нажатие на подсвеченную кнопку сразу
-// передаёт управление тому же экрану, что и при обычной работе.
+// Первый запуск идёт за настоящими действиями. Отдельного счётчика кликов нет.
+export const milestones = [
+  { stage:'start', title:'Тема', greeting:'Привет, я Дневник!',
+    copy:'Выбери тему. Вместе найдём шаг на сегодня.' },
+  { stage:'thought', title:'Мысль', copy:'Достаточно пары слов. Можно голосом.' },
+  { stage:'pause', title:'Шаг', copy:'Выбери один небольшой шаг.' },
+];
+const finish = { stage:'insight',
+  copy:'Для записи нажми «Сразу в дневник». Для моего ответа пройди тест.' };
+const lessons = [...milestones, finish].map((item, index) => ({ ...item, index }));
+export const lesson = stage => lessons.find(item => item.stage === stage);
+
+// Обзор разделов при повторном запуске из уже заполненного дневника.
 export const steps = [
-  { id:'topics', pose:'welcome', title:'Привет, я Дневник!',
-    copy:'Выбери, что тебя волнует. Я помогу найти один шаг на сегодня.' },
+  { id:'diary', pose:'welcome', title:'Твой дневник',
+    copy:'Здесь можно описать событие, записать свои чувства и вернуться к разговору.' },
   { id:'games', pose:'wink', title:'Трудно начать?',
     copy:'Распутай нити или собери блоки. Из твоих ответов я составлю черновик записи.' },
   { id:'tests', pose:'curious', title:'Как получить ответ?',
@@ -12,9 +23,6 @@ export const steps = [
   { id:'reports', pose:'joy', title:'Что повторяется?',
     copy:'В отчётах увидишь, как ты реагируешь на события и какие шаги помогают.' },
 ];
-
-export const diaryStep = { id:'diary', pose:'welcome', title:'Твой дневник',
-  copy:'Здесь можно описать событие, записать свои чувства и вернуться к разговору.' };
 
 export function newReader(profile, journey) {
   const intro = profile.intro;

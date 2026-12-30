@@ -454,8 +454,9 @@ function Shell() {
           : <BillingPage gifts={billingPage !== 'billing'} onBack={() => setBillingPage(null)} />)}
         {import.meta.env.BASE_URL === '/test/' ? profile && <Suspense fallback={null}>
           <DiaryTour key={request.id} profile={profile} tabs={TABS} replay={request.showTour}
+            stage={journey && !guide.run.resting ? guide.run.stage : null}
             initial={request.id === 0 && startInDiary && journey && guide.run.stage === 'start'}
-            active={activeTab === 'diary' && !isNavHidden && !pathPage && !billingPage && !choosingTheme && !isMonthOpen} />
+            active={activeTab === 'diary' && !hasOverlay && !pathPage && !billingPage && !choosingTheme && !isMonthOpen} />
         </Suspense> : isInstallOfferOpen && profile && !billingPage && <InstallOffer onClose={() => setIsInstallOfferOpen(false)} />}
         <BonusToast />
         {choosingTheme && <AppearancePicker close={() => showThemes(false)} />}

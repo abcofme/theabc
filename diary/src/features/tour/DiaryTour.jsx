@@ -2,16 +2,16 @@ import { useCallback, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { ArrowLeft, ArrowRight, Check } from 'lucide-react';
 import { useBackHandler } from '../../navigation/backStack';
-import { readJourney, setJourney } from '../path/journey';
+import { readJourney } from '../path/journey';
 import DiaryMascot from '../profile/DiaryMascot';
-import { diaryStep, newReader, placement, steps } from './steps';
+import FirstSteps from './FirstSteps';
+import { lesson, newReader, placement, steps } from './steps';
 import './tour.css';
 
 function targets(id, tabs) {
   const journal = document.querySelector('.app-main[data-tab="diary"] [data-journal]');
   if (!journal) return [];
   if (id === 'games') return [...journal.querySelectorAll('.journal-games > button:nth-child(-n+2)')];
-  if (id === 'topics') return [...journal.querySelectorAll('.q-start .q-tile')];
   if (id === 'map') return [...journal.querySelectorAll('.week-card-button')];
   const nav = document.querySelectorAll('.clay-navigation__item');
   return [nav[tabs.findIndex(tab => tab.id === id)]].filter(Boolean);
@@ -27,9 +27,9 @@ function bounds(nodes) {
   };
 }
 
-function Spotlight({ tabs, start, close }) {
+function Spotlight({ tabs, close }) {
   const [index, setIndex] = useState(0);
-  const step = !index && !start ? diaryStep : steps[index];
+  const step = steps[index];
   const last = index === steps.length - 1;
   const frame = useRef(null);
   const ring = useRef(null);
@@ -70,7 +70,7 @@ function Spotlight({ tabs, start, close }) {
     if (!buttons.length || !nav) { close(); return; }
     const interact = event => {
       if (bubble.contains(event.target)) return;
-      if (buttons.some(button => button.contains(event.target))) close();
+      if (buttons.some(button => button.contains(event.target))) requestAnimationFrame(close);
       else { event.stopPropagation(); event.preventDefault(); }
     };
     const align = () => {
@@ -131,34 +131,40 @@ function Spotlight({ tabs, start, close }) {
   </div>, document.body);
 }
 
-export default function DiaryTour({ tabs, initial, active, replay, profile }) {
-  const [wanted] = useState(() => replay || active && (new URLSearchParams(location.search).get('tour') === '1' ||
-    (initial && newReader(profile, readJourney()))));
-  const [start, setStart] = useState(null);
+export default function DiaryTour({ tabs, stage, initial, active, replay, profile }) {
+  const [mode] = useState(() => {
+    const requested = replay || active && new URLSearchParams(location.search).get('tour') === '1';
+    if (requested) return lesson(stage) ? 'practice' : 'overview';
+    return active && initial && newReader(profile, readJourney()) ? 'practice' : null;
+  });
+  const [ready, setReady] = useState(false);
   const [closed, setClosed] = useState(false);
   const close = useCallback(() => setClosed(true), []);
   useLayoutEffect(() => {
-    if (!wanted || closed || !active) return;
+    if (!mode || closed || !active) return;
     const url = new URL(location.href);
     if (url.searchParams.get('tour') === '1') {
       url.searchParams.delete('tour');
       history.replaceState(history.state, '', url);
     }
-    // Вкладка и редактор загружаются отдельно. Дождёмся настоящих кнопок.
-    const observer = new MutationObserver(ready);
+    if (mode !== 'overview') return;
+    const observer = new MutationObserver(check);
     const timeout = setTimeout(close, 8000);
-    function ready() {
+    function check() {
       if (!targets('map').length || !targets('games').length) return;
-      const topics = !!targets('topics').length;
-      if (initial && !topics) return;
       observer.disconnect();
       clearTimeout(timeout);
-      setStart(topics);
-      setJourney({tourSeen:true});
+      setReady(true);
     }
     observer.observe(document.querySelector('.app-main'), {childList:true, subtree:true});
-    ready();
+    check();
     return () => { observer.disconnect(); clearTimeout(timeout); };
-  }, [active, closed, wanted, initial, close]);
-  return wanted && !closed && active && start !== null ? <Spotlight tabs={tabs} start={start} close={close} /> : null;
+  }, [active, closed, mode, close]);
+
+  if (!mode || closed || !active) return null;
+  if (mode === 'practice') {
+    const step = lesson(stage);
+    return step ? <FirstSteps key={stage} step={step} close={close} /> : null;
+  }
+  return ready && <Spotlight tabs={tabs} close={close} />;
 }

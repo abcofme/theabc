@@ -44,7 +44,7 @@ export default function FirstRun() {
 
   return <>
     <ProfileTile title="Путь новичка" art={{image:welcome}} onClick={() => setOpen(true)}
-      caption={firstRunId ? 'Вернуться в свой профиль или начать заново' : 'Пройти знакомство с чистого листа'} />
+      caption={firstRunId ? 'Вернуться в свой профиль или начать заново' : 'Пройти обучение с чистого листа'} />
     {open && <Modal title="Путь новичка" onClose={close}>
       <div className="ui-stack text-center">
         <img className="mx-auto" width="104" height="104" src={firstRunId ? welcome : wink} alt="" />
@@ -53,7 +53,7 @@ export default function FirstRun() {
           <button type="button" className="ui-button ui-button--primary" disabled={busy}
             onClick={exitFirstRun}>Вернуться в свой профиль</button>
         </> : <>
-          <p>В этой вкладке откроется пустой дневник. Твои записи, тесты и листики останутся в твоём профиле.</p>
+          <p>В пустом дневнике ты выберешь тему, запишешь мысль и наметишь шаг. Твои записи, тесты и листики останутся в твоём профиле.</p>
           <p className="ui-secondary">Для возврата нажми «Новичок» → «Путь новичка».</p>
         </>}
         {error && <p role="alert">{error}</p>}
@@ -62,7 +62,7 @@ export default function FirstRun() {
           {busy ? 'Открываем…' : firstRunId ? 'Начать заново' : 'Начать с нуля'}
         </button>
         <button type="button" className="ui-button ui-button--quiet" disabled={busy}
-          onClick={() => { close(); navigate({ tab:'diary', showTour:true }); }}>Повторить тур</button>
+          onClick={() => { close(); navigate({ tab:'diary', showTour:true }); }}>Подсказки в моём дневнике</button>
       </div>
     </Modal>}
   </>;
