@@ -13,6 +13,7 @@ import { DeliveryInformation, ContactInformation } from '../legal/ServiceInforma
 import giftArt from '../../assets/bonuses/friend_invited.webp';
 import GiftHistory from './GiftHistory';
 import GiftCertificate from './GiftCertificate';
+import { readCertificateStyle, saveCertificateStyle } from './certificateDesigns';
 import { giftOffers } from './giftPricing';
 
 const WebApp = window.Telegram.WebApp;
@@ -48,6 +49,7 @@ export default function BillingPage({ onBack, gifts = false }) {
   const restoredPayment = useRef(pending);
   const [showGifts, setShowGifts] = useState(gifts);
   const [giftDays, setGiftDays] = useState(pending?.days);
+  const [giftStyle, setGiftStyle] = useState(() => readCertificateStyle(pending?.id));
   const [paidGift, setPaidGift] = useState(null);
   const [selectedMode, setMode] = useState(() => {
     if (pending) return pending.kind === 'premium' ? 'premium' : 'balance';
@@ -191,6 +193,7 @@ export default function BillingPage({ onBack, gifts = false }) {
         catch { /* Ссылка ЮKassa появится в блоке ожидающего платежа. */ }
       }
       const { url, payment_id } = await request;
+      if (kind === 'gift') saveCertificateStyle(payment_id, giftStyle);
       updatePending({ id: payment_id, kind, since: Date.now(), url, leaves: body?.leaves, days: body?.days });
       if (!isTelegram) window.location.assign(url);
       else if (!checkoutId) WebApp.openLink(url);
@@ -251,7 +254,7 @@ export default function BillingPage({ onBack, gifts = false }) {
               })}
             </div>
           </fieldset>
-          <GiftCertificate previewDays={selected.days} />
+          <GiftCertificate previewDays={selected.days} style={giftStyle} onChoose={setGiftStyle} disabled={!!busy || !!pending} />
           <div className="font-semibold mt-4" role="status">
             {daysLabel(selected.days)} за {rubles(selected.amount)}
             {selected.saved > 0 && <p className="text-sm">Экономия {rubles(selected.saved)}</p>}

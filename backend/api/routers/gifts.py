@@ -1,7 +1,11 @@
 import re
 from datetime import datetime
+from uuid import uuid4
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Response
+from aiogram.exceptions import TelegramAPIError, TelegramForbiddenError
+from aiogram.types import BufferedInputFile, InlineKeyboardButton, InlineKeyboardMarkup, InlineQueryResultCachedPhoto
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
+from redis.exceptions import RedisError
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -9,6 +13,7 @@ from backend.api.common import get_session
 from backend.api.security import validate_twa_data
 from backend.billing import add_premium_days
 from backend.database.models import Payment, PremiumGift, User
+from backend.redis_db import async_redis
 from settings import settings
 
 router = APIRouter()
@@ -20,6 +25,10 @@ paid_gifts = (
     .join(Payment, Payment.id == PremiumGift.payment_id)
     .where(Payment.success.is_(True), Payment.is_premium_gift.is_(True))
 )
+
+
+def gift_link(gift: PremiumGift) -> str:
+    return f"{settings.BOT_LINK.rstrip('/')}?startapp=gift_{gift.code}"
 
 
 @router.get("/api/gifts")
@@ -41,10 +50,79 @@ async def sent_gifts(
             "days": days,
             "created_at": gift.created_at.isoformat() + "Z",
             "claimed_at": gift.claimed_at.isoformat() + "Z" if gift.claimed_at else None,
-            "link": None if gift.claimed_by else f"{settings.BOT_LINK.rstrip('/')}?startapp=gift_{gift.code}",
+            "link": None if gift.claimed_by else gift_link(gift),
         } for gift, _, days, payment_id in rows[:PAGE_SIZE]],
         "more": len(rows) > PAGE_SIZE,
     }
+
+
+@router.post("/api/gifts/{gift_id}/telegram")
+async def share_certificate(
+    gift_id: int,
+    request: Request,
+    response: Response,
+    prepare: bool = False,
+    user_data: dict = Depends(validate_twa_data),
+    session: AsyncSession = Depends(get_session),
+):
+    from backend.telegram.bot import bot
+
+    response.headers["Cache-Control"] = "private, no-store"
+    owner = user_data["id"]
+    if owner <= 0 or not 0 < gift_id < 2**63:
+        raise HTTPException(404, "Подарок недоступен.")
+    # Клиент присылает только картинку. Адресат копии, срок и ссылка определяются сервером.
+    row = (await session.execute(paid_gifts.where(PremiumGift.id == gift_id, Payment.user_id == owner))).one_or_none()
+    if not row:
+        raise HTTPException(404, "Подарок недоступен.")
+    gift, _, days, _ = row
+    if gift.claimed_by is not None:
+        raise HTTPException(409, "Подарок уже принят.")
+    link = gift_link(gift)
+    await session.commit()
+
+    photo = await request.body()
+    if (request.headers.get("content-type") != "image/jpeg" or len(photo) > 512 * 1024
+            or not photo.startswith(b"\xff\xd8\xff") or not photo.endswith(b"\xff\xd9")):
+        raise HTTPException(422, "Не удалось прочитать картинку сертификата.")
+    try:
+        reserved = await async_redis.set(f"gift:telegram:{owner}", "1", nx=True, ex=5)
+    except RedisError:
+        raise HTTPException(503, "Не удалось подготовить отправку. Попробуй позже.") from None
+    if not reserved:
+        raise HTTPException(429, "Подожди несколько секунд перед повторной отправкой.")
+
+    caption = (f"🎁 Тебе в подарок Premium на {days} дней в «Азбуке Я»!\n\n"
+               f"Открой ссылку и нажми «Принять подарок».\n{link}")
+    keyboard = InlineKeyboardMarkup(inline_keyboard=[[InlineKeyboardButton(text="Открыть подарок", url=link)]])
+    # Копия в личном чате с ботом даёт file_id без публичного URL картинки с QR.
+    # Её можно переслать вместе с подписью и в клиентах без WebApp.shareMessage.
+    try:
+        copy = await bot.send_photo(
+            chat_id=owner, photo=BufferedInputFile(photo, filename="certificate.jpg"),
+            caption=caption, parse_mode=None, reply_markup=keyboard, disable_notification=True,
+            request_timeout=20,
+        )
+    except TelegramForbiddenError:
+        raise HTTPException(403, "Открой чат с ботом «Азбука Я» и нажми «Старт», затем повтори отправку.") from None
+    except (TelegramAPIError, TimeoutError):
+        raise HTTPException(502, "Проверь чат с ботом «Азбука Я». Если картинки нет, попробуй ещё раз.") from None
+
+    if prepare and copy.photo:
+        try:
+            message = await bot.save_prepared_inline_message(
+                user_id=owner, allow_user_chats=True, allow_group_chats=False, allow_bot_chats=False,
+                allow_channel_chats=False, request_timeout=10,
+                result=InlineQueryResultCachedPhoto(
+                    id=uuid4().hex, photo_file_id=copy.photo[-1].file_id, caption=caption,
+                    parse_mode=None, reply_markup=keyboard,
+                ),
+            )
+            expiry = message.expiration_date
+            return {"prepared_id": message.id, "expires": int(expiry.timestamp()) if isinstance(expiry, datetime) else expiry}
+        except (TelegramAPIError, TimeoutError):
+            pass  # Копия со ссылкой уже есть в чате покупателя.
+    return {"prepared_id": None}
 
 
 async def received_gift(session: AsyncSession, user_data: dict, *, lock: bool = False):

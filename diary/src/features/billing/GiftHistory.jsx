@@ -30,7 +30,7 @@ function Gift({ gift }) {
     {gift.claimed_at ? <p className="text-sm text-[var(--ui-sage)]">Подарок принят {date(gift.claimed_at)}</p> : <>
       <GiftCertificate gift={gift} />
       <p className="ui-secondary mb-1">QR-код и ссылка ведут к одному подарку. Его получит тот, кто первым нажмёт «Принять подарок».</p>
-      <button type="button" className="ui-button ui-button--primary" onClick={send}><Send size={18} /> Отправить ссылку в Telegram</button>
+      <button type="button" className="ui-button ui-button--outline" onClick={send}><Send size={18} /> Отправить только ссылку</button>
       <button type="button" className="ui-button ui-button--outline" onClick={copy}><Copy size={18} /> Скопировать ссылку</button>
       {manualCopy && <input className="ui-input" aria-label="Ссылка на подарок" readOnly value={gift.link} onFocus={e => e.target.select()} />}
     </>}

@@ -4,7 +4,7 @@ import latin from '../../assets/clay-font/latin.json';
 import logo from '../../assets/winter/logo.webp';
 import star from '../../assets/ember/star.webp';
 import { daysLabel } from '../diary/utils';
-import { certificateDesigns } from './certificateDesigns';
+import { certificateFor } from './certificateDesigns';
 
 const sheetsByName = import.meta.glob('../../assets/clay-font/{glyphs,latin}{,-burgundy}.webp', { eager: true, import: 'default' });
 
@@ -93,8 +93,8 @@ function signature(ctx, x, title, value, ink) {
 }
 
 // 10 × 15 см при печати. На экране, в файле и в меню «Поделиться» один PNG.
-export async function drawCertificate({ days, link, to, from }) {
-  const { scene, term, ink, dark, paper, title, wish } = certificateDesigns[days];
+export async function drawCertificate({ days, link, style, to, from }) {
+  const { scene, term, ink, dark, paper, title, wish } = certificateFor({ previewDays: days, style });
   const [header, book, spark, ...sheets] = await Promise.all([
     scene, logo, star,
     ...['glyphs', 'latin'].map(key =>
@@ -146,7 +146,7 @@ export async function drawCertificate({ days, link, to, from }) {
   for (let x = 20; x < 1200; x += 40) circle(ctx, x, 1380, 8, paper);
   label(ctx, 'С Новым годом!', 66, 1491, 68, '#ffda80', 670, 830);
   label(ctx, `Premium на ${daysLabel(days)}`, 67, 1563, 47, '#fff9ed', 664);
-  ['Сканируй QR-код, открой Telegram', 'и нажми «Принять подарок».'].forEach((str, i) =>
+  ['Открой ссылку или сканируй QR-код.', 'В Telegram нажми «Принять подарок».'].forEach((str, i) =>
     label(ctx, str, 68, 1658 + i * 56, 39, '#fff9ed', 666, 510));
   drawCode(ctx, link, days);
   return new Promise((resolve, reject) => canvas.toBlob(blob => blob ? resolve(blob) : reject(new Error('PNG')), 'image/png'));

@@ -1,35 +1,62 @@
+import { daysLabel } from '../diary/utils.js';
+
 export const certificateDesigns = {
-  30: {
-    scene: new URL('../../assets/winter/cocoa.webp', import.meta.url).href,
-    term: 'на месяц', ink: '#812034', paper: '#fff7ec',
+  cocoa: {
+    name: 'Какао', scene: new URL('../../assets/winter/cocoa.webp', import.meta.url).href,
+    ink: '#812034', paper: '#fff7ec',
     title: 'Время для себя',
     wish: 'Завари какао и расскажи дневнику, как прошёл день.',
   },
-  90: {
-    scene: new URL('../../assets/winter/moon.webp', import.meta.url).href,
-    term: 'на 3 месяца', ink: '#182e55', paper: '#faf8f2', dark: true,
+  moon: {
+    name: 'Домик', scene: new URL('../../assets/winter/moon.webp', import.meta.url).href,
+    ink: '#182e55', paper: '#faf8f2', dark: true,
     title: 'Вечера без спешки',
     wish: 'Пусть в конце каждого дня будет время выдохнуть.',
   },
-  180: {
-    scene: new URL('../../assets/winter/post.webp', import.meta.url).href,
-    term: 'на полгода', ink: '#174762', paper: '#f7fbfa',
+  post: {
+    name: 'Почта', scene: new URL('../../assets/winter/post.webp', import.meta.url).href,
+    ink: '#174762', paper: '#f7fbfa',
     title: 'Подарок, который сближает',
-    wish: 'Полгода, чтобы лучше понять себя и близких.',
+    wish: 'Пусть у тебя будет время лучше узнать себя и близких.',
   },
-  360: {
-    scene: new URL('../../assets/winter/pine.webp', import.meta.url).href,
-    term: 'на год', ink: '#10442f', paper: '#fff9ed', dark: true,
-    title: 'Год маленьких открытий',
+  pine: {
+    name: 'Ёлка', scene: new URL('../../assets/winter/pine.webp', import.meta.url).href,
+    ink: '#10442f', paper: '#fff9ed', dark: true,
+    title: 'Маленькие открытия',
     wish: 'Пусть будет больше времени для того, что тебе важно.',
   },
 };
 
+const terms = {
+  30: ['на месяц', 'cocoa'],
+  90: ['на 3 месяца', 'moon'],
+  180: ['на полгода', 'post'],
+  360: ['на год', 'pine'],
+};
+
 // У оплаченного подарка и срок, и одноразовая ссылка приходят из истории.
-// Выбор другого срока в форме покупки влияет только на образец.
-export function certificateFor({ previewDays, gift }) {
+// Выбор дизайна не может изменить ни то, ни другое.
+export function certificateFor({ previewDays, gift, style }) {
   if (gift && (!gift.link || gift.claimed_at)) return null;
   const days = gift ? gift.days : previewDays;
-  if (!Object.hasOwn(certificateDesigns, days)) return null;
-  return { ...certificateDesigns[days], days, link: gift?.link ?? null };
+  if (!Object.hasOwn(terms, days)) return null;
+  const [term, fallback] = terms[days];
+  const key = Object.hasOwn(certificateDesigns, style) ? style : fallback;
+  return { ...certificateDesigns[key], style: key, term, days, link: gift?.link ?? null };
+}
+
+// На этом устройстве запоминаем только название оформления конкретного заказа.
+export function saveCertificateStyle(payment, style) {
+  if (!payment || !Object.hasOwn(certificateDesigns, style)) return;
+  try { localStorage.setItem('azbuka-certificate:' + payment, style); } catch { /* приватный режим */ }
+}
+
+export function readCertificateStyle(payment) {
+  if (!payment) return null;
+  try { return localStorage.getItem('azbuka-certificate:' + payment); } catch { return null; }
+}
+
+export function certificateShare(file, days, link) {
+  // Один текст вместе с файлом — отдельное поле url некоторые приложения отбрасывают.
+  return { files: [file], text: `🎁 Тебе в подарок Premium на ${daysLabel(days)} в «Азбуке Я»!\n\nОткрой ссылку и нажми «Принять подарок».\n${link}` };
 }

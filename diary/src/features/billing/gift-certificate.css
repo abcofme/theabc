@@ -32,3 +32,54 @@
   -webkit-touch-callout: default;
   user-select: auto;
 }
+.certificate-styles {
+  margin-bottom: 14px;
+}
+.certificate-page .certificate-styles {
+  margin-bottom: 2px;
+}
+.certificate-styles legend {
+  margin-bottom: 8px;
+  font-weight: 650;
+}
+.certificate-styles > div {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: clamp(4px, 2vw, 12px);
+}
+.certificate-styles button {
+  position: relative;
+  padding: 3px;
+  font-size: clamp(12px, 3.5vw, 15px);
+  font-weight: 600;
+  border-radius: 17px;
+}
+.certificate-styles img {
+  width: 100%;
+  aspect-ratio: 1;
+  object-fit: cover;
+  object-position: right;
+  border-radius: 14px;
+  margin-bottom: 7px;
+}
+.certificate-styles button[aria-pressed="true"] img {
+  outline: 3px solid var(--ui-text);
+  outline-offset: 1px;
+}
+.certificate-styles button[aria-pressed="true"]::after {
+  content: '✓';
+  position: absolute;
+  top: -3px;
+  right: -3px;
+  width: 23px;
+  line-height: 23px;
+  font-size: 15px;
+  font-weight: bold;
+  border-radius: 50%;
+  color: var(--color-rose-950);
+  background: var(--ui-text);
+}
+.certificate-image[aria-busy="true"] {
+  opacity: .6;
+  pointer-events: none;
+}
