@@ -12,7 +12,7 @@ from yookassa.domain.exceptions import ForbiddenError
 
 from backend.api.common import get_session
 from backend.api.security import header_scheme, validate_twa_data
-from backend.billing import disable_autorenew, handle_canceled_payment, settle_payment
+from backend.billing import disable_autorenew, handle_canceled_payment, has_free_access, settle_payment
 from backend.database.models import Payment, User
 from backend.integrations.payment.yoo import _check_payment, _create_payment, _return_url
 from backend.pricing import (
@@ -28,6 +28,18 @@ router = APIRouter()
 def require_checkout():
     if not settings.yookassa_configured:
         raise HTTPException(status_code=503, detail="Приём платежей сейчас недоступен.")
+
+
+async def require_purchase(
+    user_data: dict = Depends(validate_twa_data), session: AsyncSession = Depends(get_session),
+):
+    # Проверка статуса, вебхуки, получение подарков и отмена автопродления
+    # остаются доступны. Новую ссылку на оплату в бесплатный период не создаём.
+    if settings.INTRO_FREE_ACCESS:
+        user = await session.get(User, user_data["id"])
+        if not user or not user.free_access_until or has_free_access(user):
+            raise HTTPException(409, "Сейчас действует бесплатный доступ.")
+    require_checkout()
 
 
 def _checkout_return_url(request: Request, auth_header: str | None, *, gift: bool = False) -> str | None:
@@ -86,7 +98,7 @@ class SubscriptionPurchase(BaseModel):
     autorenew: AutoRenewConsent | None = None
 
 
-@router.post("/api/subscription/buy", dependencies=[Depends(require_checkout)])
+@router.post("/api/subscription/buy", dependencies=[Depends(require_purchase)])
 async def buy_subscription(
     request: Request,
     req: SubscriptionPurchase | None = None,
@@ -144,7 +156,7 @@ class GiftPurchase(BaseModel, extra="forbid"):
     amount: StrictInt
 
 
-@router.post("/api/gifts/buy", dependencies=[Depends(require_checkout)])
+@router.post("/api/gifts/buy", dependencies=[Depends(require_purchase)])
 async def buy_gift(
     request: Request,
     req: GiftPurchase,
@@ -173,7 +185,7 @@ class TopUpRequest(BaseModel):
     leaves: StrictInt | None = None
 
 
-@router.post("/api/balance/topup", dependencies=[Depends(require_checkout)])
+@router.post("/api/balance/topup", dependencies=[Depends(require_purchase)])
 async def buy_balance_topup(
     request: Request,
     req: TopUpRequest,

@@ -61,10 +61,10 @@ export function Levels({ open, go, today }) {
       onClick={() => go(action)}>
       <b>{done[i] ? <Check size={18} /> : i + 1}</b><span>{title}<small>{label}</small></span><ChevronRight size={17} />
     </button>)}</div>
-    <p className="ui-secondary">Четвёртый уровень — пять записей за неделю, по тесту в каждой категории и листики на отчёт. Собрать отчёт можно и с одной записью.</p>
+    <p className="ui-secondary">Четвёртый уровень — пять записей за неделю{profile.free_access ? ' и по тесту в каждой категории' : ', по тесту в каждой категории и листики на отчёт'}. Собрать отчёт можно и с одной записью.</p>
     <button className="ui-button ui-button--secondary"
       onClick={() => go({ tab: 'reports', section: 'reports', type: 'values', period: 'week' })}>
-      Мои ценности · без листиков
+      Мои ценности{!profile.free_access && ' · без листиков'}
     </button>
     <button className="ui-button ui-button--secondary" onClick={() => open('track')}>Сон и состояние</button>
   </>;

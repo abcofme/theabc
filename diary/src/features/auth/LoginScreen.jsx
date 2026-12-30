@@ -7,7 +7,7 @@ import { WinterHeader } from '../winter/WinterDecor';
 import DiaryTagline from '../diary/DiaryTagline';
 import { api } from '../../utils/api';
 import { saveSession } from '../../utils/platform';
-import { PUBLIC_OFFER_TEXT } from '../legal/offer';
+import { OFFER_WITHOUT_PRICES } from '../legal/offer';
 
 const POLL_INTERVAL = 2000;
 // Неиспользованный код меняем за минуту до конца срока: ссылка в бота всегда рабочая
@@ -104,9 +104,9 @@ export default function LoginScreen({ notice }) {
           {message && <p className="ui-secondary text-center mt-4" role="alert">{message}</p>}
         </section>}
         <details className="w-full text-left ui-secondary">
-          <summary className="font-semibold text-center py-2"><ClayText text="Оферта, тарифы и контакты" /></summary>
+          <summary className="font-semibold text-center py-2"><ClayText text="Оферта и контакты" /></summary>
           <section className="ui-card mt-3">
-            <ResultContent content={PUBLIC_OFFER_TEXT} />
+            <ResultContent content={OFFER_WITHOUT_PRICES} />
           </section>
         </details>
       </div>

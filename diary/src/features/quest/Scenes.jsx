@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { ArrowRight, ChevronRight } from 'lucide-react';
+import { useProfile } from '../../context/profile';
 import { useAppNav } from '../../navigation/appNav';
 import { Question } from '../diary/DialogTurns';
 import useJourney from '../path/useJourney';
@@ -15,6 +16,7 @@ import brain from '../../assets/icons/brain.webp';
 const themeArt = [work, moon, fire, brain];
 
 export function Start({ choose, pause }) {
+  const { profile } = useProfile();
   const [more, toggle] = useState(false);
   return <div className="q-scene q-start">
     <Question active prompt="Что у тебя на уме?">
@@ -35,7 +37,7 @@ export function Start({ choose, pause }) {
       <li><b>Сейчас</b>Запиши, что беспокоит, и выбери один шаг.</li>
       <li><b>Завтра</b>Отметь, как прошла попытка. Любой итог пригодится.</li>
       <li><b>За неделю</b>Увидишь в отчёте, что повторяется и какие действия помогают.</li>
-      <li>Записи бесплатны. За тесты получишь листики на ответы и отчёты.</li>
+      {!profile.free_access && <li>Записи бесплатны. За тесты получишь листики на ответы и отчёты.</li>}
     </ol>}
   </div>;
 }

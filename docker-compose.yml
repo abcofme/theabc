@@ -11,6 +11,8 @@ x-backend: &backend
   image: theabc-backend
   env_file: .env
   environment:
+    # Только основная Азбука. Полигон использует свой compose.
+    INTRO_FREE_ACCESS: "true"
     POSTGRES_HOST: db
     POSTGRES_PORT: "5432"
     REDIS_HOST: redis

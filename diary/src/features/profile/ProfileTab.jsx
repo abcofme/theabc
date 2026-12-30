@@ -34,6 +34,11 @@ const FirstRun = import.meta.env.BASE_URL === '/test/' ? lazyScreen(() => import
 const SITE_URL = isTestSite ? window.location.origin + '/test/' : window.location.origin;
 const SITE_HOST = window.location.host;
 
+function accessLabel(profile, isPremium) {
+  if (profile.free_access) return 'Доступ и подарки';
+  return isTestSite ? 'Баланс' : isPremium ? 'Подписка' : 'Подписка и баланс';
+}
+
 function MenuRow({ icon: Icon, label, hint, onClick, children }) {
   const Tag = onClick ? 'button' : 'div';
   return (
@@ -74,10 +79,10 @@ function ProfileHeader({ children }) {
           <div className="flex-1 min-w-0">
             <h2 className="text-lg font-bold text-[var(--ui-text)] truncate">{user.first_name || 'Профиль'}</h2>
             {user.username && <p className="text-sm text-[var(--ui-secondary)] truncate">@{user.username}</p>}
-            {isPremium && <span className="profile-header__premium inline-flex items-center gap-1 rounded-lg px-1.5 text-xs font-bold"><Sparkles size={12} /> Premium</span>}
+            {isPremium && <span className="profile-header__premium inline-flex items-center gap-1 rounded-lg px-1.5 text-xs font-bold"><Sparkles size={12} /> {profile.free_access ? 'Бесплатно' : 'Premium'}</span>}
           </div>
           <button type="button" onClick={openBilling} className="profile-header__balance clay-raised-sm bg-rose-900 active:scale-95"
-            aria-label={isTestSite ? 'Баланс' : isPremium ? 'Подписка' : 'Подписка и баланс'} aria-description={balance}>
+            aria-label={accessLabel(profile, isPremium)} aria-description={balance}>
             <BalanceLeaf size={16} /> {balance}
           </button>
         </div>
@@ -159,8 +164,8 @@ function SettingsSection({ onOpen }) {
       <div className="ui-card py-1! divide-y divide-[var(--ui-text)]/10">
         <MenuRow
           icon={isPremium ? Sparkles : BalanceLeaf}
-          label={isTestSite ? 'Баланс' : isPremium ? 'Подписка' : 'Подписка и баланс'}
-          hint={isPremium ? 'Premium активен' : 'Баланс расходуется по мере использования'}
+          label={accessLabel(profile, isPremium)}
+          hint={profile.free_access ? 'Бесплатный доступ' : isPremium ? 'Premium активен' : 'Баланс расходуется по мере использования'}
           onClick={openBilling}
         />
         <MenuRow icon={Leaf} label="Оформление" hint={themeHint} onClick={openThemes} />
@@ -210,7 +215,7 @@ export default function ProfileTab({ request, active }) {
   const bonuses = profile.bonuses ?? [];
   const completed = bonuses.filter(b => b.done).length;
   const bonusStatus = !bonuses.length ? 'Пока нет заданий' : completed === bonuses.length ? 'Всё выполнено' : `${completed} из ${bonuses.length} заданий`;
-  const maxDiscount = Math.max(0, ...giftOffers(profile).map(offer => offer.discount));
+  const maxDiscount = profile.free_access ? 0 : Math.max(0, ...giftOffers(profile).map(offer => offer.discount));
   const giftHint = profile.payments_enabled && maxDiscount ? `Скидка до ${maxDiscount}%` : 'Отправить подарок по ссылке';
 
   // Вкладки остаются смонтированными. При уходе из «Я» закрываем её страницы и их обработчики «Назад».
@@ -239,13 +244,13 @@ export default function ProfileTab({ request, active }) {
 
   const menu = (
     <div className="profile-menu" role="group" aria-label="Разделы вкладки «Я»">
-      {import.meta.env.BASE_URL === '/test/' ? <FirstRun /> : <ProfileTile title="Подарить Premium" caption={giftHint}
+      {import.meta.env.BASE_URL === '/test/' ? <FirstRun /> : !profile.free_access && <ProfileTile title="Подарить Premium" caption={giftHint}
         art="gift" onClick={() => openBilling('gifts')} />}
       <ProfileTile title="Бонусы" caption={bonusStatus}
         art="bonuses" onClick={() => openPage('bonuses')} />
       <ProfileTile title="Психолог и группы" caption="Запись, чаты и помощь"
         art="friends" onClick={() => openPage('help')} />
-      <ProfileTile title="Настройки" caption={isTestSite ? 'Имя, баланс и оформление' : 'Подписка и тема оформления'}
+      <ProfileTile title="Настройки" caption={isTestSite ? 'Имя, баланс и оформление' : profile.free_access ? 'Доступ и оформление' : 'Подписка и тема оформления'}
         art="settings" onClick={() => setRoute({ section: 'settings' })} />
     </div>
   );

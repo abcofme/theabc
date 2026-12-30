@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useProfile } from '../../context/profile';
 import { api } from '../../utils/api';
+import { dictationAccess } from './utils';
 
 const WebApp = window.Telegram.WebApp;
 
@@ -47,10 +48,8 @@ export function useDictation(onText) {
   const onTextRef = useRef(onText);
   const meterRef = useRef(null);
   const session = useRef(null);
-  const { profile, isPremium, refreshProfile } = useProfile();
-  // premium — без ограничений, trial — одна пробная диктовка, locked — пробная уже была.
-  // Пока профиль грузится, не запрещаем: доступ все равно проверит сервер
-  const access = !profile || isPremium ? 'premium' : profile.dictation_trial ? 'trial' : 'locked';
+  const { profile, refreshProfile } = useProfile();
+  const access = dictationAccess(profile);
 
   useEffect(() => { onTextRef.current = onText; });
 

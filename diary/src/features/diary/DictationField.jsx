@@ -88,7 +88,7 @@ export default function DictationField({ dictation, disabled, action, children }
       {!error && access === 'trial' && state === 'idle' && (
         <p className="dictation-hint"><Mic size={16} />{stand ? 'Доступна одна бесплатная диктовка.' : 'Без Premium доступна одна пробная диктовка.'}</p>
       )}
-      {!stand && offerOpen && <PremiumOffer onClose={() => setOfferOpen(false)} />}
+      {!stand && access === 'locked' && offerOpen && <PremiumOffer onClose={() => setOfferOpen(false)} />}
     </>
   );
 }

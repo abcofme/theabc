@@ -1,14 +1,16 @@
 import asyncio
 
-from fastapi import HTTPException
+from fastapi import HTTPException, Request
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from backend.database import async_session
 from backend.database.models import User
 from settings import settings
 
-async def get_session() -> AsyncSession:
+async def get_session(request: Request) -> AsyncSession:
     async with async_session() as session:
+        if request.headers.get("X-ABC-Expect-Free") == "1":
+            session.info["expect_free"] = True
         yield session
 
 

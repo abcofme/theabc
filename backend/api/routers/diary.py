@@ -232,7 +232,7 @@ async def create_diary_entry(
     return {"id": saved["id"], "status": "success", "analysis_started": analysis_started, "entry": saved}
 
 # Диктовка: аудио из формы записи → текст. Распознаёт свой сервис stt (stt/app.py), без ИИ-агента.
-# Доступ — Premium или одна пробная диктовка (backend/dictation.py)
+# Доступ на первые 21 сутки, с Premium или одна пробная диктовка (backend/dictation.py)
 @router.post("/api/diary/transcribe")
 async def transcribe_dictation(request: Request, user_data: dict = Depends(validate_twa_data)):
     user_id = user_data["id"]
@@ -253,16 +253,20 @@ async def _transcribe_dictation(request: Request, user_id: int):
     import httpx
     from backend import dictation
     from backend.alerts import raise_alert
-    from backend.billing import is_premium
+    from backend.billing import has_free_access, is_premium
     from backend.database import async_session
     from backend.database.models import User
     from backend.redis_db import async_redis
 
     # Короткие сессии к базе: соединение не должно висеть, пока запись ждет очереди на распознавание
-    trial = False
+    free = trial = False
     if not getattr(request.app.state, "test_dialogue", False):
         async with async_session() as session:
-            trial = not is_premium(await session.get(User, user_id))
+            user = await session.get(User, user_id)
+            free = has_free_access(user)
+            trial = not (free or is_premium(user))
+            if trial and request.headers.get("X-ABC-Expect-Free") == "1":
+                raise HTTPException(409, "Бесплатный период закончился. Обнови страницу перед диктовкой.")
             if trial and await dictation.trial_used(session, user_id):
                 raise HTTPException(status_code=403, detail="Диктовка доступна с Premium")
     # Пробную диктовку нельзя запустить дважды параллельно
@@ -271,7 +275,7 @@ async def _transcribe_dictation(request: Request, user_id: int):
         raise HTTPException(status_code=409, detail="Пробная диктовка уже распознаётся")
 
     try:
-        refusal = await dictation.check_limits(user_id)
+        refusal = None if free else await dictation.check_limits(user_id)
         if refusal:
             raise HTTPException(status_code=429, detail=refusal)
 
@@ -311,7 +315,9 @@ async def _transcribe_dictation(request: Request, user_id: int):
 
         result = res.json()
         text = (result.get("text") or "").strip()
-        await dictation.record(user_id, "ok" if text else "empty", trial, result, total=time.monotonic() - started)
+        await dictation.record(
+            user_id, "ok" if text else "empty", trial, result, total=time.monotonic() - started, metered=not free,
+        )
         return {"text": text, "trial_used": trial and bool(text)}
     finally:
         if trial:

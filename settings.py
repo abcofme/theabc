@@ -26,6 +26,7 @@ class Settings(BaseSettings):
     # По умолчанию ЮKassa возвращает в раздел оплаты на сайте.
     PAYMENT_RETURN_URL: str | None = None
     YOOKASSA_AUTORENEW: bool = False
+    INTRO_FREE_ACCESS: bool = False
     REQUESTS_CHAT_ID: int
     SUPPORT_CHAT_ID: int
     CONTACT_DESTINATIONS: dict[str, ContactDestination] = Field(default_factory=dict)

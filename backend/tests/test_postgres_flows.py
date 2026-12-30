@@ -793,6 +793,126 @@ class PostgresFlows(unittest.IsolatedAsyncioTestCase):
             await billing.refund_charge(db, 1, charge.id)
             self.assertEqual(account.balance, 18)
 
+    async def test_free_access_migration_starts_once_for_existing_app_users(self):
+        revision = import_module("migrations.versions.5e6f7a8b9c0d_intro_access")
+        before = datetime.utcnow()
+        premium = before + timedelta(days=4)
+
+        def upgrade(conn):
+            with Operations.context(MigrationContext.configure(conn)):
+                revision.downgrade()
+                revision.upgrade()
+
+        with patch.object(settings, "INTRO_FREE_ACCESS", True):
+            async with self.sessions.begin() as db:
+                user = await db.get(User, 1)
+                user.first_opened_at = before - timedelta(days=60)
+                user.has_opened_app = True
+                user.premium_until = premium
+                db.add(User(id=3, has_opened_app=True, premium_until=datetime(2099, 1, 1)))
+                await db.flush()
+                await (await db.connection()).run_sync(upgrade)
+            async with self.sessions() as db:
+                user = await db.get(User, 1)
+                self.assertTrue(before <= user.free_access_until - timedelta(days=21) <= datetime.utcnow())
+                self.assertEqual(user.premium_until, premium + timedelta(days=21))
+                self.assertIsNone((await db.get(User, 2)).free_access_until)
+                legacy = await db.get(User, 3)
+                self.assertEqual(legacy.free_access_until, user.free_access_until)
+                self.assertEqual(legacy.premium_until, datetime(2099, 1, 1))
+
+    async def test_first_open_grants_personal_access_then_restores_charges(self):
+        with patch.object(settings, "INTRO_FREE_ACCESS", True):
+            async with self.sessions.begin() as db:
+                user = await db.get(User, 1)
+                user.created_at = datetime.utcnow() - timedelta(days=100)
+                user.has_started_bot = True
+            results = await asyncio.gather(self.client.get("/api/profile"), self.client.get("/api/profile"))
+            first, second = [response.json() for response in results]
+            self.assertTrue(first["free_access"] and first["dictation_unlimited"])
+            self.assertFalse(first["dictation_trial"] or first["payments_enabled"] or first["premium_autorenew"])
+            self.assertEqual(first["prices"], {})
+            self.assertEqual(first["free_access_until"], second["free_access_until"])
+            async with self.sessions.begin() as db:
+                user = await db.get(User, 1)
+                self.assertEqual(user.free_access_until - user.first_opened_at, timedelta(days=21))
+                self.assertFalse(billing.has_free_access(user, user.free_access_until))
+                self.assertIsNone(user.premium_until)
+                self.assertIsNone((await db.get(User, 2)).free_access_until)
+                for feature in billing.AI_PRICES:
+                    self.assertTrue(billing.can_use(user, feature))
+                    self.assertIsNone(await billing.charge(db, 1, feature))
+                self.assertEqual(user.balance, 0)
+                self.assertIsNone(await db.scalar(select(TokenMovement)))
+            for path, data in (
+                ("/api/balance/topup", {"amount": 300, "leaves": 100}),
+                ("/api/subscription/buy", {}), ("/api/gifts/buy", {"days": 30, "amount": 299}),
+            ):
+                self.assertEqual((await self.client.post(path, json=data)).status_code, 409)
+            self.create.assert_not_awaited()
+            async with self.sessions.begin() as db:
+                user = await db.get(User, 1)
+                user.free_access_until = datetime.utcnow() - timedelta(seconds=1)
+                user.balance = 100
+            expired = (await self.client.get("/api/profile")).json()
+            self.assertFalse(expired["free_access"] or expired["dictation_unlimited"])
+            self.assertTrue(expired["dictation_trial"] and expired["payments_enabled"])
+            self.assertEqual(expired["prices"]["diary_answer"], 16)
+            async with self.sessions() as db:
+                db.info["expect_free"] = True
+                with self.assertRaises(HTTPException) as stale:
+                    await billing.charge(db, 1, "diary_answer")
+                self.assertEqual(stale.exception.status_code, 409)
+                self.assertEqual((await db.get(User, 1)).balance, 100)
+                db.info.clear()
+                self.assertIsNotNone(await billing.charge(db, 1, "diary_answer"))
+                self.assertEqual((await db.get(User, 1)).balance, 84)
+            self.assertEqual((await self.client.post("/api/subscription/buy", json={})).status_code, 200)
+
+    async def test_free_access_dictation_ignores_used_trial_and_restores_it_after_expiry(self):
+        from backend import dictation
+
+        with (
+            patch.object(settings, "INTRO_FREE_ACCESS", True),
+            patch("backend.database.async_session", self.sessions),
+            patch("httpx.AsyncClient") as provider,
+            patch.object(dictation, "check_limits", new_callable=AsyncMock) as limits,
+            patch.object(dictation, "record", new_callable=AsyncMock) as log,
+            patch.object(dictation, "trial_used", new_callable=AsyncMock, return_value=True) as used,
+        ):
+            provider.return_value.__aenter__.return_value.post.return_value = Response(200, json={"text": "Привет"})
+            async with self.sessions.begin() as db:
+                (await db.get(User, 1)).free_access_until = datetime.utcnow() + timedelta(days=1)
+            for _ in range(2):
+                response = await self.client.post("/api/diary/transcribe", content=b"audio")
+                self.assertEqual(response.json(), {"text": "Привет", "trial_used": False})
+            self.assertEqual(log.await_count, 2)
+            self.assertFalse(log.await_args.args[2])
+            self.assertFalse(log.await_args.kwargs["metered"])
+            used.assert_not_awaited()
+            limits.assert_not_awaited()
+            async with self.sessions.begin() as db:
+                (await db.get(User, 1)).free_access_until = datetime.utcnow()
+            response = await self.client.post("/api/diary/transcribe", content=b"audio")
+            self.assertEqual(response.status_code, 403)
+
+    async def test_free_access_preserves_gifts_and_stops_renewal_attempts(self):
+        with patch.object(settings, "INTRO_FREE_ACCESS", True):
+            async with self.sessions() as db:
+                user = await db.get(User, 1)
+                now = datetime.utcnow()
+                user.free_access_until = now + timedelta(days=21)
+                user.premium_until = now
+                user.yookassa_payment_method_id = "method"
+                user.autorenew_consent_payment_id = 1
+                await db.commit()
+                self.assertIsNone(await subscriptions._prepare_renewal(db, user.id, now))
+                self.notify.assert_not_awaited()
+                billing.add_premium_days(user, 30, now)
+                self.assertEqual(user.premium_until, now + timedelta(days=51))
+                billing.add_premium_days(user, 30, now)
+                self.assertEqual(user.premium_until, now + timedelta(days=81))
+
     async def test_profile_prices_and_first_diary_answer(self):
         account = (await self.client.get("/api/profile")).json()
         self.assertEqual(account["prices"], {

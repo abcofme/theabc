@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useProfile } from '../../context/profile';
 import { ChevronRight, PenLine, Sparkles } from '../../components/ClayIcon';
 import ClayText from '../../components/ClayText';
 import { formatDay } from '../reports/reportTypes';
@@ -73,6 +74,7 @@ const messages = {
 };
 
 export default function EmberLinks({ links, week, today, onGo, open }) {
+  const { profile } = useProfile();
   const { cards, status } = links;
   const [selected, setSelected] = useState(null);
   const index = Math.max(0, cards.findIndex(c => c.id === selected));
@@ -101,6 +103,6 @@ export default function EmberLinks({ links, week, today, onGo, open }) {
     {status === 'error' &&
       <button className="ui-button ui-button--primary" onClick={links.retry}>Повторить поиск</button>}
     {!card && status !== 'loading' && <button className="ui-button ui-button--secondary" onClick={() => open('cards')}>Открыть карту дня</button>}
-    <p className="ui-secondary">Огонёк с помощью ИИ сравнивает результаты тестов и записи за 7 дней, на которые дневник уже ответил. Дополнительные листики за поиск связей не списываются.</p>
+    <p className="ui-secondary">Огонёк с помощью ИИ сравнивает результаты тестов и записи за 7 дней, на которые дневник уже ответил.{!profile.free_access && ' Дополнительные листики за поиск связей не списываются.'}</p>
   </div>;
 }

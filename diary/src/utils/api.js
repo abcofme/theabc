@@ -8,7 +8,20 @@ import { apiHeaders, clearSession, getSession, isTestSite, onSessionChange } fro
 // Ответ живет недолго — позже экран спросит сервер заново
 const PREFETCH_TTL_MS = 15000;
 const prefetched = new Map();
-onSessionChange(() => prefetched.clear());
+let expectFree = false;
+export function setFreeAccess(active) {
+  expectFree = Boolean(active);
+}
+onSessionChange(() => {
+  prefetched.clear();
+  expectFree = false;
+});
+
+// Просим сервер не списывать листики, если доступ закончится, пока открыт экран.
+// Этот заголовок может только запретить списание, право на доступ проверяет сервер.
+function actionHeaders() {
+  return expectFree ? { ...apiHeaders(), 'X-ABC-Expect-Free': '1' } : apiHeaders();
+}
 
 // Отдельную сборку под /test/ всегда обслуживает её собственный API.
 const endpoint = path => import.meta.env.BASE_URL.slice(0, -1) + path;
@@ -27,7 +40,7 @@ export async function api(path, { method = 'GET', body, headers: extraHeaders } 
   }
   const raw = body instanceof Blob;
   const session = getSession();
-  const headers = { ...apiHeaders(), ...extraHeaders };
+  const headers = { ...(method === 'GET' ? apiHeaders() : actionHeaders()), ...extraHeaders };
   // Семь дней огонька считаются по местной дате, как в прогресс-баре.
   if (path === (isTestSite ? '/api/test-profile' : '/api/profile') || (isTestSite && path === '/api/auth/guest') ||
       (method !== 'GET' && /^\/api\/(?:diary|tests|analyze-reaction)(?:\/|$)/.test(path))) {
@@ -70,7 +83,7 @@ export async function apiStream(path, body) {
   const session = getSession();
   const res = await fetch(endpoint(path), {
     method: 'POST',
-    headers: { ...apiHeaders(), 'Content-Type': 'application/json' },
+    headers: { ...actionHeaders(), 'Content-Type': 'application/json' },
     body: JSON.stringify(body),
   });
   checkSession(res, session);

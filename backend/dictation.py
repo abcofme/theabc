@@ -1,6 +1,6 @@
 """Диктовка записей дневника: доступ, лимиты, журнал и алерты о скорости распознавания.
 
-Доступ — с Premium. Без него одна пробная диктовка на человека: считается, только если текст распознан.
+Без Premium и вне бесплатного периода доступна одна пробная диктовка. Она считается после успешного распознавания.
 Сам эндпоинт — POST /api/diary/transcribe (backend/api/routers/diary.py), распознает сервис stt (stt/app.py).
 """
 from datetime import datetime
@@ -47,11 +47,12 @@ async def check_limits(user_id: int) -> str | None:
     return None
 
 
-async def record(user_id: int, status: str, trial: bool, result: dict | None = None, total: float | None = None):
+async def record(user_id: int, status: str, trial: bool, result: dict | None = None,
+                 total: float | None = None, *, metered: bool = True):
     """Журнал диктовки, счетчик минут за сутки и алерт, если распознавание стало слишком долгим"""
     result = result or {}
     audio, wait, took = result.get("seconds"), result.get("wait"), result.get("took")
-    if audio:
+    if audio and metered:
         key = _day_key(user_id)
         await async_redis.incrbyfloat(key, audio)
         await async_redis.expire(key, 2 * 24 * 60 * 60)

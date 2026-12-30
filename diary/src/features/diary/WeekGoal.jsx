@@ -14,7 +14,7 @@ export function GoalHint({ week }) {
 }
 
 export default function WeekGoal({ week, today, onGo, guides }) {
-  const { type, goal, isPremium } = useWeekGoal(week);
+  const { type, goal, isPremium, freeAccess } = useWeekGoal(week);
   const { price, balance, missing, tests, lock, available } = goal;
   const { facts, question } = goalPreview(type.id, week);
   const write = () => onGo({ tab: 'diary', date: today, card: 'report-' + type.id, question, compose: true });
@@ -36,7 +36,7 @@ export default function WeekGoal({ week, today, onGo, guides }) {
       <div className="stand-goal-counts" aria-live="polite">
         <span><b>{week.length}/{FEW_ENTRIES}</b>Записи</span>
         <span><b>{tests.covered}/{tests.total}</b>Категории</span>
-        <span><b>{isPremium ? 'Premium' : (balance ?? '—') + '/' + (price ?? '—')}</b>{isPremium ? 'Включено' : 'Листики'}</span>
+        {!freeAccess && <span><b>{isPremium ? 'Premium' : (balance ?? '—') + '/' + (price ?? '—')}</b>{isPremium ? 'Включено' : 'Листики'}</span>}
       </div>
       <p className="ui-secondary">Нужна одна запись и по тесту в каждой категории. Пять записей за неделю помогут сравнить ситуации.</p>
       {lock && <button className="ui-button ui-button--primary" type="button" onClick={() => onGo(lock.target)}>
@@ -61,7 +61,7 @@ export default function WeekGoal({ week, today, onGo, guides }) {
       <button type="button" className="week-option-toggle" onClick={() => week.length
         ? report('values') : onGo({ tab: 'diary', date: today, card: 'report-values', question: guides.values.question, compose: true })}>
         <img src={guides.values.icon} width="42" height="42" alt="" />
-        <span><b>Мои ценности</b><small>Без листиков · {marked ? 'собрать отчёт' : week.length ? 'отметить приоритет' : 'сделать запись'}</small></span>
+        <span><b>Мои ценности</b><small>{!freeAccess && 'Без листиков · '}{marked ? 'собрать отчёт' : week.length ? 'отметить приоритет' : 'сделать запись'}</small></span>
         <ArrowRight size={20} />
       </button>
     </div>

@@ -16,6 +16,12 @@ from backend.token_usage import credit_tokens
 
 # Отказы, после которых сохранённым способом больше не списать: автопродление выключаем
 FINAL_CANCEL_REASONS = {"permission_revoked", "card_expired"}
+INTRO_DURATION = timedelta(days=21)
+
+
+def has_free_access(user, now: datetime | None = None) -> bool:
+    return bool(settings.INTRO_FREE_ACCESS and user and user.free_access_until
+                and user.free_access_until > (now or datetime.utcnow()))
 
 
 def is_premium(user) -> bool:
@@ -23,17 +29,21 @@ def is_premium(user) -> bool:
 
 
 def can_use(user, feature: str) -> bool:
-    """Хватит ли доступа на функцию с ИИ: Premium — без ограничений, иначе по балансу"""
-    return is_premium(user) or bool(user and (user.balance or 0) >= AI_PRICES[feature])
+    """В бесплатный период и с Premium баланс не требуется."""
+    return has_free_access(user) or is_premium(user) or bool(user and (user.balance or 0) >= AI_PRICES[feature])
 
 
 async def charge(session: AsyncSession, user_id: int, feature: str) -> int | None:
-    """Списывает токены и возвращает ID операции; Premium использует функцию бесплатно."""
+    """Возвращает ID списания или None, если списание не требуется."""
     user = await session.get(User, user_id)
     if not user:
         raise HTTPException(status_code=403, detail="User not found")
-    if is_premium(user):
+    if has_free_access(user) or is_premium(user):
         return None
+    # Вкладка могла уснуть на границе срока. Запрос с бесплатного экрана
+    # никогда не превращаем в платный, даже если на балансе хватает листиков.
+    if session.info.get("expect_free") or (settings.INTRO_FREE_ACCESS and not user.free_access_until):
+        raise HTTPException(409, "Условия доступа изменились. Обнови страницу перед повторной попыткой.")
     price = AI_PRICES[feature]
     result = await session.execute(
         update(User).where(User.id == user_id, User.balance >= price).values(balance=User.balance - price)
@@ -100,7 +110,9 @@ def disable_autorenew(user: User):
 
 
 def add_premium_days(user: User, days: int, now: datetime):
-    user.premium_until = max(user.premium_until or now, now) + timedelta(days=days)
+    # Подарок или подтверждение ранее созданного заказа не съедают бесплатные дни.
+    start = user.free_access_until if has_free_access(user, now) else now
+    user.premium_until = max(user.premium_until or now, start) + timedelta(days=days)
 
 
 async def _extend_premium(session: AsyncSession, user: User, payment: Payment, info: PaymentInfo):

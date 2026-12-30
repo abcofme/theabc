@@ -8,7 +8,7 @@ import { daysLabel } from '../diary/utils';
 import giftArt from '../../assets/bonuses/friend_invited.webp';
 
 export default function ReceiveGift({ onBack }) {
-  const { profile, isPremium, refreshProfile } = useProfile();
+  const { profile, refreshProfile } = useProfile();
   const [gift, setGift] = useState(null);
   const [error, setError] = useState(null);
   const [busy, setBusy] = useState(false);
@@ -33,6 +33,10 @@ export default function ReceiveGift({ onBack }) {
     finally { setBusy(false); }
   };
 
+  const timing = profile.access_expires_at ? 'Дни добавятся к твоему Premium.'
+    : profile.free_access ? 'Подарочные дни добавятся к бесплатному периоду.'
+      : 'Срок начнётся, когда ты примешь подарок.';
+
   return <Page title="Подарок Premium" onBack={onBack}>
     <section className="ui-card billing-premium flex flex-col items-center text-center gap-4">
       <img src={giftArt} alt="" width="88" height="88" />
@@ -43,11 +47,11 @@ export default function ReceiveGift({ onBack }) {
       </> : !gift ? <Spinner /> : gift.claimed ? <>
         <h3 className="text-xl font-semibold" role="status"><ClayText text="Подарок принят" /></h3>
         <p>К твоему Premium добавлено {daysLabel(gift.days)}.</p>
-        {isPremium && <p className="ui-secondary">Доступ до {new Date(profile.access_expires_at).toLocaleDateString('ru-RU', { dateStyle: 'long' })}</p>}
+        {profile.access_expires_at && <p className="ui-secondary">Доступ до {new Date(profile.access_expires_at).toLocaleDateString('ru-RU', { dateStyle: 'long' })}</p>}
       </> : <>
         <h3 className="text-xl font-semibold text-balance"><ClayText text={`Тебе дарят Premium на ${daysLabel(gift.days)}`} /></h3>
         <p>Ответы дневника, отчёты, портрет личности и совместимость без ограничений.</p>
-        <p className="ui-secondary">{isPremium ? 'Дни добавятся к твоему Premium.' : 'Срок начнётся, когда ты примешь подарок.'} Оплата не нужна. Настройки автопродления не изменятся.</p>
+        <p className="ui-secondary">{timing} Оплата не нужна. Настройки автопродления не изменятся.</p>
         <button type="button" className="ui-button ui-button--primary" disabled={busy} onClick={claim}>
           {busy ? 'Принимаем…' : 'Принять подарок'}
         </button>

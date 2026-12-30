@@ -47,6 +47,8 @@ class User(BaseModel):
     banned: Mapped[bool] = mapped_column(Boolean, nullable=True, default=False)
     
     first_opened_at: Mapped[datetime] = mapped_column(DateTime, nullable=True)
+    # Персональный срок с первого входа. Истёкшую дату не очищаем.
+    free_access_until: Mapped[Optional[datetime]] = mapped_column(DateTime)
     premium_until: Mapped[datetime] = mapped_column(DateTime, nullable=True)
     yookassa_payment_method_id: Mapped[str] = mapped_column(String(100), nullable=True)
     autorenew_consent_payment_id: Mapped[Optional[int]] = mapped_column(BigInteger)

@@ -14,7 +14,7 @@ from backend.api.routers.ember import after_change
 from backend.api.routers.guide import test_wording
 from backend.api.security import validate_twa_data
 from backend.app_activity import record_app_opening
-from backend.billing import is_premium
+from backend.billing import INTRO_DURATION, has_free_access, is_premium
 from backend.dictation import trial_used as dictation_trial_used
 from backend.bonuses import award, bonus_list, mark_seen
 from backend.codex_access import codex_username
@@ -164,12 +164,16 @@ async def get_profile(
     if db_user:
         opened_at = datetime.utcnow()
         start_param = user_data.get("start_param")
-        if not db_user.has_opened_app:
+        if not db_user.has_opened_app or (settings.INTRO_FREE_ACCESS and db_user.free_access_until is None):
             await session.refresh(db_user, with_for_update={"key_share": True})
             if not db_user.has_opened_app:
                 await capture_referral(session, db_user, start_param, now=opened_at)
                 db_user.has_opened_app = True
                 db_user.first_opened_at = db_user.first_opened_at or opened_at
+            # Две вкладки могут впервые войти одновременно. Проверяем срок под
+            # той же блокировкой, что и первое открытие, и никогда не обнуляем его.
+            if settings.INTRO_FREE_ACCESS and db_user.free_access_until is None:
+                db_user.free_access_until = (db_user.first_opened_at or opened_at) + INTRO_DURATION
         if photo_url and db_user.photo_url != photo_url:
             db_user.photo_url = photo_url
 
@@ -285,6 +289,9 @@ async def get_profile(
 
     partner_account = await session.get(PartnerAccount, user_id) if db_user else None
     is_partner = bool(partner_account and partner_account.enabled and not db_user.banned)
+    now = datetime.utcnow()
+    free = has_free_access(db_user, now)
+    payments_enabled = settings.yookassa_configured and not free
     return {
         "categories": result_data,
         "intro": await intro_status(session, user_id),
@@ -293,17 +300,20 @@ async def get_profile(
         "portrait": portrait_data,
         "access_level": "Premium" if premium else "Free",
         "access_expires_at": db_user.premium_until.isoformat() + "Z" if premium else None,
-        "payments_enabled": settings.yookassa_configured,
+        "free_access": free,
+        "free_access_until": db_user.free_access_until.isoformat() + "Z" if free else None,
+        "free_access_remaining_ms": int((db_user.free_access_until - now).total_seconds() * 1000) if free else 0,
+        "payments_enabled": payments_enabled,
         "has_active_subscription": settings.yookassa_configured and bool(db_user and db_user.yookassa_payment_method_id),
-        "premium_autorenew": settings.yookassa_configured and settings.YOOKASSA_AUTORENEW and user_id > 0,
+        "premium_autorenew": payments_enabled and settings.YOOKASSA_AUTORENEW and user_id > 0,
         "premium_autorenew_terms_version": AUTORENEW_TERMS_VERSION,
         "premium_period_days": PREMIUM_PERIOD_DAYS,
-        "autorenew_amount": renewal_consent.amount if renewal_consent else None,
+        "autorenew_amount": renewal_consent.amount if renewal_consent and not free else None,
         "autorenew_method_label": renewal_method_label,
         "autorenew_not_before": renewal_not_before.isoformat() + "Z" if renewal_not_before else None,
         "balance": (db_user.balance or 0) if db_user else 0,
         "balance_before_exchange": db_user.balance_before_exchange if db_user else None,
-        "prices": {
+        "prices": {} if free else {
             "premium": PREMIUM_PRICE,
             "premium_gifts": [{"days": days, "amount": amount} for days, amount in PREMIUM_GIFT_PRICES.items()],
             "min_topup_leaves": MIN_TOPUP_LEAVES,
@@ -317,8 +327,8 @@ async def get_profile(
         "is_partner": is_partner,
         "partner_payouts_enabled": is_partner and partner_account.payouts_enabled,
         "bonuses": await bonus_list(session, user_id) if db_user else [],
-        # Без Premium одна диктовка — пробная (backend/dictation.py)
-        "dictation_trial": not premium and not await dictation_trial_used(session, user_id),
+        "dictation_unlimited": free or premium,
+        "dictation_trial": not (free or premium) and not await dictation_trial_used(session, user_id),
     }
 
 

@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react';
 import { useAppNav } from '../../navigation/appNav';
+import { useProfile } from '../../context/profile';
 import ClayText from '../../components/ClayText';
 import { Check } from '../../components/ClayIcon';
 import { DiaryTopicArt } from '../tests/DiaryTopicBanner';
@@ -26,6 +27,7 @@ function Chips({ label, options, value, onChange, disabled }) {
 // Одна отметка меняет существующую запись. Для неё не нужен ещё один ответ ИИ.
 export function Reflection({ entry, diary, onNavigate, onFinished, newest }) {
   const { navigate } = useAppNav();
+  const { profile } = useProfile();
   const saved = entry.journey ?? {};
   const [values, setValues] = useState(() => ({
     fit: saved.fit, energy: saved.energy, wish: saved.wish, note: saved.note || '',
@@ -107,7 +109,7 @@ export function Reflection({ entry, diary, onNavigate, onFinished, newest }) {
         onChange={event => setValues({ ...values, note: event.target.value })} />}
       {select('wish', wishes, 'Чего хотелось в тот момент?')}
       {select('energy', energy, 'Что стало с силами?')}
-      <p className="ui-muted">Эти отметки дополнят запись для отчётов. Листики не списываются.</p>
+      <p className="ui-muted">Эти отметки дополнят запись для отчётов.{!profile.free_access && ' Листики не списываются.'}</p>
       {step && <button type="button" className="ui-button ui-button--primary" disabled={busy}
         onClick={() => { setPreview(true); panel.current.scrollIntoView({ block: 'nearest' }); }}>Что попробовать сегодня?</button>}
       <button type="button" className={`ui-button ui-button--${step ? 'quiet' : 'primary'}`} disabled={busy || !hasNotes}

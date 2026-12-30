@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { ProfileContext } from './profile';
-import { api } from '../utils/api';
+import { api, setFreeAccess } from '../utils/api';
 import { isTestSite } from '../utils/platform';
 
 const WebApp = window.Telegram.WebApp;
@@ -27,6 +27,7 @@ export default function ProfileProvider({ children }) {
       .then(data => {
         if (request > requests.applied) {
           requests.applied = request;
+          setFreeAccess(data.free_access);
           setProfile(data);
           setProfileError(null);
         }
@@ -47,6 +48,19 @@ export default function ProfileProvider({ children }) {
     document.addEventListener('visibilitychange', onVisible);
     return () => document.removeEventListener('visibilitychange', onVisible);
   }, [refreshProfile]);
+
+  // Остаток срока считает сервер. Часы устройства могут отличаться, а вкладка
+  // может оставаться открытой до конца периода без смены видимости.
+  useEffect(() => {
+    if (!profile?.free_access || !Number.isFinite(profile.free_access_remaining_ms)) return;
+    let live = true;
+    const update = async () => {
+      const fresh = await refreshProfile();
+      if (live && !fresh) timer = setTimeout(update, 30000);
+    };
+    let timer = setTimeout(update, profile.free_access_remaining_ms + 500);
+    return () => { live = false; clearTimeout(timer); };
+  }, [profile, refreshProfile]);
 
   // Запись и ответ дневника меняют баланс и могут принести бонус за первый шаг
   useEffect(() => {
@@ -95,7 +109,7 @@ export default function ProfileProvider({ children }) {
     profile,
     profileError,
     refreshProfile,
-    isPremium: profile?.access_level === 'Premium',
+    isPremium: profile?.access_level === 'Premium' || !!profile?.free_access,
     generatePortrait,
     isGeneratingPortrait: !!portraitJob || isStartingPortrait,
   }), [profile, profileError, refreshProfile, generatePortrait, portraitJob, isStartingPortrait]);

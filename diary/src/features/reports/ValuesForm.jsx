@@ -9,7 +9,7 @@ import { useProfile } from '../../context/profile';
 import { useAppNav } from '../../navigation/appNav';
 
 function PeriodRows({ params, onCreated }) {
-  const { refreshProfile } = useProfile();
+  const { profile, refreshProfile } = useProfile();
   const { navigate } = useAppNav();
   const [rows, setRows] = useState(null);
   const [error, setError] = useState('');
@@ -67,7 +67,7 @@ function PeriodRows({ params, onCreated }) {
     <button className="ui-button ui-button--primary" onClick={generate} disabled={!count || saving || !!pending}>
       {saving ? 'Собираю отчёт…' : 'Сформировать отчёт'}
     </button>
-    <p className="ui-muted">Без списания листиков. В истории сохранится отдельный отчёт с выдержками из отмеченных записей.</p>
+    <p className="ui-muted">{!profile.free_access && 'Без списания листиков. '}В истории сохранится отдельный отчёт с выдержками из отмеченных записей.</p>
     {rows.map(row => <div key={row.id} className="priority-row">
       <b>{formatDay(row.date)}</b>
       <span>{row.event}</span>

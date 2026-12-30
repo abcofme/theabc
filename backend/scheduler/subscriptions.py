@@ -8,7 +8,7 @@ from loguru import logger
 from sqlalchemy import or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from backend.billing import handle_canceled_payment, reconcile_ai_charges, settle_payment
+from backend.billing import handle_canceled_payment, has_free_access, reconcile_ai_charges, settle_payment
 from backend.database import async_session
 from backend.database.models import Payment, User
 from backend.integrations.payment.yoo import _check_payment, _create_recurring_payment
@@ -100,6 +100,8 @@ async def _prepare_renewal(session: AsyncSession, user_id: int, now: datetime) -
     user = await session.get(User, user_id, with_for_update=True, populate_existing=True)
     if not user or not user.yookassa_payment_method_id or not user.autorenew_consent_payment_id or not user.premium_until:
         return None
+    if has_free_access(user, now):
+        return None
     due = user.premium_until
     if not now - RENEWAL_GRACE <= due <= now + REMINDER_LEAD + timedelta(hours=1):
         return None
@@ -156,6 +158,7 @@ async def _can_submit(session: AsyncSession, attempt: Payment) -> bool:
     now = datetime.utcnow()
     return bool(
         user
+        and not has_free_access(user, now)
         and user.autorenew_consent_payment_id
         and user.yookassa_payment_method_id
         and user.yookassa_payment_method_id == attempt.renewal_method_id

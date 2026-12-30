@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useProfile } from '../../context/profile';
 import ClayText from '../../components/ClayText';
 import { Check, ChevronDown, ChevronRight, ChevronUp, FileText, Leaf, Sparkles } from '../../components/ClayIcon';
 import { formatLeaves } from '../diary/utils';
@@ -85,6 +86,7 @@ function groupSteps(bonuses, categories) {
 }
 
 export default function BonusesSection({ bonuses, categories = [], onGo }) {
+  const { profile } = useProfile();
   const [expanded, setExpanded] = useState(true);
   if (!bonuses?.length) return <p className="ui-card text-center">Пока нет заданий.</p>;
 
@@ -160,7 +162,7 @@ export default function BonusesSection({ bonuses, categories = [], onGo }) {
           })}
         </div>
         {expanded && (
-          <p className="bonus-section__note ui-muted">Бонус за каждый шаг начисляется один раз. Листики можно потратить на функции с ИИ.</p>
+          <p className="bonus-section__note ui-muted">Бонус за каждый шаг начисляется один раз.{!profile?.free_access && ' Листики можно потратить на функции с ИИ.'}</p>
         )}
       </div>
     </section>

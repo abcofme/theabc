@@ -189,12 +189,12 @@ function EntryEditor({ initial, draftKey, question, focus, cardQuestion, rows = 
     if (isDialog && dictation.state === 'recording') formRef.current?.scrollIntoView({ block: 'nearest' });
   }, [isDialog, dictation.state]);
   const canSubmit = !locked && Boolean(text.trim());
-  const price = profile.prices.diary_answer;
+  const price = profile.prices?.diary_answer;
   const offerChoice = askBeforeAnalysis && !initial;
   const lock = offerChoice ? analysisLock(profile) : null;
   const canAsk = (!guide || offerChoice) && (offerChoice ? !lock : !focus || isPremium || profile.balance >= price);
   const saveLabel = offerChoice ? 'Сохранить запись' : 'Просто сохранить';
-  const showPrice = offerChoice ? lock?.action !== 'tests' : focus && !isPremium;
+  const showPrice = !profile.free_access && (offerChoice ? lock?.action !== 'tests' : focus && !isPremium);
 
   useLayoutEffect(() => {
     const field = fieldRef.current;
@@ -267,7 +267,7 @@ function EntryEditor({ initial, draftKey, question, focus, cardQuestion, rows = 
       </DictationField>
       {guide ? <>
         {canAsk && <button type="button" className="ui-button ui-button--secondary" disabled={!canSubmit} onClick={() => handleSubmit(false)}>
-          Сохранить бесплатно без ответа</button>}
+          {profile.free_access ? 'Сохранить без ответа' : 'Сохранить бесплатно без ответа'}</button>}
         {dialogue.controls({ locked, canAsk })}</> : dialogue && <div className="dialog-actions">
         {canAsk && <button type="button" disabled={!canSubmit} onClick={() => handleSubmit(false)}>Сохранить без ответа</button>}
         {onCancel && <button type="button" disabled={locked} onClick={onCancel}>Позже</button>}

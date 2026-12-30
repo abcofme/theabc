@@ -4,7 +4,7 @@ import { FEW_ENTRIES, reportLock } from '../reports/reportHelpers.js';
 export function reportGoal(profile, week, premium = false) {
   const tests = analysisTestProgress(profile ?? {});
   const lock = reportLock(profile);
-  const price = premium ? 0 : profile?.prices?.report;
+  const price = premium || profile?.free_access ? 0 : profile?.prices?.report;
   const balance = profile?.balance;
   const missing = price === 0 ? 0 : Number.isFinite(price) && Number.isFinite(balance) ? Math.max(price - balance, 0) : null;
   const available = !!profile && !lock && week.length > 0 && missing === 0;

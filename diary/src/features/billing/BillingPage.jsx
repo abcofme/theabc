@@ -100,7 +100,7 @@ export default function BillingPage({ onBack, gifts = false }) {
         WebApp.showAlert(PAID_TEXT[payment.kind]);
       } else if (status === 'canceled') {
         updatePending(null);
-        WebApp.showAlert('Платёж отменён. Можно попробовать снова.');
+        WebApp.showAlert('Платёж отменён.');
       }
     } catch (err) { console.error('Ошибка проверки платежа:', err); }
     finally {
@@ -126,6 +126,55 @@ export default function BillingPage({ onBack, gifts = false }) {
   }, [pending, checkPending]);
 
   if (!profile) return <Page title={title} onBack={onBack}><Spinner /></Page>;
+  const paymentMethod = profile.autorenew_method_label || 'Сохранённый способ оплаты';
+  const cancelSubscription = () => WebApp.showPopup({
+    title: 'Отмена подписки',
+    message: `Способ оплаты: ${paymentMethod}\n\nАвтопродление отключится, а способ оплаты отвяжется. Доступ к Premium сохранится до конца оплаченного периода.`,
+    buttons: [
+      { id: 'back', type: 'cancel', text: 'Назад' },
+      { id: 'cancel_subscription', type: 'destructive', text: 'Отменить подписку' },
+    ],
+  }, async action => {
+    if (action !== 'cancel_subscription' || requestLock.current) return;
+    requestLock.current = true;
+    setBusy('cancel');
+    try {
+      await api('/api/subscription/cancel', { method: 'POST' });
+      setAutorenewAccepted(false);
+      await refreshProfile();
+      WebApp.showAlert('Автопродление отменено.');
+    } catch (err) { WebApp.showAlert(err.message || 'Не удалось отменить автопродление'); }
+    finally { requestLock.current = false; setBusy(null); }
+  });
+  const renewalControls = profile.has_active_subscription && <section className="ui-card">
+    <h3 className="font-semibold"><ClayText text="Автопродление Premium" /></h3>
+    <Row label="Способ оплаты" value={paymentMethod} />
+    {!profile.free_access && profile.autorenew_amount != null && <Row label="Сумма списания" value={`${profile.autorenew_amount} ₽`} />}
+    {profile.autorenew_not_before && <Row label="Списание не раньше" value={formatDate(profile.autorenew_not_before)} />}
+    <button type="button" onClick={cancelSubscription} disabled={!!busy} className="ui-button ui-button--outline mt-4">
+      {busy === 'cancel' ? 'Отмена…' : 'Отменить подписку'}
+    </button>
+  </section>;
+
+  // Старые ссылки на покупку ведут к текущему доступу. Уже оплаченные
+  // подарки и отмена автопродления остаются доступны без оформления заказа.
+  if (profile.free_access) {
+    return <Page title="Доступ и подарки" onBack={onBack}>
+      <div className="ui-stack">
+        <section className="ui-card">
+          <h3 className="text-lg font-semibold flex items-center gap-2">
+            <Sparkles size={20} /><ClayText text="Бесплатный доступ" />
+          </h3>
+          {profile.free_access_until && <Row label="Действует до" value={new Date(profile.free_access_until).toLocaleString('ru-RU', { dateStyle: 'medium', timeStyle: 'short' })} />}
+          <p className="ui-secondary">За ответы дневника, отчёты, портрет и совместимость листики не списываются.</p>
+          {profile.access_expires_at && <Row label="Premium до" value={formatDate(profile.access_expires_at)} />}
+        </section>
+        {renewalControls}
+        <GiftHistory key={paidGift} paidGift={paidGift} />
+      </div>
+    </Page>;
+  }
+
   const { prices, balance, payments_enabled: paymentsEnabled } = profile;
   const premiumDays = profile.premium_period_days ?? 30;
   const purchaseTerms = profile.premium_autorenew && autorenewAccepted ? {
@@ -167,26 +216,6 @@ export default function BillingPage({ onBack, gifts = false }) {
     updatePending(null);
     if (payment.kind !== 'gift') setMode(payment.kind === 'topup' ? 'balance' : 'premium');
   };
-  const paymentMethod = profile.autorenew_method_label || 'Сохранённый способ оплаты';
-  const cancelSubscription = () => WebApp.showPopup({
-    title: 'Отмена подписки',
-    message: `Способ оплаты: ${paymentMethod}\n\nАвтопродление отключится, а способ оплаты отвяжется. Доступ к Premium сохранится до конца оплаченного периода.`,
-    buttons: [
-      { id: 'back', type: 'cancel', text: 'Назад' },
-      { id: 'cancel_subscription', type: 'destructive', text: 'Отменить подписку' },
-    ],
-  }, async action => {
-    if (action !== 'cancel_subscription' || requestLock.current) return;
-    requestLock.current = true;
-    setBusy('cancel');
-    try {
-      await api('/api/subscription/cancel', { method: 'POST' });
-      setAutorenewAccepted(false);
-      await refreshProfile();
-      WebApp.showAlert('Автопродление отменено.');
-    } catch (err) { WebApp.showAlert(err.message || 'Не удалось отменить автопродление'); }
-    finally { requestLock.current = false; setBusy(null); }
-  });
   const consent = <label className="flex items-start gap-3 ui-secondary my-5 py-1">
     <input type="checkbox" checked={offerAccepted} onChange={event => setOfferAccepted(event.target.checked)} disabled={!!busy} className="ui-checkbox mt-px" />
     <span>Принимаю условия <button type="button" onClick={event => { event.preventDefault(); setIsOfferOpen(true); }} className="underline underline-offset-4 text-[var(--ui-text)]">публичной оферты</button> и правил предоставления услуг</span>
@@ -268,15 +297,7 @@ export default function BillingPage({ onBack, gifts = false }) {
             </details>}
           </>}
         </section>
-        {profile.has_active_subscription && <section className="ui-card">
-          <h3 className="font-semibold"><ClayText text="Автопродление Premium" /></h3>
-          <Row label="Способ оплаты" value={paymentMethod} />
-          {profile.autorenew_amount != null && <Row label="Сумма списания" value={`${profile.autorenew_amount} ₽`} />}
-          {profile.autorenew_not_before && <Row label="Списание не раньше" value={formatDate(profile.autorenew_not_before)} />}
-          <button type="button" onClick={cancelSubscription} disabled={!!busy} className="ui-button ui-button--outline mt-4">
-            {busy === 'cancel' ? 'Отмена…' : 'Отменить подписку'}
-          </button>
-        </section>}
+        {renewalControls}
         {pendingNote}
         <button type="button" className="ui-card flex items-center gap-3 text-left" disabled={!!busy}
           onClick={() => { setOfferAccepted(false); setShowGifts(true); }}>

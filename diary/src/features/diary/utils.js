@@ -46,13 +46,20 @@ export function analysisLock(profile) {
       action: 'tests',
     };
   }
-  if (profile.access_level !== 'Premium' && profile.balance < profile.prices.diary_answer) {
+  if (!profile.free_access && profile.access_level !== 'Premium' && profile.balance < profile.prices.diary_answer) {
     if (profile.payments_enabled === false) {
       return { text: 'Для ответа не хватает листиков. Посмотреть доступные бонусы', action: 'bonuses' };
     }
     return { text: 'Баланс закончился — пополни его или оформи Premium, и дневник снова будет отвечать', action: 'billing' };
   }
   return null;
+}
+
+// Пока профиль загружается, доступ проверяет сервер. Пробу учитываем
+// только при отсутствии полного доступа к диктовке.
+export function dictationAccess(profile) {
+  if (!profile || profile.dictation_unlimited || profile.free_access || profile.access_level === 'Premium') return 'open';
+  return profile.dictation_trial ? 'trial' : 'locked';
 }
 
 // Что показать под записью вместо ответа дневника или вместе с ним
