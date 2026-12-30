@@ -4,6 +4,7 @@ import Page from '../../components/Page';
 import Spinner from '../../components/Spinner';
 import { useProfile } from '../../context/profile';
 import { api } from '../../utils/api';
+import { certificateDesigns } from './certificateDesigns';
 import { daysLabel } from '../diary/utils';
 import giftArt from '../../assets/bonuses/friend_invited.webp';
 
@@ -33,13 +34,15 @@ export default function ReceiveGift({ onBack }) {
     finally { setBusy(false); }
   };
 
+  const scene = certificateDesigns[gift?.days]?.scene;
   const timing = profile.access_expires_at ? 'Дни добавятся к твоему Premium.'
     : profile.free_access ? 'Подарочные дни добавятся к бесплатному периоду.'
       : 'Срок начнётся, когда ты примешь подарок.';
 
   return <Page title="Подарок Premium" onBack={onBack}>
     <section className="ui-card billing-premium flex flex-col items-center text-center gap-4">
-      <img src={giftArt} alt="" width="88" height="88" />
+      {scene ? <img src={scene} alt="" width="112" height="112" className="size-28 rounded-3xl object-cover object-right" />
+        : <img src={giftArt} alt="" width="88" height="88" />}
       {error ? <>
         <p role="alert">{[403, 404, 409].includes(error.status) ? error.message : 'Не удалось проверить подарок. Попробуй ещё раз.'}</p>
         {(!error.status || error.status >= 500) && <button type="button" className="ui-button ui-button--primary"

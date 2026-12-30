@@ -12,6 +12,7 @@ import { daysLabel, formatLeaves } from '../diary/utils';
 import { DeliveryInformation, ContactInformation } from '../legal/ServiceInformation';
 import giftArt from '../../assets/bonuses/friend_invited.webp';
 import GiftHistory from './GiftHistory';
+import GiftCertificate from './GiftCertificate';
 import { giftOffers } from './giftPricing';
 
 const WebApp = window.Telegram.WebApp;
@@ -229,7 +230,7 @@ export default function BillingPage({ onBack, gifts = false }) {
             <img src={giftArt} alt="" width="68" height="68" className="shrink-0" />
             <h3 className="font-semibold text-xl text-balance"><ClayText text="Все функции с ИИ без ограничений" /></h3>
           </div>
-          <p className="ui-secondary">После оплаты появится одноразовая ссылка. Отправь её в личном сообщении в Telegram. Получателю не нужно заранее запускать бота.</p>
+          <p className="ui-secondary">После оплаты получишь новогодний сертификат с QR-кодом и ссылку для Telegram. Подарок можно распечатать или отправить лично.</p>
           <fieldset className="my-5" disabled={!!busy || !!pending}>
             <legend className="font-semibold mb-3">На какой срок?</legend>
             <div className="grid grid-cols-2 gap-3">
@@ -250,7 +251,8 @@ export default function BillingPage({ onBack, gifts = false }) {
               })}
             </div>
           </fieldset>
-          <div className="font-semibold" role="status">
+          <GiftCertificate previewDays={selected.days} />
+          <div className="font-semibold mt-4" role="status">
             {daysLabel(selected.days)} за {rubles(selected.amount)}
             {selected.saved > 0 && <p className="text-sm">Экономия {rubles(selected.saved)}</p>}
           </div>

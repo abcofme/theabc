@@ -3,6 +3,7 @@ import { Copy, Send } from '../../components/ClayIcon';
 import ClayText from '../../components/ClayText';
 import { api } from '../../utils/api';
 import { daysLabel } from '../diary/utils';
+import GiftCertificate from './GiftCertificate';
 
 const WebApp = window.Telegram.WebApp;
 const date = iso => new Date(iso).toLocaleString('ru-RU', { dateStyle: 'short', timeStyle: 'short' });
@@ -27,8 +28,9 @@ function Gift({ gift }) {
       <p className="ui-secondary">Оплачен {date(gift.created_at)}</p>
     </div>
     {gift.claimed_at ? <p className="text-sm text-[var(--ui-sage)]">Подарок принят {date(gift.claimed_at)}</p> : <>
-      <p className="ui-secondary mb-1">Поделись ссылкой лично. Подарок получит тот, кто первым нажмёт «Принять подарок».</p>
-      <button type="button" className="ui-button ui-button--primary" onClick={send}><Send size={18} /> Отправить в Telegram</button>
+      <GiftCertificate gift={gift} />
+      <p className="ui-secondary mb-1">QR-код и ссылка ведут к одному подарку. Его получит тот, кто первым нажмёт «Принять подарок».</p>
+      <button type="button" className="ui-button ui-button--primary" onClick={send}><Send size={18} /> Отправить ссылку в Telegram</button>
       <button type="button" className="ui-button ui-button--outline" onClick={copy}><Copy size={18} /> Скопировать ссылку</button>
       {manualCopy && <input className="ui-input" aria-label="Ссылка на подарок" readOnly value={gift.link} onFocus={e => e.target.select()} />}
     </>}
