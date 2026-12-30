@@ -45,6 +45,6 @@ export default function GameDraft({ today, go, text, sourceNote = '', link }) {
     <button type="button" className="ui-button ui-button--primary" onClick={open}>
       <NotebookPen size={20}/>{hasDraft ? 'Добавить к черновику' : 'Записать в дневник'}
     </button>
-    <small>В дневнике можно изменить текст и сохранить запись.</small>
+    <small>Проверь и сохрани запись в дневнике. Тогда твои ответы войдут в отчёты за этот период.</small>
   </div>;
 }

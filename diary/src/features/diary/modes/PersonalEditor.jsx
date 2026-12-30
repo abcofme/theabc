@@ -245,6 +245,8 @@ export default function PersonalEditor({ draftKey, focus, question, onSubmit, on
           else clearDraft(owner, draftKey);
         }
         storeActive(key, null);
+        // Следующая запись начинается с чистого листа. История остаётся в «Диалоге».
+        if (owner === currentUser()?.id && mode === 'chat') setJourney({ diaryMode: 'note' });
         if (current()) {
           setState(resume('', unsent));
           showPreview(false);

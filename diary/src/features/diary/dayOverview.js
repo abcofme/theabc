@@ -67,7 +67,7 @@ export function matchesDayRow(row, query) {
 
 // Размещаем каждую запись ровно один раз. Если она связывает несколько
 // событий, показываем рядом с самой частой общей темой этого дня.
-export function daySections({ rows, topics }, favorite) {
+export function daySections({ rows, topics }, favorite, groups) {
   const sectionFor = new Map();
   for (const {label, entryIds} of topics) {
     if (entryIds.length < 2) continue;
@@ -77,8 +77,10 @@ export function daySections({ rows, topics }, favorite) {
   const pinned = rows.find(row => row.id === favorite);
   const ordered = pinned ? [pinned, ...rows.filter(row => row !== pinned)] : rows;
   const sections = new Map();
+  const grouped = rows.some(row => groups?.has(row.id));
   for (const row of ordered) {
-    const topic = sectionFor.get(row.id) || row.topics[0] || '';
+    const topic = grouped ? groups.get(row.id) || 'Ещё разобрать'
+      : sectionFor.get(row.id) || row.topics[0] || '';
     if (!sections.has(topic)) sections.set(topic,{ topic, items:[] });
     sections.get(topic).items.push(row);
   }

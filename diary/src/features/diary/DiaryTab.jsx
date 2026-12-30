@@ -148,18 +148,9 @@ export default function DiaryTab({ active, covered, today, winter, isMonthOpen, 
       <DiaryGuide guide={guide} active={active} covered={diaryCovered} today={today} diary={diary} />
     </Suspense>
   ) : <>
-    {!showComposer && (
-      import.meta.env.BASE_URL === '/test/' ? <>
-        <button type="button" onClick={() => setIsComposerOpen('chat')} className="ui-button ui-button--primary">
-          <MessageCircle size={20} /> Продолжить диалог
-        </button>
-        <button type="button" onClick={() => setIsComposerOpen('note')} className="ui-button ui-button--secondary">
-          <Plus size={20} /> Новая запись
-        </button>
-      </> : <button type="button" onClick={() => setIsComposerOpen(true)} className="ui-button ui-button--primary">
-        <Plus size={20} />{' Новый диалог'}
-      </button>
-    )}
+    {!showComposer && <button type="button" onClick={() => setIsComposerOpen(true)} className="ui-button ui-button--primary">
+      <Plus size={20} /> Новая запись
+    </button>}
     {showComposer && (
       <div className="ui-card dialog-box">
         <EntryForm
@@ -274,6 +265,6 @@ export default function DiaryTab({ active, covered, today, winter, isMonthOpen, 
   return ChatJournal ? <ChatJournal.Provider value={{
     today, winter, daysWithEntries, onSelect: selectDay,
     onCalendar: () => { setOpenDay(null); setIsMonthOpen(true); },
-    openMode: ['note', 'chat'].includes(isComposerOpen) ? isComposerOpen : null,
+    openMode: isComposerOpen === true ? 'note' : null,
   }}>{screen}</ChatJournal.Provider> : screen;
 }

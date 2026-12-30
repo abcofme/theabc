@@ -3,14 +3,12 @@ import { ChevronRight } from '../../components/ClayIcon';
 import Page from '../../components/Page';
 import { useProfile } from '../../context/profile';
 import { useAppNav } from '../../navigation/appNav';
-import { currentUser } from '../../utils/platform';
-import { nextTestStep } from '../tests/testProgress';
+import useRetake from '../tests/useRetake';
 import ClayText from '../../components/ClayText';
 import ProfileTile from '../profile/ProfileTile';
 import ProfileArt from '../profile/ProfileArt';
-import NextTestBanner from '../tests/NextTestBanner';
-import DiaryTopicBanner, { DiaryTopicArt } from '../tests/DiaryTopicBanner';
-import { Reflection } from './Reflection';
+import RecommendedTest from '../tests/RecommendedTest';
+import { DiaryTopicArt } from '../tests/DiaryTopicBanner';
 import { matchTests, subjects, themes, totalQuestions } from './picker';
 import { illustrations } from './topicArt';
 
@@ -24,16 +22,13 @@ export default function TestPicker({ diary, onClose, onBack = onClose, initialTo
   const [showAll, setShowAll] = useState(false);
   const [selectedId, setSelectedId] = useState(null);
   const [checking, setChecking] = useState(checkFirst && Boolean(diary?.pendingStep));
-  const [finished, setFinished] = useState('');
   const top = useRef(null);
   const theme = themes[topic];
   const pending = checking && diary.pendingStep;
   const catalog = profile.categories.flatMap(c => c.tests);
   const { question, ranked, unclear } = theme ? matchTests(theme, history, catalog) : {};
   const best = ranked?.find(item => item.id === selectedId) ?? ranked?.[0];
-  const choosing = !selectedId && (showAll || unclear);
-  const showQuestions = best?.test.passed && !choosing;
-  const progress = best && nextTestStep(currentUser()?.id, [best.test]).progress;
+  const choosing = !selectedId && showAll;
   const reasons = best?.reasons.filter(text => text !== subjects[best.id][1]);
   const matchedId = choosing ? null : best?.id;
   const goal = history.at(-1)?.question.options[history.at(-1)?.index]?.label;
@@ -47,7 +42,7 @@ export default function TestPicker({ diary, onClose, onBack = onClose, initialTo
   }, [theme, matchedId, goal]);
   const explanation = reasons?.length > 0 && (
     <div>
-      <ClayText text="Что повлияло на выбор" />
+      <strong>Почему этот тест</strong>
       {reasons.slice(0, 2).map(text => <p className="ui-secondary mt-1" key={text}>«{text}»</p>)}
     </div>
   );
@@ -64,16 +59,17 @@ export default function TestPicker({ diary, onClose, onBack = onClose, initialTo
     else if (theme && initialTopic === null) setTopic(null);
     else onBack();
   };
-  const open = id => {
+  const open = (id, restarted = false) => {
     onClose();
-    navigate({ tab: 'tests', testId: id, resume: true });
+    navigate({ tab: 'tests', testId: id, resume: !restarted, restarted });
   };
+  const retake = useRetake(test => open(test.id, true));
   const answer = index => {
     window.Telegram.WebApp.HapticFeedback?.selectionChanged();
     setHistory([...history, { question, index }]);
   };
 
-  const title = showQuestions ? subjects[best.id][0] : theme?.name ?? 'О чём думаешь?';
+  const title = best ? (choosing ? 'Другие тесты' : 'Подходящий тест') : theme?.name ?? 'О чём думаешь?';
   if (pending) return <Page title="Моё задание" onBack={onClose}>
     <div className="journey-picker">
       <Suspense fallback={<p role="status">Открываю задание…</p>}>
@@ -82,15 +78,9 @@ export default function TestPicker({ diary, onClose, onBack = onClose, initialTo
       <button type="button" className="ui-button ui-button--quiet" onClick={onClose}>В дневник</button>
     </div>
   </Page>;
-  return <Page title={pending ? 'Мой шаг' : title} onBack={back}>
+  return <Page title={title} onBack={back}>
     <div className="journey-picker" ref={top}>
-      {pending ? <>
-        <ClayText as="h3" text="Как всё прошло?" />
-        <Reflection key={pending.id} entry={pending} diary={diary}
-          onFinished={action => { setFinished(action); setChecking(false); }} />
-        <button type="button" className="ui-button ui-button--quiet" onClick={() => setChecking(false)}>Подобрать тест</button>
-      </> : !theme ? <>
-        {finished === 'finish' && <p className="journey-step" role="status">Результат шага добавлен к записи.</p>}
+      {!theme ? <>
         <p className="leading-6 text-pretty px-1">Выбери тему. Я задам пять коротких вопросов и подберу тест.</p>
         {themes.map((item, i) => <ProfileTile key={item.name} title={item.name} art={illustrations[i]}
           caption={illustrations[i].caption} onClick={() => setTopic(i)} />)}
@@ -115,30 +105,26 @@ export default function TestPicker({ diary, onClose, onBack = onClose, initialTo
         {!best ? <><p>В этой теме пока нет доступных тестов.</p>
           <button type="button" className="ui-button ui-button--secondary" onClick={() => { onClose(); navigate({ tab: 'tests' }); }}>Все тесты</button></>
           : choosing ? <>
-            <ClayText as="h3" text={unclear ? 'Какая тема тебе ближе?' : 'Другие тесты по теме'} />
-            {unclear && <p className="ui-secondary">Одного явного варианта нет. Выбери, с чего хочется начать.</p>}
             {ranked.map(({ id, test }) => <button key={id} type="button" className="journey-row clay-raised-sm" onClick={() => setSelectedId(id)}>
               <span><ClayText text={subjects[id][0]} /><small>{subjects[id][1]}{test.passed && ' · Тест пройден'}</small></span><ChevronRight size={17} />
             </button>)}
-          </> : showQuestions ? <>
-            <DiaryTopicBanner testId={best.id} questions={best.test.diary_questions} caption="Тест уже пройден" onClose={onClose} />
-            {!selectedId && explanation}
           </> : <>
             <section className="ui-card journey-match">
               <div className="journey-say">
                 <DiaryTopicArt testId={best.id} />
                 <div>
-                  <p className="ui-secondary">{selectedId ? 'Твой выбор' : 'Тебе может подойти'}</p>
-                  <ClayText as="h3" text={subjects[best.id][0]} />
+                  <p className="ui-secondary">{selectedId ? 'Твой выбор' : unclear ? 'Можно начать с этого теста' : 'Тебе может подойти'}</p>
+                  <ClayText as="h3" text={best.test.name} />
                 </div>
               </div>
-              <p>{subjects[best.id][1]}</p>
+              <p>{subjects[best.id][1]}?</p>
               {!selectedId && explanation}
+              {best.test.passed && <p className="ui-secondary">Этот тест уже пройден.</p>}
             </section>
-            <NextTestBanner name={best.test.name} label="Пройти тест" progress={progress} onOpen={() => open(best.id)} />
+            <RecommendedTest test={best.test} open={() => open(best.id)} retake={retake} />
           </>}
         {!choosing && ranked.length > 1 && <button type="button" className="ui-button ui-button--quiet"
-          onClick={() => { setSelectedId(null); setShowAll(!unclear); }}>Выбрать другой тест</button>}
+          onClick={() => { setSelectedId(null); setShowAll(true); }}>Выбрать другой тест</button>}
       </>}
     </div>
   </Page>;

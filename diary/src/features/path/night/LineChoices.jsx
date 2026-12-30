@@ -13,8 +13,8 @@ export default function LineChoices({ pending, question, art, choose }) {
   const position=(pending.index+.5)*100/SIZE+'%';
   const options=question.choices.map(([label],i)=>({label,choice:i}));
   // У начатой в «Парах» истории иногда четыре готовых фразы.
-  const extra=options.length===4;
-  if(!extra)options.push({label:'Своё',choice:-1});
+  const extra=options.length===4 && !question.grouping;
+  if(!extra && !question.grouping)options.push({label:'Своё',choice:-1});
   useLayoutEffect(()=>{
     band.current?.focus({preventScroll:true});
   },[]);
@@ -33,7 +33,7 @@ export default function LineChoices({ pending, question, art, choose }) {
       </div>
     </div>
     <div className="line-call" role="status">
-      <b>{row?'Выбери ответ в ряду':'Выбери ответ в столбце'}</b>
+      <b>{question.grouping ? 'Выбери группу для записи' : row?'Выбери ответ в ряду':'Выбери ответ в столбце'}</b>
       {extra && <button type="button" ref={own} onClick={custom}>Своими словами</button>}
       {pending.lines>1 && !extra && <span>Комбо ×{pending.lines}</span>}
     </div>

@@ -3,11 +3,14 @@ import { format, parseISO } from 'date-fns';
 import { ru } from 'date-fns/locale';
 import { ChevronDown, ChevronRight, Footprints, Heart, NotebookPen, Plus, Search, Sparkles, X } from 'lucide-react';
 import Page from '../../components/Page';
+import { lazyScreen } from '../../components/lazyScreen';
 import { useProfile } from '../../context/profile';
 import { currentUser } from '../../utils/platform';
 import { drawCard, standDeck, standFirst } from './weekCards';
 import { dayOverview, daySections, matchesDayRow } from './dayOverview';
-import { readFavorite, saveFavorite } from './dayStars';
+import { readFavorite, saveFavorite, readGroups, saveGroups } from './dayStars';
+import { groupArt } from './groupArt';
+import moon from '../../assets/night/moon.webp';
 import DayStage from './DayStage';
 import camera from '../../assets/pairs/memories.webp';
 import work from '../../assets/intro/topic-work.webp';
@@ -23,6 +26,8 @@ import send from '../../assets/icons/send.webp';
 import study from '../../assets/navigation/diary-clay.webp';
 import choice from '../../assets/intro/topic-self.webp';
 import './day-map.css';
+
+const DaySort = lazyScreen(() => import('./DaySort'));
 
 const art = new Map(Object.entries({
   Работа:work, Сон:sleep, Отдых:rest, Семья:house, Друзья:friends, Прогулка:walk, Усталость:dreams,
@@ -96,7 +101,10 @@ function MapScreen({ day, owner, entries, onEntry, onClose, onWrite, onPrompt })
   const favorite = useMemo(()=>selection === undefined
     ? readFavorite(owner,day,rows.map(row=>row.id)) : selection,[selection,owner,day,rows]);
   const [error,warn] = useState('');
-  const sections = useMemo(()=>daySections(overview,favorite),[overview,favorite]);
+  const [sorting, play] = useState(null);
+  const [saved, setNotice] = useState('');
+  const groups = useMemo(() => sorting ?? readGroups(owner, day, rows), [owner, day, rows, sorting]);
+  const sections = useMemo(()=>daySections(overview,favorite,groups),[overview,favorite,groups]);
   const [response,cheer] = useState(0);
   const [query,search] = useState(null);
   const status = useRef(null);
@@ -117,6 +125,16 @@ function MapScreen({ day, owner, entries, onEntry, onClose, onWrite, onPrompt })
     }
   }
 
+  function save(next) {
+    if (owner !== currentUser()?.id || !saveGroups(owner, day, next)) return false;
+    setNotice(next.size ? 'Группы сохранены в этом браузере.' : 'Записи снова собраны по темам.');
+    search(null);
+    play(null);
+    cheer(n => n + 1);
+    return true;
+  }
+  if (sorting && rows.length) return <DaySort rows={rows} initial={groups} save={save} close={() => play(null)} />;
+
   return <Page title="Карта дня" onBack={onClose}>
     <div className="day-map">
       <DayStage response={response}/>
@@ -129,6 +147,14 @@ function MapScreen({ day, owner, entries, onEntry, onClose, onWrite, onPrompt })
             {(rows.length>6 || query!==null) && <button type="button" aria-label={query===null ? 'Найти запись':'Закрыть поиск'}
               onClick={()=>search(query===null ? '' : null)}>{query===null ? <Search size={20}/> : <X size={21}/>}</button>}
           </header>
+          {rows.length > 0 && query===null && <button className="day-play" type="button" onClick={() => play(groups)}>
+            <img src={moon} alt="" width="50" height="50"/>
+            <span>{groups.size === rows.length ? 'Мои группы' : 'Разобрать день'}
+              <small>{groups.size === rows.length ? 'Изменить или сыграть снова' : 'Игра «Перед сном»'}</small>
+            </span>
+            <ChevronRight size={22} />
+          </button>}
+          {saved && <p className="day-saved" role="status">{saved}</p>}
           {query!==null && <input className="day-search" type="search" autoFocus aria-label="Поиск по записям"
             placeholder="Найти в записях" value={query} onChange={e=>search(e.target.value)}/>}
           <div ref={status} className="day-status" role="status" aria-atomic="true">
@@ -144,7 +170,7 @@ function MapScreen({ day, owner, entries, onEntry, onClose, onWrite, onPrompt })
               </p>}
           </div>
           {visible.map(({topic,items})=><section className="day-chapter" key={topic}>
-            <img src={art.get(topic) || camera} alt="" draggable="false" width="56" height="56"/>
+            <img src={groupArt.get(topic) || art.get(topic) || camera} alt="" draggable="false" width="56" height="56"/>
             <div>
               <h3>{topic || (sections.length===1 || items[0].id===favorite ? 'Мой день' : 'Другие моменты')}</h3>
               {items.map(row=><Moment key={row.id} row={row} main={row.id===favorite}

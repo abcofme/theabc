@@ -90,6 +90,7 @@ function Mark({ entryId, concern, close }) {
   return <Modal title="Что было важнее всего?" onClose={() => { if (!busy.current) close(); }}>
     <div className="quest q-scene q-mark" onTouchStart={event => event.stopPropagation()}>
     {row ? <>
+      <p className="q-copy">Твой выбор войдёт в отчёт «Мои ценности» за этот период.</p>
       <label className="q-subject">
         <span>Ситуация</span>
         <input type="text" maxLength={45} value={subject} disabled={saving} onChange={e => setTopic(e.target.value)} />
@@ -115,7 +116,6 @@ function Mark({ entryId, concern, close }) {
     {row?.value && <button className="q-link" type="button" disabled={saving} onClick={() => save(true)}>
       Убрать из отчёта
     </button>}
-    {row && <small className="ui-muted">Для отчёта «Мои ценности»</small>}
     </div>
   </Modal>;
 }

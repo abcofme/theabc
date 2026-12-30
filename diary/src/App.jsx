@@ -18,6 +18,7 @@ import { readJourney, setJourney } from './features/path/journey';
 import { openStand, startsJourney } from './features/auth/standSession';
 import { exitFirstRun } from './features/auth/firstRun';
 import InstallOffer from './features/install/InstallOffer';
+import ReportNotice from './features/reports/ReportNotice';
 import BonusToast from './features/bonuses/BonusToast';
 import { markInstallOffered, shouldOfferInstall } from './features/install/offerTiming';
 import { overviewPath } from './features/diary/useDiary';
@@ -464,6 +465,7 @@ function Shell() {
             active={activeTab === 'diary' && !hasOverlay && !pathPage && !billingPage && !choosingTheme && !isMonthOpen} />
         </Suspense> : isInstallOfferOpen && profile && !billingPage && <InstallOffer onClose={() => setIsInstallOfferOpen(false)} />}
         <BonusToast />
+        <ReportNotice />
         {choosingTheme && <AppearancePicker close={() => showThemes(false)} />}
       </div>
     </AppNavContext.Provider>

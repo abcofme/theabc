@@ -222,12 +222,13 @@ export default function BlockPlay({ board, setBoard, count, collected, question,
     reject(null);
     hold({slot,target:{x,y},keyboard:true});
   }
-  const hint=statusLine(held,move,wrong,match,free);
+  const sorting = question.grouping;
+  const hint = sorting && move?.answered ? 'Группа выбрана' : statusLine(held,move,wrong,match,free);
   const cells=visible.cells;
   return <div className="clay-game" ref={area} data-wait={!!pending} data-flight={!!flight} data-finale={finale}>
     <div className="clay-stage" style={{'--pick-color':piece ? tint[piece.color] : undefined}}>
       <header className="clay-header">
-        {free ? <h2>Перед сном</h2> : <h2 className="line-question" aria-live="polite">{finale ? 'Спокойной ночи!' : question.title}</h2>}
+        {free ? <h2>Перед сном</h2> : <h2 className="line-question" aria-live="polite">{finale ? (sorting ? 'Всё собрано!' : 'Спокойной ночи!') : question.title}</h2>}
         <button type="button" className="clay-help" disabled={locked} aria-label="Подсказать ход" onClick={guide}>
           <Lightbulb size={24} strokeWidth={2.5} />
         </button>
@@ -265,7 +266,7 @@ export default function BlockPlay({ board, setBoard, count, collected, question,
       </div>
       {finale && <div className="line-finish" aria-hidden="true">
         <DiaryMascot initial="joy" active decorative/>
-        {[...collected,flight.src].map((src,i)=><img key={i} style={{'--n':i}} src={src} alt=""/>)}
+        {[...collected,flight.src].slice(-4).map((src,i)=><img key={i} style={{'--n':i}} src={src} alt=""/>)}
       </div>}
       {pending && <LineChoices pending={pending} question={question} art={art} choose={respond}/>}
     </div>
@@ -275,15 +276,16 @@ export default function BlockPlay({ board, setBoard, count, collected, question,
         <img alt="" src={star} width="25" height="25"/><b key={board.score}>{board.score}</b>
         {board.streak>1 && <small><Flame size={15} fill="currentColor"/>{board.streak}</small>}
       </span>
+      {sorting ? <strong className="group-progress">Запись {collected.length+1} из {count}</strong> :
       <div className="line-tokens" role="img" aria-label={'Ответов в черновике '+collected.length+' из '+count}>
         {Array.from({length:count},(_,i)=><i key={i} data-now={!free && collected.length===i}>
           {collected[i] && <img alt="" src={collected[i]}/>}
         </i>)}
-      </div>
+      </div>}
       <img className="line-book" src={bookArt} ref={book} alt=""/>
     </div>
-    {!pending && <div className="clay-tip" role="status">{finale ? 'Собираю черновик' : hint}</div>}
-    {pending && <button type="button" className="line-skip" onClick={()=>respond()}>Продолжить без ответа</button>}
+    {!pending && <div className="clay-tip" role="status">{finale ? (sorting ? 'Собираю группы' : 'Собираю черновик') : hint}</div>}
+    {pending && <button type="button" className="line-skip" onClick={()=>respond()}>{sorting ? 'Собрать другую линию' : 'Продолжить без ответа'}</button>}
     {!locked && children}
   </div>;
 }

@@ -140,3 +140,16 @@ test('место созвона в обзоре зависит от контек
   ],day);
   assert.deepEqual(daySections(overview).map(group=>group.topic), ['Работа','Семья','Разговор']);
 });
+
+test('игра раскладывает только записи выбранного дня, оставляет новые записи и закрепление', () => {
+  const data = dayOverview([entry, {...entry,id:9}, {...entry,id:10}, {...entry,id:11}, {...entry,id:12,date:'2026-12-29'}], day);
+  const automatic = daySections(data, 10);
+  const groups = new Map([[8,'Запомнить'],[9,'На завтра'],[10,'Запомнить'],[12,'Отпустить']]);
+  const sorted = daySections(data, 10, groups);
+  assert.deepEqual(sorted.map(s => [s.topic, ...s.items.map(r => r.id)]), [
+    ['Запомнить',10,8], ['На завтра',9], ['Ещё разобрать',11],
+  ]);
+  assert.deepEqual(data.rows.map(row => row.id), [8,9,10,11]);
+  assert.deepEqual(daySections(data,10,new Map()), automatic);
+  assert.deepEqual(daySections(data,10,new Map([[12,'Запомнить']])), automatic);
+});

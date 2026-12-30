@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFavorite, saveFavorite } from '../src/features/diary/dayStars.js';
+import { readFavorite, saveFavorite, readGroups, saveGroups } from '../src/features/diary/dayStars.js';
 
 const guest = -8895000000000000;
 const day = '2026-12-30';
@@ -108,4 +108,31 @@ test('при ошибках чтения, изменения и снятия п�
   assert.equal(saveFavorite(guest, day, 12), false);
   assert.equal(saveFavorite(guest, day, null), false);
   assert.equal(storage.get(key), old);
+});
+
+test('игра сохраняет на карте только номера и ключи групп, отдельно от сердца и другого профиля', () => {
+  const groups = new Map([[8, 'Запомнить'], [13, 'На завтра'], [21, 'Обдумать'], [34, 'Отпустить']]);
+  const rows = [...groups.keys()].map(id => ({ id, event: 'Текст дневника' }));
+  assert.ok(saveFavorite(guest, day, 8));
+  assert.ok(saveGroups(guest, day, groups));
+  assert.deepEqual(readGroups(guest, day, rows), groups);
+  assert.deepEqual(JSON.parse(storage.get('azbuka:day-groups:v1:' + guest + ':' + day)),
+    [[8, 'keep'], [13, 'later'], [21, 'think'], [34, 'release']]);
+  assert.equal(readGroups(123, day, rows).size, 0);
+  assert.equal(readGroups(guest, '2026-12-29', rows).size, 0);
+  assert.deepEqual(readGroups(guest, day, [{ id: 21 }, { id: 99 }]), new Map([[21, 'Обдумать']]));
+  assert.ok(saveGroups(guest, day, new Map()));
+  assert.equal(readGroups(guest, day, rows).size, 0);
+  assert.equal(readFavorite(guest, day, [8]), 8);
+});
+
+test('нельзя сохранить неизвестную группу, подменить профиль или записать текст вместо id', () => {
+  const groups = new Map([[8, 'Отпустить']]);
+  assert.equal(saveGroups(null, day, groups), false);
+  assert.equal(saveGroups(guest, '2026-02-31', groups), false);
+  assert.equal(saveGroups(guest, day, new Map([[8, 'Личные данные']])), false);
+  assert.equal(saveGroups(guest, day, new Map([['Текст', 'Отпустить']])), false);
+  assert.equal(storage.size, 0);
+  storage.set('azbuka:day-groups:v1:' + guest + ':' + day, '{');
+  assert.equal(readGroups(guest, day, [{ id: 8 }]).size, 0);
 });

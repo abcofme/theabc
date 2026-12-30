@@ -119,10 +119,11 @@ export default function useDiary(today) {
     }
     upsert([res.entry ?? { id: res.id, date, event: text, reaction: '', addition: null, rating: null, portrait_match_score: null, portrait_match_explanation: null }]);
     window.dispatchEvent(new Event('diary:changed'));
+    if (owner === currentUser()?.id) window.dispatchEvent(new Event('diary:recorded'));
     if (res.analysis_started) startWaiting(res.id);
     loadOverview(); // серия дней могла вырасти
     return res.id;
-  }, [upsert, startWaiting, loadOverview]);
+  }, [upsert, startWaiting, loadOverview, owner]);
 
   const reflect = useCallback(async (entry, values) => {
     try {

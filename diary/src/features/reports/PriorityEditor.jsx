@@ -50,7 +50,7 @@ export function PriorityEditor({ row, onSaved, inline, onBusy, disabled }) {
         <input value={topic} onChange={e => setTopic(e.target.value)} maxLength={45}
           className="ui-input mt-1" placeholder="Например, просьба коллеги" disabled={saving || disabled} />
       </label>
-      <span className="ui-muted">Похожие ситуации ты выберешь при создании отчёта.</span>
+      <span className="ui-muted">Твой выбор войдёт в отчёт «Мои ценности» за этот период.</span>
       {error && <span role="alert">{error}</span>}
       <button className="ui-button ui-button--primary" disabled={saving || disabled || !value.trim()}
         onClick={() => save(false)}>{saving ? 'Сохраняю…' : 'Сохранить приоритет'}</button>

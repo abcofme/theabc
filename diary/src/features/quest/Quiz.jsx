@@ -6,9 +6,8 @@ import { currentUser } from '../../utils/platform';
 import { subjects, themes, totalQuestions } from '../diary/picker';
 import { illustrations } from '../diary/topicArt';
 import { rememberMatch } from '../path/journey';
-import NextTestBanner from '../tests/NextTestBanner';
+import RecommendedTest from '../tests/RecommendedTest';
 import { DiaryTopicArt, TestPreview } from '../tests/DiaryTopicBanner';
-import { nextTestStep } from '../tests/testProgress';
 import useQuestions from './useQuestions';
 import { recommend, situation } from './context';
 import { previousQuizStep, quizResult, readQuiz, saveQuiz, selection } from './quiz';
@@ -78,13 +77,12 @@ export default function Quiz({ guide, active, onOpen, onRetake, incoming, clearR
     mark(incoming);
     fold(false);
     list(false);
-    setState({ ...state, catalogId: match?.id === incoming.id ? null : incoming.id });
+    setState({ ...state, catalogId: incoming.id });
   }
-  const direct = quizResult(catalog, state.catalogId, incoming);
-  const result = direct ?? quizResult(catalog, match?.id, incoming);
+  // Прошлые результаты открываем только по нажатию или после прохождения теста.
+  const result = quizResult(catalog, state.catalogId, incoming);
   const test = result ?? match?.test;
   const id = test?.id;
-  const progress = test && !result && nextTestStep(ownerId, [test]).progress;
   const stage = result ? 'result' : question ? 'question-' + history.length
     : !theme ? 'topics' : choosing ? 'choose' : 'match';
 
@@ -124,8 +122,8 @@ export default function Quiz({ guide, active, onOpen, onRetake, incoming, clearR
   const changeTopic = () => move({ topic: null, answers: [] });
   const back = () => {
     if (showAll) return list(false);
-    if (!direct && ranked?.length === 0) return changeTopic();
-    const previous = previousQuizStep(state, history, direct);
+    if (!result && ranked?.length === 0) return changeTopic();
+    const previous = previousQuizStep(state, history, result);
     if (previous) move(previous);
     else onBack();
   };
@@ -165,25 +163,26 @@ export default function Quiz({ guide, active, onOpen, onRetake, incoming, clearR
             {ranked.map(item => <button key={item.id} type="button" className="q-option quiz-answer quiz-choice"
               onClick={() => move({ ...state, selectedId: item.id })}>
               <DiaryTopicArt testId={item.id} />
-              <span>{subjects[item.id][0]}{item.test.passed && <small><Check size={14} />Результат готов</small>}</span>
+              <span>{item.test.name}{item.test.passed && <small><Check size={14} />Уже пройден</small>}</span>
               <ChevronRight size={20} />
             </button>)}
           </div>
         </> : <>
-          <h2 className="q-title">{subjects[id][0]}</h2>
+          <h2 className="q-title">{test.name}</h2>
           <p className="q-copy">{subjects[id][1]}?</p>
           <div className="q-bubble">
             <b>{unclear ? 'Мой совет для начала' : 'Почему этот тест'}</b>
             {match.reasons.length ? 'По твоим ответам ' + match.reasons.slice(0, 2).map(s => '«' + s + '»').join(' и ')
               : context.topic === state.topic ? 'По теме «' + context.label + '»' : themes[state.topic].name}
           </div>
-          <NextTestBanner name={test.name} label="Пройти тест" progress={progress} onOpen={launch} />
+          {test.passed && <p className="q-copy">Этот тест уже пройден.</p>}
+          <RecommendedTest test={test} open={launch} retake={onRetake} />
         </>}
         <div className="quiz-nav">
-          <button type="button" className="q-link" onClick={back}><ArrowLeft size={17} />{direct ? 'К подбору' : 'Назад'}</button>
+          <button type="button" className="q-link" onClick={back}><ArrowLeft size={17} />{result ? 'К подбору' : 'Назад'}</button>
           {!theme && !result && <button type="button" className="q-link" onClick={guide.pause}>Без подсказок</button>}
           {!result && question && <button type="button" className="q-link" onClick={() => answer(-1)}>Пока не знаю</button>}
-          {!direct && match && ranked.length > 1 &&
+          {!result && match && ranked.length > 1 &&
             <button type="button" className="q-link" onClick={() => { clearResult(); list(true); }}>Другой тест</button>}
         </div>
       </div>

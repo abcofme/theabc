@@ -94,15 +94,15 @@ function Tune({ tests, journey, onPick, onClose }) {
         <button className="ui-button ui-button--quiet" onClick={() => answer(-1)}>Пока не знаю</button>
       </> : best ? <>
         <p className="talk-note">{unclear ? 'Один из подходящих тестов' : 'Тебе подойдёт тест'}</p>
-        <h3>{subjects[best.id][0]}</h3>
-        <p>{best.test.passed ? best.test.result_text : subjects[best.id][1]}</p>
+        <h3>{best.test.name}</h3>
+        <p>{subjects[best.id][1]}</p>
         <button className="talk-key" onClick={() => onPick({
           topic: theme.name, testId: best.id, goal: subjects[best.id][1], draft,
         })}>{best.test.passed ? 'Подобрать по результату' : 'Подобрать по теме'}</button>
-        {!best.test.passed && <button className="talk-key" onClick={() => {
+        <button className="talk-key" onClick={() => {
           rememberMatch(theme.name, best.id, subjects[best.id][1]);
           navigate({ tab: 'tests', testId: best.id, resume: true });
-        }}>Пройти тест</button>}
+        }}>{best.test.passed ? 'Посмотреть прошлый результат' : 'Пройти тест'}</button>
       </> : <button className="talk-key" onClick={() => onPick({ topic: theme.name, draft })}>Подобрать по теме</button>}
     </div>
   </Page>;

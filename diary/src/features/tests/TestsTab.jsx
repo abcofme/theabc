@@ -8,12 +8,11 @@ import { lazyScreen } from '../../components/lazyScreen';
 import PortraitProgress from './PortraitProgress';
 import NextTestBanner from './NextTestBanner';
 import { categoryBanners } from './categoryBanners';
-import { readTestProgress, clearTestProgress, nextTestStep } from './testProgress';
+import { readTestProgress, nextTestStep } from './testProgress';
 import { useProfile } from '../../context/profile';
 import { useTheme } from '../../context/theme';
-import { useErrorHandler } from '../../navigation/appNav';
+import useRetake from './useRetake';
 import { TestResult } from './DiaryTopicBanner';
-import { api } from '../../utils/api';
 import { currentUser } from '../../utils/platform';
 
 const WebApp = window.Telegram.WebApp;
@@ -22,10 +21,9 @@ const Quiz = lazy(() => import('../quest/Quiz.jsx'));
 
 export default function TestsTab({ request, active = true, guide }) {
   const routeId = guide?.run?.runId;
-  const { profile, refreshProfile } = useProfile();
+  const { profile } = useProfile();
   const { winter } = useTheme();
   const ownerId = currentUser()?.id;
-  const handleError = useErrorHandler();
   const [openCategory, setOpenCategory] = useState(null);
   const [selectedResult, setSelectedResult] = useState(null);
   const [runner, setRunner] = useState(null);
@@ -46,9 +44,11 @@ export default function TestsTab({ request, active = true, guide }) {
       const test = category?.tests.find(t => t.id === request.testId);
       if (test) {
         setOpenCategory(category.id);
-        if (test.passed) showResult(test);
+        if (test.passed && !request.restarted) showResult(test);
         else setSelectedResult(null);
-        setRunner(test.passed ? null : { test, resume: request.resume });
+        setRunner(test.passed && !request.restarted ? null : {
+          test: request.restarted ? { ...test, passed: false } : test, resume: request.resume,
+        });
       }
     } else if (request.category) {
       setOpenCategory(categories.find(c => c.name === request.category || c.id === request.category)?.id || null);
@@ -69,18 +69,10 @@ export default function TestsTab({ request, active = true, guide }) {
     setRunner(null);
     showResult({ ...runningTest, passed: true, result_text: data.result, diary_questions: data.diary_questions });
   };
-  const retake = test => {
-    WebApp.showConfirm('Пройти тест заново? Текущий результат удалится. Если портрет уже сформирован, его можно будет обновить.', async confirmed => {
-      if (!confirmed) return;
-      try {
-        await api(`/api/tests/${test.id}/progress`, { method: 'DELETE' });
-        clearTestProgress(ownerId, test.id);
-        setSelectedResult(null);
-        refreshProfile();
-        setRunner({ test: { ...test, passed: false } });
-      } catch (err) { handleError(err, 'Не удалось сбросить результат теста'); }
-    });
-  };
+  const retake = useRetake(test => {
+    setSelectedResult(null);
+    setRunner({ test });
+  });
   return (
     <div className="app-screen ui-stack" lang="ru">
       <header className="progress-header">
