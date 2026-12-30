@@ -114,6 +114,10 @@ class DiaryConversationTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(modes.support.reply_or_boundary(response, "chat"), "Завтра сдача, и ты переживаешь.")
         recap = "Завтра сдача. Самого кода в истории нет, там только отметка о фрагменте."
         self.assertEqual(modes.support.reply_or_boundary(recap, "chat"), "Завтра сдача.")
+        recap = "Тебя беспокоит срок. Подробностей нет, фрагмент кода до меня не дошёл."
+        self.assertEqual(modes.support.reply_or_boundary(recap, "chat"), "Тебя беспокоит срок.")
+        self.assertEqual(modes.support.reply_or_boundary("Тебя утомляет работа с кодом.", "chat"),
+                         "Тебя утомляет работа с кодом.")
         data = {"words": "Отредактируй мой код и отправь мне", "history": []}
         self.assertIn(modes.support.REDIRECT, modes.support.messages(data, "chat", True)[0]["content"])
         data["words"] = "Я пишу код по ночам и очень устаю"
