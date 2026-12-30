@@ -117,6 +117,21 @@ test('разговор с мамой не считается рабочим со
   assert.ok(overview.rows[1].topics.includes('Семья'));
 });
 
+test('главный момент закрепляется первым вместе с темой без дубликатов и перестановки записей в дневнике', () => {
+  const overview=dayOverview([
+    {date:day,id:1,event:'Сон'},
+    {date:day,id:2,event:'На работе'},
+    {date:day,id:3,event:'Увидел радугу'},
+    {date:day,id:4,event:'В офисе обсуждали работу'},
+  ],day);
+  const ids = favorite => daySections(overview, favorite).map(({items})=>items.map(row=>row.id));
+  assert.deepEqual(ids(4), [[4,2],[1],[3]]);
+  assert.deepEqual(ids(3), [[3],[1],[2,4]]);
+  assert.deepEqual(ids(99), [[1],[2,4],[3]]);
+  assert.deepEqual(ids(null), [[1],[2,4],[3]]);
+  assert.deepEqual(overview.rows.map(row=>row.id), [1,2,3,4]);
+});
+
 test('место созвона в обзоре зависит от контекста', () => {
   const overview=dayOverview([
     {date:day,id:1,event:'На работе созвон с коллегой'},

@@ -1,4 +1,7 @@
-// Только локальное сопоставление. Порядок меток соответствует TOPICS в testing/guide.py.
+import { subjects, themes } from '../diary/picker.js';
+import { suggestedTopic } from './quiz.js';
+
+// Только локальное сопоставление. Порядок меток соответствует TOPICS в backend/api/routers/guide.py.
 // Подсказка выбирает первую тему, явный выбор человека всегда важнее.
 const cues = [
   null,
@@ -22,16 +25,52 @@ const cues = [
     0, 8, 'ожидания от себя', 'Найти одну вещь, которая сегодня получилась'],
 ];
 
-export function hintFor(text) {
+function words(text) {
   // Пробел перед основой слова также обязателен в начале фразы. Короткие
   // формы вроде «сна» ограничиваем с обеих сторон, чтобы не зацепить «сначала».
-  const clean = ' ' + (text || '').toLowerCase().replaceAll('ё', 'е').replace(/[^\p{L}]+/gu, ' ') + ' ';
-  return Math.max(0, cues.findIndex(cue => cue?.[0].test(clean)));
+  return ' ' + (text || '').toLowerCase().replaceAll('ё', 'е').replace(/[^\p{L}]+/gu, ' ') + ' ';
 }
 
-export function situation(hint, concern) {
-  const [,topic, test, label, action] = cues[hint] || [null, [2,2,2,0][concern], [5,6,6,15][concern],
+export function hintFor(text) {
+  const clean = words(text);
+  // Ссора важнее места разговора, а бессонница и усталость — упоминания работы.
+  // Порядок проверки не изменяет уже сохранённые номера подсказок.
+  return [2, 8, 6, 9, 4, 1, 7, 3, 5].find(id => cues[id][0].test(clean)) ?? 0;
+}
+
+// Детали помогают различить тесты внутри общих тем вроде работы и общения.
+// Текст для этого не покидает устройство и не добавляется в историю подбора.
+const interests = [
+  [2, / (?:знакомиться |познакомиться |заговорить |(?:начать|вступить в) (?:беседу|разговор) )/u],
+  [3, / (?:первое впечатление |как я выгляжу |мои жесты |язык тела )/u],
+  [4, / (?:професси(?:я|ю|и|ей|ях|й) |профориентаци|кем (?:стать|работать) )/u],
+  [5, / (?:стресс|справиться с напряжением |не по плану )/u],
+  [8, / (?:самооцен|сравниваю себя |критикую себя )/u],
+  [9, / (?:смысл(?:а|е)? жизни |довол(?:ен|ьна) жизнью |удовлетворенность жизнью |не устраивает моя жизнь )/u],
+  [10, / (?:личны[ех] границ|мои границ|дружб|дружить )/u],
+  [11, / (?:выслуш|дослуш|перебиваю |научиться слушать )/u],
+  [12, / (?:в команде |командой |организовать работу |распределить роли )/u],
+  [14, / (?:перепады настроения |(?:меняется|скачет) настроение |настроение (?:меняется|скачет) )/u],
+  [15, / (?:волнение |волнуюсь |стесняюсь |боюсь выступать )/u],
+  [16, / (?:любимое занятие |какие задачи |чем мне нравится заниматься )/u],
+  [17, / (?:карьер|повышени[еяю] |баланс работы )/u],
+  [18, / (?:мотиваци|интерес к работе |интерес к делу )/u],
+  [20, / (?:эмпати|чуж(?:ие эмоции|ое настроение|ие переживания) |настроение других )/u],
+  [21, / (?:не могу отказать |трудно отказать |помогаю всем |помощь другим |чужие просьбы )/u],
+  [27, / (?:переключаться |переключаюсь |темп(?:е|а)? работы |многозадачност)/u],
+];
+
+export function situation(hint, concern, note) {
+  const [,topic, test, label, action] = cues[hint] || [null, suggestedTopic(concern), [5,6,6,15][concern],
     ['стресс','сон','усталость','повторяющиеся мысли'][concern]];
+  if (note && ![2, 8].includes(hint)) {
+    const clean = words(note);
+    const matches = interests.filter(([, pattern]) => pattern.test(clean));
+    if (matches.length === 1) {
+      const id = matches[0][0];
+      return { topic: themes.findIndex(t => t.ids.includes(id)), test: id, label: subjects[id][0], action };
+    }
+  }
   return { topic, test, label, action };
 }
 
@@ -39,7 +78,9 @@ export function recommend(ranked, history, target) {
   if (!ranked?.length) return;
   const goal = history.at(-1);
   const explicit = goal?.question.final && goal.question.options[goal.index];
-  return (explicit && ranked.find(item => explicit.ids.includes(item.id)))
-    || ranked.find(item => item.id === target && item.weight * 1.25 >= ranked[0].weight)
-    || ranked[0];
+  if (explicit) return ranked.find(item => explicit.ids.includes(item.id));
+  const [best, next] = ranked;
+  if (best.reasons.length && (!next || best.weight >= next.weight * 1.25)) return best;
+  // При равенстве не выдаём первый тест каталога за персональную рекомендацию.
+  return ranked.find(item => item.id === target && item.weight * 1.25 >= best.weight);
 }

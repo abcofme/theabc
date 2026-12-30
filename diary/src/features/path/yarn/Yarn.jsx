@@ -266,7 +266,7 @@ export default function Yarn({ today, back, go, sourceNote }) {
         </div>
         <div className="knot-progress" aria-hidden="true">{chapters.map(([name],i)=>
           <i key={name} data-current={i===level} style={(scores[i] || (quick && threadByLevel[i])) ? {background:threadByLevel[i]??'#ffd36c'} : undefined}/>)}</div>
-        {playing && <h3>{!level?'Распутай день':chapters[level][0]}</h3>}
+        {playing && <h3>{chapters[level][0]}</h3>}
       </div>
       <div className="yarn-stage" data-hoop={!step && !playing || undefined} ref={stage} role={step?'img':undefined} aria-label={step?'Сердечко вышито на '+percent+'%':undefined}>
         <canvas aria-hidden="true"/><canvas aria-hidden="true"/>
@@ -297,14 +297,15 @@ export default function Yarn({ today, back, go, sourceNote }) {
       {(!quick || kept) && <h3 role="status">{kept ? 'Сердечко сохранено' : 'Черновик готов'}</h3>}
       {draft}
       {!kept && <details><summary>Изменить ответы</summary>{recap}</details>}
-      {!quick && <div className="knot-results">
-        <p>Переиграй любой узел. Ответы останутся прежними.</p>
+      {!quick && <details className="knot-results">
+        <summary>Переиграть узел</summary>
+        <p className="yarn-hint">Чем меньше ходов, тем больше звёзд. Ответы останутся прежними.</p>
         <div>{scores.map(({stars,moves},i)=><button type="button" key={i} className="yarn-pill"
-          aria-label={'Повторить узел '+(i+1)+', звёзд '+stars+', ходов '+moves} onClick={()=>replay(i)}>
-          {i+1}
-          <span>{[1,2,3].map(n=><Star key={n} size={11} fill={stars>=n?'#ffcd56':'none'} />)}</span>
+          aria-label={chapters[i][0]+', звёзд '+stars+' из 3, ходов '+moves} onClick={()=>replay(i)}>
+          {chapters[i][0]}
+          <span aria-hidden="true">{[1,2,3].map(n=><Star key={n} size={16} data-earned={stars>=n} />)}</span>
         </button>)}</div>
-      </div>}
+      </details>}
       {kept ? <>
         {temporary && <p className="yarn-hint">Браузер заблокировал сохранение. Сердечко доступно до перезагрузки.</p>}
         <button type="button" className="ui-button ui-button--secondary" onClick={again}><Plus size={18}/>Ещё один момент</button>

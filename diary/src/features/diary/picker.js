@@ -82,7 +82,7 @@ export const totalQuestions = 5;
 // различает темы точнее. Это веса подбора, не вероятность психологических черт.
 function likelihood(question, id) {
   const match = question.options.find(o => o.ids.includes(id));
-  const strength = question.final ? 0.83 : [0, 0.75, 0.66, 0.57][match.ids.length];
+  const strength = [0, 0.75, 0.66, 0.57][match.ids.length];
   const rest = (1 - strength) / (question.options.length - 1);
   return question.options.map(o => o === match ? strength : rest);
 }
@@ -100,9 +100,17 @@ export function matchTests(theme, history, catalog) {
   const ids = theme.ids.filter(id => catalog.some(test => test.id === id));
   if (!ids.length) return { ranked: [], unclear: true };
   const scores = ids.map(id => ({ id, weight: 1 / ids.length, reasons: [] }));
+  let goal;
   for (const { question, index } of history) {
     const option = question.options[index];
     if (!option) continue; // «Пока не знаю» ничего не приписывает человеку.
+    // Пятая кнопка задаёт цель напрямую. Первые четыре ответа по-прежнему
+    // упорядочивают альтернативы, но не могут отменить выбор человека.
+    if (question.final) {
+      goal = scores.find(item => option.ids.includes(item.id));
+      if (goal) goal.reasons.push(option);
+      continue;
+    }
     let total = 0;
     for (const item of scores) {
       item.weight *= likelihood(question, item.id)[index];
@@ -117,12 +125,15 @@ export function matchTests(theme, history, catalog) {
     for (const item of ranked) {
       item.reasons = item.reasons.sort((a, b) => a.ids.length - b.ids.length).map(o => o.label);
     }
+    if (goal) {
+      const [chosen] = ranked.splice(ranked.findIndex(item => item.id === goal.id), 1);
+      for (const item of ranked) item.weight = 0;
+      chosen.weight = 1;
+      return { ranked: [chosen, ...ranked], unclear: false };
+    }
     const [top, next] = ranked;
-    const goal = history.at(-1);
-    // Если выбранная цель расходится с предыдущими ответами, решение остаётся за человеком.
-    const explicit = goal.question.options[goal.index];
-    const unclear = (explicit ? !explicit.ids.includes(top.id) : top.reasons.length < 2)
-      || Boolean(next && top.weight < next.weight * 1.25);
+    const goalMissing = history.at(-1).index !== -1;
+    const unclear = goalMissing || top.reasons.length < 2 || Boolean(next && top.weight < next.weight * 1.25);
     return { ranked, unclear };
   }
   if (history.length === totalQuestions - 1) {

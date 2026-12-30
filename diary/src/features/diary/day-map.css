@@ -128,9 +128,22 @@
   box-shadow:inset 0 2px 5px #975c2e38;
 }
 .day-hint,.day-empty {font-size:clamp(14px,4.1cqi,18px);font-weight:600;margin:6px 1cqi 0;color:#7a573e;}
-.day-hint {display:flex;align-items:center;gap:6px;min-height:36px;margin-block:0 -8px;}
-.day-marked {color:#b52233;font-weight:760;max-width:98%;}
-.day-marked span {overflow:hidden;white-space:nowrap;text-overflow:ellipsis;}
+.day-status {scroll-margin-block:14px;}
+.day-hint {margin-top:10px;text-wrap:pretty;}
+.day-error {color:#a12729;}
+.day-marked {
+  display:flex;
+  align-items:center;
+  margin-top:10px;
+  gap:9px;
+  border-radius:15px;
+  padding:10px 12px;
+  background:#ffe5cb;
+  color:#a12729;
+  box-shadow:inset 0 2px 3px #dca67044,0 1px 1px #fff;
+  font-size:clamp(15px,4.35cqi,20px);
+}
+.day-marked p {color:var(--writing);font-size:clamp(13px,3.8cqi,16px);margin-top:3px;}
 .day-marked svg {flex:none;}
 .day-empty {margin:22px 0;text-align:center;font-size:clamp(18px,5.1cqi,24px);}
 .day-chapter {
@@ -185,6 +198,7 @@
 .day-read[aria-expanded=true] svg {rotate:180deg;}
 .day-read small {display:block;font-size:.86em;font-weight:780;line-height:1.3;}
 [data-main="true"] > .day-read {color:#952c28;}
+[data-main="true"] > .day-read span {font-weight:730;}
 .day-read small {color:#775128;margin-top:3px;}
 .day-like {
   position:relative;

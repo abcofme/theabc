@@ -282,10 +282,14 @@ function Shell() {
   const { preference, today, winter } = useTheme();
   const [isMonthOpen, setIsMonthOpen] = useState(false);
   const [startInDiary] = useState(() => startsJourney(location.search, location.hash, WebApp.initDataUnsafe?.start_param));
-  const [journey, showJourney] = useState(() => startInDiary &&
-    (!readJourney().guideHidden || new URLSearchParams(location.search).get('demo') === 'journey'));
+  const [journey, showJourney] = useState(() => {
+    if (!startInDiary) return false;
+    const saved = readJourney();
+    if (new URLSearchParams(location.search).get('demo') === 'journey') return true;
+    return saved.guideHidden || saved.quest || saved.diaryMode ? 'welcome' : true;
+  });
   const [request, setRequest] = useState(() => startInDiary
-    ? { tab:journey && readJourney().quest?.stage === 'quiz' ? 'tests' : 'diary', id:0, guided:journey, date:today, freshDraft:true }
+    ? { tab:journey === true && readJourney().quest?.stage === 'quiz' ? 'tests' : 'diary', id:0, guided:true, date:today, freshDraft:true }
     : isTestSite ? readStandLink(window.location.search)
     : readDeepLink(window.location.search, WebApp.initDataUnsafe?.start_param,
       ['night', 'yarn'].includes(pathFromLink(location.search)) ? 'diary' : 'tests'));
@@ -304,8 +308,9 @@ function Shell() {
     if (url.href !== location.href) window.history.replaceState(window.history.state, '', url);
   }, []);
   // Не перекрываем знакомство, игру и переход по прямой ссылке предложением установки.
-  const [isInstallOfferOpen, setIsInstallOfferOpen] = useState(() =>
-    !isTestSite && startInDiary && !journey && !choosingTheme && shouldOfferInstall());
+  const [offerInstall, setIsInstallOfferOpen] = useState(() =>
+    !isTestSite && journey === 'welcome' && readJourney().guideHidden && !choosingTheme && shouldOfferInstall());
+  const isInstallOfferOpen = offerInstall && !journey && request.id === 0;
   useEffect(() => { if (isInstallOfferOpen) markInstallOffered(); }, [isInstallOfferOpen]);
   const depth = useBackDepth();
   const isKeyboardOpen = useKeyboardOpen();
@@ -389,15 +394,15 @@ function Shell() {
     return () => window.removeEventListener('hashchange', openInvitation);
   }, [navigate]);
   const guide = useGuide(today, navigate, journey, showJourney);
-  const guideTab = guide?.run.stage === 'quiz' ? 'tests' : 'diary';
+  const guideTab = journey !== 'welcome' && guide.run.stage === 'quiz' ? 'tests' : 'diary';
   const openPath = useCallback(name => {
     if (name === 'journey') {
       setPathPage(null);
       setJourney({ guideHidden:false });
       showJourney(true);
-      navigate({ tab:guideTab, guided:true, date:today, freshDraft:true });
+      navigate({ tab:guide.run.stage === 'quiz' ? 'tests' : 'diary', guided:true, date:today, freshDraft:true });
     } else setPathPage(name);
-  }, [guideTab, navigate, today]);
+  }, [guide.run.stage, navigate, today]);
   const openBilling = useCallback(page => setBillingPage(page === 'gifts' ? 'gifts' : 'billing'), []);
   const nav = useMemo(() => ({ navigate, openBilling, openPath, openThemes: () => showThemes(true) }), [navigate, openBilling, openPath]);
 
@@ -414,7 +419,7 @@ function Shell() {
             <div key={id} className="flex-1 flex-col" style={{ display: activeTab === id ? 'flex' : 'none' }}>
               <Suspense fallback={<ScreenState loading />}>
                 {id === 'diary' ? (
-                  <Screen journeyActive={journey} guide={journey && guideTab === id ? guide : null}
+                  <Screen journeyActive={journey === true} guide={journey && guideTab === id ? guide : null}
                     request={requestFor(id)} today={today} winter={winter} isMonthOpen={isMonthOpen} setIsMonthOpen={setIsMonthOpen}
                     active={activeTab === id} covered={!!(pathPage || billingPage || depth)} />
                 ) : <Screen request={requestFor(id)} active={activeTab === id}
@@ -454,8 +459,8 @@ function Shell() {
           : <BillingPage gifts={billingPage !== 'billing'} onBack={() => setBillingPage(null)} />)}
         {import.meta.env.BASE_URL === '/test/' ? profile && <Suspense fallback={null}>
           <DiaryTour key={request.id} profile={profile} tabs={TABS} replay={request.showTour}
-            stage={journey && !guide.run.resting ? guide.run.stage : null}
-            initial={request.id === 0 && startInDiary && journey && guide.run.stage === 'start'}
+            stage={journey === true && !guide.run.resting ? guide.run.stage : null}
+            initial={request.id === 0 && startInDiary && journey === true && guide.run.stage === 'start'}
             active={activeTab === 'diary' && !hasOverlay && !pathPage && !billingPage && !choosingTheme && !isMonthOpen} />
         </Suspense> : isInstallOfferOpen && profile && !billingPage && <InstallOffer onClose={() => setIsInstallOfferOpen(false)} />}
         <BonusToast />

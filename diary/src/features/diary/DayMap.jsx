@@ -55,10 +55,10 @@ function Prompt({ rows, day, onPrompt }) {
   </details>;
 }
 
-function Moment({ row, main, onMark, onEntry, target }) {
+function Moment({ row, main, onMark, onEntry }) {
   const [expanded,show] = useState(false);
   const summary = row.event || row.reaction || row.addition || row.note || row.steps[0]?.step || 'Открыть запись';
-  return <article className="day-moment" ref={main ? target : null} data-main={main}>
+  return <article className="day-moment" data-main={main}>
     <button className="day-read" type="button" aria-expanded={expanded} onClick={()=>show(!expanded)}>
       <span>{summary}</span>
       {row.priority && <small>Важно · {row.priority}</small>}
@@ -89,22 +89,28 @@ export default function DayMap(props) {
 }
 
 function MapScreen({ day, owner, entries, onEntry, onClose, onWrite, onPrompt }) {
-  const { rows, sections } = useMemo(()=>{
-    const overview = dayOverview(entries,day);
-    return { rows:overview.rows, sections:daySections(overview) };
-  },[entries,day]);
-  const [favorite,select] = useState(()=>readFavorite(owner,day,rows.map(row=>row.id)));
-  const [temporary,warn] = useState(false);
+  const overview = useMemo(()=>dayOverview(entries,day),[entries,day]);
+  const { rows } = overview;
+  // undefined — ждём данные дня, null — пользователь сам снял отметку.
+  const [selection,select] = useState();
+  const favorite = useMemo(()=>selection === undefined
+    ? readFavorite(owner,day,rows.map(row=>row.id)) : selection,[selection,owner,day,rows]);
+  const [error,warn] = useState('');
+  const sections = useMemo(()=>daySections(overview,favorite),[overview,favorite]);
   const [response,cheer] = useState(0);
   const [query,search] = useState(null);
-  const target = useRef(null);
-  const chosen = sections.find(section=>section.items.some(row=>row.id===favorite));
+  const status = useRef(null);
   const visible = query ? sections.map(section=>({
     ...section, items:section.items.filter(row=>matchesDayRow(row,query)),
   })).filter(section=>section.items.length) : sections;
   function mark(id) {
+    requestAnimationFrame(()=>status.current?.scrollIntoView({block:'nearest'}));
+    if (!saveFavorite(owner,day,id)) {
+      warn(id ? 'Не удалось сохранить отметку. Попробуй ещё раз.' : 'Не удалось снять отметку. Попробуй ещё раз.');
+      return;
+    }
+    warn('');
     select(id);
-    warn(!saveFavorite(owner,day,id));
     if (id) {
       cheer(n=>n+1);
       window.Telegram?.WebApp?.HapticFeedback?.selectionChanged?.();
@@ -125,21 +131,24 @@ function MapScreen({ day, owner, entries, onEntry, onClose, onWrite, onPrompt })
           </header>
           {query!==null && <input className="day-search" type="search" autoFocus aria-label="Поиск по записям"
             placeholder="Найти в записях" value={query} onChange={e=>search(e.target.value)}/>}
-          {!rows.length ? <p className="day-empty">Что запомнилось за день?</p>
-            : !visible.length ? <p className="day-empty">Ничего не нашлось</p> :
-              !query && (chosen ?
-                <button type="button" className="day-hint day-marked" onClick={()=>target.current?.scrollIntoView({block:'center'})}>
-                  <Heart size={16} fill="currentColor"/><span>Главное за день{chosen.topic && ' · '+chosen.topic}</span>
-                  <ChevronDown size={16}/>
-                </button> :
-                <p className="day-hint">Отметь сердцем главный момент</p>)}
-          {temporary && <small role="alert">Отметка сохранится только до закрытия карты.</small>}
+          <div ref={status} className="day-status" role="status" aria-atomic="true">
+            {!rows.length ? <p className="day-empty">Что запомнилось за день?</p>
+              : !visible.length ? <p className="day-empty">Ничего не нашлось</p>
+              : error ? <p className="day-hint day-error">{error}</p>
+              : visible[0].items[0].id === favorite ? <div className="day-marked" key={favorite}>
+                <Heart size={19} fill="currentColor" aria-hidden="true"/>
+                <div><strong>Главный момент закреплён</strong><p>Отметка сохранена в этом браузере.</p></div>
+              </div> : !favorite && <p className="day-hint">
+                {selection === null && <strong>Отметка снята. </strong>}
+                Нажми на сердце, чтобы закрепить главный момент вверху карты.
+              </p>}
+          </div>
           {visible.map(({topic,items})=><section className="day-chapter" key={topic}>
             <img src={art.get(topic) || camera} alt="" draggable="false" width="56" height="56"/>
             <div>
-              <h3>{topic || (sections.length===1 ? 'Мой день' : 'Другие моменты')}</h3>
+              <h3>{topic || (sections.length===1 || items[0].id===favorite ? 'Мой день' : 'Другие моменты')}</h3>
               {items.map(row=><Moment key={row.id} row={row} main={row.id===favorite}
-                onMark={mark} onEntry={onEntry} target={target}/>)}
+                onMark={mark} onEntry={onEntry}/>)}
             </div>
           </section>)}
           <button type="button" className="day-write" onClick={onWrite}>

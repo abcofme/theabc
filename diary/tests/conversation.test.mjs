@@ -19,6 +19,7 @@ test('При пропуске вопросов подсказка опирает
   const tests = theme.ids.map(id => ({ id }));
   const { history } = selection(theme, [-1, -1, -1, -1, -1], tests);
   assert.equal(matchConversation(theme, history, tests, 'Не могу сделать выбор').best.id, 19);
+  assert.equal(matchConversation(theme, history, tests, 'У меня низкая самооценка', { quest: { hint: 8 } }).best.id, 8);
 });
 
 test('Старые шкалы не меняют глубину разговора', () => {

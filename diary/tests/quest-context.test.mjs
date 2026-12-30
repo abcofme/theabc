@@ -32,6 +32,41 @@ test('различаем рабочую задачу, сообщение соб�
   ]) assert.equal(situation(hintFor(note), 0).label, expected, note);
 });
 
+test('когда вопросы пропущены, ситуация помогает различить все 20 тестов', () => {
+  const examples = [
+    ['Как мне вступить в разговор?', 2], ['Какое первое впечатление я произвожу?', 3],
+    ['Какую профессию выбрать?', 4], ['Как справиться со стрессом на работе?', 5],
+    ['После работы совсем нет сил', 6], ['Не могу уснуть из-за работы', 6],
+    ['Постоянно сравниваю себя с коллегами', 8], ['Задумался о смысле жизни', 9],
+    ['Как отстоять личные границы с друзьями?', 10], ['Я перебиваю собеседника', 11],
+    ['Моя роль в команде', 12], ['Поссорились с другом в переписке', 13],
+    ['На работе часто меняется настроение', 14], ['Волнуюсь перед разговором', 15],
+    ['Какие задачи на работе мне интересны?', 16], ['Что для меня важнее в карьере?', 17],
+    ['Как вернуть интерес к работе?', 18], ['Сомневаюсь в выборе', 19],
+    ['Близко принимаю чужие переживания', 20], ['Трудно отказать коллеге', 21],
+    ['Сложно переключаться между делами', 27],
+  ];
+  const catalog = themes.flatMap(t => t.ids.map(id => ({ id })));
+  assert.deepEqual(new Set(examples.map(([, id]) => id)), new Set(catalog.map(t => t.id)));
+  for (const [note, expected] of examples) {
+    const context = situation(hintFor(note), 0, note);
+    const { ranked, history } = selection(themes[context.topic], [-1,-1,-1,-1,-1], catalog);
+    assert.equal(recommend(ranked, history, context.test)?.id, expected, note);
+  }
+});
+
+test('пропуски и ничья без подходящей подсказки оставляют выбор открытым', () => {
+  const theme = themes[1];
+  const catalog = theme.ids.map(id => ({ id }));
+  for (const first of [-1, 0]) {
+    const { ranked, history } = selection(theme, [first,-1,-1,-1,-1], catalog);
+    assert.equal(recommend(ranked, history, 6), undefined);
+    assert.equal(recommend(ranked, history, 11).id, 11);
+  }
+  const { ranked, history } = selection(theme, [2,-1,-1,-1,-1], catalog);
+  assert.equal(recommend(ranked, history, 11).id, 2);
+});
+
 test('все 1620 путей с пятью ответами дают рекомендацию по явной цели, пропуски тоже допустимы', () => {
   const catalog = themes.flatMap(t => t.ids.map(id => ({ id })));
   let count = 0;

@@ -1,8 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { matchTests, subjects, themes, totalQuestions } from '../src/features/diary/picker.js';
 
-const catalog = Object.keys(subjects).map(id => ({ id: Number(id), passed: false }));
+// Вопросы Русалова лежат отдельно от общего каталога иллюстраций.
+const manifest = JSON.parse(readFileSync(new URL('../src/features/tests/questionIllustrations.json', import.meta.url), 'utf8'));
+const catalog = [...manifest.map(({ testId: id, testName: name }) => ({ id, name, passed: false })),
+  { id: 27, name: 'Опросник структуры темперамента (ОСТ) В.М. Русалова', passed: false }];
 
 function answersFor(theme, id) {
   const history = [];
@@ -17,6 +21,7 @@ function answersFor(theme, id) {
 test('четыре темы охватывают все тесты, каждый достижим и с сохранённым результатом', () => {
   assert.equal(themes.length, 4);
   assert.equal(catalog.length, 20);
+  assert.deepEqual(Object.keys(subjects).map(Number).sort(), catalog.map(t => t.id).sort());
   assert.deepEqual(themes.flatMap(t => t.ids).sort(), catalog.map(t => t.id).sort());
   for (const theme of themes) {
     for (const question of theme.bank) {
@@ -58,6 +63,13 @@ test('все 6144 пути с пропусками завершаются пос
       assert.equal(ranked.length, 5);
       assert.ok(Math.abs(ranked.reduce((n, item) => n + item.weight, 0) - 1) < 1e-10);
       if (!unclear) assert.ok(ranked[0].reasons.length);
+      const last = history.at(-1);
+      const goal = last.question.options[last.index];
+      if (goal) {
+        assert.equal(unclear, false);
+        assert.equal(ranked[0].id, goal.ids[0]);
+        assert.equal(ranked[0].test.name, catalog.find(t => t.id === goal.ids[0]).name);
+      }
       return;
     }
     assert.ok(!history.some(h => h.question.title === question.title));
@@ -74,7 +86,9 @@ test('отсутствующий в каталоге тест не предла�
   const reduced = catalog.filter(t => t.id !== 8);
   const goal = matchTests(theme, history.slice(0, 4), reduced).question;
   assert.ok(goal.options.every(o => !o.ids.includes(8)));
-  assert.ok(!matchTests(theme, history, reduced).ranked.some(t => t.id === 8));
+  const result = matchTests(theme, history, reduced);
+  assert.ok(!result.ranked.some(t => t.id === 8));
+  assert.equal(result.unclear, true);
   assert.deepEqual(matchTests(theme, [], []).ranked, []);
 });
 
@@ -84,5 +98,7 @@ test('при противоречии между целью и предыдущ�
   const last = history.at(-1);
   last.index = last.question.options.findIndex(o => o.ids.includes(14));
   const { ranked, unclear } = matchTests(theme, history, catalog);
-  assert.ok(unclear || ranked[0].id === 14);
+  assert.equal(unclear, false);
+  assert.equal(ranked[0].id, 14);
+  assert.equal(ranked[1].id, 6);
 });

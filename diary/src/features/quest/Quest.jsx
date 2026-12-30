@@ -15,7 +15,8 @@ const ModeWelcome = import.meta.env.BASE_URL === '/test/' ? lazy(() => import('.
 // редактор и сохранённые диалоги у знакомства и обычной записи общие.
 export default function DiaryGuide({ guide, today, active, diary, covered }) {
   const { run, next, settle, onBack, onSaved, restart, lost } = guide;
-  const { stage, entryId, concern, focus } = run;
+  const welcome = guide.visible === 'welcome';
+  const { stage, entryId, concern, focus } = welcome ? { stage:'start' } : run;
   const panel = useRef(null);
   const recent = diary.entries.find(item => item.id === entryId);
   const [older, setOlder] = useState(null);
@@ -69,9 +70,9 @@ export default function DiaryGuide({ guide, today, active, diary, covered }) {
   };
   return <section className="ui-card dialog-box quest" ref={panel} aria-label="Подсказки дневника" data-stage={stage}>
     {lost && <p className="ui-secondary" role="alert">Текст доступен до обновления страницы.</p>}
-    {stage === 'start' && (ModeWelcome
-      ? <ModeWelcome pause={guide.pause} choose={value => next('thought', { concern:value, action:null, focus:null })} />
-      : <Start pause={guide.pause} choose={value => next('thought', { concern:value, action:null, focus:null })} />)}
+    {stage === 'start' && (ModeWelcome && !welcome
+      ? <ModeWelcome pause={guide.pause} choose={guide.choose} />
+      : <Start pause={guide.pause} choose={guide.choose} resume={welcome && run.stage !== 'start' ? run : null} />)}
     {writing && <EntryForm key={stage} journal quick guide={guide} draftKey={'guide:' + run.runId}
       focus={stage === 'record' ? focus : null}
       question={stage === 'record' ? focus?.question || ideas[concern][0] : undefined}

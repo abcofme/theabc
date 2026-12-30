@@ -67,14 +67,17 @@ export function matchesDayRow(row, query) {
 
 // Размещаем каждую запись ровно один раз. Если она связывает несколько
 // событий, показываем рядом с самой частой общей темой этого дня.
-export function daySections({ rows, topics }) {
+export function daySections({ rows, topics }, favorite) {
   const sectionFor = new Map();
   for (const {label, entryIds} of topics) {
     if (entryIds.length < 2) continue;
     for (const id of entryIds) if (!sectionFor.has(id)) sectionFor.set(id,label);
   }
+  // Закрепляем запись вместе с её темой. В самом дневнике порядок не меняется.
+  const pinned = rows.find(row => row.id === favorite);
+  const ordered = pinned ? [pinned, ...rows.filter(row => row !== pinned)] : rows;
   const sections = new Map();
-  for (const row of rows) {
+  for (const row of ordered) {
     const topic = sectionFor.get(row.id) || row.topics[0] || '';
     if (!sections.has(topic)) sections.set(topic,{ topic, items:[] });
     sections.get(topic).items.push(row);

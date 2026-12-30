@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { currentUser } from '../../utils/platform';
 import { readJourney, recordDay, setJourney } from '../path/journey';
 import { hintFor } from './context';
+import { initialWords, insertQuestion, withoutQuestion } from '../diary/questions';
 import { newRun, noteKey, readNote, resumeRun, writeNote } from './route';
 
 // Навигация приложения остаётся у Shell. Здесь только состояние реплик в дневнике и тестах.
@@ -9,8 +10,8 @@ export default function useStandGuide(today, navigate, visible, setVisible) {
   const [run, setRun] = useState(() => resumeRun(readJourney().quest));
   const owner = currentUser()?.id;
   const key = noteKey(owner, run.runId);
-  const [note, setNote] = useState(() => readNote(key));
-  const [keep, allow] = useState(Boolean(note));
+  const [note, setNote] = useState(() => initialWords(readNote(key), run.stage === 'record' && run.focus?.question));
+  const [keep, allow] = useState(() => !!readNote(key));
   const [lost, warn] = useState(false);
   const activeRun = useRef(run.runId);
   const current = () => currentUser()?.id === owner && activeRun.current === run.runId;
@@ -49,15 +50,26 @@ export default function useStandGuide(today, navigate, visible, setVisible) {
     window.Telegram.WebApp.HapticFeedback?.selectionChanged();
   };
 
+  const begin = (quest, patch = {}) => {
+    onNote('', false);
+    allow(false);
+    activeRun.current = quest.runId;
+    setJourney({ ...patch, quest, guideHidden:false });
+    setRun(quest);
+    setVisible(true);
+  };
+  const choose = concern => {
+    if (run.stage === 'start') {
+      setVisible(true);
+      return next('thought', { concern, action:null, focus:null }, { guideHidden:false });
+    }
+    if (note.trim() && !window.confirm('Начать другую тему? Текст незавершённой мысли будет удалён. Записи в дневнике останутся.')) return;
+    begin({ ...newRun(), stage:'thought', concern });
+  };
   const restart = () => {
     if (note.trim() && !window.confirm('Начать заново и убрать текст из этой вкладки? Сохранённые записи останутся.')) return;
     if (run.stage === 'return' && !window.confirm('Отложить текущее задание и начать новый путь? Запись останется в дневнике.')) return;
-    onNote('', false);
-    allow(false);
-    const quest = newRun();
-    activeRun.current = quest.runId;
-    setJourney({ quest, ...(run.stage === 'return' ? { task:null } : {}) });
-    setRun(quest);
+    begin(newRun(), run.stage === 'return' ? { task:null } : {});
   };
 
   const onBack = () => {
@@ -66,7 +78,9 @@ export default function useStandGuide(today, navigate, visible, setVisible) {
       case 'pause': return next('thought');
       case 'insight': return run.resting ? next('insight', { resting:false }) : next('pause');
       case 'quiz': return next('insight');
-      case 'record': return next(run.focus ? 'quiz' : 'insight');
+      case 'record':
+        if (run.focus) onNote(withoutQuestion(note, run.focus.question));
+        return next(run.focus ? 'quiz' : 'insight');
     }
   };
 
@@ -87,8 +101,11 @@ export default function useStandGuide(today, navigate, visible, setVisible) {
     allow(false);
     next(analyze ? 'answer' : 'step', { entryId, entryDay:today });
   };
-  const onQuestion = ({testId,question,guideKey}) => next('record', { focus:{ test_id:testId, question, guide_key:guideKey } });
+  const onQuestion = ({ testId, question, guideKey }) => {
+    onNote(insertQuestion(note, question));
+    next('record', { focus:{ test_id:testId, question, guide_key:guideKey } });
+  };
   const pause = () => { setVisible(false); setJourney({ guideHidden:true }); };
-  return { run, note, onNote, keep, toggle, lost, next, settle, onBack, onSaved, onQuestion, restart,
+  return { run, note, onNote, keep, toggle, lost, next, settle, onBack, onSaved, onQuestion, restart, choose,
     onNext:() => next('pause', { hint:hintFor(note), action:null }), pause, visible };
 }

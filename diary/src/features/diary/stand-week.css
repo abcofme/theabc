@@ -151,6 +151,7 @@
   margin:auto;
   filter:drop-shadow(0 4px 3px #28160c26);
 }
+.diary-today:has(.q-start) .journal-host { display:none; }
 .journal-actions.journal-games {
   background:transparent;
   box-shadow:none;
@@ -160,13 +161,13 @@
 }
 .journal-actions.journal-games button {
   min-height:54px;
-  background:var(--play-face);
-  color:var(--play-ink);
+  background:var(--choice-face);
+  color:var(--choice-ink);
   padding:4px;
   font-size:clamp(13px,3.8cqi,17px);
   gap:3px;
   font-weight:770;
-  box-shadow:inset 0 2px 3px #ffffffbb,0 4px var(--play-lip),0 6px 6px #0f172535;
+  box-shadow:inset 0 2px 3px var(--rim, #fff7),0 4px var(--choice-edge),0 6px 6px #0f172535;
 }
 .journal-actions.journal-games button img {
   flex:none;

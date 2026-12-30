@@ -11,17 +11,17 @@ import { DiaryTopicArt, TestPreview } from '../tests/DiaryTopicBanner';
 import { nextTestStep } from '../tests/testProgress';
 import useQuestions from './useQuestions';
 import { recommend, situation } from './context';
-import { previousQuizStep, quizResult, readQuiz, saveQuiz, selection, suggestedTopic } from './quiz';
+import { previousQuizStep, quizResult, readQuiz, saveQuiz, selection } from './quiz';
 import './quest.css';
 import './quiz.css';
 
-function Topics({ concern, choose }) {
+function Topics({ suggested, choose }) {
   return <>
     <h2 className="q-title">О чём думаешь?</h2>
     <div className="q-grid quiz-grid">
       {themes.map(({ name }, i) => <button key={name} type="button" className="q-tile quiz-tile"
-        data-suggested={suggestedTopic(concern) === i} onClick={() => choose(i)}>
-        {suggestedTopic(concern) === i && <span><Star size={14} fill="currentColor" />Советую</span>}
+        data-suggested={suggested === i} onClick={() => choose(i)}>
+        {suggested === i && <span><Star size={14} fill="currentColor" />Советую</span>}
         <img src={illustrations[i].image} alt="" draggable="false" />
         {name}
       </button>)}
@@ -56,7 +56,7 @@ export default function Quiz({ guide, active, onOpen, onRetake, incoming, clearR
   const { run: { runId, concern, hint }, onBack, onQuestion } = guide;
   const ownerId = currentUser()?.id;
   const { profile } = useProfile();
-  const context = situation(hint, concern);
+  const context = situation(hint, concern, guide.note);
   const [state, setState] = useState(() => {
     const saved = readQuiz(ownerId, runId, concern, hint);
     return { ...saved, topic: saved.topic ?? context.topic };
@@ -70,8 +70,8 @@ export default function Quiz({ guide, active, onOpen, onRetake, incoming, clearR
   const catalog = profile.categories.flatMap(c => c.tests);
   const { question, history, ranked, unclear } = selection(theme, state.answers, catalog);
   const selected = ranked?.find(item => item.id === state.selectedId);
-  const choosing = showAll;
-  const match = choosing ? null : selected ?? recommend(ranked, history, context.test);
+  const match = showAll ? null : selected ?? recommend(ranked, history, context.test);
+  const choosing = ranked?.length > 0 && !match;
 
   // Выбор в обычном каталоге работает и при свёрнутой подсказке.
   if (incoming && handled !== incoming) {
@@ -146,7 +146,7 @@ export default function Quiz({ guide, active, onOpen, onRetake, incoming, clearR
       <div className="q-scene quiz-scene" key={stage + ':' + id}>
         {result ?
           <Result key={id} concern={concern} hint={hint} test={result} onQuestion={question => { clearResult(); onQuestion(question); }} retake={() => onRetake(result)} />
-        : !theme ? <Topics concern={concern} choose={topic => move({ topic, answers: [] })} />
+        : !theme ? <Topics suggested={context.topic} choose={topic => move({ topic, answers: [] })} />
         : question ? <>
           <div className="quiz-count">
             <img src={illustrations[state.topic].image} alt="" draggable="false" />

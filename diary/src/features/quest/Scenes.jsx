@@ -15,18 +15,22 @@ import brain from '../../assets/icons/brain.webp';
 
 const themeArt = [work, moon, fire, brain];
 
-export function Start({ choose, pause }) {
+export function Start({ choose, pause, resume }) {
   const { profile } = useProfile();
+  const { openPath } = useAppNav();
   const [more, toggle] = useState(false);
   return <div className="q-scene q-start">
     <Question active prompt="Что у тебя на уме?">
-      <small>За пару минут найдём шаг. Завтра проверим, как он сработал.</small>
+      <small>Выбери тему или напиши своими словами.</small>
     </Question>
     <div className="q-grid">
       {themes.map(({ title }, i) => <button key={title} className="q-tile" onClick={() => choose(i)}>
         <img src={themeArt[i]} alt="" />{title}
       </button>)}
     </div>
+    {resume && <button className="q-resume" type="button" onClick={() => openPath('journey')}>
+      Продолжить «{themes[resume.concern].title}» <ChevronRight size={16} />
+    </button>}
     <div className="q-buttons">
       <button className="q-link" type="button" aria-expanded={more} onClick={() => toggle(!more)}>
         {more ? 'Свернуть' : 'Что получу?'}

@@ -2,6 +2,7 @@ import { lazy, Suspense, useState, useEffect, useLayoutEffect, useRef, useId } f
 import { Check } from '../../components/ClayIcon';
 import ClayText from '../../components/ClayText';
 import { readDraft, saveDraft, clearDraft } from './drafts';
+import { initialWords, insertQuestion } from './questions';
 import { useProfile } from '../../context/profile';
 import { analysisLock, formatLeaves } from './utils';
 import DictationField from './DictationField';
@@ -145,7 +146,9 @@ function EntryEditor({ initial, draftKey, question, focus, cardQuestion, rows = 
   // В знакомстве текст принадлежит маршруту. Обычный черновик этого дня
   // может существовать независимо, в том числе для того же вопроса теста.
   const guide = dialogue?.guide;
-  const [draft, setText] = useState(() => guide ? '' : readDraft(owner, draftKey, initial, focus));
+  const [draft, setText] = useState(() => guide ? '' : initialWords(
+    readDraft(owner, draftKey, initial, focus), !initial && (focus?.question || question)
+  ));
   const text = guide ? guide.note : draft;
   const title = focus?.question || initial?.journey?.question || initial?.journey?.dialogue || cardQuestion;
   const placeholder = title ? 'Добавь пару слов о ситуации и своей реакции.'
@@ -178,6 +181,10 @@ function EntryEditor({ initial, draftKey, question, focus, cardQuestion, rows = 
     if (guide) return guide.onNote(value);
     setText(value);
     setDraftSaved(saveDraft(owner, draftKey, value));
+  };
+  const insert = (prompt, replace) => {
+    change(insertQuestion(text === replace ? '' : text, prompt));
+    document.getElementById(fieldId)?.focus({ preventScroll: true });
   };
   const dictation = useDictation(phrase => {
     change(appendDictated(text, phrase));
@@ -248,7 +255,7 @@ function EntryEditor({ initial, draftKey, question, focus, cardQuestion, rows = 
     <div ref={formRef} className={dialogue ? 'quick-entry dialog-editor' : quick ? 'quick-entry' : 'flex flex-col gap-4'}
       role={dialogue ? 'group' : undefined} aria-label={dialogue ? 'Диалог с дневником' : undefined}
       style={focus || compose || dialogue ? { scrollMarginBottom: 'var(--entry-scroll-gap, calc(104px + var(--app-bottom-inset)))' } : undefined}>
-      {dialogue ? dialogue.header({ fieldId, locked, dictation }) : title ? <h2 className="text-balance">{label}</h2> : label}
+      {dialogue ? dialogue.header({ fieldId, locked, dictation, text, insert }) : title ? <h2 className="text-balance">{label}</h2> : label}
       <DictationField dictation={dictation} disabled={isSubmitting} action={quick ? dialogue?.consent ?? save : null}>
         <div className="entry-input">
           <textarea

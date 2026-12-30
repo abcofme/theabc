@@ -3,6 +3,7 @@ import { RefreshCw, Send } from '../../components/ClayIcon';
 import { currentUser } from '../../utils/platform';
 import { readTextDraft, saveTextDraft } from './drafts';
 import { Question } from './DialogTurns';
+import { includesQuestion } from './questions';
 import { themes } from '../quest/route';
 
 const today = [
@@ -33,7 +34,8 @@ function GuidedDialog({ Editor, guide, ...props }) {
     onFocusConflict: () => setStale(true),
     placeholder: thought ? 'Твоя мысль…' : 'Что произошло и как тебе было?',
     scroll: true,
-    header: ({ fieldId, dictation }) => <Question prompt={prompt} fieldId={fieldId}
+    header: ({ fieldId, dictation, text }) => <Question
+      prompt={focus && includesQuestion(text, prompt) ? 'Что произошло? Что ты при этом чувствуешь?' : prompt} fieldId={fieldId}
       listening={dictation.state === 'recording'} active />,
     consent: thought ? <label className="stand-note-consent">
       <input type="checkbox" className="ui-checkbox" checked={keep} onChange={event => toggle(event.target.checked)} />
@@ -81,12 +83,19 @@ function RegularDialog({ Editor, pastDay, scrollToDialog, ...props }) {
   const dialogue = {
     prompt,
     scroll: scrollToDialog || !!supplied,
-    header: ({ fieldId, locked, dictation }) => <Question prompt={prompt} fieldId={fieldId}
-      listening={dictation.state === 'recording'} active>
-      {!supplied && <button type="button" disabled={locked} onClick={advance}>
-        <RefreshCw size={14} /> Другой вопрос
-      </button>}
-    </Question>,
+    header: ({ fieldId, locked, dictation, text, insert }) => {
+      const included = includesQuestion(text, prompt);
+      return <Question prompt={included ? 'Добавь пару слов о том, что случилось.' : prompt} fieldId={fieldId}
+        listening={dictation.state === 'recording'} active>
+        {!included && <button type="button" disabled={locked} onClick={() => insert(prompt)}>Вставить вопрос</button>}
+        {!supplied && <button type="button" disabled={locked} onClick={() => {
+          if (!text.trim() || text === prompt) insert(prompts[next], prompt);
+          advance();
+        }}>
+          <RefreshCw size={14} /> Другой вопрос
+        </button>}
+      </Question>;
+    },
   };
   const submit = async (...args) => {
     await props.onSubmit(...args);

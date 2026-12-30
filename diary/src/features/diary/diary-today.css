@@ -3,6 +3,7 @@
 .diary-today .ui-card.winter-composer:has(.quick-entry) { padding-block: 15px 17px; }
 .quick-entry, .quick-entry .dictation-field { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; }
 .quick-entry .entry-input .ui-input { padding-block: 10px; }
+.dialog-editor .dialog-bubble button { margin-right: 10px; color: var(--play-ink); }
 .quick-entry__actions { display: flex; gap: 10px; align-items: stretch; }
 .quick-entry__actions .dictation-bar { position: static; padding: 0; background: none; flex: 1 0 auto; }
 .quick-entry__actions .dictation-button:not(.dictation-button--recording) {

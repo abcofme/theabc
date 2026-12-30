@@ -141,7 +141,7 @@ export default function DiaryTab({ active, covered, today, winter, isMonthOpen, 
     <ScreenState error title="Не удалось загрузить дневник" onRetry={() => setReloadTick(t => t + 1)} />
   ) : null;
 
-  const visibleEntries = guide?.run.stage === 'answer'
+  const visibleEntries = journeyActive && guide?.run.stage === 'answer'
     ? todayEntries.filter(row => row.id !== guide.run.entryId) : todayEntries;
   const composer = guide ? (
     <Suspense fallback={<ScreenState loading />}>
@@ -164,7 +164,7 @@ export default function DiaryTab({ active, covered, today, winter, isMonthOpen, 
       <div className="ui-card dialog-box">
         <EntryForm
           journal
-          key={focus || card || activeRequest?.freshDraft ? request.id : today}
+          key={question || card || activeRequest?.freshDraft ? request.id : today}
           cardQuestion={card ? question : undefined}
           askBeforeAnalysis
           plainDraft={plainDraft}

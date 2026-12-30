@@ -1,5 +1,6 @@
 import { lazy, useEffect, useRef, useState } from 'react';
 import DiaryMascot from '../profile/DiaryMascot';
+import { includesQuestion } from './questions';
 import './dialogue.css';
 
 const Pondering = lazy(() => import('./Pondering'));
@@ -35,7 +36,7 @@ export function Question({ prompt, fieldId, children, active, listening }) {
 export function SavedTurn({ entry, pending, children }) {
   const prompt = entry.journey.question || entry.journey.dialogue;
   return <>
-    {pending ? <p className="dialog-recall">{prompt}</p> : <Question prompt={prompt} />}
+    {!includesQuestion(entry.event, prompt) && (pending ? <p className="dialog-recall">{prompt}</p> : <Question prompt={prompt} />)}
     <div className="dialog-sent">{children}</div>
   </>;
 }

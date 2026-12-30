@@ -27,14 +27,22 @@
   transition: transform .12s, box-shadow .12s;
 }
 .q-main, .q-option, .q-tile, .test-runner[data-quiz] .ui-button--outline {
-  color: var(--play-ink); background: var(--play-face);
-  box-shadow: inset 0 2px 2px #ffffffdf, inset 0 -3px 4px #19233016, 0 4px var(--play-lip), 0 7px 7px var(--shadow, #21150938);
+  color: var(--choice-ink); background: var(--choice-face);
+  box-shadow: inset 0 2px 2px var(--rim, #fff8), inset 0 -3px 4px #19233016, 0 4px var(--choice-edge), 0 7px 7px var(--shadow, #21150938);
   margin-bottom: 4px;
 }
 .quest :is(.q-main, .q-option[aria-pressed=true], .quiz-tile[data-suggested=true]) {
-  --play-face: var(--play-gold);
-  --play-lip: var(--play-gold-lip);
+  background: var(--choice-active);
+  color: var(--ui-on-action);
+  --choice-edge: var(--choice-active-edge);
 }
+.q-resume {
+  display: flex; justify-content: center; align-items: center; gap: 5px;
+  border-radius: 20px; min-height: 44px; padding: 8px; font-weight: 720;
+  background: var(--choice-active); color: var(--ui-on-action);
+  box-shadow: inset 0 2px 2px #fff5, 0 3px var(--choice-active-edge);
+}
+.q-resume svg { flex: none; }
 .q-buttons { display: flex; justify-content: space-around; align-items: center; gap: 8px; }
 .q-link { padding: 6px 3px; min-height: 42px; font-size: 15px; color: inherit; background: transparent; gap: 3px; }
 .quest .q-step { padding: 0 15px; }
@@ -67,7 +75,7 @@
 @media (prefers-reduced-motion: no-preference) {
   .q-scene { animation: diary-suggest-in .2s ease-out; }
   .q-tile:active img { transform: rotate(-6deg); }
-  :is(.q-main,.q-option,.q-tile):not(:disabled):active { transform: translateY(3px) scale(.99); box-shadow: inset 0 2px 4px #0a2b4722, 0 2px var(--play-lip); }
+  :is(.q-main,.q-option,.q-tile):not(:disabled):active { transform: translateY(3px) scale(.99); box-shadow: inset 0 2px 4px #0a2b4722, 0 2px var(--choice-edge); }
 }
 @keyframes diary-suggest-in { from { opacity: .7; translate: 0 4px; } }
 .quest[data-stage=answer] .entry-game { text-align: left; min-width: 0; }

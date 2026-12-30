@@ -11,6 +11,7 @@ import Pondering from '../Pondering';
 import DictationField from '../DictationField';
 import { appendDictated, useDictation } from '../useDictation';
 import { clearDraft, readDraft, saveDraft } from '../drafts';
+import { includesQuestion, initialWords } from '../questions';
 import { answered, asEntry, beginMessage, edit, firstMode, preparedStory, requestFor, restoreMessage, resume,
   storySource, threadKey } from './conversation';
 import DiaryChat from './DiaryChat';
@@ -145,8 +146,10 @@ export default function PersonalEditor({ draftKey, focus, question, onSubmit, on
     window.history.replaceState(window.history.state, '', url);
     setJourney({ diaryMode: 'chat', guideHidden: true });
   }, [chatOpen]);
+  const supplied = focus?.question || question;
   const [state, setState] = useState(() => {
     const active = readActive(key, readDraft(owner, draftKey, null, focus));
+    if (supplied && !active.outgoing && !active.turns.length) return { ...active, words:initialWords(active.words, supplied) };
     return mode !== 'chat' && active.outgoing ? restoreMessage(active) : active;
   });
   const [preview, showPreview] = useState(false);
@@ -161,8 +164,8 @@ export default function PersonalEditor({ draftKey, focus, question, onSubmit, on
   const text = writing ? (state.prepared ? state.draft : asEntry(state)) : state.words;
   const last = state.turns.at(-1);
   const interview = mode === 'interview';
-  const supplied = focus?.question || question;
-  const prompt = supplied || (interview ? (pastDay ? 'Какой момент того дня хочется разобрать?' : 'О каком моменте дня хочется рассказать?')
+  const topic = includesQuestion(text, supplied) ? null : supplied;
+  const prompt = topic || (interview ? (pastDay ? 'Какой момент того дня хочется разобрать?' : 'О каком моменте дня хочется рассказать?')
     : 'Что у тебя на уме? Я слушаю.');
   const followUp = interview && last?.mode === 'chat' && !last.reply.endsWith('?')
     ? 'Что для тебя сейчас самое важное в этой истории?' : '';
@@ -308,7 +311,7 @@ export default function PersonalEditor({ draftKey, focus, question, onSubmit, on
     {review ? <div className="mode-review">
       <label htmlFor={fieldId}>Твоя запись</label>
       <small>{state.prepared && !text ? 'Расскажи, что произошло, здесь или в чате.' : 'Проверь и поправь текст перед сохранением.'}</small>
-    </div> : writing ? (supplied && <label className="mode-topic" htmlFor={fieldId}>{supplied}</label>)
+    </div> : writing ? (topic && <label className="mode-topic" htmlFor={fieldId}>{topic}</label>)
       : last || busy === 'reply' ? <Transcript turns={state.turns} pending={busy === 'reply' ? state.words : ''} followUp={followUp} />
       : <Question active fieldId={fieldId} prompt={prompt} listening={dictation.state === 'recording'} />}
     {!writing && <label className="mode-memory">

@@ -68,8 +68,8 @@ export function deckFor(card) {
 
 export function matchConversation(theme, history, tests, draft, journey = {}) {
   const match = matchTests(theme, history, tests);
-  const hint = hintFor(draft) || journey.quest?.hint;
-  const { test } = situation(hint, journey.concern ?? journey.quest?.concern);
+  const hint = draft?.trim() ? hintFor(draft) : journey.quest?.hint;
+  const { test } = situation(hint, journey.concern ?? journey.quest?.concern, draft);
   return { ...match, best: recommend(match.ranked, history, test) };
 }
 

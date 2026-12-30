@@ -89,6 +89,24 @@
   --play-ink: #523019; --play-face: #ffcd8b; --play-lip: #ce8135;
 }
 
+/* Выбор темы, способ записи и быстрые действия используют палитру календаря. */
+:root {
+  --choice-face: var(--nav-active, var(--play-face));
+  --choice-edge: var(--edge, var(--play-lip));
+  --choice-ink: var(--ui-text);
+  --choice-active: var(--button, var(--ui-action));
+  --choice-active-edge: var(--button-edge, color-mix(in srgb, var(--ui-action), black 25%));
+  --choice-icon: var(--button-edge, var(--play-ink));
+}
+:root[data-winter][data-theme="dark"] {
+  --choice-face: color-mix(in srgb, var(--nav-active), var(--ink) 9%);
+  --choice-icon: var(--winter-nav);
+}
+:root[data-theme="dark"]:not([data-winter]) {
+  --choice-face: #7b3b38;
+  --choice-edge: #41191b;
+}
+
 :root .dialog-bubble { color: var(--play-ink); background: var(--play-paper); }
 :root .dialog-bubble::before { background: var(--play-paper); }
 :root .pair .pair-person[data-empty] {
