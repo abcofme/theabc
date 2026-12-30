@@ -13,7 +13,7 @@ import { entryHeading, initialWords } from '../questions';
 import { answered, asEntry, beginMessage, edit, firstMode, preparedStory, requestFor, restoreMessage, resume,
   selectStyle, storySource, threadKey } from './conversation';
 import DiaryChat from './DiaryChat';
-import { discussionDraft, testContext } from './chatTests';
+import { discussionDraft, profileDraft, testContext } from './chatTests';
 import ModeButtons from './ModeButtons';
 
 const WebApp = window.Telegram.WebApp;
@@ -38,7 +38,7 @@ function PrepareStory({ state, change, back, owner, draftKey, focus }) {
           setIssue('Черновик изменился в другой вкладке. Открой дневник заново.');
           return;
         }
-        ready(summary);
+        ready(stand ? profileDraft(state, summary) : summary);
       } catch (error) {
         if (active) setIssue(error.status === 422 ? error.message : 'Не получилось составить запись. Переписка сохранена.');
       }

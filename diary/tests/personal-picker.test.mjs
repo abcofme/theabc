@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { subjects, themes } from '../src/features/diary/picker.js';
 import { clarify, fitRequest, recentSignals, signals } from '../src/features/diary/testFit.js';
-import { askResult, discussionDraft, dismissTest, discussTest, profileQuestion, testContext } from '../src/features/diary/modes/chatTests.js';
+import { askResult, discussionDraft, dismissTest, discussTest, profileDraft, profileQuestion, testContext } from '../src/features/diary/modes/chatTests.js';
 import { answered, asEntry, beginMessage, edit, requestFor, resume, storySource } from '../src/features/diary/modes/conversation.js';
 
 const catalog = Object.keys(subjects).map(Number).map(id => ({ id, passed: id === 5 || id === 19 }));
@@ -139,4 +139,10 @@ test('Вопрос о нескольких результатах сохраня
   assert.equal(restored.words, draft);
   assert.equal(storySource(restored), null);
   assert.equal(discussionDraft(restored), 'Хочу понять, какая работа мне подходит по моим тестам.');
+  const followup = answered(beginMessage(edit(restored, 'А как это связано с моей записью?', false), 23),
+    'chat', { reply: 'Ты любишь помогать другим.' });
+  assert.equal(discussionDraft(followup), null);
+  assert.equal(profileDraft(followup, ''), 'Хочу понять, какая работа мне подходит по моим тестам.');
+  assert.equal(profileDraft(followup, 'Мне нравится учить.'), 'Мне нравится учить.');
+  assert.equal(profileDraft({ ...followup, prepared: 1 }, ''), '');
 });

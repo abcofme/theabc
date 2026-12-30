@@ -198,6 +198,15 @@ class TopicChatTests(unittest.IsolatedAsyncioTestCase):
             self.assertNotIn("test", result.json())
             self.assertIn(topic_chat.STYLES[style], self.reply.await_args.args[0][0]["content"])
 
+    async def test_no_career_inference_from_unrelated_story_without_tests(self):
+        result = await self.client.post(self.path, json={
+            **self.data, "topic": "diary", "words": "Что говорят мои тесты о выборе профессии?",
+            "history": [{"words": "Стараюсь для друзей", "reply": "Сколько сил уходит."}],
+        })
+        self.assertEqual(result.status_code, 200)
+        self.assertIn(topic_chat.NO_RESULTS, self.reply.await_args.args[0][0]["content"])
+        self.assertNotIn("test", result.json())
+
     async def test_career_discussion_and_picker_are_different_requests(self):
         req = topic_chat.TopicMessage(**self.data)
         for text in ("Какая работа мне подойдёт исходя из тестов?", "Кем мне работать?",

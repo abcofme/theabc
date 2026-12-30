@@ -16,6 +16,14 @@ export function profileQuestion(state, question) {
   return { ...next, words: state.words, outgoing: { ...next.outgoing, choice: true, profileQuestion: true } };
 }
 
+// Если за вопросом о тестах идут лишь уточнения, в ответе может не быть события.
+// Тогда оставляем намерение автора, без приписывания ему выводов дневника.
+export function profileDraft(state, summary) {
+  const first = state.turns[0];
+  if (summary || !first?.profileQuestion) return summary;
+  return discussionDraft({ ...state, turns: [first] }) || summary;
+}
+
 export function discussionDraft(state, discussion) {
   const first = state.turns[0];
   if (!first || state.prepared || state.draft || state.turns.some(t => !t.choice) || state.outgoing) return null;
