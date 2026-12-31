@@ -4,6 +4,7 @@ import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js'
 import { outfit, fillDrawers } from './wardrobe.js'
 import { animateDog } from './puppy.js'
 import { makeToyRoom, thumbnail, loadToy, disposeToy } from './toy-room.js'
+import { makeParcel, assemble } from './workshop.js'
 
 const pi = Math.PI
 const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -243,6 +244,7 @@ export async function makeWorld(canvas, click, chirp, notify, choosePlaced) {
   const gift = new T.Group()
   scene.add(gift)
   const spark = artwork(128, 128, (c) => star(c, 64, 64, 64))
+  const parcel = makeParcel(scene, loader, sprite, spark, shadow, reduce)
   const symbols = {}
   for (const [effect, glyph] of Object.entries({ hearts: '♥', kiss: '♥', snow: '❄' })) {
     symbols[effect] = artwork(128, 128, (ctx) => {
@@ -263,6 +265,7 @@ export async function makeWorld(canvas, click, chirp, notify, choosePlaced) {
     drag,
     zoom = 1
   let toy,
+    assembling,
     turn = 0
   const room = makeToyRoom(scene, camera, shadow, chirp, burst, notify, choosePlaced)
   function go(next) {
@@ -270,6 +273,7 @@ export async function makeWorld(canvas, click, chirp, notify, choosePlaced) {
     if (next !== 'toy' && toy) {
       disposeToy(toy)
       toy = null
+      assembling = null
     }
     if (mode === 'Mirror' && next !== mode) stopCamera()
     mode = next
@@ -278,10 +282,11 @@ export async function makeWorld(canvas, click, chirp, notify, choosePlaced) {
     zoom = 1
     if (mode !== 'Pup') puppy.play([])
   }
-  async function showToy(item) {
+  async function showToy(item, fresh) {
     const model = await loadToy(item)
     if (toy) disposeToy(toy)
     toy = model
+    assembling = fresh && !reduce ? assemble(model) : null
     gift.userData.size = 3.38
     gift.add(toy)
   }
@@ -320,6 +325,7 @@ export async function makeWorld(canvas, click, chirp, notify, choosePlaced) {
     const tween = (a, b) => lerp(a, b, ease)
     const index = drawers.findIndex((o) => o.name === mode)
     const focusDog = mode === 'Pup'
+    const making = mode === 'Making'
     const isToy = mode === 'toy'
     const home = mode === ''
     const editing = mode === 'Play'
@@ -328,13 +334,18 @@ export async function makeWorld(canvas, click, chirp, notify, choosePlaced) {
     table.position.x = tx
     const furnishingScale = furnished ? (portrait ? 0.79 : 0.76) : 1
     table.scale.set(portrait ? 1 : 1.1, 1, 1).multiplyScalar(furnishingScale)
-    const pupX = portrait ? (furnished ? 1.83 : 1.26) : 3.14
-    let pupZ = portrait ? 3.5 : 1.02
+    const pupX = making ? -1.42 : portrait ? (furnished ? 1.83 : 1.26) : 3.14
+    let pupZ = making ? 1 : portrait ? 3.5 : 1.02
     let target = [0, 2.76, 0.05, Math.max(9.23, 10.15 / aspect), 0.18]
     if (portrait) target = [0, 2.3, 0.7, Math.max(10, 6.26 / aspect), 0.23]
     if (focusDog) {
       const height = Math.max(6.7, 4.25 / aspect, 3.65 / Math.max(0.32, floor - 0.14))
       target = [pupX, (floor - 0.5) * height - 0.12, pupZ, height, 0.12]
+    }
+    if (making) {
+      const top = Math.max(0.13, 62 / innerHeight)
+      const height = Math.max(6.88 / aspect, 4.12 / Math.max(0.2, floor - top))
+      target = [0, (floor - 0.5) * height - 0.12, 1, height, 0.16]
     }
     if (mode === 'Mirror') target = [tx, 3.8, -0.4, Math.max(5.5, 4.06 / aspect), 0.03]
     if (mode === 'Plaque')
@@ -361,23 +372,30 @@ export async function makeWorld(canvas, click, chirp, notify, choosePlaced) {
     camera.position.set(x, y + 20 * Math.sin(angle), z + 20 * Math.cos(angle))
     camera.lookAt(x, y, z)
     camera.updateProjectionMatrix()
-    table.visible = !focusDog && !isToy
-    dog.visible = dogShade.visible = home || focusDog || editing
+    table.visible = !focusDog && !isToy && !making
+    dog.visible = dogShade.visible = home || focusDog || editing || making
+    parcel(making, t)
     gift.visible = isToy
     if (!isToy) gift.rotation.x = 0
     gift.position.set(0, 2 + 0.068 * Math.sin(t * 2.7), 1)
     gift.rotation.y = turn + (reduce ? 0 : 0.31 * Math.sin(t * 1.15))
     gift.scale.setScalar((gift.userData.size || 1) * zoom)
+    if (isToy && assembling?.(t)) {
+      assembling = null
+      notify('Игрушка готова!')
+      burst('stars')
+      chirp('bark')
+    }
     drawers.forEach((drawer, i) => {
       trays[i].visible = i === index || drawer.position.z > 0.2
       drawer.position.z = tween(drawer.position.z, i === index ? 2.16 : 0)
     })
-    const place = puppy.update(t, burst)
-    const base = focusDog ? 1 : furnished ? (portrait ? 0.65 : 0.9) : portrait ? 0.73 : 1.1
+    const place = puppy.update(t, burst, making && !reduce)
+    const base = focusDog || making ? 1 : furnished ? (portrait ? 0.65 : 0.9) : portrait ? 0.73 : 1.1
     dog.scale.multiplyScalar(base)
     dog.position.x += pupX
     dog.position.z += pupZ
-    if (portrait && !focusDog && !furnished) dog.position.y -= 0.53
+    if (portrait && !focusDog && !furnished && !making) dog.position.y -= 0.53
     dogShade.position.set(dog.position.x, Math.min(0.01, dog.position.y), dog.position.z)
     dogShade.material.opacity = 0.95 / (1 + Math.max(0, place) * 2)
     dogShade.scale.setScalar(base)
@@ -502,6 +520,9 @@ export async function makeWorld(canvas, click, chirp, notify, choosePlaced) {
   return {
     go,
     burst,
+    get assembling() {
+      return !!assembling
+    },
     showToy,
     room,
     thumbnail: (bytes) => thumbnail(renderer, scene.environment, bytes),

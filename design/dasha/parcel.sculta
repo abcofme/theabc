@@ -1,0 +1,5 @@
+# Rounded lacquered toy box, lid, satin knot and star-shaped charms.
+parcel = box(2,1.8,1.34) | bevel(all,.12,5) | smooth(angle=42)
+lid = box(2.12,1.92,.40) | bevel(all,.1,5) | smooth(angle=42)
+knot = sphere(.5,segs=24,rings=16) | smooth(angle=45)
+star = extrude2d([(0,.5),(.14,.18),(.5,.15),(.23,-.07),(.3,-.45),(0,-.26),(-.3,-.45),(-.23,-.07),(-.5,.15),(-.14,.18)],-.085,.085) | bevel(all,.024,3) | smooth(angle=36)

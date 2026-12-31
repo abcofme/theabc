@@ -27,7 +27,7 @@ export function animateDog(get, chirp) {
     previous = []
     sit = 0
   }
-  function update(t, burst) {
+  function update(t, burst, making) {
     if (move && t - start >= duration) {
       if (move === 'sit') sit = 1
       if (move === 'lie' || move === 'sleep') sit = 2
@@ -156,6 +156,14 @@ export function animateDog(get, chirp) {
         default:
           break
       }
+    if (making) {
+      yaw = 0.61 + 0.11 * sin(t * 2)
+      tilt = 0.12 * sin(t * 3)
+      pitch = -0.07 + 0.09 * cos(t * 2.8)
+      pawL = 1.04 + 0.62 * f
+      pawR = 1.04 - 0.62 * f
+      up = 0.065 * (1 + sin(t * 5.6))
+    }
     dog.position.set(x, up, 0)
     dog.rotation.set(pitch, yaw, roll)
     dog.scale.setScalar(size)
@@ -170,8 +178,8 @@ export function animateDog(get, chirp) {
     earR.rotation.z = -earL.rotation.z
     left.rotation.x = -pawL
     right.rotation.x = -pawR
-    legL.rotation.x = down * 1.14 + pawL * 0.5
-    legR.rotation.x = down * 1.14 + pawR * 0.5
+    legL.rotation.x = making ? 0 : down * 1.14 + pawL * 0.5
+    legR.rotation.x = making ? 0 : down * 1.14 + pawR * 0.5
     eyeL.scale.y = eyeR.scale.y = blink
     return up
   }

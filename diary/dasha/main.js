@@ -13,7 +13,7 @@ let game,
   sound = true,
   audio,
   cam = false,
-  pending = false,
+  pending,
   ready,
   activeItem,
   formMode,
@@ -170,13 +170,14 @@ function takeFromChest(item) {
     work.hidden = true
   }
 }
-async function viewToy(item) {
+async function viewToy(item, fresh = false) {
   takeFromChest(item)
   try {
-    await game.showToy(item)
+    await game.showToy(item, fresh && !item.temporary)
     viewing = item
     go('toy')
   } catch {
+    if (mode === 'Making') go('Pup')
     notice('Не удалось достать игрушку. Попробуй ещё раз.')
   }
 }
@@ -201,6 +202,7 @@ function selectInRoom() {
 $('#shelf').onclick = openChest
 $('#dragon').onclick = () => {
   chest.close()
+  if (pending || ready) return work.click()
   order('toy', 'Бирюзовый дракон')
 }
 $('#create').onclick = () => {
@@ -222,6 +224,7 @@ const names = {
   Jewels: 'Украшения',
   Beauty: 'Косметичка',
   Pup: 'Робопёс',
+  Making: 'Мастерская',
   toy: 'Твоя игрушка',
   Play: 'Моя комната',
   Plaque: 'Для подружек',
@@ -256,6 +259,12 @@ function go(next = '', requestCamera = false) {
     button('Создать 3D-предмет', () => ask('toy'), 'make', group)
     button('Мои игрушки', openChest, '', group)
   }
+  if (mode === 'Making') {
+    controls.append($('#making').content.cloneNode(true))
+    $('#controls h2').textContent = pending.label
+    $('#controls button').onclick = () => go()
+    displayProgress()
+  }
   if (mode === 'toy') {
     button('−', () => game.zoom(0.83)).ariaLabel = 'Уменьшить'
     button('Повернуть', game.spin)
@@ -264,11 +273,13 @@ function go(next = '', requestCamera = false) {
     button('Мои игрушки', openChest)
     button('Ещё игрушку', () => ask('toy'), 'magic')
     button('К робопсу', () => go('Pup'))
-    game.burst()
+    if (!game.assembling) game.burst()
     notice(
-      viewing.temporary
-        ? 'Нет места. Игрушка доступна только до закрытия страницы.'
-        : 'Вращай игрушку пальцем',
+      game.assembling
+        ? 'Собираю игрушку из деталей…'
+        : viewing.temporary
+          ? 'Нет места. Игрушка доступна только до закрытия страницы.'
+          : 'Вращай игрушку пальцем',
     )
   }
   if (mode === 'Play') {
@@ -394,7 +405,7 @@ function openResult() {
   ready = null
   work.hidden = true
   if (model) {
-    viewToy(item)
+    viewToy(item, true)
   } else {
     go('Pup')
     game.play(moves)
@@ -402,8 +413,30 @@ function openResult() {
 }
 work.onclick = () => {
   if (ready) openResult()
+  else if (pending?.toy) go('Making')
   else if (pending) notice('Я позову, когда закончу. А пока можно поиграть!')
 }
+
+function displayProgress() {
+  const sec = Math.max(0, Math.floor((Date.now() - pending.created) / 1000))
+  const time = Math.floor(sec / 60) + ':' + String(sec % 60).padStart(2, '0')
+  work.textContent = (pending.toy ? '✦ Мастерская · ' : '✦ Думаю · ') + time
+  if (mode !== 'Making') return
+  const panel = $('#controls .order')
+  panel.dataset.step = pending.step || 0
+  const status = panel.querySelector('[role=status]')
+  const text = pending.activity || 'Отправляю желание…'
+  if (status.textContent !== text) status.textContent = text
+  panel.querySelector('time').textContent = time
+}
+
+function progress(request, step, activity) {
+  if (request !== pending) return
+  pending.step = step
+  pending.activity = activity
+  displayProgress()
+}
+
 async function json(url, opts) {
   const response = await fetch('/magic/' + url, { ...opts, signal: AbortSignal.timeout(12000) })
   if (!response.ok) throw Error(String(response.status))
@@ -411,6 +444,7 @@ async function json(url, opts) {
 }
 
 async function collect(order, url) {
+  progress(order, 2, 'Достаю игрушку…')
   const response = await fetch(url, { signal: AbortSignal.timeout(30000) })
   if (!response.ok) throw Error(String(response.status))
   const bytes = await response.arrayBuffer()
@@ -426,12 +460,20 @@ async function collect(order, url) {
 async function waitForOrder(order) {
   // Always try once when returning, even if the worker has long since finished.
   do {
-    const data = await json('status/' + order.id)
-    if (data.ready) {
-      if (data.model) data.item = await collect(order, '/magic/model/' + order.id)
-      else received(order.id, false)
-      if (!data.model && !data.moves.length) throw Error('empty')
-      return data
+    try {
+      const data = await json('status/' + order.id)
+      if (data.ready) {
+        if (data.model) data.item = await collect(order, '/magic/model/' + order.id)
+        else received(order.id, false)
+        if (!data.model && !data.moves.length) throw Error('empty')
+        return data
+      }
+      if (data.queued) progress(order, 0, 'Жду своей очереди…')
+      else progress(order, 1, 'Создаю игрушку…')
+    } catch (err) {
+      if (err.message === '404') received(order.id, false)
+      if (!(err instanceof TypeError || err.name === 'TimeoutError' || /^5\d\d$/.test(err.message))) throw err
+      progress(order, order.step, 'Восстанавливаю связь…')
     }
     await new Promise((resolve) => setTimeout(resolve, 2000))
   } while (Date.now() - order.created < 245000)
@@ -439,9 +481,13 @@ async function waitForOrder(order) {
 }
 
 function restoreOrders() {
-  for (const order of unclaimed()) {
+  for (const order of unclaimed().sort((a, b) => b.created - a.created)) {
     if (catalogue().some((item) => item.id === order.id)) {
       received(order.id, true)
+      continue
+    }
+    if (!pending && order.toy) {
+      runOrder(order)
       continue
     }
     waitForOrder(order)
@@ -455,7 +501,7 @@ function restoreOrders() {
   }
 }
 
-async function order(type, text) {
+function order(type, text) {
   if (pending || ready) return
   const toy = type === 'toy'
   const simple = Object.entries(commands).find(
@@ -466,36 +512,46 @@ async function order(type, text) {
     game.play([simple[1]])
     return
   }
-  pending = true
-  go('Pup')
-  game.play(['nod', 'glow'])
+  runOrder({ created: Date.now(), toy, label: toy ? text : 'Подарок робопса' }, text)
+}
+
+async function runOrder(request, text) {
+  const { toy, remote } = request
+  pending = request
+  if (!remote) {
+    go(toy ? 'Making' : 'Pup')
+    if (!toy) game.play(['nod', 'glow'])
+  }
   work.hidden = false
-  const t = Date.now()
-  work.textContent = toy ? '✦ Создаю игрушку…' : '✦ Думаю…'
-  timer = setInterval(() => {
-    const sec = Math.floor((Date.now() - t) / 1000)
-    work.textContent = (toy ? '✦ Создаю игрушку · ' : '✦ Думаю · ') + sec + ' с'
-  }, 1000)
+  work.classList.remove('done')
+  displayProgress()
+  timer = setInterval(displayProgress, 1000)
   try {
-    const request = { created: t, label: toy ? text : 'Подарок робопса' }
-    if (toy && text.toLowerCase() === 'бирюзовый дракон') {
+    if (remote) {
+      ready = await waitForOrder(request)
+    } else if (toy && text.toLowerCase() === 'бирюзовый дракон') {
       request.id = crypto.randomUUID()
       ready = { model: true, item: await collect(request, '/dragon.glb') }
     } else {
       const { id } = await json('order', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ mode: type, text }),
+        body: JSON.stringify({ mode: toy ? 'toy' : 'command', text }),
       })
       request.id = id
       request.remote = true
       rememberOrder(request)
       ready = await waitForOrder(request)
     }
-    if (mode === 'Pup' && !$('dialog[open]')) openResult()
-    else work.textContent = ready.model ? '✦ Открыть игрушку' : '✦ К робопсу'
+    if ((mode === 'Pup' || mode === 'Making') && !$('dialog[open]')) openResult()
+    else {
+      work.textContent = ready.model ? '✦ Игрушка готова! Открыть' : '✦ К робопсу'
+      work.classList.add('done')
+      chirp('bark')
+    }
   } catch (err) {
     work.hidden = true
+    if (mode === 'Making') go('Pup')
     const reason = {
       429: 'Много желаний! Попробуй чуть позже.',
       empty: 'Попробуй другое доброе желание.',
@@ -503,7 +559,7 @@ async function order(type, text) {
     }[err.message]
     notice(reason || 'Мастерская пока недоступна. Попробуй позже.', 5700)
   } finally {
-    pending = false
+    pending = null
     clearInterval(timer)
   }
 }

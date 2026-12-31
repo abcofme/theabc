@@ -141,7 +141,9 @@ async def finish(key: str, request: Request):
 
 @router.get("/status/{key}")
 async def status(key: str):
-    if key in waiting or key in working:
+    if key in waiting:
+        return {"ready": False, "queued": True}
+    if key in working:
         return {"ready": False}
     if key not in results:
         if await async_redis.exists(pickup_key(key)):

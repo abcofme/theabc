@@ -32,8 +32,9 @@ class DashaQueueTest(unittest.TestCase):
 
     def test_round_trip(self):
         key = self.client.post("/magic/order", json=self.order).json()["id"]
-        self.assertEqual(self.client.get("/magic/status/" + key).json(), {"ready": False})
+        self.assertEqual(self.client.get("/magic/status/" + key).json(), {"ready": False, "queued": True})
         self.assertEqual(self.client.post("/magic/take", headers=self.auth).json(), {"id": key, **self.order})
+        self.assertEqual(self.client.get("/magic/status/" + key).json(), {"ready": False})
         self.assertEqual(
             self.client.post("/magic/finish/" + key, headers=self.auth, content=b"[]\nwrong").status_code, 422
         )
