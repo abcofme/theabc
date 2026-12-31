@@ -72,7 +72,7 @@ function Rules({ close, name }) {
     <h1 className="tree-heading"><Letters text="Как участвовать?" /></h1>
     <ul className="tree-rules">
       <li><Toy name={name} /><p>Выбери игрушку и повесь её на ёлку. Участие бесплатное.</p></li>
-      <li><i className="tree-star" /><p>Только ты видишь свою игрушку. Её можно менять. У каждого одна заявка и равные шансы.</p></li>
+      <li><i className="tree-star" /><p>Игрушку можно менять. У каждого одна заявка и равные шансы.</p></li>
       <li><Toy name="gift" /><p>Год Premium разыграем случайным образом. Приглашённый друг участвует со своей ёлкой.</p></li>
     </ul>
     <button className="tree-action" onClick={close}>Вернуться к ёлке</button>
@@ -130,7 +130,7 @@ export default function TreePreview() {
         </div> : joined ? <>
           <div className="tree-joined" role="status">
             <h2><Letters text="Ты в розыгрыше!" gold /></h2>
-            <p>{toys[selection]} уже на ёлке. Игрушку видишь только ты.</p>
+            <p>{toys[selection]} уже на ёлке.</p>
           </div>
           <InviteButton tree={tree} primary />
           <button className="tree-link" onClick={() => setEditing(true)}>Сменить игрушку</button>
