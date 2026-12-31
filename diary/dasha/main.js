@@ -1,4 +1,3 @@
-import { makeWorld } from './world.js'
 import { catalogue, restore, save, rememberOrder, received, unclaimed } from './collection.js'
 
 const $ = (s) => document.querySelector(s)
@@ -96,17 +95,20 @@ $('#full').onclick = async () => {
 document.onfullscreenchange = () => {
   $('#full').ariaLabel = document.fullscreenElement ? 'Выйти из полного экрана' : 'На весь экран'
 }
-$('#envelope').onclick = () => {
-  $('#envelope b').hidden = true
+function openLetter() {
   mail.showModal()
-  mail.scrollTop = 0
+  for (const pane of mail.querySelectorAll('article, .message')) pane.scrollTop = 0
 }
+$('#envelope').onclick = openLetter
+$('#enter').onclick = () => mail.close()
 document.querySelectorAll('dialog').forEach((d) => {
   d.querySelector('.close').onclick = () => d.close()
   d.addEventListener('click', (e) => {
     if (e.target === d) d.close()
   })
 })
+openLetter()
+
 for (let i = 0; i < 34; i++) {
   const dust = document.createElement('i')
   const s = Math.random() * 3 + 1
@@ -506,7 +508,9 @@ async function order(type, text) {
   }
 }
 
-makeWorld($('#world'), pick, chirp, notice, selectInRoom)
+// Let Dasha read and close the letter while the 3D engine loads.
+import('./world.js')
+  .then(({ makeWorld }) => makeWorld($('#world'), pick, chirp, notice, selectInRoom))
   .then(async (world) => {
     let placed = []
     try {

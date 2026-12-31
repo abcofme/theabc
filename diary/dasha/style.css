@@ -1,5 +1,7 @@
 @import '@fontsource/nunito/cyrillic-800.css';
 @import '@fontsource/nunito/latin-800.css';
+@import '@fontsource/nunito/cyrillic-600.css';
+@import '@fontsource/nunito/latin-600.css';
 @import '@fontsource/pacifico/cyrillic-400.css';
 @import '@fontsource/marck-script/cyrillic-400.css';
 :root {
@@ -183,17 +185,6 @@ button:active {
   filter: drop-shadow(0 4px 5px #34205677);
   animation: wiggle 4s infinite;
 }
-#envelope b {
-  position: absolute;
-  right: 0.02em;
-  top: 0.08em;
-  width: 0.22em;
-  aspect-ratio: 1;
-  background: #ff4159;
-  border: 3px solid #fffbe3;
-  border-radius: 50%;
-  box-shadow: 0 2px 6px #68204d88;
-}
 #back {
   position: absolute;
   left: var(--pad);
@@ -312,35 +303,8 @@ dialog::backdrop {
   background: #1b103990;
   backdrop-filter: blur(5px);
 }
-article,
 form {
   padding: 1.1em clamp(18px, 4vw, 48px);
-}
-#mail {
-  width: 700px;
-}
-article {
-  font:
-    400 clamp(22px, 3vmin, 30px)/1.15 'Marck Script',
-    cursive;
-  color: #5a3659;
-}
-article p {
-  margin: 0 0 0.65em;
-}
-article p:first-of-type {
-  color: #aa2858;
-  font-size: 1.15em;
-}
-article .icon,
-form .icon {
-  display: block;
-  width: 3em;
-  margin: 0 auto 0.5em;
-}
-.ornament {
-  text-align: center;
-  color: #c07d2e;
 }
 .close {
   position: sticky;
@@ -357,6 +321,8 @@ form {
   text-align: center;
 }
 form .icon {
+  display: block;
+  margin: 0 auto 0.5em;
   width: 5.2em;
 }
 h2 {
@@ -770,5 +736,200 @@ nav .gift b:empty {
   main[data-mode='Play'] #controls button {
     font-size: 13px;
     padding-inline: 0.5em;
+  }
+}
+
+/* The greeting opens like a spread in a picture book. */
+#mail {
+  --page-height: min(91dvh, calc(100dvh - 60px - env(safe-area-inset-top) - env(safe-area-inset-bottom)));
+  --berry: #bd1649;
+  width: min(1180px, 94vw);
+  max-width: calc(100vw - 42px - env(safe-area-inset-left) - env(safe-area-inset-right));
+  max-height: none;
+  background: #fffaf0;
+  color: #422951;
+  border: 4px solid #fff1ba;
+  outline: 2px solid #ebad46;
+  overflow: visible;
+  box-shadow:
+    0 0 30px #ffbc6380,
+    0 20px 70px #20103599;
+}
+#mail::backdrop {
+  background: #26134b75;
+  backdrop-filter: blur(4px);
+}
+#mail .close {
+  position: absolute;
+  top: -13px;
+  right: -13px;
+  margin: 0;
+  width: 44px;
+  border-color: #ffe295;
+  color: var(--berry);
+  box-shadow:
+    inset 0 -3px #ffdec4,
+    0 3px #cc8143,
+    0 5px 13px #68213e52;
+}
+#mail article {
+  display: grid;
+  grid-template-columns: min(43%, var(--page-height)) minmax(0, 1fr);
+  border-radius: 26px;
+  overflow: hidden;
+}
+#mail picture {
+  position: relative;
+  display: block;
+  background: #51468c;
+  border-right: 3px solid #f6c469;
+}
+#mail img {
+  position: absolute;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 54% top;
+}
+#mail picture::before,
+#mail picture::after {
+  content: '✦';
+  position: absolute;
+  z-index: 1;
+  font:
+    400 clamp(18px, 3.4vmin, 40px)/1 Georgia,
+    serif;
+  color: white;
+  text-shadow:
+    0 0 6px #fff6aa,
+    0 0 14px #ffad37;
+  pointer-events: none;
+  animation: twinkle 3s ease-in-out infinite;
+  top: 16%;
+  left: 10%;
+}
+#mail picture::after {
+  left: 83%;
+  top: 46%;
+  animation-delay: -1.6s;
+}
+#mail .message {
+  max-height: var(--page-height);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-color: #e4a344 transparent;
+  scrollbar-width: thin;
+  padding: clamp(20px, 3.6vmin, 38px) clamp(24px, 3.2vw, 44px);
+  font:
+    600 clamp(16px, min(1.62vw, 2.4dvh), 20px)/1.4 Nunito,
+    sans-serif;
+}
+#mail h2,
+#mail strong {
+  display: block;
+  margin: 0;
+  text-align: center;
+  text-wrap: balance;
+  color: var(--berry);
+  font:
+    400 clamp(22px, 2.85vw, 37px)/1.36 Pacifico,
+    cursive;
+}
+#mail p {
+  margin: 0.76em 0;
+  text-wrap: pretty;
+}
+#mail .sender {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 0.62em;
+  color: #385598;
+  font:
+    400 1.44em/1.1 'Marck Script',
+    cursive;
+  margin: 0.32em 0 0.6em;
+}
+.sender::before,
+.sender::after {
+  content: '✧ ❄';
+  color: #d78a1c;
+  font:
+    400 0.73em/1 Georgia,
+    serif;
+}
+.sender::after {
+  transform: scaleX(-1);
+}
+#mail .wish {
+  text-align: center;
+  text-wrap: balance;
+}
+#mail strong {
+  font-size: clamp(19px, 2.2vw, 28px);
+  margin-bottom: 0.27em;
+}
+#enter {
+  display: block;
+  margin: 1em auto 0.35em;
+  padding: 0.56em 1.35em 0.65em;
+  font-weight: 800;
+  font-size: 1.08em;
+  line-height: 1.2;
+  color: #fff;
+  border-radius: 50px;
+  background: #d51c54;
+  border: 2px solid #ffdc84;
+  box-shadow:
+    inset 0 -4px #b80f49,
+    0 3px #902147,
+    0 7px 14px #ac24523d;
+}
+#enter::before,
+#enter::after {
+  content: '✦';
+  margin: 0 0.8em;
+  color: #ffea98;
+  font-family: Georgia, serif;
+}
+#enter:hover {
+  background: #e6255e;
+}
+
+/* On phones the illustration scrolls with the message. Keep the close button in reach. */
+@media (max-width: 939px) and (orientation: portrait), (max-width: 579px) {
+  #mail {
+    width: 680px;
+    max-width: calc(100vw - 32px);
+    border-width: 3px;
+  }
+  #mail .close {
+    top: -9px;
+    right: -9px;
+    width: 41px;
+  }
+  #mail article {
+    display: block;
+    overflow-y: auto;
+    max-height: var(--page-height);
+    overscroll-behavior: contain;
+  }
+  #mail picture {
+    aspect-ratio: 2.1;
+    border: 0;
+    border-bottom: 3px solid #f6c469;
+  }
+  #mail .message {
+    padding: 0.95em clamp(14px, 4.7vw, 35px) 1.2em;
+    max-height: none;
+    overflow: visible;
+    font-size: clamp(16px, 4.1vw, 20px);
+    line-height: 1.37;
+  }
+  #mail h2 {
+    font-size: clamp(18px, 5.85vw, 36px);
+  }
+  #mail strong {
+    font-size: clamp(16px, 5.05vw, 30px);
   }
 }

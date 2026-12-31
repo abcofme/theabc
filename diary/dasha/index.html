@@ -16,7 +16,7 @@
     <canvas id="world" aria-label="Волшебный столик и робопёс"></canvas>
     <div id="dust" aria-hidden="true"></div>
     <header>
-      <button id="envelope" aria-label="Письмо от Деда Мороза"><i class="icon letter"></i><b></b></button>
+      <button id="envelope" aria-label="Письмо от Деда Мороза" aria-haspopup="dialog"><i class="icon letter"></i></button>
       <h1><span>✦</span> Дашина сказка <span>✦</span></h1>
       <div class="tools">
         <button id="sound" class="round" aria-label="Выключить звук"></button>
@@ -35,15 +35,21 @@
       <button id="shelf" aria-label="Мои игрушки"><i class="icon gift"><b></b></i>Игрушки</button>
     </nav>
   </main>
-  <dialog id="mail">
+  <dialog id="mail" aria-labelledby="greeting">
+    <button class="round close" aria-label="Закрыть письмо">×</button>
     <article>
-      <button class="round close" aria-label="Закрыть письмо">×</button>
-      <i class="icon letter"></i>
-      <p>Здравствуй, дорогая Даша! Это Дед Мороз.</p>
-      <p>Я читаю каждое твоё письмо и желание, слышу тебя и исполняю не как просится, а как будет правильнее и даже круче. Ты, наверное, догадываешься, что за новогодним чудом стоит Кто-то больше всей сказки. А мне всегда помогают твои родители — они тебя очень любят, и нужно их слушаться, ведь они всё делают, чтобы тебе было хорошо.</p>
-      <p>Спасибо за шоколадки, которые ты подарила в письме — было очень вкусно! Обычно я дарю, а тут ты меня порадовала, спасибо большое.</p>
-      <p>С Новым годом, дорогая Даша! Пусть сбудется то, что ты даже не смела попросить, но что будет для тебя самым правильным и добрым.</p>
-      <div class="ornament">✧ ❄ ✧</div>
+      <picture>
+        <source media="(max-width: 939px) and (orientation: portrait), (max-width: 579px)" srcset="/moroz-wide.webp">
+        <img src="/moroz.webp" fetchpriority="high" alt="Дед Мороз и зайчик принесли письмо с сердечком">
+      </picture>
+      <div class="message">
+        <h2 id="greeting">Здравствуй, дорогая Даша!</h2>
+        <p class="sender">Это Дед Мороз.</p>
+        <p>Я читаю каждое твоё письмо и желание, слышу тебя и исполняю не как просится, а как будет правильнее и даже круче. Ты, наверное, догадываешься, что за новогодним чудом стоит Кто-то больше всей сказки. А мне всегда помогают твои родители — они тебя очень любят, и нужно их слушаться, ведь они всё делают, чтобы тебе было хорошо.</p>
+        <p>Спасибо за шоколадки, которые ты подарила в письме — было очень вкусно! Обычно я дарю, а тут ты меня порадовала, спасибо большое.</p>
+        <p class="wish"><strong>С Новым годом, дорогая Даша!</strong> Пусть сбудется то, что ты даже не смела попросить, но что будет для тебя самым правильным и добрым.</p>
+        <button id="enter" aria-label="Играть">Играть</button>
+      </div>
     </article>
   </dialog>
   <dialog id="chest" aria-labelledby="chest-title">
