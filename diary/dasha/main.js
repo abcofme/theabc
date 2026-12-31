@@ -1,4 +1,5 @@
 import { makeWorld } from './world.js'
+import { catalogue, restore, save, rememberOrder, received, unclaimed } from './collection.js'
 
 const $ = (s) => document.querySelector(s)
 const status = $('#status'),
@@ -17,7 +18,7 @@ let game,
   ready,
   activeItem,
   formMode,
-  latest
+  viewing
 let timer, noticeTimer
 function notice(text, timeout = 3200) {
   clearTimeout(noticeTimer)
@@ -119,6 +120,92 @@ for (let i = 0; i < 34; i++) {
   $('#dust').append(dust)
 }
 
+const chest = $('#chest')
+
+function labelCount() {
+  $('#shelf b').textContent = catalogue().length || ''
+  if (chest.open) populateChest()
+}
+
+function populateChest() {
+  const toys = catalogue()
+  const grid = $('#toys')
+  grid.replaceChildren()
+  $('#emptyChest').hidden = $('#dragon').hidden = toys.length > 0
+  for (const item of toys) {
+    const card = document.createElement('section')
+    const placed = !!item.position
+    card.classList.toggle('placed', placed)
+    const preview = button('', () => viewToy(item), 'toy-preview', card)
+    preview.ariaLabel = 'Рассмотреть ' + item.label
+    const picture = document.createElement('img')
+    if (item.icon) picture.src = item.icon
+    else picture.className = 'icon gift'
+    picture.alt = ''
+    picture.loading = 'lazy'
+    const name = document.createElement('span')
+    name.textContent = item.label
+    preview.append(picture, name)
+    button(
+      placed ? 'Найти в комнате' : 'В комнату',
+      () => placeToy(item),
+      placed ? 'action' : 'action magic',
+      card,
+    )
+    grid.append(card)
+  }
+}
+function openChest() {
+  if (!game) return
+  populateChest()
+  chest.showModal()
+  chest.scrollTop = 0
+}
+function takeFromChest(item) {
+  chest.close()
+  if (ready?.item?.id === item.id) {
+    ready = null
+    work.hidden = true
+  }
+}
+async function viewToy(item) {
+  takeFromChest(item)
+  try {
+    await game.showToy(item)
+    viewing = item
+    go('toy')
+  } catch {
+    notice('Не удалось достать игрушку. Попробуй ещё раз.')
+  }
+}
+async function placeToy(item) {
+  takeFromChest(item)
+  try {
+    await game.room.place(item)
+    selectInRoom()
+    notice(
+      item.temporary
+        ? 'Не удалось сохранить игрушку в браузере'
+        : 'Перетащи игрушку или нажми, чтобы она подпрыгнула!',
+    )
+  } catch {
+    notice('Не удалось поставить игрушку. Попробуй ещё раз.')
+  }
+}
+function selectInRoom() {
+  if (mode !== 'Play') go('Play')
+  $('#surface').textContent = game.room.current.position?.desk ? 'На ковёр' : 'На столик'
+}
+$('#shelf').onclick = openChest
+$('#dragon').onclick = () => {
+  chest.close()
+  order('toy', 'Бирюзовый дракон')
+}
+$('#create').onclick = () => {
+  chest.close()
+  ask('toy')
+}
+
 const commands = {
   Сидеть: 'sit',
   Лежать: 'lie',
@@ -134,6 +221,7 @@ const names = {
   Beauty: 'Косметичка',
   Pup: 'Робопёс',
   toy: 'Твоя игрушка',
+  Play: 'Моя комната',
   Plaque: 'Для подружек',
 }
 function go(next = '', requestCamera = false) {
@@ -164,16 +252,37 @@ function go(next = '', requestCamera = false) {
     controls.append(group)
     button('✦ Своя команда', () => ask('command'), 'magic', group)
     button('Создать 3D-предмет', () => ask('toy'), 'make', group)
-    if (latest) button('Моя игрушка', () => go('toy'), '', group)
+    button('Мои игрушки', openChest, '', group)
   }
   if (mode === 'toy') {
     button('−', () => game.zoom(0.83)).ariaLabel = 'Уменьшить'
     button('Повернуть', game.spin)
     button('+', () => game.zoom(1.2)).ariaLabel = 'Увеличить'
-    button('Ещё игрушку', () => ask('toy'), 'make')
+    button(viewing.position ? 'Найти в комнате' : 'В комнату', () => placeToy(viewing), 'make')
+    button('Мои игрушки', openChest)
+    button('Ещё игрушку', () => ask('toy'), 'magic')
     button('К робопсу', () => go('Pup'))
     game.burst()
-    notice('Вращай игрушку пальцем')
+    notice(
+      viewing.temporary
+        ? 'Нет места. Игрушка доступна только до закрытия страницы.'
+        : 'Вращай игрушку пальцем',
+    )
+  }
+  if (mode === 'Play') {
+    const room = game.room
+    button('−', () => room.resize(0.83)).ariaLabel = 'Уменьшить'
+    button('Повернуть', room.turn)
+    button('+', () => room.resize(1.2)).ariaLabel = 'Увеличить'
+    button('Позвать пёсика', room.withDog, 'magic')
+    button('На столик', room.surface).id = 'surface'
+    button('В сундук', () => {
+      room.store()
+      go()
+      notice('Игрушка в сундуке')
+    })
+    button('Игрушки', openChest)
+    button('Готово', () => go(), 'make')
   }
   if (mode === 'Plaque') button('К столику', () => go())
 }
@@ -225,6 +334,7 @@ function pick(target) {
   if (!target) return
   chirp()
   if (typeof target === 'object') return choose(target)
+  if (mode === 'Play' && target === 'Pup') return game.room.withDog()
   if (mode === 'Pup') return game.play(['paw'])
   if (mode) return
   go(target === 'Brushes' ? 'Beauty' : target, target === 'Mirror')
@@ -233,7 +343,7 @@ back.onclick = () => go()
 window.addEventListener('keydown', (e) => {
   if (e.key === 'Escape' && !$('dialog[open]')) go()
 })
-document.querySelectorAll('nav button').forEach((b) => (b.onclick = () => pick(b.dataset.go)))
+document.querySelectorAll('nav button[data-go]').forEach((b) => (b.onclick = () => pick(b.dataset.go)))
 
 function ask(type) {
   if (pending || ready) {
@@ -278,12 +388,11 @@ $('form').onsubmit = (e) => {
 }
 function openResult() {
   if (!ready) return
-  const { moves, model } = ready
+  const { moves, model, item } = ready
   ready = null
   work.hidden = true
   if (model) {
-    latest = true
-    go('toy')
+    viewToy(item)
   } else {
     go('Pup')
     game.play(moves)
@@ -293,6 +402,57 @@ work.onclick = () => {
   if (ready) openResult()
   else if (pending) notice('Я позову, когда закончу. А пока можно поиграть!')
 }
+async function json(url, opts) {
+  const response = await fetch('/magic/' + url, { ...opts, signal: AbortSignal.timeout(12000) })
+  if (!response.ok) throw Error(String(response.status))
+  return response.json()
+}
+
+async function collect(order, url) {
+  const response = await fetch(url, { signal: AbortSignal.timeout(30000) })
+  if (!response.ok) throw Error(String(response.status))
+  const bytes = await response.arrayBuffer()
+  const icon = await game.thumbnail(bytes).catch(() => null)
+  const item = { id: order.id, label: order.label, created: order.created, icon }
+  const saved = await save(item, bytes)
+  if (saved && order.remote) received(item.id, true)
+  if (!saved) item.temporary = true
+  labelCount()
+  return item
+}
+
+async function waitForOrder(order) {
+  // Always try once when returning, even if the worker has long since finished.
+  do {
+    const data = await json('status/' + order.id)
+    if (data.ready) {
+      if (data.model) data.item = await collect(order, '/magic/model/' + order.id)
+      else received(order.id, false)
+      if (!data.model && !data.moves.length) throw Error('empty')
+      return data
+    }
+    await new Promise((resolve) => setTimeout(resolve, 2000))
+  } while (Date.now() - order.created < 245000)
+  throw Error('timeout')
+}
+
+function restoreOrders() {
+  for (const order of unclaimed()) {
+    if (catalogue().some((item) => item.id === order.id)) {
+      received(order.id, true)
+      continue
+    }
+    waitForOrder(order)
+      .then((result) => {
+        if (result.item)
+          notice(result.item.temporary ? 'Нет места для сохранения игрушки' : 'В сундуке новая игрушка!')
+      })
+      .catch((err) => {
+        if (err.message === '404') received(order.id, false)
+      })
+  }
+}
+
 async function order(type, text) {
   if (pending || ready) return
   const toy = type === 'toy'
@@ -314,32 +474,22 @@ async function order(type, text) {
     const sec = Math.floor((Date.now() - t) / 1000)
     work.textContent = (toy ? '✦ Создаю игрушку · ' : '✦ Думаю · ') + sec + ' с'
   }, 1000)
-  async function json(url, opts) {
-    const res = await fetch('/magic/' + url, { ...opts, signal: AbortSignal.timeout(12000) })
-    if (!res.ok) throw Error(String(res.status))
-    return res.json()
-  }
   try {
+    const request = { created: t, label: toy ? text : 'Подарок робопса' }
     if (toy && text.toLowerCase() === 'бирюзовый дракон') {
-      await game.showToy('/dragon.glb')
-      ready = { model: true }
+      request.id = crypto.randomUUID()
+      ready = { model: true, item: await collect(request, '/dragon.glb') }
     } else {
       const { id } = await json('order', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ mode: type, text }),
       })
-      while (Date.now() - t < 238000) {
-        await new Promise((resolve) => setTimeout(resolve, 2000))
-        const data = await json('status/' + id)
-        if (!data.ready) continue
-        if (!data.model && !data.moves.length) throw Error('empty')
-        if (data.model) await game.showToy('/magic/model/' + id)
-        ready = data
-        break
-      }
+      request.id = id
+      request.remote = true
+      rememberOrder(request)
+      ready = await waitForOrder(request)
     }
-    if (!ready) throw Error('timeout')
     if (mode === 'Pup' && !$('dialog[open]')) openResult()
     else work.textContent = ready.model ? '✦ Открыть игрушку' : '✦ К робопсу'
   } catch (err) {
@@ -355,10 +505,26 @@ async function order(type, text) {
     clearInterval(timer)
   }
 }
-makeWorld($('#world'), pick, chirp)
-  .then((world) => {
+
+makeWorld($('#world'), pick, chirp, notice, selectInRoom)
+  .then(async (world) => {
+    let placed = []
+    try {
+      placed = await restore()
+      notice('')
+    } catch {
+      notice('Браузер не разрешил сохранять игрушки. Они будут доступны до закрытия страницы.', 6500)
+    }
     game = world
-    notice('')
+    labelCount()
+    for (const item of placed) {
+      try {
+        await game.room.place(item, true)
+      } catch {
+        notice('Не все игрушки удалось достать из сундука')
+      }
+    }
+    restoreOrders()
   })
   .catch((err) => {
     console.error(err)

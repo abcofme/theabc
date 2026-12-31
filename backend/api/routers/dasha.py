@@ -1,4 +1,4 @@
-"""Private, transient toy queue. The API runs one asyncio process (run.py)."""
+"""Toy queue for one asyncio process, with temporary pickup for closed tabs."""
 
 import asyncio
 from collections import deque
@@ -11,10 +11,14 @@ from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from pydantic import BaseModel, ConfigDict, Field
+from redis.exceptions import RedisError
+
+from backend.redis_db import async_redis
 
 HOST = "dashabatlenova.karkaskurs.ru"
 TOKEN = os.getenv("DASHA_WORKER_TOKEN", "")
 MAX_FILE = 1_600_000
+PICKUP_SECONDS = 7 * 86400
 
 
 def check_host(request: Request):
@@ -47,6 +51,12 @@ def expire(key):
     waiting.pop(key, None)
     working.discard(key)
     results.pop(key, None)
+
+
+def pickup_key(key):
+    if not re.fullmatch("[0-9a-f]{40}", key):
+        raise HTTPException(404)
+    return f"dasha:pickup:{key}"
 
 
 @router.post("/order")
@@ -115,7 +125,15 @@ async def finish(key: str, request: Request):
                 raise ValueError
     except (ValueError, RecursionError):
         raise HTTPException(422) from None
-    working.remove(key)
+    # Store only the finished GLB under the unguessable order id. The browser
+    # acknowledges delivery after its IndexedDB transaction has committed.
+    if model:
+        try:
+            async with asyncio.timeout(3):
+                await async_redis.setex(pickup_key(key), PICKUP_SECONDS, model)
+        except (RedisError, TimeoutError):
+            pass  # The normal in-memory delivery path still works.
+    working.discard(key)
     results[key] = moves, model
     asyncio.get_running_loop().call_later(70, expire, key)
     return {"ok": True}
@@ -126,6 +144,8 @@ async def status(key: str):
     if key in waiting or key in working:
         return {"ready": False}
     if key not in results:
+        if await async_redis.exists(pickup_key(key)):
+            return {"ready": True, "moves": [], "model": True}
         raise HTTPException(404)
     moves, model = results[key]
     return {"ready": True, "moves": moves, "model": bool(model)}
@@ -133,6 +153,15 @@ async def status(key: str):
 
 @router.get("/model/{key}")
 async def model(key: str):
-    if key not in results or not results[key][1]:
+    data = results[key][1] if key in results else await async_redis.get(pickup_key(key))
+    if not data:
         raise HTTPException(404)
-    return Response(content=results[key][1], media_type="model/gltf-binary")
+    return Response(content=data, media_type="model/gltf-binary")
+
+
+@router.post("/collected/{key}")
+async def collected(key: str, request: Request):
+    if request.headers.get("origin") != f"https://{HOST}":
+        raise HTTPException(403)
+    await async_redis.delete(pickup_key(key))
+    return {"ok": True}

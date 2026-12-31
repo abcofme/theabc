@@ -3,6 +3,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js'
 import { outfit, fillDrawers } from './wardrobe.js'
 import { animateDog } from './puppy.js'
+import { makeToyRoom, thumbnail, loadToy, disposeToy } from './toy-room.js'
 
 const pi = Math.PI
 const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -77,7 +78,7 @@ function plaque(c) {
   c.fillText('Маши, Римы, Гали', 470, 286, 914)
 }
 
-export async function makeWorld(canvas, click, chirp) {
+export async function makeWorld(canvas, click, chirp, notify, choosePlaced) {
   const renderer = new T.WebGLRenderer({
     canvas,
     alpha: true,
@@ -263,7 +264,13 @@ export async function makeWorld(canvas, click, chirp) {
     zoom = 1
   let toy,
     turn = 0
+  const room = makeToyRoom(scene, camera, shadow, chirp, burst, notify, choosePlaced)
   function go(next) {
+    if (next !== 'Play') room.leave()
+    if (next !== 'toy' && toy) {
+      disposeToy(toy)
+      toy = null
+    }
     if (mode === 'Mirror' && next !== mode) stopCamera()
     mode = next
     drag = null
@@ -271,22 +278,11 @@ export async function makeWorld(canvas, click, chirp) {
     zoom = 1
     if (mode !== 'Pup') puppy.play([])
   }
-  async function showToy(url) {
-    const { scene: model } = await loader.loadAsync(url)
-    if (toy) {
-      gift.remove(toy)
-      toy.traverse((o) => {
-        if (o.isMesh) {
-          o.geometry.dispose()
-          o.material.dispose()
-        }
-      })
-    }
+  async function showToy(item) {
+    const model = await loadToy(item)
+    if (toy) disposeToy(toy)
     toy = model
-    const bounds = new T.Box3().setFromObject(toy)
-    toy.position.sub(bounds.getCenter(new T.Vector3()))
-    const size = bounds.getSize(new T.Vector3())
-    gift.userData.size = 3.38 / Math.max(size.x, size.y, size.z)
+    gift.userData.size = 3.38
     gift.add(toy)
   }
   function burst(name = 'stars') {
@@ -304,11 +300,15 @@ export async function makeWorld(canvas, click, chirp) {
   window.addEventListener('resize', resize)
   // Account for wrapping buttons and the phone's bottom safe area.
   const controls = document.querySelector('#controls')
-  let floor = 0.73
+  let floor = 0.73,
+    controlsTop = 0.88
   const observeControls = new ResizeObserver(() => {
-    if (!controls.hidden) floor = Math.min(0.73, (controls.getBoundingClientRect().top - 19) / innerHeight)
+    const bar = controls.hidden ? document.querySelector('nav') : controls
+    controlsTop = bar.getBoundingClientRect().top / innerHeight
+    floor = Math.min(0.73, controlsTop - 19 / innerHeight)
   })
   observeControls.observe(controls)
+  observeControls.observe(document.querySelector('nav'))
   let prev = 0,
     lastShadow = -1000
   function draw(now) {
@@ -322,11 +322,14 @@ export async function makeWorld(canvas, click, chirp) {
     const focusDog = mode === 'Pup'
     const isToy = mode === 'toy'
     const home = mode === ''
-    const tx = portrait ? 0 : -1.52
+    const editing = mode === 'Play'
+    const furnished = (home || editing) && room.count > 0
+    const tx = portrait ? (furnished ? -0.54 : 0) : -1.52
     table.position.x = tx
-    table.scale.set(portrait ? 1 : 1.1, 1, 1)
-    const pupX = portrait ? 1.26 : 3.14
-    const pupZ = portrait ? 3.5 : 1.02
+    const furnishingScale = furnished ? (portrait ? 0.79 : 0.76) : 1
+    table.scale.set(portrait ? 1 : 1.1, 1, 1).multiplyScalar(furnishingScale)
+    const pupX = portrait ? (furnished ? 1.83 : 1.26) : 3.14
+    let pupZ = portrait ? 3.5 : 1.02
     let target = [0, 2.76, 0.05, Math.max(9.23, 10.15 / aspect), 0.18]
     if (portrait) target = [0, 2.3, 0.7, Math.max(10, 6.26 / aspect), 0.23]
     if (focusDog) {
@@ -345,6 +348,12 @@ export async function makeWorld(canvas, click, chirp) {
         1.12,
       ]
     if (isToy) target = [0, 1.67, 1, Math.max(6, 4.6 / aspect), 0.13]
+    if (furnished) {
+      const [, ty, tz, th, tilt] = target
+      const depth = (fraction) => tz + ((fraction - 0.5) * th - ty * Math.cos(tilt)) / Math.sin(tilt)
+      table.position.z = depth(portrait ? 0.622 : 0.669)
+      pupZ = depth(portrait ? 0.654 : 0.685)
+    } else table.position.z = 0
     view = view ? view.map((n, i) => tween(n, target[i])) : target
     const [x, y, z, h, angle] = view
     const w = aspect * h
@@ -353,7 +362,7 @@ export async function makeWorld(canvas, click, chirp) {
     camera.lookAt(x, y, z)
     camera.updateProjectionMatrix()
     table.visible = !focusDog && !isToy
-    dog.visible = dogShade.visible = home || focusDog
+    dog.visible = dogShade.visible = home || focusDog || editing
     gift.visible = isToy
     if (!isToy) gift.rotation.x = 0
     gift.position.set(0, 2 + 0.068 * Math.sin(t * 2.7), 1)
@@ -364,17 +373,29 @@ export async function makeWorld(canvas, click, chirp) {
       drawer.position.z = tween(drawer.position.z, i === index ? 2.16 : 0)
     })
     const place = puppy.update(t, burst)
-    const base = focusDog ? 1 : portrait ? 0.73 : 1.1
+    const base = focusDog ? 1 : furnished ? (portrait ? 0.65 : 0.9) : portrait ? 0.73 : 1.1
     dog.scale.multiplyScalar(base)
     dog.position.x += pupX
     dog.position.z += pupZ
-    if (portrait && !focusDog) dog.position.y -= 0.53
+    if (portrait && !focusDog && !furnished) dog.position.y -= 0.53
     dogShade.position.set(dog.position.x, Math.min(0.01, dog.position.y), dog.position.z)
     dogShade.material.opacity = 0.95 / (1 + Math.max(0, place) * 2)
     dogShade.scale.setScalar(base)
+    room.update({
+      visible: home || editing,
+      editing,
+      t,
+      dt,
+      view,
+      width: w,
+      dog,
+      dogShade,
+      table,
+      controlsTop,
+    })
     const elapsed = t - glitter
     sparkles.forEach((s, i) => {
-      const idle = home && i < 10
+      const idle = home && !furnished && i < 10
       const pulse = glitter && elapsed < 2.7
       s.visible = !!(idle || pulse)
       if (!s.visible) return
@@ -423,7 +444,7 @@ export async function makeWorld(canvas, click, chirp) {
   }
   function pick(e) {
     ray.setFromCamera({ x: (e.clientX / innerWidth) * 2 - 1, y: 1 - (e.clientY / innerHeight) * 2 }, camera)
-    const targets = mode === 'Pup' ? [dog] : mode ? [...drawers, mirror] : [dog, table]
+    const targets = mode === 'Pup' || mode === 'Play' ? [dog] : mode ? [...drawers, mirror] : [dog, table]
     for (const hit of ray.intersectObjects(targets)) {
       let node = hit.object
       while (node) {
@@ -439,13 +460,19 @@ export async function makeWorld(canvas, click, chirp) {
     dress.apply(ray.intersectObject(disk)[0]?.uv, start)
   }
   canvas.onpointerdown = (e) => {
+    if (!e.isPrimary || e.button !== 0) return
+    if ((!mode || mode === 'Play') && room.start(e)) {
+      canvas.setPointerCapture(e.pointerId)
+      return
+    }
     if (mode === 'Mirror') paint(e, true)
     drag = [e.clientX, e.clientY, turn, gift.rotation.x]
     canvas.setPointerCapture(e.pointerId)
   }
   canvas.onpointermove = (e) => {
+    if (!e.isPrimary || room.move(e)) return
     if (!drag) {
-      canvas.style.cursor = mode === 'toy' ? 'grab' : pick(e) ? 'pointer' : 'default'
+      canvas.style.cursor = mode === 'toy' || room.hit(e) ? 'grab' : pick(e) ? 'pointer' : 'default'
       return
     }
     if (mode === 'Mirror') paint(e, false)
@@ -454,23 +481,30 @@ export async function makeWorld(canvas, click, chirp) {
       gift.rotation.x = drag[3] + (e.clientY - drag[1]) * 0.016
     }
   }
-  canvas.onpointercancel = () => {
+  canvas.onpointercancel = (e) => {
+    room.end(e)
     drag = null
   }
   canvas.onpointerup = (e) => {
+    if (!e.isPrimary || room.end(e)) return
     if (
       drag &&
       Math.hypot(e.clientX - drag[0], e.clientY - drag[1]) < 10 &&
       mode !== 'toy' &&
       mode !== 'Mirror'
-    )
-      click(pick(e))
+    ) {
+      const target = pick(e)
+      if (mode === 'Play' && !target) room.tapFloor(e)
+      else click(target)
+    }
     drag = null
   }
   return {
     go,
     burst,
     showToy,
+    room,
+    thumbnail: (bytes) => thumbnail(renderer, scene.environment, bytes),
     inventory,
     dress,
     play: puppy.play,

@@ -32,6 +32,7 @@
       <button data-go="Beauty"><i class="icon lipstick"></i>Косметичка</button>
       <button data-go="Jewels"><i class="icon crown"></i>Украшения</button>
       <button data-go="Pup"><i class="icon pup"></i>Робопёс</button>
+      <button id="shelf" aria-label="Мои игрушки"><i class="icon gift"><b></b></i>Игрушки</button>
     </nav>
   </main>
   <dialog id="mail">
@@ -44,6 +45,22 @@
       <p>С Новым годом, дорогая Даша! Пусть сбудется то, что ты даже не смела попросить, но что будет для тебя самым правильным и добрым.</p>
       <div class="ornament">✧ ❄ ✧</div>
     </article>
+  </dialog>
+  <dialog id="chest" aria-labelledby="chest-title">
+    <div class="shelf-heading">
+      <button class="round close" aria-label="Закрыть сундук">×</button>
+      <h2 id="chest-title">Мои игрушки</h2>
+      <small>Хранятся в этом браузере</small>
+    </div>
+    <div id="emptyChest">
+      <i class="icon gift"></i>
+      Робопёс сложит сюда все твои игрушки. Придумай первую или позови дракончика!
+    </div>
+    <div id="toys"></div>
+    <footer>
+      <button id="dragon">Позвать дракончика</button>
+      <button class="make" id="create">Создать игрушку</button>
+    </footer>
   </dialog>
   <dialog id="wish">
     <form>

@@ -1,6 +1,6 @@
 import asyncio
 import unittest
-from unittest.mock import patch
+from unittest.mock import AsyncMock, patch
 
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
@@ -10,6 +10,9 @@ from backend.api.routers import dasha
 
 class DashaQueueTest(unittest.TestCase):
     def setUp(self):
+        self.store = self.enterContext(patch.object(dasha, "async_redis", AsyncMock()))
+        self.store.exists.return_value = False
+        self.store.get.return_value = None
         app = FastAPI()
         app.include_router(dasha.router)
         for key, value in (
@@ -45,7 +48,25 @@ class DashaQueueTest(unittest.TestCase):
             self.client.get("/magic/status/" + key).json(), {"ready": True, "moves": ["jump"], "model": True}
         )
         self.assertEqual(self.client.get("/magic/model/" + key).content, model)
+        location = f"dasha:pickup:{key}"
+        self.store.setex.assert_awaited_once_with(location, dasha.PICKUP_SECONDS, model)
         dasha.expire(key)
+        self.store.exists.return_value = True
+        self.store.get.return_value = model
+        self.assertTrue(self.client.get("/magic/status/" + key).json()["model"])
+        self.assertEqual(self.client.get("/magic/model/" + key).content, model)
+        self.store.get.assert_awaited_once_with(location)
+        self.assertEqual(
+            self.client.post(
+                "/magic/collected/" + key, headers={"origin": "https://other.invalid"}
+            ).status_code,
+            403,
+        )
+        self.store.delete.assert_not_awaited()
+        self.assertEqual(self.client.post("/magic/collected/" + key).status_code, 200)
+        self.store.delete.assert_awaited_once_with(location)
+        self.store.exists.return_value = False
+        self.store.get.return_value = None
         self.assertEqual(self.client.get("/magic/status/" + key).status_code, 404)
         self.assertEqual(self.client.get("/magic/model/" + key).status_code, 404)
 
