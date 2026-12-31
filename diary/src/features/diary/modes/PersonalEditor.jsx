@@ -4,13 +4,13 @@ import { useBackDepth, useBackHandler } from '../../../navigation/backStack';
 import { currentUser } from '../../../utils/platform';
 import { api } from '../../../utils/api';
 import { readJourney, setJourney } from '../../path/journey';
-import { readActive, storeActive } from './activeDraft';
+import { editorDrafts, separateLegacyDraft, storeActive } from './activeDraft';
 import Pondering from '../Pondering';
 import DictationField from '../DictationField';
 import { appendDictated, useDictation } from '../useDictation';
 import { clearDraft, readDraft, saveDraft } from '../drafts';
 import { entryHeading, initialWords } from '../questions';
-import { answered, asEntry, beginMessage, edit, firstMode, preparedStory, requestFor, restoreMessage, resume,
+import { answered, asEntry, beginMessage, edit, firstMode, preparedStory, requestFor, resume,
   selectStyle, storySource, threadKey } from './conversation';
 import { discussionDraft, profileDraft, testContext } from './chatTests';
 import ModeButtons from './ModeButtons';
@@ -103,11 +103,10 @@ function useComposer(text, scroll, chat) {
   return { form, input };
 }
 
-export default function PersonalEditor({ draftKey, focus, question, onSubmit, onCancel, topic, discussion, active,
+export default function PersonalEditor({ draftKey: entryKey, focus, question, onSubmit, onCancel, topic, discussion, active,
   pastDay, plainDraft, scrollToDialog, scrollRequestId, suppressChatOpen }) {
   const owner = currentUser()?.id;
-  const key = threadKey(owner, draftKey);
-  const day = draftKey.split(':')[1];
+  const day = entryKey.split(':')[1];
   const depth = useBackDepth();
   const guidedChat = !!topic || !!discussion;
   const [mode, setMode] = useState(() => {
@@ -128,11 +127,21 @@ export default function PersonalEditor({ draftKey, focus, question, onSubmit, on
     setJourney({ diaryMode: 'chat', guideHidden: true });
   }, [chatOpen]);
   const supplied = focus?.question || question;
-  const [state, setState] = useState(() => {
-    const active = readActive(key, readDraft(owner, draftKey, null, focus));
-    if (supplied && !active.outgoing && !active.turns.length) return { ...active, words:initialWords(active.words, supplied) };
-    return mode !== 'chat' && active.outgoing ? restoreMessage(active) : active;
+  // Храним оба текста и в памяти на случай, если хранилище недоступно.
+  const [drafts, setDrafts] = useState(() => {
+    const initial = editorDrafts(owner, entryKey, focus, guidedChat);
+    const seed = draft => supplied && draft && !draft.outgoing && !draft.turns.length
+      ? { ...draft, words: initialWords(draft.words, supplied) } : draft;
+    return { ...initial, note: seed(initial.note), chat: seed(initial.chat) };
   });
+  useLayoutEffect(() => {
+    if (drafts.legacy) separateLegacyDraft(owner, entryKey, focus);
+  }, [owner, entryKey, focus, drafts.legacy]);
+  const state = drafts[mode];
+  const setState = next => setDrafts(previous => ({ ...previous, [mode]: next }));
+  const draftKey = mode === 'chat' ? drafts.chatKey : entryKey;
+  const key = threadKey(owner, draftKey);
+  const draftFocus = mode === 'note' ? focus : null;
   const [preview, showPreview] = useState(false);
   const [busy, setBusy] = useState(null);
   const [error, setError] = useState('');
@@ -141,17 +150,16 @@ export default function PersonalEditor({ draftKey, focus, question, onSubmit, on
   const fieldId = useId();
   const writing = mode === 'note' || preview;
   const chat = !writing;
-  const preparing = writing && !!storySource(state);
+  const preparing = preview && !!storySource(state);
   const text = writing ? (state.prepared ? state.draft : asEntry(state)) : state.words;
   const last = state.turns.at(-1);
-  const [heading] = useState(() => entryHeading(asEntry(state), supplied));
+  const [heading] = useState(() => entryHeading(asEntry(drafts.note || state), supplied));
   const prompt = discussion ? (discussion.question ? null : 'Что хочешь спросить о результате?')
     : topic?.opening || (supplied && heading ? heading : 'Что у тебя на уме? Я слушаю.');
-  const review = preview || !!last;
 
   const { form, input } = useComposer(text, !!(scrollToDialog || scrollRequestId != null || supplied), chat || preparing);
   useLayoutEffect(() => {
-    if (chat || !last) return;
+    if (!preview || preparing) return;
     const root = form.current;
     const frame = requestAnimationFrame(() => {
       if (!root.offsetHeight || document.activeElement === input.current) return;
@@ -163,7 +171,7 @@ export default function PersonalEditor({ draftKey, focus, question, onSubmit, on
       else if (rect.top < bounds.top) root.scrollIntoView({ block: 'nearest' });
     });
     return () => cancelAnimationFrame(frame);
-  }, [form, input, last, busy, writing, mode, chat, preparing]);
+  }, [form, input, preview, busy, preparing]);
   useLayoutEffect(() => () => { request.current = null; }, []);
 
   const change = next => {
@@ -174,7 +182,7 @@ export default function PersonalEditor({ draftKey, focus, question, onSubmit, on
       request.current.pending = next;
       if (saved) request.current.before = content;
     }
-    const thread = storeActive(key, next);
+    const thread = mode !== 'chat' || storeActive(key, next);
     warn(!saved || !thread);
     if (!next.outgoing) setError('');
   };
@@ -184,11 +192,10 @@ export default function PersonalEditor({ draftKey, focus, question, onSubmit, on
   useBackHandler(guidedChat && active && preview, () => { if (!locked) showPreview(false); }, { keepLayout: true });
   const choose = next => {
     if (locked) return;
-    if (state.outgoing && next !== 'chat') change(restoreMessage(state));
     setMode(next);
     setChatOpen(next === 'chat');
     showPreview(false);
-    if (!state.outgoing) setError('');
+    if (mode !== next) setError('');
     setJourney({ diaryMode: next, guideHidden: true });
     WebApp.HapticFeedback?.selectionChanged();
   };
@@ -207,7 +214,7 @@ export default function PersonalEditor({ draftKey, focus, question, onSubmit, on
       setError(writing ? 'Сократи запись до 24 000 знаков.' : 'Отправь часть текста, до 6 000 знаков за раз.');
       return;
     }
-    const token = { before: readDraft(owner, draftKey, null, focus), pending: state };
+    const token = { before: readDraft(owner, draftKey, null, draftFocus), pending: state };
     request.current = token;
     const current = () => request.current === token && owner === currentUser()?.id;
     setBusy(writing ? 'save' : 'reply');
@@ -222,11 +229,11 @@ export default function PersonalEditor({ draftKey, focus, question, onSubmit, on
         else if (supplied) options.dialogue_question = supplied;
         await onSubmit(text.trim(), options);
         const unsent = state.prepared ? state.words : '';
-        if (readDraft(owner, draftKey, null, focus) === token.before) {
+        if (readDraft(owner, draftKey, null, draftFocus) === token.before) {
           if (unsent) saveDraft(owner, draftKey, unsent);
           else clearDraft(owner, draftKey);
+          if (mode === 'chat') storeActive(key, null);
         }
-        storeActive(key, null);
         // Следующая запись начинается с чистого листа. История остаётся в «Диалоге».
         if (!guidedChat && owner === currentUser()?.id && mode === 'chat') setJourney({ diaryMode: 'note' });
         if (current()) {
@@ -243,7 +250,7 @@ export default function PersonalEditor({ draftKey, focus, question, onSubmit, on
         method: 'POST', body: { ...body, ...testContext(token.pending, discussion) },
       });
       if (!current()) return;
-      if (readDraft(owner, draftKey, null, focus) !== token.before) {
+      if (readDraft(owner, draftKey, null, draftFocus) !== token.before) {
         setError('Черновик изменился в другой вкладке. Открой дневник заново.');
         return;
       }
@@ -264,8 +271,8 @@ export default function PersonalEditor({ draftKey, focus, question, onSubmit, on
     <button type="button" disabled={locked} onClick={onCancel}>Позже</button>
   </div>;
   if (preparing) return <div className="quick-entry dialog-editor mode-editor" ref={form}>
-    <PrepareStory state={state} change={change} owner={owner} draftKey={draftKey} focus={focus}
-      back={() => preview ? showPreview(false) : choose('chat')} />
+    <PrepareStory state={state} change={change} owner={owner} draftKey={draftKey} focus={draftFocus}
+      back={() => showPreview(false)} />
   </div>;
   if (chat) return <div className="quick-entry dialog-editor mode-editor">
     {!guidedChat && <ModeButtons mode={mode} choose={choose} disabled={locked} />}
@@ -297,9 +304,9 @@ export default function PersonalEditor({ draftKey, focus, question, onSubmit, on
   </button>;
 
   return <div className="quick-entry dialog-editor mode-editor" ref={form}>
-    {!guidedChat && <ModeButtons mode={mode} choose={choose} disabled={locked} />}
-    {review ? <div className="mode-review">
-      <label htmlFor={fieldId}>Твоя запись</label>
+    {!preview && <ModeButtons mode={mode} choose={choose} disabled={locked} />}
+    {preview ? <div className="mode-review">
+      <label htmlFor={fieldId}>Запись из переписки</label>
       <small>{state.prepared && !text ? 'Расскажи, что произошло, здесь или в чате.' : 'Проверь и поправь текст перед сохранением.'}</small>
     </div> : heading && <label className="mode-topic" htmlFor={fieldId}>{heading}</label>}
     <DictationField dictation={dictation} disabled={!!busy} action={action}>
@@ -316,9 +323,9 @@ export default function PersonalEditor({ draftKey, focus, question, onSubmit, on
       <summary>Мои слова</summary>
       {state.turns.filter(turn => !turn.choice).map((turn, index) => <p key={index}>{turn.words}</p>)}
     </details>}
-    {review && <div className="mode-tools">
+    {preview && <div className="mode-tools">
       <button type="button" className="ui-button ui-button--secondary" disabled={locked}
-        onClick={() => preview ? showPreview(false) : choose('chat')}>
+        onClick={() => showPreview(false)}>
         <BookOpen size={18} />К разговору
       </button>
       <button type="button" className="ui-icon-button" disabled={locked} aria-label="Удалить черновик" onClick={discard}>

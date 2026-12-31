@@ -241,7 +241,6 @@ export default function DiaryChat({ state, prompt, day, review, close, owner, to
   const modal = useRef(null);
   const [menu, setMenu] = useState(false);
   const { change, pending, dictation, discussion } = props;
-  const guidedChat = topic || discussion || props.welcomePanel;
   const history = useChatHistory(owner, state, change, pending);
   const back = () => menu ? setMenu(false) : close();
   useBackHandler(true, back);
@@ -280,11 +279,11 @@ export default function DiaryChat({ state, prompt, day, review, close, owner, to
           <small>{pending ? 'печатает…' : discussion?.title || 'Чат с ИИ'}</small>
         </div>
         {(state.turns.length > 0 || (state.outgoing && !pending)) && <button type="button"
-          aria-label={guidedChat ? 'Записать в дневник' : 'Собрать запись'} className={guidedChat ? 'chat-review topic-save' : 'chat-review'}
+          className="chat-review topic-save"
           disabled={pending || dictation.busy} onClick={() => {
             if (state.outgoing) change(restoreMessage(state));
             review();
-          }}><BookOpen size={17} />{guidedChat ? 'Записать в дневник' : 'В запись'}</button>}
+          }}><BookOpen size={17} /><span>Создать запись<br />из переписки</span></button>}
         <button type="button" aria-label="Настройки чата" aria-expanded={menu} onClick={() => setMenu(!menu)}>
           <Ellipsis />
         </button>
