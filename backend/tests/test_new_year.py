@@ -102,3 +102,39 @@ class NewYearPreviewTest(unittest.TestCase):
         button = sent["reply_markup"].inline_keyboard[0][0]
         self.assertEqual(button.web_app.url, messages.settings.telegram_web_app_url.rstrip("/") + "/?page=tree2027_preview")
         self.assertEqual(self.data, {messages.PHOTO_KEY: b"photo-id"})
+
+    def test_announcement(self):
+        import asyncio
+        from backend.telegram import new_year as messages
+
+        sender = AsyncMock()
+        asyncio.run(messages.send_announcement(sender, 101, "photo-id"))
+        sent = sender.send_photo.await_args.kwargs
+        self.assertIn("7 января", sent["caption"])
+        self.assertNotIn("Предпросмотр", sent["caption"])
+        self.assertTrue(sent["reply_markup"].inline_keyboard[0][0].web_app.url.endswith("?page=tree2027"))
+        self.assertTrue(messages.friend_link(live=True).endswith("?startapp=tree2027"))
+        self.assertNotIn("Предпросмотр", messages.friend_card("photo-id", live=True).caption)
+
+    def test_draw_has_one_stable_result(self):
+        import asyncio
+        from datetime import timedelta
+        from unittest.mock import Mock
+        from backend import new_year as raffle
+
+        self.assertEqual(raffle.phase(raffle.START - timedelta(seconds=1)), "early")
+        self.assertEqual(raffle.phase(raffle.START), "open")
+        self.assertEqual(raffle.phase(raffle.DRAW), "closed")
+        session = AsyncMock()
+        session.add = Mock()
+        session.get.side_effect = [None, SimpleNamespace(winner_id=202)]
+        session.scalars.return_value = SimpleNamespace(all=lambda: [101, 202])
+        with patch.object(raffle, "datetime") as clock, patch.object(raffle.secrets, "choice", return_value=202) as choice:
+            clock.now.return_value = raffle.START
+            self.assertIsNone(asyncio.run(raffle.draw(session)))
+            clock.now.return_value = raffle.DRAW
+            self.assertEqual(asyncio.run(raffle.draw(session)).winner_id, 202)
+            self.assertEqual(asyncio.run(raffle.draw(session)).winner_id, 202)
+            self.assertFalse(asyncio.run(raffle.enter(session, 101, "cookie")))
+            choice.assert_called_once_with([101, 202])
+            session.add.assert_called_once()

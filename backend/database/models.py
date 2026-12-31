@@ -627,3 +627,20 @@ class AdminAlert(BaseModel):
     last_at: Mapped[datetime] = mapped_column(DateTime, nullable=False, default=func.now())
     # Админ открыл его в панели
     seen: Mapped[bool] = mapped_column(Boolean, default=False, server_default="false", nullable=False)
+
+
+class NewYearEntry(Base):
+    __tablename__ = "new_year_2027_entries"
+
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
+    toy: Mapped[str] = mapped_column(String(16))
+    joined_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class NewYearResult(Base):
+    __tablename__ = "new_year_2027_result"
+    __table_args__ = (CheckConstraint("id = 1", name="one_new_year_result"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=False)
+    winner_id: Mapped[Optional[int]] = mapped_column(BigInteger)
+    drawn_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())

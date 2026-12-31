@@ -6,12 +6,15 @@ import { syncTelegramTheme } from '../../utils/theme';
 import ClayText from '../../components/ClayText';
 import { Send } from '../../components/ClayIcon';
 import logo from '../../assets/winter/logo.webp';
-import { inviteFriend } from './invite';
+import { inviteFriend, treeMode } from './invite';
 import './tree-preview.css';
 
 const webApp = window.Telegram.WebApp;
-const endpoint = '/api/new-year/preview';
-const resultsNotice = 'Итоги подведём 7\u00a0января.';
+const mode = treeMode(location.search, webApp.initDataUnsafe?.start_param);
+const endpoint = '/api/new-year/' + mode;
+const resultsNotice = mode === '2027'
+  ? 'Итоги подведём 7 января в 19:00 МСК.'
+  : 'Итоги подведём 7\u00a0января.';
 const toys = {
   cookie: 'Пряник', rabbit: 'Зайчик', mitten: 'Варежка', orange: 'Мандарин', snowman: 'Снеговик',
 };
@@ -111,7 +114,10 @@ export default function TreePreview() {
       setTree({ ...tree, toy });
       setEditing(false);
       webApp.HapticFeedback?.notificationOccurred('success');
-    } catch { setError('Не удалось повесить игрушку. Попробуй ещё раз.'); }
+    } catch (err) {
+      if (err.status === 409) retry(i => i + 1);
+      else setError('Не удалось повесить игрушку. Попробуй ещё раз.');
+    }
     finally { setBusy(false); }
   };
   const toggleRules = () => {
@@ -128,7 +134,13 @@ export default function TreePreview() {
         {!tree ? <div className="tree-loading" role="status">
           {error || 'Загружаем ёлку…'}
           {error && <button className="tree-action" onClick={() => { setError(''); retry(revision + 1); }}>Повторить</button>}
-        </div> : joined ? <>
+        </div> : tree.phase === 'closed' ? <div className="tree-joined" role="status">
+          <h2>Приём заявок завершён</h2>
+          {tree.winner && <p>Победитель {tree.winner.username && '@' + tree.winner.username} · Telegram ID {tree.winner.id}</p>}
+        </div> : tree.phase === 'early' ? <>
+          <p>Начало розыгрыша 31 декабря в 22:30 МСК.</p>
+          <button className="tree-link" onClick={() => retry(i => i + 1)}>Обновить</button>
+        </> : joined ? <>
           <div className="tree-joined" role="status">
             <h2><Letters text="Ты в розыгрыше!" gold /></h2>
             <p>{resultsNotice}</p>
@@ -150,9 +162,9 @@ export default function TreePreview() {
           </button>
           <InviteButton tree={tree} />
         </>}
-        {tree && <button className="tree-link tree-more" onClick={toggleRules}>Как пройдёт розыгрыш?</button>}
+        {tree && tree.phase !== 'closed' && <button className="tree-link tree-more" onClick={toggleRules}>Как пройдёт розыгрыш?</button>}
       </>}
-      <p className="tree-demo">Предпросмотр · Заявка пробная</p>
+      {mode === 'preview' && <p className="tree-demo">Предпросмотр · Заявка пробная</p>}
     </section>
   </main>;
 }

@@ -1,8 +1,13 @@
-const preview = 'tree2027_preview';
+export function treeMode(search, startParam) {
+  const params = new URLSearchParams(search);
+  const target = startParam || params.get('tgWebAppStartParam') || params.get('page');
+  if (target === 'tree2027') return '2027';
+  if (target === 'tree2027_preview') return 'preview';
+  return null;
+}
 
 export function opensTreePreview(search, startParam) {
-  const params = new URLSearchParams(search);
-  return (startParam || params.get('tgWebAppStartParam') || params.get('page')) === preview;
+  return Boolean(treeMode(search, startParam));
 }
 
 export async function inviteFriend(webApp, tree, prepare) {

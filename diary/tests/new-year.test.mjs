@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { inviteFriend, opensTreePreview } from '../src/features/newYear/invite.js';
+import { inviteFriend, opensTreePreview, treeMode } from '../src/features/newYear/invite.js';
 
 const link = 'https://t.me/example?startapp=tree2027_preview';
 const tree = { toy: 'snowman', link, invitation: 'Приглашаю на ёлку! 🎄' };
@@ -44,4 +44,12 @@ test('Старая версия Telegram и недоступная карточ�
     assert.deepEqual(Object.fromEntries(url.searchParams), { url: link, text: tree.invitation });
     assert.ok(!url.href.includes('snowman'));
   }
+});
+
+test('Рассылка и приглашение ведут на настоящую ёлку, пробы остаются отдельно', () => {
+  assert.equal(treeMode('?page=tree2027'), '2027');
+  assert.equal(treeMode('', 'tree2027'), '2027');
+  assert.equal(treeMode('?page=tree2027_preview'), 'preview');
+  assert.equal(treeMode('', 'tree2027_preview'), 'preview');
+  assert.equal(treeMode('?page=tree2027_fake'), null);
 });
