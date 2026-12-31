@@ -60,7 +60,7 @@ export default function FirstSteps({ step, close }) {
     </div>, bubble.parentElement)}
     {createPortal(<div className="first-hint" role="status">
       {step.greeting && <strong>{step.greeting}</strong>}
-      <span>{topicStart ? 'Выбери тему. Я могу выслушать или помочь найти решение.' : step.copy}</span>
+      <span>{topicStart ? 'Выбери тему и ситуацию, а потом реши, открыть тест или сохранить запись.' : step.copy}</span>
     </div>, bubble)}
   </>;
 }

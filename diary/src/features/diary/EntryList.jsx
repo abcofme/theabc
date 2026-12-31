@@ -30,13 +30,14 @@ export function AnalysisHint({ lock, onNavigate }) {
   );
 }
 
-export default function EntryList({ entries, diary, lock, savedEntryId }) {
+export default function EntryList({ entries, diary, lock, savedEntryId, topicEntryId }) {
   const [editingId, setEditingId] = useState(null);
   const handleError = useErrorHandler();
 
+  const scrollId = topicEntryId ? entries.find(e => e.id === topicEntryId)?.id : savedEntryId;
   useLayoutEffect(() => {
-    if (savedEntryId) document.getElementById(`diary-entry-${savedEntryId}`)?.scrollIntoView({ block: 'start', behavior: 'auto' });
-  }, [savedEntryId]);
+    if (scrollId) document.getElementById(`diary-entry-${scrollId}`)?.scrollIntoView({ block: 'start', behavior: 'auto' });
+  }, [scrollId]);
 
   const confirmDelete = (entry) => {
     WebApp.showConfirm('Удалить запись? Её нельзя будет восстановить.', (confirmed) => {
@@ -68,6 +69,7 @@ export default function EntryList({ entries, diary, lock, savedEntryId }) {
         <EntryCard
           key={entry.id}
           entry={entry}
+          topicSaved={entry.id === topicEntryId}
           diary={diary}
           analysis={analysisState(entry, diary.isPending(entry.id), lock)}
           onDelete={() => confirmDelete(entry)}

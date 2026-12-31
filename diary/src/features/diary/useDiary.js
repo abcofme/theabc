@@ -64,8 +64,15 @@ export default function useDiary(today) {
   useEffect(() => {
     // Уточнить приоритет можно и в самом отчёте. Обновляем версию записи для задания.
     const saved = e => upsert([e.detail]);
+    // Выбор темы доступен и в меню поверх вкладки. Сразу показываем сохранённый
+    // текст из ответа сервера, даже если следующий запрос за неделей задержится.
+    const inserted = e => { if (e.detail?.entry) upsert([e.detail.entry]); };
     window.addEventListener('diary:priority', saved);
-    return () => window.removeEventListener('diary:priority', saved);
+    window.addEventListener('diary:changed', inserted);
+    return () => {
+      window.removeEventListener('diary:priority', saved);
+      window.removeEventListener('diary:changed', inserted);
+    };
   }, [upsert]);
 
   const startWaiting = useCallback((id) => {

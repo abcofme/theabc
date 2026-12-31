@@ -70,7 +70,7 @@ function AdditionForm({ entry, canAnswer, onSubmit, onClose, cost }) {
 }
 
 // analysis: pending | done | ask | idle | locked (см. analysisState)
-export default function EntryCard({ entry, analysis, onDelete, onRetry, onEdit, onAddition, diary }) {
+export default function EntryCard({ entry, analysis, onDelete, onRetry, onEdit, onAddition, diary, topicSaved }) {
   const { profile, isPremium } = useProfile();
   const cost = !isPremium ? ' · ' + formatLeaves(profile.prices.diary_answer) : '';
   const [adding, setAdding] = useState(false);
@@ -124,6 +124,9 @@ export default function EntryCard({ entry, analysis, onDelete, onRetry, onEdit, 
         </div>
       )}
 
+      {topicSaved && <p role="status" className="ui-secondary mt-2">
+        Запись сохранена. Она войдёт в отчёты «Мои реакции» и «Повторяющиеся события».
+      </p>}
       {!dialogue && addition}
       {(analysis === 'pending' || analysis === 'done') && (
         <EntryGame entry={entry} pending={analysis === 'pending'} diary={diary} />

@@ -372,7 +372,7 @@ function Shell() {
 
   const navigate = useCallback((destination) => {
     if (!destination.guided && destination.tab === 'diary' &&
-        (destination.focus || destination.question || destination.compose || destination.freshDraft)) showJourney(false);
+        (destination.focus || destination.question || destination.compose || destination.topicEntryId || destination.freshDraft)) showJourney(false);
     const target = tabTarget(destination);
     if (target.section || target.showIntro || target.guided || target.journeyReport) scrollTops.current[target.tab] = 0;
     selectTab(target.tab, opensDayDraft(target));

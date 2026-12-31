@@ -5,16 +5,12 @@ import Page from '../../components/Page';
 import { useProfile } from '../../context/profile';
 import { useAppNav } from '../../navigation/appNav';
 import { rememberMatch } from '../path/journey';
-import ProfileTile from '../profile/ProfileTile';
-import ProfileArt from '../profile/ProfileArt';
+import TopicChoice from './TopicChoice';
 import RecommendedTest from '../tests/RecommendedTest';
 import { DiaryTopicArt } from '../tests/DiaryTopicBanner';
 import { subjects, themes } from './picker';
-import { clarify, fitRequest, recentSignals } from './testFit';
-import { illustrations } from './topicArt';
+import { fitRequest, recentSignals } from './testFit';
 import './personal-picker.css';
-
-const topicNames = ['О себе', 'Об отношениях', 'О стрессе и усталости', 'О работе'];
 
 export default function PersonalPicker({ diary, onClose, onBack = onClose, initialTopic = null }) {
   const { profile } = useProfile();
@@ -23,33 +19,24 @@ export default function PersonalPicker({ diary, onClose, onBack = onClose, initi
   const recent = recentSignals(diary?.entries);
   const [text, edit] = useState('');
   const [query, setQuery] = useState(null);
-  const [topic, pick] = useState(initialTopic);
-  const [history, setHistory] = useState([]);
   const [selected, select] = useState(null);
   const [others, showOthers] = useState(false);
   const top = useRef(null);
-  const theme = themes[topic];
-  const match = theme ? clarify(topic, history, catalog, recent)
-    : query !== null ? fitRequest(query, catalog, recent) : {};
-  const { question, options } = match;
+  const match = query !== null ? fitRequest(query, catalog, recent) : {};
   const best = catalog.find(test => test.id === selected) || match.test;
   const choices = others ? catalog.filter(t => t.id !== match.test?.id)
     .sort((a, b) => Number(a.passed) - Number(b.passed) || (recent.get(b.id) || 0) - (recent.get(a.id) || 0))
     : match.choices;
-  const fromDiary = query === '' && !theme;
-  const title = best ? 'Подходящий тест' : others ? 'Другие тесты' : topicNames[topic] || 'Подобрать тест';
+  const fromDiary = query === '';
+  const title = best ? 'Подходящий тест' : others ? 'Другие тесты' : 'Подобрать тест';
   const reset = () => {
-    pick(null);
     setQuery(null);
-    setHistory([]);
     select(null);
     showOthers(false);
   };
   const back = () => {
     if (selected) select(null);
     else if (others) showOthers(false);
-    else if (history.length) setHistory(history.slice(0, -1));
-    else if (theme && topic !== initialTopic) pick(null);
     else if (query !== null) setQuery(null);
     else onBack();
   };
@@ -61,7 +48,25 @@ export default function PersonalPicker({ diary, onClose, onBack = onClose, initi
   };
   useLayoutEffect(() => {
     top.current?.closest('.overflow-y-auto')?.scrollTo({ top: 0 });
-  }, [history, topic, selected, others, query]);
+  }, [selected, others, query]);
+
+  if (!best && !choices) return <TopicChoice initialTopic={initialTopic} onClose={onClose} onBack={back}>
+    {query !== null && <p role="status">Уточни запрос или выбери тему.</p>}
+    <details className="topic-search personal-picker" open={query !== null}>
+      <summary>Описать своими словами</summary>
+      <form onSubmit={event => {
+        event.preventDefault();
+        if (text.trim()) setQuery(text.trim());
+      }}>
+        <label className="font-bold" htmlFor="test-request">Что хочется понять?</label>
+        <textarea id="test-request" className="ui-input" rows={2} maxLength={700} value={text}
+          onChange={event => edit(event.target.value)} placeholder="Например, как я реагирую на стресс" />
+        <button className="ui-button ui-button--primary" type="submit" disabled={!text.trim()}>Подобрать тест</button>
+      </form>
+    </details>
+    {recent.size > 0 && <button className="ui-button ui-button--secondary" type="button"
+      onClick={() => setQuery('')}>Подобрать по записям</button>}
+  </TopicChoice>;
 
   return <Page title={title} onBack={back}>
     <div className="journey-picker personal-picker" ref={top}>
@@ -82,7 +87,7 @@ export default function PersonalPicker({ diary, onClose, onBack = onClose, initi
         {catalog.length > 1 && <button type="button" className="ui-button ui-button--secondary"
           onClick={() => { select(null); showOthers(true); }}>Выбрать другой тест</button>}
         <button type="button" className="ui-button ui-button--quiet" onClick={reset}>Другой запрос</button>
-      </> : choices ? <>
+      </> : <>
         {!others && <p className="font-bold text-lg">{choices.length ? 'Что хочется понять точнее?' : 'В этой теме пока нет тестов.'}</p>}
         {choices.map(({ id, passed }) => <button key={id} type="button" className="journey-row clay-raised-sm" onClick={() => select(id)}>
           <DiaryTopicArt testId={id} />
@@ -90,31 +95,6 @@ export default function PersonalPicker({ diary, onClose, onBack = onClose, initi
           <ChevronRight size={18} />
         </button>)}
         <button type="button" className="ui-button ui-button--quiet" onClick={reset}>Другой запрос</button>
-      </> : question ? <>
-        <div className="ui-card journey-question" key={question.title} aria-live="polite">
-          <ProfileArt name={illustrations[topic]} className="journey-figure" />
-          <h3 className="text-[22px] leading-[1.3] font-bold text-balance">{question.title}</h3>
-        </div>
-        {options.map(({ label, index }) => <button type="button" key={label} className="ui-button ui-button--secondary"
-          onClick={() => setHistory([...history, { question, index }])}>{label}</button>)}
-        <button type="button" className="ui-button ui-button--quiet"
-          onClick={() => setHistory([...history, { question, index: -1 }])}>Пока не знаю</button>
-      </> : <>
-        {query === null ? <form className="ui-card journey-match" onSubmit={event => {
-          event.preventDefault();
-          if (text.trim()) setQuery(text.trim());
-        }}>
-          <label className="font-bold text-lg" htmlFor="test-request">Что хочется понять?</label>
-          <textarea id="test-request" className="ui-input" rows={2} maxLength={700} value={text}
-            onChange={event => edit(event.target.value)} placeholder="Например, как я реагирую на стресс" />
-          {text.trim() ? <button className="ui-button ui-button--primary" type="submit">Подобрать тест</button>
-            : recent.size > 0 && <button className="ui-button ui-button--secondary" type="button"
-              onClick={() => setQuery('')}>Подобрать по записям</button>}
-        </form> : <p role="status">Помоги уточнить, какая тема ближе.</p>}
-        {query === null && <p className="font-bold px-1">Или выбери тему</p>}
-        {themes.map((item, i) => <ProfileTile key={item.name} title={topicNames[i]} art={illustrations[i]}
-          caption={illustrations[i].caption} onClick={() => pick(i)} />)}
-        {query !== null && <button type="button" className="ui-button ui-button--quiet" onClick={reset}>Изменить запрос</button>}
       </>}
     </div>
   </Page>;

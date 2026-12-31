@@ -43,6 +43,7 @@ export default function DiaryTab({ active, covered, today, winter, isMonthOpen, 
   const [picking, setPicking] = useState(false);
   const activeRequest = request?.date === today && request.id !== dismissedRequest ? request : null;
   const compose = activeRequest?.compose;
+  const topicEntryId = activeRequest?.topicEntryId;
   const discussion = activeRequest?.discussion;
   const checkStep = activeRequest?.checkStep && overviewStatus === 'ready';
   const focus = activeRequest?.focus;
@@ -73,7 +74,7 @@ export default function DiaryTab({ active, covered, today, winter, isMonthOpen, 
 
   useEffect(() => {
     loadOverview();
-  }, [loadOverview, reloadTick]);
+  }, [loadOverview, reloadTick, topicEntryId]);
 
   const entriesByDay = useMemo(() => {
     const map = new Map();
@@ -84,8 +85,8 @@ export default function DiaryTab({ active, covered, today, winter, isMonthOpen, 
   const daysWithEntries = useMemo(() => new Set(entriesByDay.keys()), [entriesByDay]);
 
   const todayEntries = entriesByDay.get(today) || [];
-  const showComposer = todayEntries.length === 0 || !!question || compose ||
-    (isComposerOpen === 'initial' ? !todayEntries.some(e => diary.isPending(e.id)) : isComposerOpen);
+  const showComposer = !topicEntryId && (todayEntries.length === 0 || !!question || compose ||
+    (isComposerOpen === 'initial' ? !todayEntries.some(e => diary.isPending(e.id)) : isComposerOpen));
   const diaryCovered = covered || isMonthOpen || !!openDay || !!picking || !!checking;
   const recentDays = Array.from({ length: 6 }, (_, i) => dayKey(subDays(parseISO(today), i + 1)))
     .filter(key => entriesByDay.has(key))
@@ -143,6 +144,7 @@ export default function DiaryTab({ active, covered, today, winter, isMonthOpen, 
   ) : null;
 
   const openMode = diaryMode => {
+    if (topicEntryId) setDismissedRequest(request.id);
     setJourney({ diaryMode, guideHidden: true });
     setIsComposerOpen(true);
     guide?.pause();
@@ -201,7 +203,8 @@ export default function DiaryTab({ active, covered, today, winter, isMonthOpen, 
             {visibleEntries.length > 0 && (
               <section className="mt-2">
                 <h2 className="ui-section-label mb-3"><ClayText text="Записи за сегодня" /></h2>
-                <EntryList entries={visibleEntries} diary={guide ? { ...diary, guideEntryId:guide.run.entryId } : diary} lock={lock} savedEntryId={savedEntryId} />
+                <EntryList entries={visibleEntries} diary={guide ? { ...diary, guideEntryId:guide.run.entryId } : diary} lock={lock}
+                  topicEntryId={topicEntryId} savedEntryId={savedEntryId} />
               </section>
             )}
             {!guide && !showComposer && <AnalysisHint lock={lock} />}
