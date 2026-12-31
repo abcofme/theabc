@@ -568,3 +568,27 @@ main[data-mode='Jewels'] h1 {
     font-size: 14px;
   }
 }
+/* A temporary hint gets the same space as the workshop timer. */
+#status:not([hidden]) + #work {
+  visibility: hidden;
+}
+main[data-mode='Pup']:has(#work:not([hidden])) h1 {
+  visibility: hidden;
+}
+main[data-mode='Pup'] #work {
+  top: max(var(--pad), env(safe-area-inset-top));
+}
+@media (max-width: 430px) {
+  main[data-mode='Pup'] #work {
+    font-size: 13px;
+    top: max(24px, env(safe-area-inset-top));
+    max-width: 69vw;
+    padding-inline: 8px;
+  }
+}
+@media (max-width: 355px) {
+  #controls button {
+    font-size: 13px;
+    padding-inline: 0.48em;
+  }
+}

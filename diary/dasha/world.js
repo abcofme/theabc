@@ -242,6 +242,16 @@ export async function makeWorld(canvas, click, chirp) {
   const gift = new T.Group()
   scene.add(gift)
   const spark = artwork(128, 128, (c) => star(c, 64, 64, 64))
+  const symbols = {}
+  for (const [effect, glyph] of Object.entries({ hearts: '♥', kiss: '♥', snow: '❄' })) {
+    symbols[effect] = artwork(128, 128, (ctx) => {
+      ctx.fillStyle = '#fff'
+      ctx.textAlign = 'center'
+      ctx.textBaseline = 'middle'
+      ctx.font = '104px sans-serif'
+      ctx.fillText(glyph, 64, 64)
+    })
+  }
   const sparkles = Array.from({ length: 44 }, () => sprite(scene, 0, 0, 0, 0.23, 0xffe786, 0, spark))
   let glitter = 0,
     effect = '',
@@ -292,6 +302,13 @@ export async function makeWorld(canvas, click, chirp) {
   }
   resize()
   window.addEventListener('resize', resize)
+  // Account for wrapping buttons and the phone's bottom safe area.
+  const controls = document.querySelector('#controls')
+  let floor = 0.73
+  const observeControls = new ResizeObserver(() => {
+    if (!controls.hidden) floor = Math.min(0.73, (controls.getBoundingClientRect().top - 19) / innerHeight)
+  })
+  observeControls.observe(controls)
   let prev = 0,
     lastShadow = -1000
   function draw(now) {
@@ -305,7 +322,6 @@ export async function makeWorld(canvas, click, chirp) {
     const focusDog = mode === 'Pup'
     const isToy = mode === 'toy'
     const home = mode === ''
-    const small = innerHeight < 550
     const tx = portrait ? 0 : -1.52
     table.position.x = tx
     table.scale.set(portrait ? 1 : 1.1, 1, 1)
@@ -313,8 +329,10 @@ export async function makeWorld(canvas, click, chirp) {
     const pupZ = portrait ? 3.5 : 1.02
     let target = [0, 2.76, 0.05, Math.max(9.23, 10.15 / aspect), 0.18]
     if (portrait) target = [0, 2.3, 0.7, Math.max(10, 6.26 / aspect), 0.23]
-    if (focusDog)
-      target = [pupX, small ? 1.14 : portrait ? 1.84 : 1.5, pupZ, Math.max(6.7, 4.25 / aspect), 0.12]
+    if (focusDog) {
+      const height = Math.max(6.7, 4.25 / aspect, 3.65 / Math.max(0.32, floor - 0.14))
+      target = [pupX, (floor - 0.5) * height - 0.12, pupZ, height, 0.12]
+    }
     if (mode === 'Mirror') target = [tx, 3.8, -0.4, Math.max(5.5, 4.06 / aspect), 0.03]
     if (mode === 'Plaque')
       target = [tx + table.scale.x * 1.8, 3.05, 0.08, Math.max(2.94, 1.99 / aspect), 0.08]
@@ -363,6 +381,7 @@ export async function makeWorld(canvas, click, chirp) {
       const a = i * 2.4 + t * 0.6
       const radius = 0.5 + (i % 7) * 0.135
       if (pulse) {
+        s.material.map = symbols[effect] || spark
         s.position.set(
           x + w * 0.39 * Math.sin(a) * radius,
           y + h * (0.48 - ((elapsed * 0.54 + i * 0.38) % 1)),
@@ -380,6 +399,7 @@ export async function makeWorld(canvas, click, chirp) {
         s.scale.setScalar(h * 0.045)
         s.material.opacity = Math.min(1, 2.7 - elapsed)
       } else {
+        s.material.map = spark
         s.position.set(
           i < 6 ? tx + 2.23 * Math.cos(i * 0.79) : pupX + 1.79 * Math.cos(i * 1.52),
           i < 6 ? 3.98 + 1.48 * Math.sin(i * 0.79) : 2.7 + 1.22 * Math.sin(i * 1.52),
