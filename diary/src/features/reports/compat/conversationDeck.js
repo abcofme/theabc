@@ -98,5 +98,7 @@ export function pickConversation({ journey = {}, tests = [], compatibility = '' 
 
 export function messageFor(deck, depth) {
   const intro = ['Есть минутка поболтать?', 'Хочешь обсудить кое-что личное?', 'Можно задать непростой вопрос? Если сейчас не хочется, можно пропустить.'];
-  return [intro[depth], deck.questions[depth]].join('\n\n');
+  // Ссылка входит в сам текст, чтобы мессенджер не отправил её отдельно.
+  const source = 'Отправлено из «Азбуки Я»\nhttps://abcofme.ru/';
+  return [intro[depth], deck.questions[depth], source].join('\n\n');
 }

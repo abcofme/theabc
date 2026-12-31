@@ -23,7 +23,7 @@ function Card({ deck, depth, next, index, total, onPlay }) {
   const copy = async () => {
     try {
       await navigator.clipboard.writeText(text);
-      setNotice('Скопировано! Вставь вопрос в переписку.');
+      setNotice('Вопрос и ссылка скопированы.');
     } catch { setNotice('Выдели текст карточки и скопируй вручную.'); }
   };
   const share = async () => {
@@ -48,7 +48,7 @@ function Card({ deck, depth, next, index, total, onPlay }) {
       </button>
       <button className="talk-key" aria-label="Другая карточка" onClick={next}><Shuffle size={21} /></button>
     </div>
-    <p className="talk-note" role="status">{notice || 'Друг увидит только приглашение и вопрос.'}</p>
+    <p className="talk-note" role="status">{notice || 'Твои записи и результаты тестов останутся личными.'}</p>
   </>;
 }
 
