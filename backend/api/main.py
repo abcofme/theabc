@@ -10,7 +10,7 @@ from fastapi.responses import JSONResponse
 from backend.api.common import run_in_background
 from backend.api.limits import RequestLimits
 from backend.api.routers import (
-    admin, admin_gifts, auth, cabinet, chat_history, codex, diary, diary_modes, ember, friends, gifts, guide, invitations, mailings,
+    admin, admin_gifts, auth, cabinet, chat_history, codex, dasha, diary, diary_modes, ember, friends, gifts, guide, invitations, mailings,
     pair_cards, payments, portrait, profile, referral, reports, tests, topic_chat, values,
 )
 from backend.performance import record_request
@@ -65,12 +65,13 @@ class TimingMiddleware:
         finally:
             # Маршрут с шаблоном (/api/diary/{entry_id}), а не сам путь; health дергают пробы и мониторинг
             route = getattr(scope.get("route"), "path", None)
-            if route and route != "/api/health":
+            if route and route != "/api/health" and not route.startswith("/magic/"):
                 ms = (time.perf_counter() - started) * 1000
                 run_in_background(record_request(f"{scope['method']} {route}", status, ms))
 
 
 app.add_middleware(TimingMiddleware)
+app.include_router(dasha.router)
 
 # Фиксированный путь /diary/conversation должен совпасть до /diary/{entry_id}.
 for module in (auth, profile, chat_history, diary_modes, topic_chat, diary, portrait, reports, tests, admin, admin_gifts, codex, mailings, friends,

@@ -92,3 +92,37 @@ import geo/entry.caddy
 www.{$SITE_DOMAIN} {
 	redir https://{$SITE_DOMAIN}{uri} permanent
 }
+
+dashabatlenova.karkaskurs.ru {
+	encode zstd gzip
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options "nosniff"
+		Referrer-Policy "no-referrer"
+		X-Robots-Tag "noindex, nofollow, noarchive"
+		Permissions-Policy "camera=(self), microphone=(), geolocation=()"
+		Content-Security-Policy "default-src 'self'; connect-src 'self' blob: data:; img-src 'self' blob: data:; style-src 'self' 'unsafe-inline'; media-src 'self' blob:; frame-ancestors 'none'; object-src 'none'; base-uri 'none'; form-action 'self'"
+		-Server
+	}
+	handle /magic/* {
+		header Cache-Control "no-store"
+		@small not path /magic/finish/*
+		request_body @small {
+			max_size 2KB
+		}
+		@upload path /magic/finish/*
+		request_body @upload {
+			max_size 2MB
+		}
+		reverse_proxy api:8000 {
+			header_up -Cookie
+		}
+	}
+	handle {
+		header Cache-Control "no-cache"
+		root * /dasha
+		file_server {
+			precompressed gzip
+		}
+	}
+}

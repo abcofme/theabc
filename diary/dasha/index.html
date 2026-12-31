@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#514478">
+  <meta name="robots" content="noindex,nofollow">
+  <title>Дашина сказка</title>
+  <link rel="icon" href="data:,">
+  <link rel="preload" href="/room.webp" as="image" media="(orientation:landscape)">
+  <link rel="preload" href="/winter.webp" as="image" media="(orientation:portrait)">
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <main>
+    <canvas id="world" aria-label="Волшебный столик и робопёс"></canvas>
+    <div id="dust" aria-hidden="true"></div>
+    <header>
+      <button id="envelope" aria-label="Письмо от Деда Мороза"><i class="icon letter"></i><b></b></button>
+      <h1><span>✦</span> Дашина сказка <span>✦</span></h1>
+      <div class="tools">
+        <button id="sound" class="round" aria-label="Выключить звук"></button>
+        <button id="full" class="round" aria-label="На весь экран"></button>
+      </div>
+    </header>
+    <button id="back" class="round" aria-label="К столику" hidden></button>
+    <div class="float" id="status" role="status">Зажигаю огоньки…</div>
+    <button id="work" hidden></button>
+    <section id="controls" hidden></section>
+    <nav>
+      <button data-go="Mirror"><i class="icon mirror"></i>Зеркало</button>
+      <button data-go="Beauty"><i class="icon lipstick"></i>Косметичка</button>
+      <button data-go="Jewels"><i class="icon crown"></i>Украшения</button>
+      <button data-go="Pup"><i class="icon pup"></i>Робопёс</button>
+    </nav>
+  </main>
+  <dialog id="mail">
+    <article>
+      <button class="round close" aria-label="Закрыть письмо">×</button>
+      <i class="icon letter"></i>
+      <p>Здравствуй, дорогая Даша! Это Дед Мороз.</p>
+      <p>Я читаю каждое твоё письмо и желание, слышу тебя и исполняю не как просится, а как будет правильнее и даже круче. Ты, наверное, догадываешься, что за новогодним чудом стоит Кто-то больше всей сказки. А мне всегда помогают твои родители — они тебя очень любят, и нужно их слушаться, ведь они всё делают, чтобы тебе было хорошо.</p>
+      <p>Спасибо за шоколадки, которые ты подарила в письме — было очень вкусно! Обычно я дарю, а тут ты меня порадовала, спасибо большое.</p>
+      <p>С Новым годом, дорогая Даша! Пусть сбудется то, что ты даже не смела попросить, но что будет для тебя самым правильным и добрым.</p>
+      <div class="ornament">✧ ❄ ✧</div>
+    </article>
+  </dialog>
+  <dialog id="wish">
+    <form>
+      <button type="button" class="round close" aria-label="Закрыть">×</button>
+      <i class="icon pup"></i>
+      <h2></h2>
+      <input maxlength="100" required autocomplete="off" aria-label="Твоё желание">
+      <div id="ideas"></div>
+      <small>Задание получит мастерская с ИИ. Не пиши имена, адреса и телефоны.</small>
+      <button class="magic" type="submit"></button>
+    </form>
+  </dialog>
+  <script type="module" src="/main.js"></script>
+</body>
+</html>
