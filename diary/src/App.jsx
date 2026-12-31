@@ -30,8 +30,12 @@ import testsIcon from './assets/navigation/tests-clay.webp';
 import profileIcon from './assets/navigation/profile-clay.webp';
 import reportsIcon from './assets/navigation/reports-clay.webp';
 import './components/clay-navigation.css';
+import { opensTreePreview } from './features/newYear/invite';
 
 const WebApp = window.Telegram.WebApp;
+const TreePreview = import.meta.env.BASE_URL !== '/test/' && isTelegram &&
+  opensTreePreview(location.search, WebApp.initDataUnsafe?.start_param)
+  ? lazyScreen(() => import('./features/newYear/TreePreview')) : null;
 const AppearancePicker = lazyScreen(() => import('./features/winter/AppearancePicker'));
 const DiaryTour = lazy(() => import('./features/tour/DiaryTour'));
 const Psychologist = location.pathname === import.meta.env.BASE_URL + 'psychologist/' ||
@@ -90,6 +94,14 @@ export default function App() {
       title={browserAuth.notice || 'Не удалось открыть дневник. Разреши cookie и попробуй снова.'}
       onRetry={() => window.location.reload()} /></div>;
   }
+
+  // Просмотр ёлки по приглашению сам по себе не запускает бесплатный период дневника.
+  if (TreePreview) return (
+    <BackStackProvider>
+      <TelegramChrome hideBrand />
+      <TreePreview />
+    </BackStackProvider>
+  );
 
   if (Psychologist) return (
     <BackStackProvider key={currentUser()?.id}>
