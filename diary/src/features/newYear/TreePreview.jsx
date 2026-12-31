@@ -11,6 +11,7 @@ import './tree-preview.css';
 
 const webApp = window.Telegram.WebApp;
 const endpoint = '/api/new-year/preview';
+const resultsNotice = 'Итоги подведём 7\u00a0января.';
 const toys = {
   cookie: 'Пряник', rabbit: 'Зайчик', mitten: 'Варежка', orange: 'Мандарин', snowman: 'Снеговик',
 };
@@ -71,9 +72,9 @@ function Rules({ close, name }) {
   return <>
     <h1 className="tree-heading"><Letters text="Как участвовать?" /></h1>
     <ul className="tree-rules">
-      <li><Toy name={name} /><p>Выбери игрушку и повесь её на ёлку. Участие бесплатное.</p></li>
+      <li><Toy name={name} /><p>Выбери игрушку и повесь её на ёлку. Участие бесплатное. Приглашённый друг участвует со своей ёлкой.</p></li>
       <li><i className="tree-star" /><p>Игрушку можно менять. У каждого одна заявка и равные шансы.</p></li>
-      <li><Toy name="gift" /><p>Год Premium разыграем случайным образом. Приглашённый друг участвует со своей ёлкой.</p></li>
+      <li><Toy name="gift" /><p>Год Premium разыграем случайным образом. {resultsNotice}</p></li>
     </ul>
     <button className="tree-action" onClick={close}>Вернуться к ёлке</button>
   </>;
@@ -130,6 +131,7 @@ export default function TreePreview() {
         </div> : joined ? <>
           <div className="tree-joined" role="status">
             <h2><Letters text="Ты в розыгрыше!" gold /></h2>
+            <p>{resultsNotice}</p>
             <p>{toys[selection]} уже на ёлке.</p>
           </div>
           <InviteButton tree={tree} primary />
