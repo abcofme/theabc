@@ -9,6 +9,7 @@ import { currentUser } from '../../utils/platform';
 import { drawCard, standDeck, standFirst } from './weekCards';
 import { dayOverview, daySections, matchesDayRow } from './dayOverview';
 import { readFavorite, saveFavorite, readGroups, saveGroups } from './dayStars';
+import AddToEntry from './EntryAddition';
 import { groupArt } from './groupArt';
 import moon from '../../assets/night/moon.webp';
 import DayStage from './DayStage';
@@ -81,6 +82,7 @@ function Moment({ row, main, onMark, onEntry }) {
       {row.steps.map(({step,outcome},i)=><p key={i}>
         <b><Footprints size={15}/>Мой шаг</b>{step}{outcome && <span>{outcome}</span>}
       </p>)}
+      <AddToEntry entry={row.entry} />
       <button type="button" onClick={()=>onEntry(row.entry)}>
         <NotebookPen size={17}/>К записи<ChevronRight size={17}/>
       </button>

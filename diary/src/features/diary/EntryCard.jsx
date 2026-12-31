@@ -1,16 +1,12 @@
 import { useProfile } from '../../context/profile';
 import { formatLeaves } from './utils';
 import ClayText from '../../components/ClayText';
-import { lazy, Suspense, useState, useRef } from 'react';
-import { Trash2, Activity, PenLine, Leaf, Plus } from '../../components/ClayIcon';
+import { lazy, Suspense } from 'react';
+import { Trash2, Activity, PenLine, Leaf } from '../../components/ClayIcon';
 import EntryGame from './EntryGame';
-import { readTextDraft, saveTextDraft } from './drafts';
-import { appendDictated, useDictation } from './useDictation';
+import AddToEntry from './EntryAddition';
 import ResultContent from '../../components/ResultContent';
-import { currentUser } from '../../utils/platform';
 
-const WebApp = window.Telegram.WebApp;
-const AdditionPage = lazy(() => import('./AdditionPage'));
 const SavedTurn = lazy(() => import('./DialogTurns').then(m => ({ default: m.SavedTurn })));
 
 const Label = ({ children }) => (
@@ -27,70 +23,11 @@ function Reply({ text }) {
   );
 }
 
-// Дополнение к сохранённой записи: что вспомнилось позже или о чём спросил дневник
-function AdditionForm({ entry, canAnswer, onSubmit, onClose, cost }) {
-  const entryId = entry.id;
-  const owner = currentUser()?.id || 'current';
-  const draftKey = `addition:${entryId}`;
-  const [text, setText] = useState(() => readTextDraft(owner, draftKey));
-  const [saved, setSaved] = useState(true);
-  const [sending, setSending] = useState(null);
-  const submitting = useRef(false);
-  const fieldRef = useRef(null);
-  const changeText = value => { setText(value); setSaved(saveTextDraft(owner, draftKey, value)); };
-  const dictation = useDictation(dictated => {
-    changeText(appendDictated(text, dictated));
-    requestAnimationFrame(() => { if (fieldRef.current) fieldRef.current.scrollTop = fieldRef.current.scrollHeight; });
-  });
-
-  const submit = async analyze => {
-    if (submitting.current || dictation.busy || !text.trim()) return;
-    submitting.current = true;
-    setSending(analyze ? 'answer' : 'save');
-    try {
-      await onSubmit(text.trim(), analyze);
-      saveTextDraft(owner, draftKey, '');
-      WebApp.HapticFeedback?.notificationOccurred('success');
-      onClose();
-      if (!analyze) requestAnimationFrame(() => {
-        document.querySelector(`#diary-entry-${entryId} .diary-addition`)?.scrollIntoView({ block: 'end' });
-      });
-    } catch (err) {
-      WebApp.showAlert(err.message || 'Не удалось сохранить дополнение. Попробуйте ещё раз.');
-      submitting.current = false;
-      setSending(null);
-    }
-  };
-
-  return <Suspense fallback={<p role="status">Открываю запись…</p>}>
-    <AdditionPage entry={entry} canAnswer={canAnswer} cost={cost} dictation={dictation}
-      text={text} saved={saved} changeText={changeText} fieldRef={fieldRef}
-      sending={sending} submit={submit} onClose={onClose} />
-  </Suspense>;
-}
-
 // analysis: pending | done | ask | idle | locked (см. analysisState)
-export default function EntryCard({ entry, analysis, onDelete, onRetry, onEdit, onAddition, diary, topicSaved }) {
+export default function EntryCard({ entry, analysis, onDelete, onRetry, onEdit, diary, topicSaved }) {
   const { profile, isPremium } = useProfile();
   const cost = !isPremium ? ' · ' + formatLeaves(profile.prices.diary_answer) : '';
-  const [adding, setAdding] = useState(false);
   const dialogue = !entry.reaction && (entry.journey?.question || entry.journey?.dialogue);
-  // В «ask» запись переписывают целиком через «Дописать», пока идёт разбор — ждём его
-  const canAdd = onAddition && ['done', 'idle', 'locked'].includes(analysis);
-  const addition = canAdd && (adding ? (
-    <AdditionForm
-      entry={entry}
-      cost={cost}
-      canAnswer={analysis !== 'locked'}
-      onSubmit={onAddition}
-      onClose={() => setAdding(false)}
-    />
-  ) : (
-    <button onClick={() => setAdding(true)} className="ui-button ui-button--quiet mt-2">
-      <Plus size={16} /> Дополнить запись
-    </button>
-  ));
-
   return (
     <article id={`diary-entry-${entry.id}`} className={`ui-card diary-entry relative${dialogue ? ' dialog-record' : ''}`}>
       <button
@@ -127,7 +64,7 @@ export default function EntryCard({ entry, analysis, onDelete, onRetry, onEdit, 
       {topicSaved && <p role="status" className="ui-secondary mt-2">
         Запись сохранена. Она войдёт в отчёты «Мои реакции» и «Повторяющиеся события».
       </p>}
-      {!dialogue && addition}
+      {(analysis === 'idle' || analysis === 'locked') && <AddToEntry entry={entry} />}
       {(analysis === 'pending' || analysis === 'done') && (
         <EntryGame entry={entry} pending={analysis === 'pending'} diary={diary} />
       )}
@@ -137,16 +74,17 @@ export default function EntryCard({ entry, analysis, onDelete, onRetry, onEdit, 
         <>
           <Reply text={entry.portrait_match_explanation} />
           {!profile.free_access && <p className="ui-muted mt-2">Листики за этот ответ не списаны.</p>}
+          <AddToEntry entry={entry} />
           <button
             onClick={onEdit}
             className="ui-button ui-button--secondary mt-4"
           >
-            <PenLine size={16} /> Дописать
+            <PenLine size={16} /> Изменить запись
           </button>
         </>
       )}
 
-      {analysis === 'idle' && !adding && (
+      {analysis === 'idle' && (
         <button
           onClick={onRetry}
           className="ui-button ui-button--secondary mt-4"
@@ -154,8 +92,6 @@ export default function EntryCard({ entry, analysis, onDelete, onRetry, onEdit, 
           <Activity size={16} /> Получить ответ дневника{cost}
         </button>
       )}
-
-      {dialogue && addition}
     </article>
   );
 }

@@ -4,6 +4,7 @@ import Modal from '../../components/Modal';
 import Page from '../../components/Page';
 import BlockPlay from '../path/night/BlockPlay';
 import { newBoard } from '../path/night/blocks';
+import AddToEntry from './EntryAddition';
 import { groupArt } from './groupArt';
 import '../path/night/night.css';
 import './day-sort.css';
@@ -25,7 +26,7 @@ export default function DaySort({ rows, initial, save, close }) {
   const [error, failed] = useState(false);
   const root = useRef(null);
   const row = rows.find(item => !groups.has(item.id));
-  const current = editing || row;
+  const current = editing ? rows.find(item => item.id === editing) : row;
   const assigned = rows.filter(item => groups.has(item.id));
   const changed = groups !== initial && assigned.length > 0;
   const leave = () => changed ? setPanel('leave') : close();
@@ -72,7 +73,7 @@ export default function DaySort({ rows, initial, save, close }) {
           const items = assigned.filter(item => groups.get(item.id) === label);
           return items.length > 0 && <section key={label} className="sort-group">
             <h3><img src={groupArt.get(label)} alt=""/>{label}</h3>
-            {items.map(item => <button key={item.id} type="button" onClick={() => { edit(item); setPanel('pick'); }}>
+            {items.map(item => <button key={item.id} type="button" onClick={() => { edit(item.id); setPanel('pick'); }}>
               <span>{words(item)}</span><ChevronRight size={18}/>
             </button>)}
           </section>;
@@ -87,9 +88,11 @@ export default function DaySort({ rows, initial, save, close }) {
       {error && <p role="alert">Браузер не сохранил группы. Попробуй ещё раз.</p>}
       {panel === 'read' && row && <Modal title="Моя запись" onClose={dismiss}>
         <p className="whitespace-pre-wrap break-words">{words(row)}</p>
+        <AddToEntry entry={row.entry} />
       </Modal>}
       {panel === 'pick' && current && <Modal title={question.title} onClose={dismiss}>
         <p className="sort-text">{words(current)}</p>
+        <AddToEntry entry={current.entry} />
         <div className="sort-pick">
           {labels.map((label, index) => <button type="button" key={label}
             aria-pressed={groups.get(current.id)===label} onClick={() => choose(index)}>

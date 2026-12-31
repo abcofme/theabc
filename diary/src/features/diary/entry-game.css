@@ -118,6 +118,16 @@
   font-weight: 600;
 }
 .reply-game button .clay-icon { flex: none; }
+.entry-game button.entry-append {
+  min-height: 44px;
+  padding: 8px;
+  margin-top: 10px;
+  border-radius: 16px;
+  color: var(--ui-text);
+  background: var(--ui-inset);
+  font-size: 15px;
+  font-weight: 720;
+}
 .entry-game .result-content .reply-brief > div > :last-child { margin-bottom: 0; }
 .entry-game .result-content .reply-brief > div > p:only-child { font-size: 16px; }
 .entry-game .reply-more {

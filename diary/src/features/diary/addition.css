@@ -1,4 +1,5 @@
 .app-overlay:has(.addition-page) {
+  z-index: 75;
   top: var(--addition-top,0px);
   height: var(--addition-height,100dvh);
   container: addition / size;

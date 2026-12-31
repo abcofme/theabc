@@ -66,14 +66,14 @@ function useEditorViewport(ref) {
   }, [ref]);
 }
 
-export default function AdditionPage({ entry, canAnswer, cost, text, saved, changeText, fieldRef,
+export default function AdditionPage({ entry, pending, canAnswer, cost, text, saved, changeText, fieldRef,
   dictation, sending, submit, onClose }) {
   const fieldId = useId();
   const panel = useRef(null);
   useEditorViewport(panel);
   const remaining = additionSpace(entry.addition, text);
   const blocked = !!sending || dictation.busy;
-  const disabled = blocked || !text.trim() || remaining < 0;
+  const disabled = blocked || pending || !text.trim() || remaining < 0;
   function close() {
     if (sending) return;
     const warning = dictation.busy ? 'Прервать диктовку и выйти?' : !saved && text
@@ -99,6 +99,7 @@ export default function AdditionPage({ entry, canAnswer, cost, text, saved, chan
               onChange={event => changeText(event.target.value)} />
           </div>
         </DictationField>
+        {pending && <p className="ui-secondary" role="status">Можешь писать сейчас. Сохранить получится, когда дневник ответит.</p>}
         {remaining < 0 && <p className="ui-secondary" role="alert">Сократи дополнение на {Math.abs(remaining)} симв.</p>}
         {canAnswer && <button type="button" className="ui-button ui-button--secondary"
           disabled={disabled} onClick={() => submit(true)}>

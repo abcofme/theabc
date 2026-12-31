@@ -3,6 +3,7 @@ import { useProfile } from '../../context/profile';
 import { ChevronRight, PenLine, Sparkles } from '../../components/ClayIcon';
 import ClayText from '../../components/ClayText';
 import { formatDay } from '../reports/reportTypes';
+import AddToEntry from './EntryAddition';
 import { splitMemory } from './standAttempts';
 import still from '../../assets/ember/still.webp';
 import idle from '../../assets/ember/idle.webp';
@@ -54,11 +55,13 @@ export function CardSources({ card, week }) {
           {other.map(({ step, outcome }, i) =>
             <span className="stand-source-step" key={i}>{step}<b>{outcome}</b></span>)}
           {e.journey?.outcome && <span className="stand-source-step">{e.journey.step}<b>{e.journey.outcome}</b></span>}
+          <AddToEntry entry={e} />
         </p>;
       }
       return <p key={id}><b>{formatDay(e.date)}</b>
         {[e.event, e.reaction, e.addition, e.journey?.note].filter(Boolean).join(' ')}
         {e.journey?.outcome && <span className="block">{e.journey.step} · {e.journey.outcome}</span>}
+        <AddToEntry entry={e} />
       </p>;
     })}
     {card.test && <p><b>Тест «{card.test.name}»</b>{card.test.result_text}</p>}

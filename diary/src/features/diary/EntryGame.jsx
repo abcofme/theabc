@@ -2,6 +2,7 @@ import { Children, createContext, isValidElement, lazy, Suspense, useContext, us
 import { ArrowLeft, ArrowRight, ChevronDown, ChevronUp } from '../../components/ClayIcon';
 import { replyPreview } from '../../components/resultFormatting';
 import ResultContent from '../../components/ResultContent';
+import AddToEntry from './EntryAddition';
 import './entry-game.css';
 
 const ReplyStep = lazy(() => import('./ReplyStep'));
@@ -68,18 +69,21 @@ function ReplyCards({ children }) {
   }, [index, direction, savedStep]);
 
   const card = cards[index];
-  if (!card) return null;
+  if (!card) return <AddToEntry entry={entry} />;
   const title = card.props['data-reply-title'];
   // Приоритет принадлежит всему ответу, включая ответы без задания и без заголовков.
-  const mark = <Suspense fallback={null}>
-    <ReplyPriority entry={entry} concern={concern} />
-  </Suspense>;
+  const tools = <>
+    <AddToEntry entry={entry} />
+    <Suspense fallback={null}>
+      <ReplyPriority entry={entry} concern={concern} />
+    </Suspense>
+  </>;
   const face = index === stepIndex ? 'step' : Object.hasOwn(faces, title) ? faces[title] : 'detail';
   const action = stepIndex >= 0 && <Suspense fallback={<div role="status">Открываю задание…</div>}>
     <ReplyStep {...task} showStep={separate}
       onOpen={index === stepIndex ? undefined : () => setPage({ index: stepIndex, direction: Math.sign(stepIndex - index) })} />
   </Suspense>;
-  if (cards.length === 1) return <div className="reply-single"><h3>{title || 'Ответ дневника'}</h3>{card}{mark}{action}</div>;
+  if (cards.length === 1) return <div className="reply-single"><h3>{title || 'Ответ дневника'}</h3>{card}{tools}{action}</div>;
 
   const move = step => {
     const next = index + step;
@@ -114,7 +118,7 @@ function ReplyCards({ children }) {
             {card}
           </div>
         </div>
-        {mark}
+        {tools}
         {action}
         <div className="reply-buttons">
           <button type="button" disabled={index === 0} onClick={() => move(-1)}>
@@ -165,6 +169,7 @@ export default function EntryGame({ entry, pending, diary, concern }) {
 
   return (
     <div ref={root} className="diary-reply entry-game">
+      {(pending || !entry.portrait_match_explanation) && <AddToEntry entry={entry} />}
       {pending ? <Suspense fallback={<p role="status">Думаю над ответом…</p>}>
         <Thinking />
       </Suspense> : <>

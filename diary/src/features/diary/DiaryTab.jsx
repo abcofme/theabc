@@ -7,6 +7,7 @@ import { opensDayDraft } from '../../navigation/routes';
 import useDiary from './useDiary';
 import EntryList, { AnalysisHint } from './EntryList';
 import EntryForm from './EntryForm';
+import { EntryAdditions } from './EntryAddition';
 import { entryDraftKey } from './drafts';
 import { currentUser } from '../../utils/platform';
 import { recordDay, setJourney } from '../path/journey';
@@ -277,5 +278,5 @@ export default function DiaryTab({ active, covered, today, winter, isMonthOpen, 
   return <ChatJournal.Provider value={{
     today, winter, daysWithEntries, onSelect: selectDay,
     onCalendar: () => { setOpenDay(null); setIsMonthOpen(true); },
-  }}>{screen}</ChatJournal.Provider>;
+  }}><EntryAdditions diary={diary}>{screen}</EntryAdditions></ChatJournal.Provider>;
 }

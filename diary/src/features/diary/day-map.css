@@ -231,6 +231,12 @@
   background:#f7e6bd;
   font-weight:740;
 }
+.day-more .entry-append {
+  color: #fffbea;
+  background: var(--heading);
+  font-size: 16px;
+  margin-block: 10px;
+}
 .day-map .day-write {
   justify-content:center;
   color:#683306;

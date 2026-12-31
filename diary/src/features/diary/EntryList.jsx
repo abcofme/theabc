@@ -75,7 +75,6 @@ export default function EntryList({ entries, diary, lock, savedEntryId, topicEnt
           onDelete={() => confirmDelete(entry)}
           onRetry={() => retry(entry)}
           onEdit={() => setEditingId(entry.id)}
-          onAddition={(text, analyze) => diary.addAddition(entry, text, analyze)}
         />
       ))}
     </div>
